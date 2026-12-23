@@ -16,6 +16,7 @@
     "lint": "eslint packages",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "play": "node tools/play.mjs",
     "generate": "node tools/generate-types.mjs"
   },
   "devDependencies": {

@@ -1,0 +1,51 @@
+//! How much of real time the engine needs. Run with `cargo run --release -p score-engine --example load`.
+
+use score_engine::{player, prepare, Bar};
+use serde_json::json;
+use std::time::Instant;
+
+const SAMPLE_RATE: u32 = 48_000;
+const BLOCK: usize = 480;
+const BARS: u64 = 16;
+
+/// Every track plays on every 16th note at 140 BPM. A load, not music.
+fn bar(number: u64, tracks: usize) -> Box<Bar> {
+    let tracks: Vec<_> = (0..tracks)
+        .map(|n| {
+            let instrument = ["kick909", "hihat808", "bass-303", "hihat808"][n % 4];
+            let notes: Vec<_> = (0..16)
+                .map(|step| json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }))
+                .collect();
+            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": [], "notes": notes })
+        })
+        .collect();
+    let plan = json!({ "version": 1, "bar": number, "bpm": 140, "beatsPerBar": 4, "seed": 1, "tracks": tracks });
+    let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
+    prepare(&plan, SAMPLE_RATE).expect("a playable plan").bar
+}
+
+fn main() {
+    for tracks in [3, 8, 20, 32, 64] {
+        let (mut feed, mut player) = player(bar(0, tracks), SAMPLE_RATE);
+        for number in 1..BARS {
+            assert!(feed.send(bar(number, tracks)).is_ok());
+        }
+        let seconds = BARS as f64 * 4.0 * 60.0 / 140.0;
+        let blocks = (seconds * f64::from(SAMPLE_RATE)) as usize / BLOCK;
+        let mut buffer = [0.0; BLOCK * 2];
+        let started = Instant::now();
+        let slowest = (0..blocks)
+            .map(|_| {
+                let block = Instant::now();
+                player.fill(&mut buffer, 2);
+                block.elapsed()
+            })
+            .max()
+            .unwrap_or_default();
+        println!(
+            "{tracks:>2} tracks: {:>5.1}% of real time, slowest 10 ms block {:.2} ms",
+            100.0 * started.elapsed().as_secs_f64() / seconds,
+            slowest.as_secs_f64() * 1_000.0
+        );
+    }
+}

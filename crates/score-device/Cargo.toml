@@ -1,0 +1,20 @@
+[package]
+name = "score-device"
+description = "Plays the Score engine through the default audio device"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "score-play"
+path = "src/main.rs"
+
+[dependencies]
+cpal = "0.18"
+score-engine = { path = "../score-engine" }
+score-plan = { path = "../score-plan" }
+
+[lints]
+workspace = true
