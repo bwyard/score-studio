@@ -1,0 +1,602 @@
+[
+ {
+  "version": 1,
+  "bar": 0,
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": false,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "snare-1",
+    "instrument": "snare",
+    "muted": false,
+    "gain": 0.5,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "synth-1",
+    "instrument": "synth",
+    "muted": false,
+    "gain": 0.2,
+    "params": {
+     "wave": "sawtooth",
+     "filter": {
+      "type": "bandpass",
+      "frequency": 2000,
+      "Q": 2
+     },
+     "envelope": {
+      "attack": 0.01,
+      "decay": 0.08,
+      "sustain": 0.4,
+      "release": 0.04
+     }
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.25,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.25,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 1,
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": false,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "snare-1",
+    "instrument": "snare",
+    "muted": false,
+    "gain": 0.5,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "synth-1",
+    "instrument": "synth",
+    "muted": false,
+    "gain": 0.2,
+    "params": {
+     "wave": "sawtooth",
+     "filter": {
+      "type": "bandpass",
+      "frequency": 2000,
+      "Q": 2
+     },
+     "envelope": {
+      "attack": 0.01,
+      "decay": 0.08,
+      "sustain": 0.4,
+      "release": 0.04
+     }
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.25,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.25,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 2,
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": false,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "snare-1",
+    "instrument": "snare",
+    "muted": false,
+    "gain": 0.5,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "synth-1",
+    "instrument": "synth",
+    "muted": false,
+    "gain": 0.2,
+    "params": {
+     "wave": "sawtooth",
+     "filter": {
+      "type": "bandpass",
+      "frequency": 2000,
+      "Q": 2
+     },
+     "envelope": {
+      "attack": 0.01,
+      "decay": 0.08,
+      "sustain": 0.4,
+      "release": 0.04
+     }
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.25,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.25,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 3,
+  "bpm": 126,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": false,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "snare-1",
+    "instrument": "snare",
+    "muted": false,
+    "gain": 0.5,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "synth-1",
+    "instrument": "synth",
+    "muted": false,
+    "gain": 0.2,
+    "params": {
+     "wave": "sawtooth",
+     "filter": {
+      "type": "bandpass",
+      "frequency": 2000,
+      "Q": 2
+     },
+     "envelope": {
+      "attack": 0.01,
+      "decay": 0.08,
+      "sustain": 0.4,
+      "release": 0.04
+     }
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.25,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 0.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 1.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.25,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 2.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.25,
+      "frequency": 329.6275569128699,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.15
+     },
+     {
+      "beat": 3.75,
+      "frequency": 261.6255653005986,
+      "seconds": 0.15
+     }
+    ]
+   }
+  ]
+ }
+]

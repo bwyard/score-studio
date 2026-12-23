@@ -1,0 +1,402 @@
+[
+ {
+  "version": 1,
+  "bar": 0,
+  "bpm": 118,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": true,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "theremin-1",
+    "instrument": "theremin",
+    "muted": false,
+    "gain": 0.95,
+    "params": {
+     "vibratoRate": 5,
+     "vibratoDepth": 8
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 493.8833012561241,
+      "seconds": 2.0338983050847457,
+      "slide": true
+     }
+    ]
+   },
+   {
+    "id": "sax-1",
+    "instrument": "sax",
+    "muted": true,
+    "gain": 0.45,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 0.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1.5,
+      "frequency": 329.6275569128699,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3,
+      "frequency": 195.99771799087463,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 1,
+  "bpm": 118,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": true,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "theremin-1",
+    "instrument": "theremin",
+    "muted": false,
+    "gain": 0.95,
+    "params": {
+     "vibratoRate": 5,
+     "vibratoDepth": 8
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 493.8833012561241,
+      "seconds": 2.0338983050847457,
+      "slide": true
+     }
+    ]
+   },
+   {
+    "id": "sax-1",
+    "instrument": "sax",
+    "muted": true,
+    "gain": 0.45,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 0.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1.5,
+      "frequency": 329.6275569128699,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3,
+      "frequency": 195.99771799087463,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 2,
+  "bpm": 118,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": true,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "theremin-1",
+    "instrument": "theremin",
+    "muted": false,
+    "gain": 0.95,
+    "params": {
+     "vibratoRate": 5,
+     "vibratoDepth": 8
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 493.8833012561241,
+      "seconds": 2.0338983050847457,
+      "slide": true
+     }
+    ]
+   },
+   {
+    "id": "sax-1",
+    "instrument": "sax",
+    "muted": true,
+    "gain": 0.45,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 0.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1.5,
+      "frequency": 329.6275569128699,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3,
+      "frequency": 195.99771799087463,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 3,
+  "bpm": 118,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick-1",
+    "instrument": "kick",
+    "muted": true,
+    "gain": 0.85,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "theremin-1",
+    "instrument": "theremin",
+    "muted": false,
+    "gain": 0.95,
+    "params": {
+     "vibratoRate": 5,
+     "vibratoDepth": 8
+    },
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 493.8833012561241,
+      "seconds": 2.0338983050847457,
+      "slide": true
+     }
+    ]
+   },
+   {
+    "id": "sax-1",
+    "instrument": "sax",
+    "muted": true,
+    "gain": 0.45,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 0.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 1.5,
+      "frequency": 329.6275569128699,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2,
+      "frequency": 220,
+      "seconds": 0.3
+     },
+     {
+      "beat": 2.5,
+      "frequency": 261.6255653005986,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3,
+      "frequency": 195.99771799087463,
+      "seconds": 0.3
+     },
+     {
+      "beat": 3.5,
+      "frequency": 220,
+      "seconds": 0.3
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,20 @@
+{
+  "name": "@score/resolver",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@score/bar-plan": "workspace:*",
+    "@score/core": "workspace:*",
+    "@score/dsl": "workspace:*",
+    "@score/instruments": "workspace:*",
+    "@score/pattern": "workspace:*"
+  }
+}

@@ -1,0 +1,46 @@
+import { BAR_PLAN_VERSION } from '@score/bar-plan'
+import type { BarPlan } from '@score/bar-plan'
+import type { SongDefinition } from '@score/dsl'
+import { mixOf, mutedTracks } from './mix.js'
+import { notesInBar } from './notes.js'
+import { effectsOf, paramsOf } from './params.js'
+import { BEATS_PER_BAR } from './steps.js'
+import { sourceTracks } from './tracks.js'
+
+/**
+ * Work out everything a song plays in one bar.
+ *
+ * All of the song's own functions run here, ahead of playback. The result is plain data and depends
+ * only on the song and the bar, so bars can be resolved in any order.
+ *
+ * @param song - The song to play.
+ * @param bar  - Bar number, counted from 0.
+ * @returns The plan for that bar.
+ * @throws `ScoreError` when a track is not an instrument, or names one that does not exist.
+ *
+ * @example
+ * ```ts
+ * const song = Song({ bpm: 128, seed: 1, tracks: [Kick909(4)] })
+ * resolveBar(song, 0).tracks[0]?.notes // → [{ beat: 0 }, { beat: 1 }, { beat: 2 }, { beat: 3 }]
+ * ```
+ */
+export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
+  const tracks = sourceTracks(song)
+  const muted = mutedTracks(song, tracks, bar)
+  return {
+    version: BAR_PLAN_VERSION,
+    bar,
+    bpm: song.bpm,
+    beatsPerBar: BEATS_PER_BAR,
+    seed: song.seed,
+    tracks: tracks.map((track, index) => ({
+      id: track.id,
+      instrument: track.part.instrumentType,
+      muted: muted[index] ?? false,
+      ...mixOf(track, bar),
+      params: paramsOf(track),
+      effects: effectsOf(track.part),
+      notes: notesInBar(track.part, track.instrument, { bar, bpm: song.bpm, seed: track.part._seed ?? song.seed }),
+    })),
+  }
+}

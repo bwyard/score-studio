@@ -1,0 +1,32 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/pattern"
+    },
+    {
+      "path": "packages/math"
+    },
+    {
+      "path": "packages/musical"
+    },
+    {
+      "path": "packages/instruments"
+    },
+    {
+      "path": "packages/effects"
+    },
+    {
+      "path": "packages/dsl"
+    },
+    {
+      "path": "packages/bar-plan"
+    },
+    {
+      "path": "packages/resolver"
+    }
+  ]
+}

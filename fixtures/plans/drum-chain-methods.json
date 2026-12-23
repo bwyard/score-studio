@@ -1,0 +1,2334 @@
+[
+ {
+  "version": 1,
+  "bar": 0,
+  "bpm": 130,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick909-1",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-2",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-1",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-2",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "hihat808-3",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-4",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.3
+     },
+     {
+      "beat": 0.8
+     },
+     {
+      "beat": 1.3
+     },
+     {
+      "beat": 1.8
+     },
+     {
+      "beat": 2.3
+     },
+     {
+      "beat": 2.8
+     },
+     {
+      "beat": 3.3
+     },
+     {
+      "beat": 3.8
+     }
+    ]
+   },
+   {
+    "id": "hihat808-5",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.001764600989408791
+     },
+     {
+      "beat": 0.4947231556260958
+     },
+     {
+      "beat": 1.0085600663513565
+     },
+     {
+      "beat": 1.5045372171718627
+     },
+     {
+      "beat": 2.001869045457492
+     },
+     {
+      "beat": 2.494146529728857
+     },
+     {
+      "beat": 2.9985761513458566
+     },
+     {
+      "beat": 3.506962982988916
+     }
+    ]
+   },
+   {
+    "id": "hihat808-6",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "hihat808-7",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-8",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-9",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.08333333333333333
+     },
+     {
+      "beat": 0.16666666666666666
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.5833333333333334
+     },
+     {
+      "beat": 0.6666666666666666
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.0833333333333333
+     },
+     {
+      "beat": 1.1666666666666667
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.5833333333333333
+     },
+     {
+      "beat": 1.6666666666666667
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.0833333333333335
+     },
+     {
+      "beat": 2.1666666666666665
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.5833333333333335
+     },
+     {
+      "beat": 2.6666666666666665
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.0833333333333335
+     },
+     {
+      "beat": 3.1666666666666665
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.5833333333333335
+     },
+     {
+      "beat": 3.6666666666666665
+     }
+    ]
+   },
+   {
+    "id": "hihat808-10",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-11",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": []
+   },
+   {
+    "id": "kick909-3",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-4",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "snare909-1",
+    "instrument": "snare909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2.5
+     }
+    ]
+   },
+   {
+    "id": "clap909-1",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.75
+     }
+    ]
+   },
+   {
+    "id": "clap909-2",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-5",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-6",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.0008823004947043955
+     },
+     {
+      "beat": 0.1258823004947044
+     },
+     {
+      "beat": 1.0042800331756783
+     },
+     {
+      "beat": 1.1292800331756783
+     },
+     {
+      "beat": 2.4970732648644285
+     },
+     {
+      "beat": 2.6220732648644285
+     },
+     {
+      "beat": 3.27640025356831
+     },
+     {
+      "beat": 3.40140025356831
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 1,
+  "bpm": 130,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick909-1",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-2",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-1",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-2",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "hihat808-3",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-4",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.3
+     },
+     {
+      "beat": 0.8
+     },
+     {
+      "beat": 1.3
+     },
+     {
+      "beat": 1.8
+     },
+     {
+      "beat": 2.3
+     },
+     {
+      "beat": 2.8
+     },
+     {
+      "beat": 3.3
+     },
+     {
+      "beat": 3.8
+     }
+    ]
+   },
+   {
+    "id": "hihat808-5",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.002031225579790771
+     },
+     {
+      "beat": 0.4937023309658592
+     },
+     {
+      "beat": 1.006766753176848
+     },
+     {
+      "beat": 1.4977894793472564
+     },
+     {
+      "beat": 2.0018791115072867
+     },
+     {
+      "beat": 2.5070056228615964
+     },
+     {
+      "beat": 2.9972250118528803
+     },
+     {
+      "beat": 3.492632679499686
+     }
+    ]
+   },
+   {
+    "id": "hihat808-6",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-7",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-8",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-9",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.08333333333333333
+     },
+     {
+      "beat": 0.16666666666666666
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.5833333333333334
+     },
+     {
+      "beat": 0.6666666666666666
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.0833333333333333
+     },
+     {
+      "beat": 1.1666666666666667
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.5833333333333333
+     },
+     {
+      "beat": 1.6666666666666667
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.0833333333333335
+     },
+     {
+      "beat": 2.1666666666666665
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.5833333333333335
+     },
+     {
+      "beat": 2.6666666666666665
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.0833333333333335
+     },
+     {
+      "beat": 3.1666666666666665
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.5833333333333335
+     },
+     {
+      "beat": 3.6666666666666665
+     }
+    ]
+   },
+   {
+    "id": "hihat808-10",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-11",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "kick909-3",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-4",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     }
+    ]
+   },
+   {
+    "id": "snare909-1",
+    "instrument": "snare909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "clap909-1",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.75
+     }
+    ]
+   },
+   {
+    "id": "clap909-2",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-5",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-6",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.0010156127898953856
+     },
+     {
+      "beat": 0.1260156127898954
+     },
+     {
+      "beat": 1.0033833765884241
+     },
+     {
+      "beat": 1.1283833765884241
+     },
+     {
+      "beat": 1.7792079155316265
+     },
+     {
+      "beat": 1.9042079155316265
+     },
+     {
+      "beat": 2.5035028114307982
+     },
+     {
+      "beat": 2.6285028114307982
+     },
+     {
+      "beat": 3.2780593328359537
+     },
+     {
+      "beat": 3.4030593328359537
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 2,
+  "bpm": 130,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick909-1",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-2",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-1",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-2",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "hihat808-3",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-4",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.3
+     },
+     {
+      "beat": 0.8
+     },
+     {
+      "beat": 1.3
+     },
+     {
+      "beat": 1.8
+     },
+     {
+      "beat": 2.3
+     },
+     {
+      "beat": 2.8
+     },
+     {
+      "beat": 3.3
+     },
+     {
+      "beat": 3.8
+     }
+    ]
+   },
+   {
+    "id": "hihat808-5",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.0016773755131289365
+     },
+     {
+      "beat": 0.49448941722822687
+     },
+     {
+      "beat": 1.0055890407633656
+     },
+     {
+      "beat": 1.5001275720406944
+     },
+     {
+      "beat": 1.9932880816099545
+     },
+     {
+      "beat": 2.504747637708361
+     },
+     {
+      "beat": 2.9968945711820076
+     },
+     {
+      "beat": 3.4929386948722727
+     }
+    ]
+   },
+   {
+    "id": "hihat808-6",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-7",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "hihat808-8",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-9",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.08333333333333333
+     },
+     {
+      "beat": 0.16666666666666666
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.5833333333333334
+     },
+     {
+      "beat": 0.6666666666666666
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.0833333333333333
+     },
+     {
+      "beat": 1.1666666666666667
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.5833333333333333
+     },
+     {
+      "beat": 1.6666666666666667
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.0833333333333335
+     },
+     {
+      "beat": 2.1666666666666665
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.5833333333333335
+     },
+     {
+      "beat": 2.6666666666666665
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.0833333333333335
+     },
+     {
+      "beat": 3.1666666666666665
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.5833333333333335
+     },
+     {
+      "beat": 3.6666666666666665
+     }
+    ]
+   },
+   {
+    "id": "hihat808-10",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-11",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": []
+   },
+   {
+    "id": "kick909-3",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-4",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "snare909-1",
+    "instrument": "snare909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "clap909-1",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "clap909-2",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-5",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-6",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.0008386877565644683
+     },
+     {
+      "beat": 0.12583868775656445
+     },
+     {
+      "beat": 1.0027945203816828
+     },
+     {
+      "beat": 1.1277945203816828
+     },
+     {
+      "beat": 1.7749715377356234
+     },
+     {
+      "beat": 1.8999715377356234
+     },
+     {
+      "beat": 2.5023738188541804
+     },
+     {
+      "beat": 2.6273738188541804
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "bar": 3,
+  "bpm": 130,
+  "beatsPerBar": 4,
+  "seed": 42,
+  "tracks": [
+   {
+    "id": "kick909-1",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-2",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-1",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-2",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.25
+     }
+    ]
+   },
+   {
+    "id": "hihat808-3",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.25
+     },
+     {
+      "beat": 0.75
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "hihat808-4",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.3
+     },
+     {
+      "beat": 0.8
+     },
+     {
+      "beat": 1.3
+     },
+     {
+      "beat": 1.8
+     },
+     {
+      "beat": 2.3
+     },
+     {
+      "beat": 2.8
+     },
+     {
+      "beat": 3.3
+     },
+     {
+      "beat": 3.8
+     }
+    ]
+   },
+   {
+    "id": "hihat808-5",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.49318021985826394
+     },
+     {
+      "beat": 1.0027711809795972
+     },
+     {
+      "beat": 1.4967897795684015
+     },
+     {
+      "beat": 2.0082022083637616
+     },
+     {
+      "beat": 2.4962810751354945
+     },
+     {
+      "beat": 2.998189520794588
+     },
+     {
+      "beat": 3.4979533188693845
+     }
+    ]
+   },
+   {
+    "id": "hihat808-6",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "hihat808-7",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-8",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-9",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.08333333333333333
+     },
+     {
+      "beat": 0.16666666666666666
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 0.5833333333333334
+     },
+     {
+      "beat": 0.6666666666666666
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.0833333333333333
+     },
+     {
+      "beat": 1.1666666666666667
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.5833333333333333
+     },
+     {
+      "beat": 1.6666666666666667
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.0833333333333335
+     },
+     {
+      "beat": 2.1666666666666665
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 2.5833333333333335
+     },
+     {
+      "beat": 2.6666666666666665
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.0833333333333335
+     },
+     {
+      "beat": 3.1666666666666665
+     },
+     {
+      "beat": 3.5
+     },
+     {
+      "beat": 3.5833333333333335
+     },
+     {
+      "beat": 3.6666666666666665
+     }
+    ]
+   },
+   {
+    "id": "hihat808-10",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "hihat808-11",
+    "instrument": "hihat808",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1
+     },
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3
+     },
+     {
+      "beat": 3.5
+     }
+    ]
+   },
+   {
+    "id": "kick909-3",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.75
+     },
+     {
+      "beat": 3
+     }
+    ]
+   },
+   {
+    "id": "kick909-4",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1.5
+     },
+     {
+      "beat": 1.75
+     }
+    ]
+   },
+   {
+    "id": "snare909-1",
+    "instrument": "snare909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2.5
+     }
+    ]
+   },
+   {
+    "id": "clap909-1",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1
+     },
+     {
+      "beat": 2.25
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "clap909-2",
+    "instrument": "clap909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2.5
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-5",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0.5
+     },
+     {
+      "beat": 1.25
+     },
+     {
+      "beat": 2
+     },
+     {
+      "beat": 2.75
+     },
+     {
+      "beat": 3.75
+     }
+    ]
+   },
+   {
+    "id": "kick909-6",
+    "instrument": "kick909",
+    "muted": false,
+    "params": {},
+    "effects": [],
+    "notes": [
+     {
+      "beat": 0
+     },
+     {
+      "beat": 0.12193179861254369
+     },
+     {
+      "beat": 1.0013855904897986
+     },
+     {
+      "beat": 1.1263855904897986
+     },
+     {
+      "beat": 1.773547632591333
+     },
+     {
+      "beat": 1.898547632591333
+     },
+     {
+      "beat": 2.498140537567747
+     },
+     {
+      "beat": 2.623140537567747
+     },
+     {
+      "beat": 3.27861078319652
+     },
+     {
+      "beat": 3.40361078319652
+     }
+    ]
+   }
+  ]
+ }
+]

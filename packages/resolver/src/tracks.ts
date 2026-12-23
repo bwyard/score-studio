@@ -1,0 +1,56 @@
+import { ScoreError } from '@score/core'
+import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
+import { findInstrument, INSTRUMENTS } from '@score/instruments'
+import type { InstrumentEntry } from '@score/instruments'
+
+/** One track of a song, with its part, its instrument and any settings from `Track()`. */
+export type SourceTrack = {
+  readonly id: string
+  readonly part: PartDescriptor
+  readonly instrument: InstrumentEntry
+  readonly mix: TrackProps
+}
+
+type SongTrack = SongDefinition['tracks'][number]
+
+const isPart = (value: unknown): value is PartDescriptor =>
+  typeof value === 'object' && value !== null && (value as { _type?: unknown })._type === 'ChainablePart'
+
+const unwrap = (track: SongTrack): { readonly part: unknown; readonly mix: TrackProps } =>
+  track._type === 'TrackComponent' ? { part: track.component, mix: track } : { part: track, mix: {} }
+
+/** The part inside a song track, whether or not `Track()` wraps it. */
+export const partOf = (track: SongTrack): PartDescriptor => {
+  const { part } = unwrap(track)
+  if (isPart(part)) return part
+  throw ScoreError('A track is not an instrument', {
+    received: part,
+    fix: 'Put instruments in tracks, e.g. Song(128, [Kick(4), Bass303("A2")]).',
+    docs: 'https://score.dev/docs/dsl/song',
+  })
+}
+
+const instrumentOf = (part: PartDescriptor): InstrumentEntry => {
+  const instrument = findInstrument(part.instrumentType)
+  if (instrument !== undefined) return instrument
+  throw ScoreError(`There is no '${part.instrumentType}' instrument yet`, {
+    received: part.instrumentType,
+    fix: `Use one of: ${Object.keys(INSTRUMENTS).join(', ')}.`,
+    docs: 'https://score.dev/docs/dsl',
+  })
+}
+
+/**
+ * List a song's tracks with ids that survive a reload: the track's name or instrument,
+ * plus its position among tracks that share it.
+ */
+export const sourceTracks = (song: SongDefinition): ReadonlyArray<SourceTrack> => {
+  const parts = song.tracks.map(partOf)
+  const labels = parts.map(part => part._name ?? part.instrumentType)
+  return parts.map((part, index) => ({
+    id: `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`,
+    part,
+    instrument: instrumentOf(part),
+    mix: unwrap(song.tracks[index] as SongTrack).mix,
+  }))
+}
