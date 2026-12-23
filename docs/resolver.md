@@ -8,7 +8,7 @@ It keeps nothing between calls. Bar 100 gives the same plan whether or not bars 
 
 `fixtures/recorded` holds the note times and pitches that the original sequencer produced for every example song and for one song that uses each drum timing method. The resolver must match them to nine decimal places. `tools/record-fixtures.mjs` makes these files.
 
-`fixtures/plans` holds the resolver's own output. The Rust tests read it, so both languages are checked against the same data.
+`fixtures/plans` holds the resolver's own output: every different bar in the first 64 of each example. `fixtures/order.json` says which of them plays when. The Rust tests read it, so both languages are checked against the same data.
 
 ## Where songs play differently from the original
 

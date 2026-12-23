@@ -9,7 +9,7 @@
 )]
 
 use score_device::{Failure, conduct};
-use score_engine::Player;
+use score_engine::{Player, Sound};
 use std::io::Cursor;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,9 +58,16 @@ fn plan(bar: u64, params: &str) -> String {
 }
 
 fn play(lines: &[String]) -> (Result<(), Failure>, String, String) {
+    play_with(lines, |_, _| Err("no files here".to_string()))
+}
+
+fn play_with(
+    lines: &[String],
+    load: impl FnMut(&str, u32) -> Result<Sound, String>,
+) -> (Result<(), Failure>, String, String) {
     let (mut bar_lines, mut problems) = (Vec::new(), Vec::new());
     let input = Cursor::new(lines.join("\n"));
-    let result = conduct(input, &mut bar_lines, &mut problems, RATE, device);
+    let result = conduct(input, &mut bar_lines, &mut problems, RATE, load, device);
     let text = |bytes| String::from_utf8(bytes).unwrap();
     (result, text(bar_lines), text(problems))
 }
@@ -122,4 +129,21 @@ fn stops_when_there_is_nothing_to_play() {
             .to_string()
             .starts_with("not a bar plan")
     );
+}
+
+#[test]
+fn reads_a_sound_file_once_and_tries_again_when_it_failed() {
+    let sample = |bar| plan(bar, r#"{"path":"clap.wav"}"#).replace("kick909", "sample");
+    let mut asked = Vec::new();
+    let (result, _, problems) = play_with(&[sample(0), sample(1), sample(2)], |path, rate| {
+        asked.push((path.to_string(), rate));
+        if asked.len() == 1 {
+            Err("not there yet".to_string())
+        } else {
+            Ok(Sound::new(vec![[0.5; 2]; 100]))
+        }
+    });
+    result.unwrap();
+    assert_eq!(asked, vec![("clap.wav".to_string(), RATE); 2]);
+    assert_eq!(problems, "kick-1: cannot play 'clap.wav': not there yet\n");
 }

@@ -1,4 +1,4 @@
-use score_engine::{Bar, Feed, Played, Player, player, prepare};
+use score_engine::{Bar, Feed, Played, Player, Sound, Sounds, player, prepare, sound_paths};
 use score_plan::{BarPlan, read_plan};
 use std::collections::HashSet;
 use std::error::Error;
@@ -18,6 +18,10 @@ pub type Failure = Box<dyn Error>;
 /// `bar_lines` for every bar line passed. When the input ends, plays what is left and stops.
 ///
 /// A plan that cannot be played is explained in `problems`, and the last good bar plays again.
+/// `load` reads a sound file at a sample rate, or says why it cannot. Each file is read once, before
+/// the first bar that plays it. One that failed is tried again with every bar, so a file can be added
+/// while the song plays. Bars wait while a file is read, so a long one can make a bar repeat.
+///
 /// `start` connects the player to a device, which plays until what it returns is dropped.
 ///
 /// # Errors
@@ -27,10 +31,13 @@ pub fn conduct<P>(
     bar_lines: &mut impl Write,
     problems: &mut impl Write,
     sample_rate: u32,
+    load: impl FnMut(&str, u32) -> Result<Sound, String>,
     start: impl FnOnce(Player) -> Result<P, Failure>,
 ) -> Result<(), Failure> {
     let mut bars = Preparer {
         sample_rate,
+        load,
+        sounds: Sounds::new(),
         problems,
         reported: HashSet::new(),
     };
@@ -78,13 +85,15 @@ fn read_lines(input: impl BufRead + Send + 'static) -> Receiver<io::Result<Strin
     received
 }
 
-struct Preparer<'a, W> {
+struct Preparer<'a, L, W> {
     sample_rate: u32,
+    load: L,
+    sounds: Sounds,
     problems: &'a mut W,
     reported: HashSet<String>,
 }
 
-impl<W: Write> Preparer<'_, W> {
+impl<L: FnMut(&str, u32) -> Result<Sound, String>, W: Write> Preparer<'_, L, W> {
     fn read(&mut self, line: &str) -> Result<(BarPlan, Box<Bar>), Failure> {
         let plan = read_plan(line)?;
         let bar = self.prepare(&plan)?;
@@ -93,7 +102,13 @@ impl<W: Write> Preparer<'_, W> {
 
     /// Prepare a bar, and say once for each thing the engine has to leave out.
     fn prepare(&mut self, plan: &BarPlan) -> Result<Box<Bar>, Failure> {
-        let prepared = prepare(plan, self.sample_rate)?;
+        for path in sound_paths(plan) {
+            if !matches!(self.sounds.get(path), Some(Ok(_))) {
+                let sound = (self.load)(path, self.sample_rate);
+                self.sounds.insert(path.to_string(), sound);
+            }
+        }
+        let prepared = prepare(plan, self.sample_rate, &self.sounds)?;
         for skipped in prepared.skipped {
             self.say_once(skipped.to_string());
         }

@@ -1,0 +1,20 @@
+[package]
+name = "score-samples"
+description = "Reads sound files for the Score engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rubato.workspace = true
+score-engine.workspace = true
+symphonia.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

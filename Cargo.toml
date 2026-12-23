@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
+score-samples = { path = "crates/score-samples" }
 anyhow = "1.0"
 cpal = "0.18"
 prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
@@ -20,8 +21,10 @@ prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
 proptest = "1.12"
 rtrb = "0.4"
+rubato = { version = "5.1", default-features = false, features = ["fft_resampler"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+symphonia = { version = "0.6", default-features = false, features = ["aiff", "flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 thiserror = "2.0"
 toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
 typify = "0.4"

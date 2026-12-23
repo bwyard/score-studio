@@ -2,6 +2,7 @@
 
 use crate::convert::{narrow, whole};
 use crate::params::Params;
+use crate::sound::Frame;
 
 const LONGEST_DELAY: f32 = 5.0;
 const MOST_FEEDBACK: f32 = 0.95;
@@ -127,12 +128,23 @@ impl Curve {
             (self.area(to) - self.area(from)) / step
         }
     }
+
+    /// Most tracks are the same left and right, and then only one side has to be worked out.
+    #[expect(clippy::float_cmp, reason = "only skips work when it cannot matter")]
+    fn between_frames(self, from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
+        let left = self.between(from[0], to[0]);
+        if from[0] == from[1] && to[0] == to[1] {
+            [left; 2]
+        } else {
+            [left, self.between(from[1], to[1])]
+        }
+    }
 }
 
 /// The recent past of a signal. Values are only ever added, one per sample, and the oldest make room.
 #[derive(Clone, Debug)]
 struct Past {
-    values: Box<[f32]>,
+    values: Box<[Frame]>,
     /// Samples since the start. A value lives at its time, modulo the length.
     now: usize,
 }
@@ -141,7 +153,7 @@ impl Past {
     /// Silence, long enough to look back `samples`. The length is a power of two.
     fn silent(samples: usize) -> Self {
         Self {
-            values: vec![0.0; (samples + 1).next_power_of_two()].into(),
+            values: vec![[0.0; 2]; (samples + 1).next_power_of_two()].into(),
             now: 0,
         }
     }
@@ -155,12 +167,12 @@ impl Past {
     }
 
     /// The value `samples` before now.
-    fn ago(&self, samples: usize) -> f32 {
+    fn ago(&self, samples: usize) -> Frame {
         let place = self.at(self.now.wrapping_sub(samples));
         self.values.get(place).copied().unwrap_or_default()
     }
 
-    fn append(mut self, value: f32) -> Self {
+    fn append(mut self, value: Frame) -> Self {
         let place = self.at(self.now);
         if let Some(oldest) = self.values.get_mut(place) {
             *oldest = value;
@@ -175,7 +187,7 @@ impl Past {
 /// What an effect needs to know of the past.
 #[derive(Clone, Debug)]
 enum Memory {
-    Distortion { before: f64 },
+    Distortion { before: [f64; 2] },
     Delay(Past),
 }
 
@@ -194,7 +206,7 @@ impl Default for Effect {
                 curve: Curve::Clean,
                 wet: 0.0,
             },
-            memory: Memory::Distortion { before: 0.0 },
+            memory: Memory::Distortion { before: [0.0; 2] },
         }
     }
 }
@@ -202,7 +214,7 @@ impl Default for Effect {
 impl Effect {
     fn new(settings: Settings) -> Self {
         let memory = match settings {
-            Settings::Distortion { .. } => Memory::Distortion { before: 0.0 },
+            Settings::Distortion { .. } => Memory::Distortion { before: [0.0; 2] },
             Settings::Delay { samples, .. } => Memory::Delay(Past::silent(samples)),
         };
         Self { settings, memory }
@@ -216,12 +228,12 @@ impl Effect {
         }
     }
 
-    fn step(self, input: f32) -> (f32, Self) {
+    fn step(self, input: Frame) -> (Frame, Self) {
         let settings = self.settings;
         let (output, memory) = match (settings, self.memory) {
             (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
-                let now = f64::from(input);
-                let bent = narrow(curve.between(before, now));
+                let now = input.map(f64::from);
+                let bent = curve.between_frames(before, now).map(narrow);
                 (mix(input, bent, wet), Memory::Distortion { before: now })
             }
             (
@@ -234,7 +246,7 @@ impl Effect {
             ) => {
                 // y(t) = x(t) + feedback * y(t - d)
                 let echo = past.ago(samples);
-                let past = past.append(input + echo * feedback);
+                let past = past.append(both(input, echo, |x, echo| x + echo * feedback));
                 (mix(input, echo, wet), Memory::Delay(past))
             }
             (_, memory) => (input, memory),
@@ -243,8 +255,13 @@ impl Effect {
     }
 }
 
-fn mix(dry: f32, wet: f32, amount: f32) -> f32 {
-    dry * (1.0 - amount) + wet * amount
+fn mix(dry: Frame, wet: Frame, amount: f32) -> Frame {
+    both(dry, wet, |dry, wet| dry * (1.0 - amount) + wet * amount)
+}
+
+/// The same sum for left and right.
+fn both([a, b]: Frame, [c, d]: Frame, sum: impl Fn(f32, f32) -> f32) -> Frame {
+    [sum(a, c), sum(b, d)]
 }
 
 /// The effects a bar asks for, with memory for them in case the track does not have it yet.
@@ -267,9 +284,9 @@ impl Wanted {
 #[derive(Clone, Debug, Default)]
 pub struct Chain {
     effects: Box<[Effect]>,
-    last: f32,
+    last: Frame,
     /// Difference to the sound before an edit, on its way to 0.
-    step_left: f32,
+    step_left: Frame,
     changed: bool,
     /// Samples that have to stay silent before the echoes count as over.
     patience: usize,
@@ -331,27 +348,28 @@ impl Chain {
         self.waiting > 0
     }
 
-    /// The next sample, and the effects after it.
-    pub fn step(self, input: f32, sample_rate: f32) -> (f32, Self) {
+    /// The next frame, and the effects after it.
+    pub fn step(self, input: Frame, sample_rate: f32) -> (Frame, Self) {
         let mut effects = self.effects;
-        let bent = effects.iter_mut().fold(input, |sample, place| {
-            let (sample, next) = std::mem::take(place).step(sample);
+        let bent = effects.iter_mut().fold(input, |frame, place| {
+            let (frame, next) = std::mem::take(place).step(frame);
             *place = next;
-            sample
+            frame
         });
         let step_left = if self.changed {
-            self.last - bent
+            both(self.last, bent, |last, bent| last - bent)
         } else {
             self.step_left
         };
-        let output = bent + step_left;
+        let output = both(bent, step_left, |bent, left| bent + left);
+        let is_heard = |frame: Frame| frame.iter().any(|x| x.abs() > SILENCE);
         let next = Self {
             effects,
             last: output,
-            step_left: step_left * (1.0 - 1.0 / (SMOOTHING * sample_rate)),
+            step_left: step_left.map(|left| left * (1.0 - 1.0 / (SMOOTHING * sample_rate))),
             changed: false,
             patience: self.patience,
-            waiting: if input.abs().max(output.abs()) > SILENCE {
+            waiting: if is_heard(input) || is_heard(output) {
                 self.patience + 1
             } else {
                 self.waiting.saturating_sub(1)
@@ -435,6 +453,23 @@ mod tests {
     }
 
     #[test]
+    fn each_side_is_bent_by_itself() {
+        let frames = [[0.1, 0.1], [0.1, 0.5], [0.3, 0.3], [0.3, -0.2]];
+        for curve in CURVES {
+            for from in frames {
+                for to in frames {
+                    let sides = [0, 1].map(|side| curve.between(from[side], to[side]));
+                    assert_eq!(
+                        curve.between_frames(from, to),
+                        sides,
+                        "{curve:?} {from:?} {to:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_amount_and_mode_choose_the_curve() {
         let read = |params: serde_json::Value| {
             Curve::read(Params::new(params.as_object().expect("settings")))
@@ -488,8 +523,9 @@ mod tests {
         input
             .iter()
             .fold((Vec::new(), chain), |(heard, chain), sample| {
-                let (sample, next) = chain.step(*sample, RATE);
-                ([heard, vec![sample]].concat(), next)
+                let ([left, right], next) = chain.step([*sample, -*sample], RATE);
+                assert_close(f64::from(left), f64::from(-right), "the other side");
+                ([heard, vec![left]].concat(), next)
             })
     }
 
@@ -529,7 +565,7 @@ mod tests {
         let echoes_still_to_come = |chain: Chain, wait: usize| {
             (0..wait).fold(chain, |chain, n| {
                 assert!(chain.is_ringing(), "after {n} silent samples");
-                chain.step(0.0, RATE).1
+                chain.step([0.0; 2], RATE).1
             })
         };
         let (_, struck) = listen(chain(&[delay(5)]), &[1.0]);

@@ -9,3 +9,4 @@ target
 !.env.example
 .claude/
 mutants.out*
+lcov.info

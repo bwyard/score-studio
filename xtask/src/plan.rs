@@ -225,6 +225,7 @@ fn steps(task: &Task, ctx: &Ctx) -> Vec<Step> {
                 "--output-path",
                 "lcov.info",
             ])
+            .env("NEXTEST_PROFILE", "coverage")
             .env_if(ctx.ci, "PROPTEST_RNG_SEED", PROPTEST_CI_SEED)
             .step(),
             Cmd::cargo(&["llvm-cov", "report", "--summary-only"]).step(),
@@ -387,6 +388,16 @@ mod tests {
             .filter(|line| !line.contains("--locked"))
             .collect();
         assert!(unlocked.is_empty(), "{unlocked:?}");
+    }
+
+    #[test]
+    fn given_coverage_when_planned_then_slow_tests_get_more_time() {
+        let plan = lines(&Task::Coverage, &local());
+        assert!(
+            plan.iter()
+                .any(|line| line.contains("NEXTEST_PROFILE=coverage")
+                    && line.contains("llvm-cov nextest"))
+        );
     }
 
     #[test]

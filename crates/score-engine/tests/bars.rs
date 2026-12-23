@@ -20,7 +20,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, peak, plan, sound, track};
-use score_engine::{Engine, PrepareError, prepare};
+use score_engine::{Engine, PrepareError, Sounds, prepare};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -206,7 +206,7 @@ fn reports_what_it_cannot_play_and_plays_the_rest() {
     kick["effects"] = json!([{ "effect": "reverb", "params": {} }]);
     let horn = track("horn", "horn", json!({}), json!([]));
     let plan = score_plan::read_plan(&plan(0, vec![kick, horn]).to_string()).expect("a valid plan");
-    let prepared = prepare(&plan, SAMPLE_RATE).expect("a playable plan");
+    let prepared = prepare(&plan, SAMPLE_RATE, &Sounds::new()).expect("a playable plan");
     let skipped: Vec<_> = prepared.skipped.iter().map(ToString::to_string).collect();
     assert_eq!(
         skipped,
@@ -225,7 +225,7 @@ fn refuses_plans_that_make_no_sense() {
         let mut plan = plan(0, vec![kick(json!({}))]);
         change(&mut plan);
         let plan = score_plan::read_plan(&plan.to_string()).expect("a valid shape");
-        prepare(&plan, SAMPLE_RATE)
+        prepare(&plan, SAMPLE_RATE, &Sounds::new())
             .map(|_| ())
             .expect_err("refused")
     };
@@ -264,7 +264,9 @@ fn accepts_every_plan_the_resolver_writes() {
         let plans: Vec<Value> = serde_json::from_str(&text).expect("a list of plans");
         for plan in plans {
             let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-            let bar = prepare(&plan, SAMPLE_RATE).expect("a playable plan").bar;
+            let bar = prepare(&plan, SAMPLE_RATE, &Sounds::new())
+                .expect("a playable plan")
+                .bar;
             let (heard, _) = frames(Engine::new(bar, SAMPLE_RATE), at(0.5));
             assert!(
                 heard
@@ -293,7 +295,7 @@ fn the_schema_has_the_limits_of_the_engine() {
         let mut plan = plan(0, vec![]);
         plan["bpm"] = json!(bpm);
         let plan = score_plan::read_plan(&plan.to_string()).expect("a plan");
-        prepare(&plan, SAMPLE_RATE).is_ok()
+        prepare(&plan, SAMPLE_RATE, &Sounds::new()).is_ok()
     };
     let bpm = |limit: &str| limits["bpm"][limit].as_f64().expect("a limit");
     let (slowest, fastest) = (bpm("minimum"), bpm("maximum"));
@@ -301,4 +303,48 @@ fn the_schema_has_the_limits_of_the_engine() {
         [slowest - 0.1, slowest, fastest, fastest + 0.1].map(plays),
         [false, true, true, false]
     );
+}
+
+#[test]
+fn an_hour_later_every_hit_is_on_its_sample_and_sounds_the_same() {
+    // A low sample rate, to get through an hour quickly.
+    const RATE: u32 = 8_000;
+    // A bar is 14918.4149… samples, so a rounding mistake would add up.
+    const BPM: f64 = 128.7;
+    let bar_length = f64::from(RATE) * 60.0 / BPM * 4.0;
+    let bars = (3_600.0 * f64::from(RATE) / bar_length) as u64;
+
+    let mut song = plan(0, vec![kick(json!({}))]);
+    song["bpm"] = json!(BPM);
+    // It has no noise, so every hit has to be exactly the same.
+    song["tracks"][0]["instrument"] = json!("kick");
+    song["tracks"][0]["params"] = json!({});
+    song["tracks"][0]["notes"] = json!([{ "beat": 0 }]);
+    let song = score_plan::read_plan(&song.to_string()).expect("a valid plan");
+    let first = prepare(&song, RATE, &Sounds::new()).expect("a playable plan");
+
+    let mut engine = Engine::new(first.bar, RATE);
+    let mut first_hit: Vec<[f32; 2]> = Vec::new();
+    let mut hit: Vec<[f32; 2]> = Vec::new();
+    for number in 0..bars {
+        // Worked out in whole numbers, so this side cannot round.
+        let due = (number * 80_000 * 240).div_ceil(1_287);
+        assert_eq!(engine.sample(), due, "bar {number}");
+        loop {
+            let (frame, next) = engine.step();
+            engine = next;
+            hit.push(frame);
+            if engine.at_bar_line() {
+                break;
+            }
+        }
+        if first_hit.is_empty() {
+            first_hit.clone_from(&hit);
+        }
+        let length = hit.len().min(first_hit.len());
+        assert!(length > 14_000);
+        assert!(hit[..length] == first_hit[..length], "bar {number} differs");
+        hit.clear();
+    }
+    assert!(bars > 1_900 && peak(&left(&first_hit)) > 0.1);
 }

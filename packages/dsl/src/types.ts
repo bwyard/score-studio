@@ -61,7 +61,7 @@ export type SynthDSLProps = {
 
 /** Configuration props for the {@link Sample} instrument factory. */
 export type SampleProps = {
-  /** Path to the audio file — absolute or relative to the song file. WAV, MP3, OGG, FLAC. */
+  /** Path to the audio file — absolute or relative to the song file. WAV, AIFF, FLAC, MP3, OGG. */
   readonly path: string
   /** Trigger pattern — 1 = play, 0 = rest. Loops. Default: one-shot on step 0. */
   readonly pattern?: number[]

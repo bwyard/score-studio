@@ -6,11 +6,11 @@ A step is done when it can be heard from a song and a test proves it. Code that 
 
 ## Where things stand
 
-Songs, seeds and live editing work. The engine plays ten of the 25 instruments the resolver knows, and two effects. Anything a song asks for that does nothing is named when it plays.
+Songs, seeds and live editing work. The engine plays eleven of the 25 instruments the resolver knows, and two effects. Anything a song asks for that does nothing is named when it plays.
 
 | Step | What you can do after it | Status |
 |---|---|---|
-| 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | All but samples |
+| 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | Done |
 | 2. Movement | Sweep any setting over time, and duck the bass under the kick | |
 | 3. Mixing | Use the remaining effects, sends, groups and EQ | |
 | 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
@@ -76,8 +76,8 @@ The tests in `crates/score-engine/tests` check allocation and 3 to 5 for whateve
 | Sound output | `cpal` | Apache 2.0 | In use |
 | Passing bars to the audio thread | `rtrb` | MIT or Apache 2.0 | In use |
 | Oscillators, envelopes, filters, seeded noise | `prime` | Ours | In use |
-| Reading WAV, MP3, OGG and FLAC | `symphonia` | MPL 2.0, fine when unmodified | 1 |
-| Changing sample rate | `rubato` | MIT or Apache 2.0 | 1 |
+| Reading WAV, MP3, OGG and FLAC | `symphonia` | MPL 2.0, fine when unmodified | In use |
+| Changing sample rate | `rubato` | MIT or Apache 2.0 | In use |
 | Reverb, chorus, phaser, limiter | `fundsp` | MIT or Apache 2.0 | 3, trial |
 | Strings, FM, chords, 808-style drums | `mi-plaits-dsp`, a port of Mutable Instruments Plaits | MIT | 6, trial |
 | Writing WAV | `hound` | Apache 2.0 | 6 |

@@ -3,7 +3,7 @@
 `crates/score-engine` turns bar plans into sound. `Engine::step` takes the engine and returns one stereo frame and the next engine. It never allocates, reads a clock or draws an unseeded random number, so the sound depends only on the bars played and the time.
 
 ```
-prepare(plan) → Bar → Feed → Player → speakers
+prepare(plan, sounds) → Bar → Feed → Player → speakers
 app thread, may allocate      audio thread, may not
 ```
 
@@ -19,7 +19,7 @@ app thread, may allocate      audio thread, may not
 
 ## Instruments
 
-`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings follow the original. Sounds follow the machines, see below. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
+`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808`, `bass-303` and `sample`. Settings follow the original. Sounds follow the machines, see below. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
 
 What differs from the original:
 
@@ -51,6 +51,18 @@ The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of
 **Fades are curves.** A decay or release falls fast at first and then levels out, as in analogue synths, and ends exactly when the song says. The 303's filter moves by equal intervals instead of equal numbers of Hz, because that is how pitch is heard.
 
 Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass resonance is a plain ratio.
+
+## Sound files
+
+`Sample('./clap.wav')` plays WAV, AIFF, FLAC, MP3 or Ogg Vorbis. The path starts from the folder the song is in.
+
+- **A playing sample is a function of its age.** Its position is `age × rate`, on a smooth curve through the four nearest frames. At rate 1 it plays the file exactly.
+- **A new hit ends the one before it**, in 3 ms. `loop` repeats the file until the next hit. When the track is removed, a loop stops at the end of its bar.
+- **Files are read before the first bar that uses them**, by `crates/score-samples`, and changed to the engine's sample rate then. `prepare` is given the sounds, so it still depends only on what it is given. The audio thread never reads a file or frees one.
+- **A file that cannot be played** is named with the reason, and everything else plays. It is tried again with every bar, so it can be added while the song plays.
+- **Known limits.** A file is read once, so a changed file is heard after a restart, and it stays in memory until then. Ten minutes is the longest. While a long file is read the last bar may repeat. Of a file with more than two channels, the first two are heard. A sample played faster than it was recorded (`rate` above 1) is not filtered, so very high sounds in it can come back as false lower tones.
+
+Sound is stereo from the instrument on. The other instruments are the same on both sides, and `pan` moves them.
 
 ## Effects
 

@@ -19,7 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-use score_engine::prepare;
+use score_engine::{Sounds, prepare};
 use serde_json::Value;
 use std::{fs, path::PathBuf};
 
@@ -44,7 +44,9 @@ fn left_out(name: &str) -> Vec<String> {
         .iter()
         .flat_map(|plan| {
             let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-            prepare(&plan, 48_000).expect("a playable plan").skipped
+            prepare(&plan, 48_000, &Sounds::new())
+                .expect("a playable plan")
+                .skipped
         })
         .map(|skipped| skipped.to_string())
         .collect()

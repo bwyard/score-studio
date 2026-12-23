@@ -6,6 +6,7 @@ mod hihat;
 mod hihat808;
 mod kick;
 mod kick909;
+mod sample;
 mod snare;
 mod strike;
 mod synth;
@@ -13,6 +14,7 @@ mod theremin;
 
 use crate::convert::{approximate, whole};
 use crate::params::Params;
+use crate::sound::{Frame, Sound};
 use bass303::{Bass303, Bass303Settings};
 use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
@@ -20,6 +22,7 @@ use kick::{Kick, KickSettings};
 use kick909::{Kick909, Kick909Settings};
 use prime_osc::{AdsrStage, AdsrState};
 use prime_random::prng_next;
+use sample::{Sample, SampleSettings};
 use snare::{Snare, SnareSettings};
 use synth::{Synth, SynthSettings};
 use theremin::{Theremin, ThereminSettings};
@@ -35,6 +38,13 @@ pub struct Note {
     pub seed: u32,
 }
 
+/// Why an instrument cannot be played.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Missing {
+    Instrument,
+    Sound { path: String, reason: String },
+}
+
 /// An instrument with its settings read from the plan.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Instrument {
@@ -47,22 +57,31 @@ pub enum Instrument {
     Bass303(Bass303Settings),
     Sax(SynthSettings),
     Theremin(ThereminSettings),
+    Sample(SampleSettings),
 }
 
 impl Instrument {
-    pub fn read(name: &str, params: Params) -> Option<Self> {
+    /// `sound` is only asked for by an instrument that plays one.
+    pub fn read(
+        name: &str,
+        params: Params,
+        sound: impl FnOnce(Params) -> Result<Sound, Missing>,
+    ) -> Result<Self, Missing> {
         match name {
-            "kick" => Some(Self::Kick(KickSettings::read(params))),
-            "kick909" => Some(Self::Kick909(Kick909Settings::read(params))),
-            "snare" => Some(Self::Snare(SnareSettings::read(params))),
-            "hihat" => Some(Self::Hihat(HihatSettings::read(params))),
-            "hihat808" => Some(Self::Hihat808(Hihat808Settings::read(params, false))),
-            "hihatopen808" => Some(Self::Hihat808(Hihat808Settings::read(params, true))),
-            "synth" => Some(Self::Synth(SynthSettings::synth(params))),
-            "bass-303" => Some(Self::Bass303(Bass303Settings::read(params))),
-            "sax" => Some(Self::Sax(SynthSettings::sax(params))),
-            "theremin" => Some(Self::Theremin(ThereminSettings::read(params))),
-            _ => None,
+            "kick" => Ok(Self::Kick(KickSettings::read(params))),
+            "kick909" => Ok(Self::Kick909(Kick909Settings::read(params))),
+            "snare" => Ok(Self::Snare(SnareSettings::read(params))),
+            "hihat" => Ok(Self::Hihat(HihatSettings::read(params))),
+            "hihat808" => Ok(Self::Hihat808(Hihat808Settings::read(params, false))),
+            "hihatopen808" => Ok(Self::Hihat808(Hihat808Settings::read(params, true))),
+            "synth" => Ok(Self::Synth(SynthSettings::synth(params))),
+            "bass-303" => Ok(Self::Bass303(Bass303Settings::read(params))),
+            "sax" => Ok(Self::Sax(SynthSettings::sax(params))),
+            "theremin" => Ok(Self::Theremin(ThereminSettings::read(params))),
+            "sample" => {
+                sound(params).map(|sound| Self::Sample(SampleSettings::read(params, sound)))
+            }
+            _ => Err(Missing::Instrument),
         }
     }
 
@@ -74,6 +93,7 @@ impl Instrument {
             Self::Hihat(_) | Self::Synth(_) => 0.25,
             Self::Hihat808(_) | Self::Bass303(_) => 0.7,
             Self::Sax(_) | Self::Theremin(_) => 0.4,
+            Self::Sample(_) => 1.0,
         }
     }
 
@@ -90,7 +110,15 @@ impl Instrument {
 
     /// True when a new note ends the one before it.
     pub fn one_note_at_a_time(&self) -> bool {
-        matches!(self, Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_))
+        matches!(
+            self,
+            Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_) | Self::Sample(_)
+        )
+    }
+
+    /// True when a note goes on until the next one starts, whatever its length.
+    pub fn never_stops(&self) -> bool {
+        matches!(self, Self::Sample(settings) if settings.looped)
     }
 
     pub fn start(&self, note: Note) -> Voice {
@@ -105,6 +133,7 @@ impl Instrument {
             }
             Self::Bass303(settings) => Voice::Bass303(Bass303::start(*settings, note)),
             Self::Theremin(settings) => Voice::Theremin(Theremin::start(*settings, note)),
+            Self::Sample(settings) => Voice::Sample(Sample::start(*settings, note)),
         }
     }
 }
@@ -120,11 +149,12 @@ pub enum Voice {
     Synth(Synth),
     Bass303(Bass303),
     Theremin(Theremin),
+    Sample(Sample),
 }
 
 impl Voice {
-    /// The next sample, and the voice after it. `None` once the note has ended.
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    /// The next frame, and the voice after it. `None` once the note has ended.
+    pub fn step(self, sample_rate: f32) -> (Frame, Option<Self>) {
         match self {
             Self::Kick(voice) => and_then(voice.step(sample_rate), Self::Kick),
             Self::Kick909(voice) => and_then(voice.step(sample_rate), Self::Kick909),
@@ -134,6 +164,10 @@ impl Voice {
             Self::Synth(voice) => and_then(voice.step(sample_rate), Self::Synth),
             Self::Bass303(voice) => and_then(voice.step(sample_rate), Self::Bass303),
             Self::Theremin(voice) => and_then(voice.step(sample_rate), Self::Theremin),
+            Self::Sample(voice) => {
+                let (frame, next) = voice.step(sample_rate);
+                (frame, next.map(Self::Sample))
+            }
         }
     }
 
@@ -201,8 +235,9 @@ fn mean<const N: usize>(samples: [f32; N]) -> f32 {
     sum / count
 }
 
-fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (f32, Option<Voice>) {
-    (sample, voice.map(wrap))
+/// The same sound left and right.
+fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (Frame, Option<Voice>) {
+    ([sample; 2], voice.map(wrap))
 }
 
 fn has_ended(envelope: &AdsrState) -> bool {
@@ -224,8 +259,12 @@ mod tests {
     use serde_json::{Value, json};
 
     fn instrument(name: &str, params: &Value) -> Instrument {
-        Instrument::read(name, Params::new(params.as_object().expect("settings")))
-            .expect("a known instrument")
+        Instrument::read(
+            name,
+            Params::new(params.as_object().expect("settings")),
+            |_| Ok(Sound::new(Vec::new())),
+        )
+        .expect("a known instrument")
     }
 
     #[test]
