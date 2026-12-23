@@ -111,6 +111,15 @@ fn two_movements_of_the_level_multiply() {
 }
 
 #[test]
+fn a_fade_goes_in_a_straight_line_under_the_movement() {
+    let half = moving("level", 0.0, 1.0, json!({ "points": [0.5, 0.5] }));
+    let mut tone = square(json!([half]));
+    tone["fade"] = json!({ "from": 0.8, "to": 0.2 });
+    let expected = |time: f32| [0.5 * (0.8 - 0.6 * time); 2];
+    assert_follows(&levels(vec![tone]), expected, 1e-3);
+}
+
+#[test]
 fn a_curve_goes_in_straight_lines_between_its_points() {
     let points = json!({ "points": [0, 1, 0.5] });
     let expected = |time: f32| [if time < 0.5 { 2.0 * time } else { 1.5 - time }; 2];
@@ -149,6 +158,24 @@ fn a_wave_goes_on_across_the_bar_line() {
 }
 
 #[test]
+fn a_sawtooth_rises_and_starts_again() {
+    let expected = |time: f32| [(2.0 * time).fract(); 2];
+    let levels = levels(vec![square(json!([moving(
+        "level",
+        0.0,
+        1.0,
+        wave("sawtooth", 0.0, 2.0)
+    )]))]);
+    // It takes 5 ms to come down again.
+    assert_follows(&levels[..BAR / 2], expected, 1e-3);
+    assert_follows(
+        &levels[BAR / 2 + at(0.006)..BAR],
+        |time| expected(time + 0.503),
+        1e-2,
+    );
+}
+
+#[test]
 fn a_jump_in_level_does_not_click() {
     let tone = square(json!([moving("level", 0.0, 1.0, wave("square", 0.0, 4.0))]));
     let largest = levels(vec![tone])
@@ -176,12 +203,13 @@ fn a_track_that_was_removed_rings_out_where_it_was() {
 
 /// Times the sound rises through zero in each of `parts` parts of a bar.
 fn pitches(movement: Value, instrument: &str, parts: usize) -> Vec<f32> {
-    let params =
-        json!({ "wave": "sine", "vibratoDepth": 0, "envelope": { "attack": 0, "sustain": 1 } });
-    let params = if instrument == "synth" {
-        json!({ "wave": params["wave"], "envelope": params["envelope"] })
-    } else {
-        json!({ "vibratoDepth": 0 })
+    let held = json!({ "attack": 0, "sustain": 1 });
+    let params = match instrument {
+        "synth" => json!({ "wave": "sine", "envelope": held }),
+        "theremin" => json!({ "vibratoDepth": 0 }),
+        _ => {
+            json!({ "wave": "square", "envelope": held, "cutoff": 20_000, "envDepth": 0, "resonance": 0 })
+        }
     };
     let sound = render(vec![vec![tone(instrument, params, 1_000.0, movement)]]);
     let size = BAR / parts;
@@ -198,7 +226,7 @@ fn pitches(movement: Value, instrument: &str, parts: usize) -> Vec<f32> {
 
 #[test]
 fn a_pitch_moves_in_semitones() {
-    for instrument in ["synth", "theremin"] {
+    for instrument in ["synth", "theremin", "bass-303"] {
         let octave = json!([moving("pitch", -12.0, 12.0, wave("square", 0.0, 1.0))]);
         let pitches = pitches(octave, instrument, 2);
         assert!(

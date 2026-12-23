@@ -1,5 +1,6 @@
 import type { EffectPlan, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
+import { withChance } from './random.js'
 import type { SourceTrack } from './tracks.js'
 
 /** Props the resolver has already turned into notes. */
@@ -10,12 +11,19 @@ type Params = TrackPlan['params']
 const defined = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
 
-/** A synth without a filter gets one when it has to move, in Hz. */
+/** Where the filter is that a synth gets when it has none and has to move it, in Hz. */
 const HALF_OPEN = 1000
 
-const filterParams = ({ instrumentType, props, _filter: filter, _modulations: modulations = [] }: PartDescriptor): Params => {
-  const isMoving = modulations.some(({ param }) => param === 'filter')
-  if (filter === undefined) return isMoving && instrumentType === 'synth' ? { filter: { frequency: HALF_OPEN, ...(props['filter'] as object | undefined) } } : {}
+const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
+
+/** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
+const everMovesFilter = (written: PartDescriptor): boolean => withChance('filter', () =>
+  [written, ...(written._every ?? []).map(({ change }) => change(written))].some(movesFilter))
+
+const filterParams = ({ part, written }: SourceTrack): Params => {
+  const { instrumentType, props, _filter } = part
+  const filter = _filter ?? (instrumentType === 'synth' && props['filter'] === undefined && everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
+  if (filter === undefined) return {}
   if (instrumentType === 'bass-303') return { cutoff: filter.frequency, resonance: filter.Q ?? props['resonance'] }
   return { filter: { ...(props['filter'] as object | undefined), ...filter } }
 }
@@ -30,7 +38,7 @@ export const paramsOf = (track: SourceTrack): Params => {
   return defined({
     ...Object.fromEntries(Object.entries(part.props).filter(([key]) => !isUsed(key))),
     ...envelopeParams(track),
-    ...filterParams(part),
+    ...filterParams(track),
     tone: part._tone ?? part.props['tone'],
     glide: part._glide ?? part.props['glide'],
   })

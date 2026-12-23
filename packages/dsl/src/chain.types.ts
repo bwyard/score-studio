@@ -804,7 +804,7 @@ export type SoundMethods<T> = {
 
 /**
  * Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
- * where they are in Hz. Several movements add up.
+ * where they are in Hz. Several movements add up, and those of the volume multiply.
  */
 export type MovementMethods<T> = {
   /**
@@ -862,7 +862,7 @@ export type MovementMethods<T> = {
   readonly drift:       (amount?: number) => T
   /**
    * Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
-   * start of the song, `.fromBar()`, or its section.
+   * start of the song, `.fromBar()`, or its section. Added while the song plays, it needs `.fromBar()` with a bar to come.
    *
    * @param bars - How long it takes.
    * @example `sax('a3').swell(8)`
@@ -872,7 +872,7 @@ export type MovementMethods<T> = {
    * Move any setting with any source of movement.
    *
    * @param param - `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
-   * @param source - What moves it: `lfo`, `sine`, `ramp`, `lorenz`, `ou` or `logistic`.
+   * @param source - What moves it: `lfo(rate, depth)`, `ramp(bars)`, `lorenz()`, `ou()` or `logistic()`.
    * @example `bass('a2').modulate('filter', lorenz({ speed: 0.02 }))`
    */
   readonly modulate:    (param: MovingSetting | 'vol' | 'cut' | 'cutoff', source: ModulationDescriptor) => T

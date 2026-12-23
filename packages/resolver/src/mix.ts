@@ -19,12 +19,17 @@ const partsInSection = ({ arrangement }: SongDefinition, bar: number): ReadonlyS
 }
 
 /** The bar where a part last came in: where it starts, or its section does. */
-export const comesIn = (song: SongDefinition, part: PartDescriptor, bar: number): number => {
-  const { _fromBar: from = 0 } = part
-  const total = song.arrangement.reduce((sum, section) => sum + section.bars, 0)
-  const away = Array.from({ length: Math.min(total, bar + 1) }, (_, ago) => ago)
-    .find(ago => partsInSection(song, bar - ago)?.has(part.id) === false)
-  return away === undefined ? from : Math.max(from, bar - away + 1)
+export const comesIn = ({ arrangement }: SongDefinition, { id, _fromBar: from = 0 }: PartDescriptor, bar: number): number => {
+  const total = arrangement.reduce((sum, { bars }) => sum + bars, 0)
+  if (total === 0) return from
+  const starts = arrangement.map((_, i) => arrangement.slice(0, i).reduce((sum, { bars }) => sum + bars, 0))
+  const now = starts.filter(start => start <= bar % total).length - 1
+  // The sections before this one, the nearest first, as the song goes round.
+  const before = [...arrangement.slice(0, now).reverse(), ...arrangement.slice(now).reverse()]
+  const away = before.findIndex(({ tracks }) => !tracks.some(track => partOf(track).id === id))
+  if (away === -1) return from
+  const here = bar - bar % total + (starts[now] ?? 0)
+  return Math.max(from, here - before.slice(0, away).reduce((sum, { bars }) => sum + bars, 0))
 }
 
 /** Decide which tracks are silent in a bar. */

@@ -99,4 +99,4 @@ Sound is stereo from the instrument on. The other instruments are the same on bo
 
 ## Load
 
-`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM and every bass moving in all four ways, which is heavier than a song. On the development PC 32 tracks take 21 to 22% of real time. ADR 032 allows 25%.
+`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM and every bass moving in all four ways, which is heavier than a song. On the development PC 32 tracks take 21 to 22% of real time. When every one of them moves in every way it can, that is 26%. ADR 032 allows 25%.

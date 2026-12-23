@@ -47,7 +47,7 @@ The second group is a choice:
 - **`.stretch(n)` makes any pattern last `n` bars.** The original only slowed it down.
 - **Settings move by themselves.** The original ignored all of these. `.wobble()`, `.tremolo()`, `.autopan()` and `.breathe()` count per bar instead of in Hz, and `.vibrato()` bends in semitones instead of Hz, so it is as wide on every note.
 - **Movement is a function of the time in the song**, worked out for each bar: a wave with the turns that came before it, or a curve through 17 points. Nothing is remembered, so any bar can be resolved alone, and a movement goes on across bars and edits. After a tempo change, the ones in Hz go on from another point.
-- **`.swell()` and `ramp()` count from the bar where the part comes in**: the start of the song, `.fromBar()`, or its section. A swell added to a song that has been playing for longer is already at its end.
+- **`.swell()` and `ramp()` count from the bar where the part comes in**: the start of the song, `.fromBar()`, or its section. A swell added to a song that has been playing for longer is already at its end, unless it has a `.fromBar()` with a bar to come.
 - **`.duckWith()`, `.pumpWith()`, `.swellWith()` and `.sidechain()` work.** The original ignored them. `.duck(kick)` is the short way. They follow a part, or a name: `.duck(kick)` or `.duck('kick')`. A name is compared with the names given by `.name()`, then with track ids, then with instruments. `'kick'` also finds a `Kick909` when there is no plain `Kick`. If nothing matches, `unheard(song)` says so.
 
 ## Not in the plan yet

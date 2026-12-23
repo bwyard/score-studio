@@ -384,7 +384,12 @@ fn read_track(
             .as_ref()
             .map(|group| hash(0, group.as_bytes())),
         duck,
-        movements: track.movement.iter().map(Movement::read).collect(),
+        movements: track
+            .movement
+            .iter()
+            .filter(|movement| can_move(movement.setting, instrument))
+            .map(Movement::read)
+            .collect(),
         effects: Wanted::new(
             track
                 .effects

@@ -7,6 +7,7 @@
 // Zod schemas are used internally; the public API is the validate* functions.
 // =============================================================================
 
+import type { ModulationDescriptor } from './modulation.js'
 import { z }          from 'zod'
 import { ScoreError } from '@score/core'
 import { pitchClasses } from './theory.js'
@@ -95,7 +96,7 @@ const schemaEveryN          = z.number().int().min(1)
 
 const schemaPhaseAmount     = z.number().min(-1).max(1)
 
-const schemaSwellBars       = z.number().min(0)
+const schemaSwellBars       = z.number().min(0).max(10_000)
 
 const schemaHexColor        = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Color must be a CSS hex value e.g. #ff3366.')
 
@@ -358,7 +359,7 @@ export const validateLfoRate = (rate: unknown, method: string): number =>
 
 /** `.swell(bars)` — non-negative number of bars. */
 export const validateSwell = (bars: unknown): number =>
-  parse(schemaSwellBars, bars, 'swell', 'Use a non-negative number e.g. .swell(2).')
+  parse(schemaSwellBars, bars, 'swell', 'Use a number of bars, 0–10000, e.g. .swell(8).')
 
 // ── Routing ───────────────────────────────────────────────────────────────────
 
@@ -378,9 +379,34 @@ export const validateChokeGroup = (name: unknown): string =>
 export const validateModulateParam = (param: unknown): MovingSetting =>
   MOVING[parse(schemaModulationParam, param, 'modulate', 'Use volume, pan, pitch or filter, e.g. .modulate("filter", lfo(2)).')]
 
-/** `.vibrato(rate, depth?)` — depth: 0–24 semitones. */
-export const validateBend = (depth: unknown, method: string): number =>
-  parse(schemaBend, depth, method, `Use semitones, 0–24, e.g. .${method}(5, 0.3).`)
+/** `.vibrato(rate, depth?)` / `.drift(amount?)` — 0–24 semitones. */
+export const validateBend = (depth: unknown, method: string, example: string): number =>
+  parse(schemaBend, depth, method, `Use semitones, 0–24, e.g. ${example}.`)
+
+const SOURCES = 'Use lfo, ramp, lorenz, ou or logistic, e.g. .modulate("cut", lfo(2)).'
+
+/** Only pitch goes further than 1, because it counts in semitones. */
+const depthOf = ({ params }: ModulationDescriptor): number => {
+  if ('depth' in params) return params.depth
+  return 'theta' in params ? params.sigma : 1
+}
+
+const nameOf = (source: unknown): string => typeof source === 'function' && source.name !== '' ? source.name : 'that'
+
+/** `.modulate(param, source)` — source: made by `lfo()`, `ramp()` and the like, and not deeper than its setting goes. */
+export const validateMovement = (setting: MovingSetting, source: unknown): ModulationDescriptor => {
+  const made = source as ModulationDescriptor | null | undefined
+  if (typeof source !== 'object' || made?._type !== 'ModulationDescriptor') {
+    const problem = SOURCE_NAMES.includes(nameOf(source)) ? `${nameOf(source)} needs brackets.` : 'it needs a source of movement.'
+    throw ScoreError(`modulate() — ${problem} ${SOURCES}`, { received: source, fix: SOURCES, docs: '' })
+  }
+  const depth = depthOf(made)
+  if (setting === 'pitch' || depth <= 1) return made
+  const fix = `Only pitch goes further than 1. For ${setting} use 0–1.`
+  throw ScoreError(`modulate() — a depth of ${String(depth)} is too much. ${fix}`, { received: depth, fix, docs: '' })
+}
+
+const SOURCE_NAMES: ReadonlyArray<string> = ['lfo', 'sine', 'ramp', 'lorenz', 'ou', 'logistic']
 
 /** `lfo(rate, depth, shape)` — the shape of the wave. */
 export const validateShape = (shape: unknown): 'sine' | 'triangle' | 'square' | 'sawtooth' =>

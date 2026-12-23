@@ -27,7 +27,8 @@ const RATE = [0.01, 50] as const
 const DEPTH = [0, 24] as const
 
 /**
- * A wave that goes up and down. It starts in the middle, and does not follow the tempo.
+ * A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
+ * starts high, and a sawtooth rises from low.
  *
  * @param rate - Times a second. 1 without it.
  * @param depth - How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
@@ -117,8 +118,8 @@ export const ou = (theta = 0.3, sigma = 1): ModulationDescriptor =>
 /**
  * A new value on every 16th note from the logistic map, `x → r·x·(1-x)`, with straight lines in between.
  *
- * @param r - Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
- * @param seed - The first value, between 0 and 1. 0.5 without it.
+ * @param r - From 0 to 3.99. Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
+ * @param seed - The first value, from 0.01 to 0.99. 0.5 without it.
  *
  * @example
  * ```ts
@@ -126,4 +127,4 @@ export const ou = (theta = 0.3, sigma = 1): ModulationDescriptor =>
  * ```
  */
 export const logistic = (r = 3.9, seed = 0.5): ModulationDescriptor =>
-  mod('logistic', { r: validateWithin('logistic', r, [0, 4]), seed: validateWithin('logistic', seed, [0, 1]) })
+  mod('logistic', { r: validateWithin('logistic', r, [0, 3.99]), seed: validateWithin('logistic', seed, [0.01, 0.99]) })

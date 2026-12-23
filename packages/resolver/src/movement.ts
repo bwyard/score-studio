@@ -1,6 +1,7 @@
 import type { Curve, Movement, TrackPlan, Wave } from '@score/bar-plan'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
-import { createLorenz, logisticSequence } from '@score/math'
+import { logisticSequence, lorenzStep } from '@score/math'
+import type { LorenzState } from '@score/math'
 import { comesIn } from './mix.js'
 import { hash, roll } from './random.js'
 import { BEATS_PER_BAR } from './steps.js'
@@ -68,14 +69,30 @@ const heightOf = ({ r, b, axis }: Params<'lorenz'>): (state: { readonly x: numbe
   return state => raised((axis === 'z' ? state.z - reach : state[axis]) / reach)
 }
 
+/** Where the attractor was at the start of a bar. Only there to save time: without it every bar gives the same, but slower. */
+const reached = new Map<string, { readonly bar: number; readonly state: LorenzState }>()
+const MOST_REACHED = 64
+
+const range = (length: number): ReadonlyArray<number> => Array.from({ length }, (_, i) => i)
+
 const storm = (params: Params<'lorenz'>, bar: number): Curve => {
   const { r, sigma, b, speed } = params
-  const attractor = createLorenz({ rho: r, sigma, beta: b })
   const time = speed * SPEEDS_PER_POINT
   const steps = Math.max(1, Math.ceil(time / LONGEST_STEP))
-  const states = [attractor.state, ...Array.from({ length: (bar + 1) * POINTS * steps }, () => attractor.next(time / steps))]
+  const constants = { rho: r, sigma, beta: b }
+  const point = (state: LorenzState): LorenzState => range(steps).reduce(now => lorenzStep(now, time / steps, constants), state)
+  const whole = (state: LorenzState): LorenzState => range(POINTS).reduce(point, state)
+
+  const key = [r, sigma, b, speed].join()
+  const known = reached.get(key)
+  const from = known !== undefined && known.bar <= bar ? known : { bar: 0, state: { x: 0.1, y: 0, z: 0 } }
+  const first = range(bar - from.bar).reduce(whole, from.state)
+  if (reached.size >= MOST_REACHED) reached.clear()
+  reached.set(key, { bar, state: first })
+
+  const states = range(POINTS).reduce<ReadonlyArray<LorenzState>>((all, i) => [...all, point(all[i] ?? first)], [first])
   const height = heightOf(params)
-  return curve(point => height(states[(bar * POINTS + point) * steps] ?? attractor.state))
+  return curve(i => height(states[i] ?? first))
 }
 
 /** Terms smaller than this cannot be heard. */
@@ -103,7 +120,7 @@ const chaos = ({ r, seed }: Params<'logistic'>, bar: number): Curve => {
   return curve(point => values[bar * POINTS + point] ?? 0)
 }
 
-type Place = { readonly bar: number; readonly bpm: number; readonly since: number; readonly seed: number }
+type Place = { readonly bar: number; readonly bpm: number; readonly since: () => number; readonly seed: number }
 
 const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): Range & { readonly source: Movement['source'] } => {
   const ranged = RANGES[param]
@@ -119,7 +136,7 @@ const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): 
     }
     case 'ramp': {
       const { bars, loop } = source.params
-      return { ...RAMPS[param], source: loop ? wave('sawtooth', 1 / bars, 0, bar) : rising(bars, since) }
+      return { ...RAMPS[param], source: loop ? wave('sawtooth', 1 / bars, 0, bar) : rising(bars, since()) }
     }
     case 'lorenz':   return { ...ranged(1), source: storm(source.params, bar) }
     case 'ou':       return { ...ranged(source.params.sigma), source: wandering(source.params, seed, bar) }
@@ -132,11 +149,13 @@ export const movementOf = ({ part, moment }: SourceTrack, song: SongDefinition):
   const written = part._modulations ?? []
   if (written.length === 0) return {}
   const { bar, bpm, track, seed } = moment
-  const since = bar - comesIn(song, part, bar)
+  const since = (): number => bar - comesIn(song, part, bar)
+  // Counted for each setting and source, so another movement does not send a wandering one along another path.
+  const kinds = written.map(({ param, source }) => `${param}/${source.source}`)
   return {
-    movement: written.map((one, index) => ({
-      setting: LEVELS[one.param],
-      ...planned(one, { bar, bpm, since, seed: hash(`${String(seed)}/${track}/movement ${String(index)}`) }),
-    })),
+    movement: written.map((one, index) => {
+      const kind = `${kinds[index] ?? ''}/${String(kinds.slice(0, index).filter(other => other === kinds[index]).length)}`
+      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since, seed: hash(`${String(seed)}/${track}/${kind}`) }) }
+    }),
   }
 }

@@ -72,6 +72,23 @@ bass('a2*8').use(dark)
 synth('a3 ~').use(dark)
 ```
 
+### Moving settings
+
+`bass('a2*8').wobble(1)` sweeps the filter once a bar. The [commands that move a setting](#movement) cover most of it, and `.modulate()` takes any of these:
+
+| Source | What it does |
+|---|---|
+| `lfo(2, .5)` | a wave, twice a second, half as deep. A third value is its shape: `'triangle'`, `'square'` or `'sawtooth'` |
+| `ramp(8)` | rises over 8 bars to where the setting is, then stays |
+| `lorenz()` | chaos that never repeats |
+| `ou()` | wanders at random around the middle |
+| `logistic()` | a chaotic new value on every 16th |
+
+```js
+bass('a2*8').modulate('cut', ramp(16))
+hat('x*16').modulate('pan', ou())
+```
+
 ### Sections
 
 Without sections every track loops. With them the song goes through each one, then starts again:
@@ -1670,7 +1687,7 @@ kick909(4).layer(snare(2).volume(0.5))
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up.
+where they are in Hz. Several movements add up, and those of the volume multiply.
 
 ### `.wobble(perBar, depth?)`
 
@@ -1749,7 +1766,7 @@ synth('c3').drift(0.2)
 ### `.swell(bars)`
 
 Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
-start of the song, `.fromBar()`, or its section.
+start of the song, `.fromBar()`, or its section. Added while the song plays, it needs `.fromBar()` with a bar to come.
 
 - `bars`: How long it takes.
 
@@ -1762,7 +1779,7 @@ sax('a3').swell(8)
 Move any setting with any source of movement.
 
 - `param`: `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
-- `source`: What moves it: `lfo`, `sine`, `ramp`, `lorenz`, `ou` or `logistic`.
+- `source`: What moves it: `lfo(rate, depth)`, `ramp(bars)`, `lorenz()`, `ou()` or `logistic()`.
 
 ```js
 bass('a2').modulate('filter', lorenz({ speed: 0.02 }))

@@ -18,8 +18,21 @@ describe('sources of movement', () => {
     ['no such shape',      () => lfo(1, 1, 'saw' as 'sine'),          /'sawtooth'/],
     ['a loop of 0 bars',   () => ramp(0, true),                       /ramp\(\)/],
     ['no such axis',       () => lorenz({ axis: 'w' as 'x' }),        /'x', 'y' or 'z'/],
-    ['a broken logistic',  () => logistic(4.1),                       /0 to 4/],
+    ['a broken logistic',  () => logistic(4.1),                       /0 to 3.99/],
     ['a bend of 25',       () => Bass303('a2').vibrato(5, 25),        /semitones/],
+    ['a wander of -1',     () => Bass303('a2').drift(-1),             /\.drift\(0\.3\)/],
+    ['an endless swell',   () => Bass303('a2').swell(1e5),            /swell\(\)/],
+    ['too deep a filter',  () => Bass303('a2').modulate('cut', lfo(1, 2)), /2 is too much.*filter use 0–1/],
+    ['too deep a wander',  () => Bass303('a2').modulate('pan', ou(0.3, 2)), /too much/],
+    ['a setting without a source', () => Bass303('a2').modulate('cut', undefined as never), /needs a source of movement/],
+    ['a source without brackets',  () => Bass303('a2').modulate('cut', lfo as never), /lfo needs brackets/],
+    ['a number as a source', () => Bass303('a2').modulate('cut', 4 as never), /needs a source of movement/],
+    ['a part as a source', () => Bass303('a2').modulate('cut', Bass303('a2') as never), /Use lfo, ramp/],
+    ['a bad source in every()', () => Bass303('a2').every(4, p => p.modulate('cut', 4 as never)), /source of movement/],
     ['an unknown setting', () => Bass303('a2').modulate('frequency' as 'pan', lfo()), /volume, pan, pitch or filter/],
   ])('refuse %s', (_name, make, message) => { expect(make).toThrow(message) })
+})
+
+it('lets pitch go further than 1', () => {
+  expect(Bass303('a2').modulate('pitch', lfo(1, 12))._modulations).toHaveLength(1)
 })

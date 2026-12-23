@@ -544,7 +544,8 @@ const arp = Synth({ pattern: chordNotes('Am', 3) })
 
 ### `lfo(rate?, depth?, shape?)`
 
-A wave that goes up and down. It starts in the middle, and does not follow the tempo.
+A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
+starts high, and a sawtooth rises from low.
 
 - `rate`: Times a second. 1 without it.
 - `depth`: How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
@@ -606,8 +607,8 @@ Synth('saw', 'C3').modulate('pan', ou(0.3))
 
 A new value on every 16th note from the logistic map, `x → r·x·(1-x)`, with straight lines in between.
 
-- `r`: Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
-- `seed`: The first value, between 0 and 1. 0.5 without it.
+- `r`: From 0 to 3.99. Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
+- `seed`: The first value, from 0.01 to 0.99. 0.5 without it.
 
 ```js
 Kick(4).modulate('volume', logistic(3.9))
@@ -1534,6 +1535,20 @@ const s0 = lorenz.state     // { x: 0.1, y: 0, z: 0 }
 const s1 = lorenz.next()    // one RK4 step forward (dt=0.01)
 const s2 = lorenz.next(0.005) // half-size step for finer detail
 lorenz.reset()              // back to initial state
+```
+
+### `lorenzStep(state, dt, params?)`
+
+One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state and step always give the same next one.
+
+- `state`: Where it is.
+- `dt`: How much time passes. Steps longer than about `0.03` fly apart.
+- `params`: The constants. 10, 28 and 8/3 without them.
+
+Returns: Where it is after `dt`.
+
+```js
+lorenzStep({ x: 0, y: 0, z: 1 }, 0).z // → 1
 ```
 
 ### `logisticMap(r, x0, n)`

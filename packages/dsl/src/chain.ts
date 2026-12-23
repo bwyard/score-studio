@@ -26,7 +26,7 @@ import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
-  validateBend,
+  validateBend,         validateMovement,
   validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
@@ -349,16 +349,16 @@ export const createPart = (
 
     // ── Modulation ────────────────────────────────────────────────────────────
     tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'), FROM_THE_TOP)) }),
-    vibrato: (rate, depth = 0.3) => cp({ ...desc, ...appendMod(desc, 'pitch',  lfo(validateLfoRate(rate, 'vibrato'), validateBend(depth, 'vibrato'))) }),
+    vibrato: (rate, depth = 0.3) => cp({ ...desc, ...appendMod(desc, 'pitch',  lfo(validateLfoRate(rate, 'vibrato'), validateBend(depth, 'vibrato', '.vibrato(5, 0.3)'))) }),
     wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', perBar(validatePerBar(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
     autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    perBar(validatePerBar(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
     flutter: (rate = 12)         => cp({ ...desc, ...appendMod(desc, 'volume', sine(validateLfoRate(rate, 'flutter'), 0.5, FROM_THE_TOP * 2 * Math.PI)) }),
     breathe: (rate = 0.5)        => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'breathe'), 0.4, FROM_THE_TOP)) }),
-    drift:   (amt = 0.3)         => cp({ ...desc, ...appendMod(desc, 'pitch',  ou(LAZY, validateBend(amt, 'drift'))) }),
+    drift:   (amt = 0.3)         => cp({ ...desc, ...appendMod(desc, 'pitch',  ou(LAZY, validateBend(amt, 'drift', '.drift(0.3)'))) }),
     swell:   (bars)              => cp({ ...desc, ...appendMod(desc, 'volume', ramp(validateSwell(bars))) }),
     modulate: (param, source) => {
       const validatedParam = validateModulateParam(param)
-      return cp({ ...desc, ...appendMod(desc, validatedParam, source) })
+      return cp({ ...desc, ...appendMod(desc, validatedParam, validateMovement(validatedParam, source)) })
     },
 
     // ── Meta ──────────────────────────────────────────────────────────────────

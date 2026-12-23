@@ -2,8 +2,6 @@
 // Uses RK4 integration for numerical accuracy
 // Classic parameters: sigma=10, rho=28, beta=8/3 produce the iconic butterfly shape
 
-import { rk4 } from '../rk4.js'
-
 /**
  * State vector for the Lorenz attractor.
  */
@@ -25,24 +23,40 @@ export type LorenzParams = {
   readonly beta?: number
 }
 
-const lorenzDeriv = (sigma: number, rho: number, beta: number) =>
-  (state: LorenzState, _t: number): LorenzState => ({
-    x: sigma * (state.y - state.x),
-    y: state.x * (rho - state.z) - state.y,
-    z: state.x * state.y - beta * state.z,
-  })
+type Lorenz = Required<LorenzParams>
 
-const lorenzAdd = (a: LorenzState, b: LorenzState): LorenzState => ({
-  x: a.x + b.x,
-  y: a.y + b.y,
-  z: a.z + b.z,
-})
+/**
+ * One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state and step always give the same next one.
+ *
+ * @param state - Where it is.
+ * @param dt - How much time passes. Steps longer than about `0.03` fly apart.
+ * @param params - The constants. 10, 28 and 8/3 without them.
+ * @returns Where it is after `dt`.
+ *
+ * @example
+ * ```ts
+ * lorenzStep({ x: 0, y: 0, z: 1 }, 0).z // → 1
+ * ```
+ */
+export const lorenzStep = (state: LorenzState, dt: number, params: LorenzParams = {}): LorenzState => {
+  const { sigma = 10, rho = 28, beta = 8 / 3 } = params
+  const constants = { sigma, rho, beta }
+  const k1 = slope(state, constants)
+  const k2 = slope(towards(state, k1, dt / 2), constants)
+  const k3 = slope(towards(state, k2, dt / 2), constants)
+  const k4 = slope(towards(state, k3, dt), constants)
+  return {
+    x: state.x + (k1.x + 2 * k2.x + 2 * k3.x + k4.x) * dt / 6,
+    y: state.y + (k1.y + 2 * k2.y + 2 * k3.y + k4.y) * dt / 6,
+    z: state.z + (k1.z + 2 * k2.z + 2 * k3.z + k4.z) * dt / 6,
+  }
+}
 
-const lorenzScale = (a: LorenzState, k: number): LorenzState => ({
-  x: a.x * k,
-  y: a.y * k,
-  z: a.z * k,
-})
+const slope = ({ x, y, z }: LorenzState, { sigma, rho, beta }: Lorenz): LorenzState =>
+  ({ x: sigma * (y - x), y: x * (rho - z) - y, z: x * y - beta * z })
+
+const towards = (from: LorenzState, by: LorenzState, dt: number): LorenzState =>
+  ({ x: from.x + by.x * dt, y: from.y + by.y * dt, z: from.z + by.z * dt })
 
 /**
  * Create a Lorenz attractor simulation using RK4 integration.
@@ -74,11 +88,10 @@ export const createLorenz = (params?: LorenzParams) => {
   const beta = params?.beta ?? 8 / 3
 
   const initial: LorenzState = { x: 0.1, y: 0, z: 0 }
-  const deriv = lorenzDeriv(sigma, rho, beta)
 
   // Hardware-boundary exception: stateful generator — const binding, property mutation only.
   // Named `sim` to avoid clash with the public `state` getter below.
-  const sim: { current: LorenzState; t: number } = { current: { ...initial }, t: 0 }
+  const sim: { current: LorenzState } = { current: { ...initial } }
 
   return {
     /**
@@ -88,17 +101,15 @@ export const createLorenz = (params?: LorenzParams) => {
      * @returns New `LorenzState` after advancing by `dt`.
      */
     next(dt = 0.01): LorenzState {
-      sim.current = rk4(sim.current, sim.t, dt, deriv, lorenzAdd, lorenzScale)
-      sim.t += dt
+      sim.current = lorenzStep(sim.current, dt, { sigma, rho, beta })
       return { ...sim.current }
     },
 
     /**
-     * Reset the simulation to the initial state and time.
+     * Reset the simulation to the initial state.
      */
     reset(): void {
       sim.current = { ...initial }
-      sim.t = 0
     },
 
     /**

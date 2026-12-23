@@ -94,6 +94,18 @@ describe('ramp', () => {
     expect([2, 3, 6, 7].map(curve)).toEqual([{ points: [0, 0.5] }, { points: [0.5, 1] }, { points: [0, 0.5] }, { points: [0.5, 1] }])
   })
 
+  it('counts through sections that follow each other, also from the last to the first', () => {
+    const [part, kick] = [bass.swell(8), Kick(4)]
+    const section = (bars: number, ...tracks: ReadonlyArray<unknown>) => ({ _type: 'SectionDefinition', sectionType: 'drop', bars, tracks })
+    const starts = (...arrangement: ReadonlyArray<unknown>) => (bar: number) => {
+      const song = Song({ bpm: 120, seed: 1, tracks: [part, kick] as unknown as SongProps['tracks'], arrangement: arrangement as NonNullable<SongProps['arrangement']> })
+      const source = resolveBar(song, bar).tracks[0]?.movement?.[0]?.source
+      return bar - (source !== undefined && 'points' in source ? (source.points[0] ?? 0) * 8 : 0)
+    }
+    expect([0, 1, 4, 5, 6, 7].map(starts(section(2, part), section(2, kick), section(1, part), section(1, part)))).toEqual([0, 0, 4, 4, 4, 4])
+    expect([0, 3, 7].map(starts(section(2, part), section(2, part)))).toEqual([0, 0, 0])
+  })
+
   it('starts again when it loops', () => {
     expect(only(bass.modulate('volume', ramp(4, true)), 5)).toMatchObject({ source: { shape: 'sawtooth', phase: 0.25, turns: 0.25 } })
   })
@@ -101,7 +113,7 @@ describe('ramp', () => {
 
 describe('chaos and chance', () => {
   const sources = {
-    lorenz: lorenz(), 'lorenz y': lorenz({ axis: 'y', speed: 0.05 }), 'lorenz z': lorenz({ axis: 'z', r: 60 }), ou: ou(), logistic: logistic(),
+    lorenz: lorenz(), 'lorenz y': lorenz({ axis: 'y', speed: 0.05 }), 'lorenz z': lorenz({ axis: 'z', r: 60 }), ou: ou(), logistic: logistic(), 'logistic at its wildest': logistic(3.99),
   }
 
   it.each(Object.entries(sources))('%s fills much of its range, joins up, and is the same in any order', (_name, source) => {
@@ -126,10 +138,29 @@ describe('chaos and chance', () => {
     expect(spread).toBeCloseTo(0.2, 1)
   })
 
-  it('stays quick far into a set', () => {
+  it('is the same from the start, from the bar before, and after going back', () => {
+    const chaos = (r: number, bar: number) => pointsOf(bass.modulate('pan', lorenz({ speed: 0.07, r })), bar)
+    const [far, near] = [chaos(40, 30), chaos(40, 12)]
+    Array.from({ length: 31 }, (_, bar) => chaos(41, bar))
+    expect(chaos(40, 30)).toEqual(far)
+    expect(chaos(40, 12)).toEqual(near)
+    expect(near).not.toEqual(far)
+  })
+
+  it('stays quick far into a set, with many tracks at full speed', () => {
+    const tracks = Array.from({ length: 8 }, (_, i) => Bass303('a2').modulate('pan', lorenz({ speed: 0.1, r: 28 + i })))
+    const song = Song({ bpm: 120, seed: 1, tracks: tracks as unknown as SongProps['tracks'] })
+    resolveBar(song, 3_000)
     const started = performance.now()
-    pointsOf(bass.modulate('pan', lorenz()), 5_000)
-    expect(performance.now() - started).toBeLessThan(500)
+    resolveBar(song, 3_001)
+    expect(performance.now() - started).toBeLessThan(200)
+  })
+
+  it('wanders the same way when another movement is added before it', () => {
+    const [alone, second] = [bass.drift(), bass.wobble(1).drift()].map(part => movements(part, 9).at(-1))
+    expect(second).toEqual(alone)
+    const [one, other] = movements(bass.drift().drift(), 9)
+    expect(one).not.toEqual(other)
   })
 })
 
@@ -139,6 +170,8 @@ describe('a synth without a filter', () => {
   it('gets one when it has to move', () => {
     expect(params(Synth('saw', 'a3').wobble(2))).toEqual({ frequency: 1000 })
     expect(params(Synth('saw', 'a3').tremolo(2))).toBeUndefined()
+    const now = Synth('saw', 'a3').every(2, part => part.wobble(2))
+    expect([0, 1].map(bar => resolveBar(songOf(now), bar).tracks[0]?.params['filter'])).toEqual([{ frequency: 1000 }, { frequency: 1000 }])
     expect(params(Synth('saw', 'a3').filter(300).wobble(2))).toEqual({ frequency: 300 })
   })
 })
