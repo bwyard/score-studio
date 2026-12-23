@@ -50,11 +50,10 @@ impl Duck {
     }
 
     fn follows_the_same_curve(self, other: Self) -> bool {
-        Self { sources: 0, ..self }
-            == Self {
-                sources: 0,
-                ..other
-            }
+        self == Self {
+            sources: self.sources,
+            ..other
+        }
     }
 }
 
