@@ -71,6 +71,15 @@ fn context(root: &Path) -> Ctx {
         windows: cfg!(windows),
         snapshots: flag("XTASK_SNAPSHOTS"),
         fuzz_targets: fuzz_targets(root),
+        fuzz_host: format!(
+            "{}-{}",
+            env::consts::ARCH,
+            if cfg!(target_os = "macos") {
+                "apple-darwin"
+            } else {
+                "unknown-linux-gnu"
+            }
+        ),
         base_ref: non_empty("XTASK_BASE_REF"),
         source_date_epoch: non_empty("SOURCE_DATE_EPOCH").or_else(|| last_commit_time(root)),
     }

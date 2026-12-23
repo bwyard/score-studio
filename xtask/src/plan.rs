@@ -19,6 +19,8 @@ pub struct Ctx {
     pub windows: bool,
     pub snapshots: bool,
     pub fuzz_targets: Vec<String>,
+    /// What to build the fuzz targets for. The published `cargo-fuzz` otherwise picks musl, which is rarely installed.
+    pub fuzz_host: String,
     pub base_ref: Option<String>,
     pub source_date_epoch: Option<String>,
 }
@@ -87,9 +89,17 @@ fn fuzz(ctx: &Ctx, targets: &[String], seconds: u32) -> Vec<Step> {
     )
     .step();
     let runs = targets.iter().map(|target| {
-        Cmd::cargo(&["+nightly", "fuzz", "run", target, "--"])
-            .args([format!("-max_total_time={seconds}")])
-            .step()
+        Cmd::cargo(&[
+            "+nightly",
+            "fuzz",
+            "run",
+            "--target",
+            &ctx.fuzz_host,
+            target,
+            "--",
+        ])
+        .args([format!("-max_total_time={seconds}")])
+        .step()
     });
     [nightly].into_iter().chain(runs).collect()
 }
@@ -296,6 +306,7 @@ mod tests {
     fn local() -> Ctx {
         Ctx {
             fuzz_targets: vec!["parse".into()],
+            fuzz_host: "x86_64-unknown-linux-gnu".into(),
             ..Ctx::default()
         }
     }
@@ -401,8 +412,8 @@ mod tests {
             lines(&Task::FuzzSmoke { seconds: 7 }, &ctx),
             vec![
                 "rustup toolchain install nightly --profile minimal",
-                "cargo +nightly fuzz run parse -- -max_total_time=7",
-                "cargo +nightly fuzz run render -- -max_total_time=7",
+                "cargo +nightly fuzz run --target x86_64-unknown-linux-gnu parse -- -max_total_time=7",
+                "cargo +nightly fuzz run --target x86_64-unknown-linux-gnu render -- -max_total_time=7",
             ]
         );
     }
