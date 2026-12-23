@@ -264,7 +264,7 @@ fn volume_changes_how_loud_a_distorted_track_is_and_not_how_it_sounds() {
 #[test]
 fn names_effects_and_effect_settings_it_does_not_know() {
     let effects = json!([
-        { "effect": "delay", "params": { "time": 0.2, "wobble": 1 } },
+        { "effect": "delay", "params": { "time": "1/8", "wobble": 1 } },
         { "effect": "distortion", "params": { "mode": "fuzz" } },
         { "effect": "shimmer", "params": {} }
     ]);
@@ -277,6 +277,7 @@ fn names_effects_and_effect_settings_it_does_not_know() {
     assert_eq!(
         skipped,
         [
+            "a: 'time' does nothing on the 'delay' effect yet",
             "a: 'wobble' does nothing on the 'delay' effect yet",
             "a: 'mode' does nothing on the 'distortion' effect yet",
             "a: the engine has no 'shimmer' effect yet"

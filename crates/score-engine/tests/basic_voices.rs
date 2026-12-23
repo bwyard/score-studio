@@ -241,6 +241,29 @@ fn names_settings_inside_a_group_and_values_it_does_not_know() {
 }
 
 #[test]
+fn names_settings_with_the_wrong_kind_of_value() {
+    let wrong = [
+        ("synth", json!({ "frequency": "high" }), "frequency"),
+        ("synth", json!({ "filter": "lowpass" }), "filter"),
+        (
+            "synth",
+            json!({ "envelope": { "attack": "slow" } }),
+            "envelope.attack",
+        ),
+        ("synth", json!({ "wave": 3 }), "wave"),
+        ("hihat", json!({ "open": 1 }), "open"),
+        ("snare", json!({ "decay": "1/8" }), "decay"),
+        ("kick", json!({ "gain": "loud" }), "gain"),
+    ];
+    for (instrument, params, name) in wrong {
+        assert_eq!(
+            left_out(instrument, params),
+            [format!("a: '{name}' does nothing on this instrument yet")]
+        );
+    }
+}
+
+#[test]
 fn extreme_settings_stay_finite() {
     let huge = json!({
         "frequency": 1e30, "pitchDrop": 0, "decay": 1e30, "tone": 1e30, "vibratoRate": 1e30, "vibratoDepth": 1e30,

@@ -47,9 +47,13 @@ impl<'a> Params<'a> {
         self.values.and_then(|params| params.get(name))
     }
 
-    fn get(self, name: &str) -> Option<&'a Value> {
-        self.note(name);
-        self.value(name)
+    /// A setting, if `read` can make sense of its value. One it cannot counts as a setting nothing uses.
+    fn get<T>(self, name: &str, read: impl Fn(&'a Value) -> Option<T>) -> Option<T> {
+        let found = self.value(name).and_then(read);
+        if found.is_some() {
+            self.note(name);
+        }
+        found
     }
 
     pub fn has(self, name: &str) -> bool {
@@ -58,20 +62,21 @@ impl<'a> Params<'a> {
 
     /// A number kept within `range`, or `None` when the song does not set it.
     pub fn number(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
-        let value = self.get(name)?.as_f64()?;
+        let value = self.get(name, Value::as_f64)?;
         Some((value as f32).clamp(*range.start(), *range.end()))
     }
 
     pub fn flag(self, name: &str) -> bool {
-        self.get(name).and_then(Value::as_bool).unwrap_or(false)
+        self.get(name, Value::as_bool).unwrap_or(false)
     }
 
-    /// The choice a word stands for. A word that is not listed counts as a setting nothing uses.
+    /// The choice a word stands for.
     pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
-        let word = self.value(name)?.as_str()?;
-        let (_, choice) = choices.iter().find(|(choice, _)| *choice == word)?;
-        self.note(name);
-        Some(*choice)
+        self.get(name, |value| {
+            let word = value.as_str()?;
+            let (_, choice) = choices.iter().find(|(choice, _)| *choice == word)?;
+            Some(*choice)
+        })
     }
 
     pub fn seconds(self, name: &str) -> Option<f32> {
@@ -80,7 +85,7 @@ impl<'a> Params<'a> {
 
     pub fn group(self, name: &'a str) -> Self {
         Self {
-            values: self.get(name).and_then(Value::as_object),
+            values: self.get(name, Value::as_object),
             asked: self.asked,
             group: Some(name),
         }

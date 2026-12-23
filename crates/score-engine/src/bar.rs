@@ -331,7 +331,7 @@ fn skipped(track: &TrackPlan) -> Vec<Skipped> {
         return vec![Skipped::Instrument { track: id, name }];
     }
     // `read_track` uses this one.
-    asked.borrow_mut().insert("gain".to_string());
+    let _ = params.number("gain", 0.0..=4.0);
     let asked = asked.into_inner();
     let settings = track
         .params
