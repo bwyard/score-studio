@@ -229,6 +229,11 @@ mod tests {
     }
 
     #[test]
+    fn a_mean_keeps_its_sign() {
+        assert!((mean([1.0, 2.0, 6.0]) - 3.0).abs() < 1e-6);
+    }
+
+    #[test]
     fn a_glide_arrives_on_time_and_one_that_takes_no_time_arrives_at_once() {
         for (seconds, steps) in [(0.0, 1), (0.1, 10)] {
             let glide = Glide::at(100.0).towards(200.0, seconds, 100.0);
