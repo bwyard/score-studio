@@ -28,22 +28,37 @@ const BLOCK: usize = 1024;
 /// Why a sound file cannot be played.
 #[derive(Debug, ThisError)]
 pub enum LoadError {
+    /// The path leads nowhere.
     #[error("there is no such file")]
     Missing,
+    /// The file is there, but cannot be opened or read.
     #[error("{0}")]
     Unreadable(std::io::Error),
+    /// No format this reads.
     #[error("not a sound file this can read ({0})")]
     NotASound(Error),
+    /// A sound file without a single sample.
     #[error("there is no sound in it")]
     Empty,
+    /// It would take too much memory.
     #[error("longer than {MOST_MINUTES} minutes")]
     TooLong,
+    /// It stops making sense part of the way through.
     #[error("it is damaged")]
     Damaged,
+    /// The file claims a sample rate nothing records at.
     #[error("a sample rate of {0} Hz makes no sense")]
     Rate(u32),
+    /// It cannot be turned into the sample rate the engine plays at.
     #[error("cannot change its sample rate from {from} to {to}: {reason}")]
-    SampleRate { from: u32, to: u32, reason: String },
+    SampleRate {
+        /// The rate of the file, in Hz.
+        from: u32,
+        /// The rate that was asked for, in Hz.
+        to: u32,
+        /// What the resampler says.
+        reason: String,
+    },
 }
 
 /// Read a sound file, at the sample rate the engine plays at.

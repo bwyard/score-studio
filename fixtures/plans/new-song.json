@@ -85,16 +85,15 @@
     "gain": 0.25,
     "params": {
      "wave": "sawtooth",
-     "filter": {
-      "type": "lowpass",
-      "frequency": 800,
-      "Q": 1
-     },
      "envelope": {
       "attack": 0.005,
       "decay": 0.1,
       "sustain": 0.5,
       "release": 0.05
+     },
+     "filter": {
+      "frequency": 800,
+      "Q": 1
      }
     },
     "effects": [],

@@ -1,5 +1,6 @@
 import { Arp, Bass303, HiHat, Kick, Kick909, noteHz, Snare, Song, SubSynth, Synth } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
+import { Delay } from '@score/effects'
 import { fast, rev, slow } from '@score/pattern'
 import { describe, expect, it } from 'vitest'
 import { resolveBar, unheard } from '../src/index.js'
@@ -69,6 +70,13 @@ describe('speed', () => {
     expect(beats(part.fast(2), 2)).toEqual([[2], [2]])
     expect(beats(part.slow(2), 4)).toEqual([[], [], [0], []])
   })
+})
+
+describe('limits', () => {
+  it.each<[string, () => unknown]>([
+    ['fast', () => Kick().fast(100_000)], ['fast', () => Kick().fast(0)], ['slow', () => Kick().slow(Infinity)],
+    ['speed', () => Kick().speed(0)], ['repeat', () => Kick().repeat(1.5)], ['stretch', () => Kick().stretch(0)],
+  ])('%s refuses a speed nobody can play', (name, build) => { expect(build).toThrow(new RegExp(`^${name}`)) })
 })
 
 describe('stretch', () => {
@@ -175,6 +183,13 @@ describe('patterns written as text', () => {
     expect(melody(Bass303().pattern('a2 - bb2 -'), 2)).toEqual(['A2', 'Bb2'].map(hz))
   })
 
+  it('takes r for a rest, in text and in lists', () => {
+    expect(beats(Bass303('a2 r r c3'))[0]?.slice(0, 2)).toEqual([0, 0.75])
+    expect(beats(Synth().notes(['a2', 'r', '-', 'c3']))[0]?.slice(0, 2)).toEqual([0, 0.75])
+  })
+
+  it('gives an arpeggio its chord', () => { expect(melody(Arp('c4 e4 g4'), 4)).toEqual(['C4', 'E4', 'G4', 'C4'].map(hz)) })
+
   it('leaves the pitch alone when it only has hits', () => {
     expect(melody(SubSynth('c3').pattern('x-x-'), 2)).toEqual(['C3', 'C3'].map(hz))
   })
@@ -232,6 +247,10 @@ describe('settings that reach the engine', () => {
   it('leaves seconds alone', () => { expect(effect(Kick(4).delay(0.3, 0.4))).toEqual({ time: 0.3, feedback: 0.4 }) })
 
   it('refuses a length nobody writes', () => { expect(() => Kick(4).delay('7n')).toThrow(/delay\(\)/) })
+
+  it('does not guess one that comes from an effect object', () => {
+    expect(effect(Kick({ effects: [Delay({ time: '7n' } as never), Delay({ time: '8n' } as never)] }))?.['time']).toBe('7n')
+  })
 
   it('names distortion the way the engine does', () => { expect(effect(Kick(4).distortion(0.3))).toEqual({ amount: 0.3 }) })
 

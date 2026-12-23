@@ -6,7 +6,7 @@ It keeps nothing between calls. Bar 100 gives the same plan whether or not bars 
 
 ## How it is tested
 
-`fixtures/recorded` holds the note times and pitches that the original sequencer produced for every example song and for one song that uses each drum timing method. The resolver must match them to nine decimal places. `tools/record-fixtures.mjs` makes these files.
+`fixtures/recorded` holds the note times and pitches that the original sequencer produced for every example song and for one song that uses each drum timing method. The resolver must match them to nine decimal places, except on four tracks whose commands the original played wrongly. `tools/record-fixtures.mjs` makes these files.
 
 `fixtures/plans` holds the resolver's own output: every different bar in the first 64 of each example. `fixtures/order.json` says which of them plays when. The Rust tests read it, so both languages are checked against the same data.
 
@@ -17,9 +17,16 @@ The first group fixes faults in the original:
 - **Chained patterns keep their pitch.** `Bass303('A2').euclidean(5)` plays A2. The original played 1 Hz.
 - **Drums accept a props object.** `Kick({ pattern, volume })` plays its pattern. In the original it was silent.
 - **Function patterns work on melodic instruments**, so `.fast()`, `.rev()` and `.shift()` do too. The original replaced them with a default pattern.
-- **`.every()`, `.apply()`, `.phase()` and `.repeat()` work on function patterns.**
+- **`.apply()` and `.phase()` work on function patterns.**
+- **Speed is exact.** `.slow(2)` spreads a bar over two bars. The original played every step twice in a row. `.tripletTime()` plays three hits in the time of two, and speeds multiply in any order.
+- **`.repeat(2)` plays the pattern twice** in the time of one. The original repeated every step.
+- **`.every(4, …)` changes one bar in four**, starting with the first. The original applied the change again and again, so bars 4 to 7 had it once and bars 8 to 11 twice. It takes commands (`p => p.fast(2)`) as well as steps, and several add up.
+- **`.rev()`, `.shift()` and `.palindrome()` keep a melody.** `.notes()` without a pattern plays one note a step, and they now reorder those notes. Without either, they start from the instrument's own pattern.
+- **`.palindrome()` stays on the bar.** It was one step short of two bars.
+- **`.scale()` knows its scales.** The original used major or minor for all of them and moved high notes down to octave 5.
+- **`.delay('8n')` follows the tempo**, and `.distortion()` reaches the engine.
 - **A pattern of plain hits keeps the notes.** `Bass303().notes(['C3', 'E3']).pattern([1, 0, 1, 0])` plays C3 and E3.
-- **`.invert()` and `.palindrome()` work on function patterns** and on the default pattern.
+- **`.invert()` and `.palindrome()` work on function patterns.**
 - **`.accent()` and `.slide()` reach the notes** on the 303.
 - **Descending arpeggios** walk down the chord. The original repeated the first note.
 - **`.seed()` on a part** changes that part.
@@ -32,6 +39,9 @@ The second group is a choice:
 - **`.humanize()` never moves a hit before its bar line.** A bar cannot change the bar before it, so an early downbeat lands on the beat.
 - **Mute and solo hold through an arrangement.** In the original, a section change could unmute a muted part.
 - **Fades change in straight lines within each bar.**
+- **Masks and swing follow the bar**, not the pattern, so they also work on patterns that do not fill a bar.
+- **`.stretch(n)` makes any pattern last `n` bars.** The original only slowed it down.
+- **`.wobble()`, `.tremolo()`, `.autopan()` and `.breathe()` count per bar** instead of in Hz. They are not heard yet.
 
 ## Not in the plan yet
 

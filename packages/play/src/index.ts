@@ -6,6 +6,7 @@ import { withFilesFrom } from './files.js'
 import { createLoader } from './load.js'
 import { readOptions, USAGE } from './options.js'
 import { perform } from './performance.js'
+import { reason } from './reason.js'
 
 export { render } from './render.js'
 export type { RenderSurroundings } from './render.js'
@@ -62,7 +63,7 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
     say,
     bars: options.bars,
   }, options.seed).catch((error: unknown) => {
-    say(`Cannot play this song: ${error instanceof Error ? error.message : String(error)}`)
+    say(`Cannot play this song: ${reason(error)}`)
     return undefined
   })
   if (performance === undefined) return 1

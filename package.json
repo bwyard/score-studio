@@ -18,7 +18,7 @@
     "test:coverage": "tsc -b && vitest run --coverage",
     "play": "tsc -b && node tools/play.mjs",
     "render": "tsc -b && node tools/render.mjs",
-    "generate": "node tools/generate-types.mjs"
+    "generate": "node tools/generate-types.mjs && tsc -b && node tools/generate-docs.mjs"
   },
   "devDependencies": {
     "@score/core": "workspace:*",

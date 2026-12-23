@@ -19,17 +19,13 @@ const CIRCLE = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#', 'F']
  *
  * @example
  * ```ts
- * circleOfFifths(0)   // → 'C'
- * circleOfFifths(1)   // → 'G'
- * circleOfFifths(7)   // → 'C#'
- * circleOfFifths(13)  // → 'G'  (wraps)
- * circleOfFifths(-1)  // → 'F'  (negative wraps)
+ * circleOfFifths(0)  // → 'C'
+ * circleOfFifths(1)  // → 'G'
+ * circleOfFifths(-1)  // → 'F'
+ * circleOfFifths(13)  // → 'G'  (starts over after 12)
  *
- * // Generate a chord progression moving clockwise by fifths
- * const progression = [0, 1, 4, 0].map(circleOfFifths)  // C G E C
- *
- * // Modulate through the circle over 12 bars
- * const keys = Array.from({ length: 12 }, (_, i) => circleOfFifths(i))
+ * // Roots that move by fifths
+ * const roots = [0, 1, 4, 0].map(circleOfFifths)
  * ```
  *
  * @see {@link just} — tuning ratios relative to C4

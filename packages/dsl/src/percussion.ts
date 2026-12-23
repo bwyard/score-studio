@@ -26,16 +26,14 @@ const drum = (instrumentType: string, hits: number | string | object | undefined
 /**
  * Kick drum factory — sine body with pitch envelope and amplitude decay.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (4-on-the-floor).
  * @returns A `ChainablePart` for `'kick'`.
  *
  * @example
  * ```ts
- * // 4-on-the-floor kick
- * const kick = Kick().volume(0.9).reverb(0.1)
- * // Euclidean kick — 5 hits spread over 16 steps
- * const kick = Kick(5).swing(0.1)
+ * Kick(4)
+ * Kick('x--- x--- x--- x-x-')
  * ```
  *
  * @see {@link Kick808} — 808-style sine kick
@@ -49,16 +47,14 @@ export const Kick = (hits?: number | string | KickProps): ChainablePart =>
 /**
  * Snare drum factory — noise burst with tone body.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (beats 2 and 4).
  * @returns A `ChainablePart` for `'snare'`.
  *
  * @example
  * ```ts
- * // Standard backbeat
- * const snare = Snare().volume(0.7)
- * // Euclidean ghost notes — 3 hits over 16 steps
- * const snare = Snare(3).degrade(0.3)
+ * Snare(2)
+ * Snare('---- x--- ---- x-x-').volume(0.7)
  * ```
  *
  * @see {@link Snare909} — 909-style snare (tone + noise mix)
@@ -71,16 +67,14 @@ export const Snare = (hits?: number | string | SnareProps): ChainablePart =>
 /**
  * Hi-hat factory — metal noise filtered to a closed or open hat timbre.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (every other 16th note).
  * @returns A `ChainablePart` for `'hihat'`.
  *
  * @example
  * ```ts
- * // Standard 8th-note hi-hat
- * const hat = HiHat(8).volume(0.5)
- * // Euclidean hi-hat rolls — 11 hits over 16 steps
- * const hat = HiHat(11).humanize(0.01)
+ * HiHat(8).volume(0.4)
+ * HiHat(11).humanize(0.01)
  * ```
  *
  * @see {@link Hihat808} — 808-style hi-hat (six detuned square oscillators)
@@ -94,15 +88,13 @@ export const HiHat = (hits?: number | string | HiHatProps): ChainablePart =>
  * Roland TR-808 kick drum — pure sine oscillator with pitch envelope and amplitude decay.
  * Sugar for `Kick(hits).model('808')`.
  *
- * @param hits - Optional euclidean hit count (1–16). Passed through to `Kick()`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  * @returns A `ChainablePart` for `'kick808'`. Equivalent to `Kick(hits).model('808')`.
  *
  * @example
  * ```ts
- * // Classic 808 four-on-the-floor
- * const kick = Kick808().volume(0.9).decay(0.7)
- * // Euclidean 808 pattern
- * const kick = Kick808(5).swing(0.1)
+ * Kick808(4).volume(0.9)
+ * Kick808('x--- --x- --x- ----')
  * ```
  *
  * @see {@link Kick} — base kick factory
@@ -114,7 +106,7 @@ export const Kick808 = (hits?: number | string | Kick808DSLProps): ChainablePart
  * Roland TR-909 kick drum — sine body with a short noise click transient for added punch.
  * Sugar for `Kick(hits).model('909')`.
  *
- * @param hits - Optional euclidean hit count (1–16). Passed through to `Kick()`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  * @returns A `ChainablePart` for `'kick909'`. Equivalent to `Kick(hits).model('909')`.
  *
  * @example
@@ -131,7 +123,7 @@ export const Kick909 = (hits?: number | string | Kick909DSLProps): ChainablePart
  * Roland TR-808 hi-hat — six detuned square oscillators through bandpass + HPF filtering.
  * Sugar for `HiHat(hits).model('808')`.
  *
- * @param hits - Optional euclidean hit count (1–16). Passed through to `HiHat()`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  * @returns A `ChainablePart` for `'hihat808'`. Equivalent to `HiHat(hits).model('808')`.
  *
  * @example
@@ -149,14 +141,12 @@ export const Hihat808 = (hits?: number | string | Hihat808DSLProps): ChainablePa
  * but with a longer default decay (0.3 s) giving the sustained, washy open-hat sound.
  * Sugar for `HiHat(hits).model('808').open()`.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  * @returns A `ChainablePart` for `'hihatopen808'`. Equivalent to `HiHat(hits).model('808').open()`.
  *
  * @example
  * ```ts
- * const openHat = HihatOpen808().pattern([0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0]).volume(0.6)
- * // Equivalent:
- * const openHat = HiHat().model('808').open().pattern([0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0]).volume(0.6)
+ * HihatOpen808('--x- --x- --x- --x-').volume(0.3)
  * ```
  *
  * @see {@link Hihat808} — closed variant
@@ -168,7 +158,7 @@ export const HihatOpen808 = (hits?: number | string | HihatOpen808DSLProps): Cha
  * Roland TR-909 snare drum — two triangle oscillators (tone) mixed with filtered white noise.
  * Sugar for `Snare(hits).model('909')`.
  *
- * @param hits - Optional euclidean hit count (1–16). Passed through to `Snare()`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  * @returns A `ChainablePart` for `'snare'` with `_model: '909'`.
  *
  * @example
@@ -185,7 +175,7 @@ export const Snare909 = (hits?: number | string | Snare909DSLProps): ChainablePa
 /**
  * Roland TR-909-style clap — four staggered white-noise bursts through a tight bandpass.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (beats 2 and 4).
  * @returns A `ChainablePart` for `'clap909'`.
  *
@@ -204,7 +194,7 @@ export const Clap909 = (hits?: number | string | KickProps): ChainablePart =>
  * through a bandpass filter, shaped by a short metallic envelope. Ubiquitous in
  * house, electro, and 808-influenced genres.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (off-beat sixteenth pattern).
  * @returns A `ChainablePart` for `'cowbell808'`.
  *
@@ -222,7 +212,7 @@ export const Cowbell808 = (hits?: number | string | KickProps): ChainablePart =>
  * Hardstyle kick — sine body with reverse-bass pitch envelope (sweeps UP then falls)
  * through a tanh waveshaper for the characteristic hard, warm distortion.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (4-on-the-floor).
  * @returns A `ChainablePart` for `'kickHardstyle'`.
  *
@@ -240,7 +230,7 @@ export const KickHardstyle = (hits?: number | string | KickProps): ChainablePart
  * Hardcore/gabber kick — short punchy sine body hard-clipped to near square wave.
  * Short decay (0.25 s default) built for 160–200 BPM gabber tempos.
  *
- * @param hits - Optional euclidean hit count (1–16). Sets `_pattern` via `euclidean(hits, 16)`. Or a props object, e.g. `{ pattern, volume }`.
+ * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (4-on-the-floor).
  * @returns A `ChainablePart` for `'kickHardcore'`.
  *

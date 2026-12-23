@@ -32,8 +32,10 @@ type Transform = (pattern: Pattern) => Pattern
 
 const range = (length: number): ReadonlyArray<number> => Array.from({ length }, (_, i) => i)
 
+const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
+
 export const isHit = (value: StepValue | undefined): value is StepValue =>
-  typeof value === 'string' ? value !== '' && value !== 'R' : value !== undefined && value > 0
+  typeof value === 'string' ? !RESTS.includes(value) : value !== undefined && value > 0
 
 // ── The pattern for one bar ───────────────────────────────────────────────────
 

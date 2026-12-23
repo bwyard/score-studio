@@ -13,11 +13,8 @@
  *
  * @example
  * ```ts
- * lcm(3, 4)  // → 12  (classic 3-against-4 polyrhythm)
- * lcm(4, 6)  // → 12  (triplet-feel patterns over 4/4)
- *
- * // Find how many steps before two patterns align again
- * const cycle = lcm(kick.length, hihat.length)
+ * lcm(3, 4)  // → 12  (3 against 4)
+ * lcm(5, 16)  // → 80  (a loop of 5 steps meets the bar line again after 5 bars)
  * ```
  *
  * @see {@link polyrhythm} — combines two patterns over their LCM length
@@ -77,13 +74,10 @@ export const polyrhythm = (rhythmA: number[], rhythmB: number[]): number[] => {
  *
  * @example
  * ```ts
- * patternOr([1,0,0,0], [0,0,1,0])  // → [1,0,1,0]
- *
- * // Add ghost notes from a second pattern to a kick drum
- * const kickWithGhosts = patternOr(kick, ghostNotes)
+ * patternOr([1, 0, 0, 0], [0, 0, 1, 0])  // → [1, 0, 1, 0]
  *
  * // Merge a euclidean clave with a four-on-the-floor kick
- * const groove = patternOr(euclidean(3,8), [1,0,0,0, 1,0,0,0])
+ * const groove = patternOr(euclidean(3, 8), [1, 0, 0, 0, 1, 0, 0, 0])
  * ```
  *
  * @see {@link patternAnd} — intersection: hits only where both have hits
@@ -109,10 +103,7 @@ export const patternOr = (a: number[], b: number[]): number[] => {
  *
  * @example
  * ```ts
- * patternAnd([1,0,1,0], [1,0,0,0])  // → [1,0,0,0]
- *
- * // Find where kick and snare coincide (accent those hits)
- * const accents = patternAnd(kick, snare)
+ * patternAnd([1, 0, 1, 0], [1, 0, 0, 0])  // → [1, 0, 0, 0]
  * ```
  *
  * @see {@link patternOr} — union: hits where either has a hit
@@ -137,10 +128,7 @@ export const patternAnd = (a: number[], b: number[]): number[] => {
  *
  * @example
  * ```ts
- * patternXor([1,0,1,0], [1,0,0,0])  // → [0,0,1,0]
- *
- * // Remove kick hits from a denser hi-hat pattern (leave only non-overlapping)
- * const hiHatOnly = patternXor(hiHatDense, kick)
+ * patternXor([1, 0, 1, 0], [1, 0, 0, 0])  // → [0, 0, 1, 0]
  * ```
  *
  * @see {@link patternOr} — union: hits where either has a hit

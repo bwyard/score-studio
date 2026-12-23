@@ -137,11 +137,8 @@ export const every = <T>(
  *
  * @example
  * ```ts
- * // Hi-hat with 30% chance of dropping each hit — loose, live feel
+ * // Hi-hats with 30% of the hits missing
  * const hat = HiHat({ pattern: degrade(0.3, [1, 1, 1, 1]) })
- *
- * // Clap that becomes more sparse over time using every()
- * const clap = Clap({ pattern: every(8, p => degrade(0.5, p), [0, 0, 1, 0]) })
  * ```
  *
  * @see {@link every} — apply transforms conditionally per bar

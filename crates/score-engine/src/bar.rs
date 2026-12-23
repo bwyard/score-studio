@@ -58,26 +58,43 @@ pub struct Bar {
 /// Something in a plan the engine cannot play yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Skipped {
+    /// The whole track, because its instrument does not exist yet.
     Instrument {
+        /// The track that asked for it.
         track: String,
+        /// The instrument.
         name: String,
     },
+    /// The whole track, because its sound file cannot be played.
     Sound {
+        /// The track that asked for it.
         track: String,
+        /// The file as the song writes it.
         path: String,
+        /// Why it cannot be played.
         reason: String,
     },
+    /// An effect that does not exist yet.
     Effect {
+        /// The track that asked for it.
         track: String,
+        /// The effect.
         name: String,
     },
+    /// A setting its instrument does not have.
     Setting {
+        /// The track that asked for it.
         track: String,
+        /// The setting.
         name: String,
     },
+    /// A setting its effect does not have.
     EffectSetting {
+        /// The track that asked for it.
         track: String,
+        /// The effect.
         effect: String,
+        /// The setting.
         name: String,
     },
 }
@@ -113,17 +130,22 @@ impl fmt::Display for Skipped {
 /// A bar, and what had to be left out of it.
 #[derive(Clone, Debug)]
 pub struct Prepared {
+    /// Everything that can be played.
     pub bar: Box<Bar>,
+    /// Everything that cannot, for the person playing.
     pub skipped: Vec<Skipped>,
 }
 
 /// Why a plan cannot be played at all.
 #[derive(Clone, Debug, PartialEq, Error)]
 pub enum PrepareError {
+    /// The tempo, in beats per minute, is out of range.
     #[error("tempo {0} is outside {low} to {high} BPM", low = TEMPO.start(), high = TEMPO.end())]
     Tempo(f64),
+    /// More tracks than [`MAX_TRACKS`].
     #[error("{0} tracks, but a bar holds at most {MAX_TRACKS}")]
     TooManyTracks(usize),
+    /// Two tracks have this id, so an edit could not tell them apart.
     #[error("two tracks are both called '{0}'")]
     DuplicateTrack(String),
 }

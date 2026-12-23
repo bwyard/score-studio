@@ -26,7 +26,7 @@ export type NameRegistry = Record<string, string>
 
 /**
  * Descriptor produced by {@link defineGenre} — carries all genre defaults.
- * Pass to `Song(128, [...]).genre(Techno)` to apply BPM range, meter, and swing.
+ * Songs do not use it yet.
  */
 export type GenreDescriptor = {
   readonly _type: 'GenreDescriptor'

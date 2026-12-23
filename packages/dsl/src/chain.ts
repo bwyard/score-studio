@@ -35,7 +35,7 @@ import {
   validateSustain,      validatePan,          validateWiden,
   validateFilter,       validateEq,           validateBit,
   validateSaturate,     validateReverbWet,    validateDelay,
-  validateModDepth,     validateLfoRate,      validateSwell,
+  validateModDepth,     validateLfoRate,      validatePerBar,      validateSwell,
   validateSend,         validateChokeGroup,   validateModulateParam,
   validateColor,        validateGlyph,        validateLabel,
   validateSeed,         validateModel,
@@ -72,6 +72,12 @@ const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
 ]
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/** Movement that follows the tempo: `rate` counts per bar. */
+const perBar = (rate: number, depth: number): ModulationDescriptor => {
+  const { params, ...source } = lfo(rate, depth)
+  return { ...source, params: { ...params, per: 'bar' } }
+}
 
 const makeFx = (effectType: string, props: Record<string, unknown>): EffectDescriptor => ({
   _type: 'EffectDescriptor',
@@ -298,12 +304,12 @@ export const createPart = (
     layer:      (...parts)   => cp({ ...desc, _layers:     [...(desc._layers ?? []), ...(parts as PartDescriptor[])] }),
 
     // ── Modulation ────────────────────────────────────────────────────────────
-    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'tremolo'), validateModDepth(depth, 'tremolo'))) }),
+    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'))) }),
     vibrato: (rate, depth = 8)   => cp({ ...desc, ...appendMod(desc, 'pitch',  sine(validateLfoRate(rate, 'vibrato'), depth)) }),
-    wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', lfo(validateLfoRate(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
-    autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    lfo(validateLfoRate(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
+    wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', perBar(validatePerBar(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
+    autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    perBar(validatePerBar(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
     flutter: (rate = 12)         => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'flutter'), 0.5)) }),
-    breathe: (rate = 0.3)        => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'breathe'), 0.4)) }),
+    breathe: (rate = 0.5)        => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'breathe'), 0.4)) }),
     drift:   (amt = 0.3)         => cp({ ...desc, ...appendMod(desc, 'pitch',  ou(amt)) }),
     swell:   (bars)              => cp({ ...desc, ...appendMod(desc, 'volume', ramp(validateSwell(bars))) }),
     modulate: (param, source) => {

@@ -1,3 +1,5 @@
+//! What each effect does to a sound.
+
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

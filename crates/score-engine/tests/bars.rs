@@ -1,3 +1,5 @@
+//! Bars follow each other without gaps, and edits take over at a bar line.
+
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

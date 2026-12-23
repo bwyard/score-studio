@@ -24,7 +24,7 @@ export {
   validateSustain,      validatePan,          validateWiden,
   validateFilter,       validateEq,           validateBit,
   validateSaturate,     validateReverbWet,    validateDelay,
-  validateModDepth,     validateLfoRate,      validateSwell,
+  validateModDepth,     validateLfoRate,      validatePerBar,      validateSwell,
   validateSend,         validateChokeGroup,   validateModulateParam,
   validateColor,        validateGlyph,        validateLabel,
   validateSeed,         validateModel,        validateOpacity,

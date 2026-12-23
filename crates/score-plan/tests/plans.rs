@@ -1,3 +1,5 @@
+//! Reading every plan the resolver wrote, and refusing broken ones.
+
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

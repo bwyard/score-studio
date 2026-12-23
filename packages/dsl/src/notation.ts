@@ -1,7 +1,7 @@
 import { ScoreError } from '@score/core'
 import { noteName } from './notes.js'
 
-const MARKS = /^[xX1\-.~_0]+$/
+const MARKS = /^[xX1\-.~_0]+$|^[rR]$/
 const HIT = /[xX1]/
 
 const HOW_TO_WRITE = 'Write a hit as x and a rest as -, or note names with spaces between them: .pattern("x--x --x-") or .pattern("a2 - - d3").'

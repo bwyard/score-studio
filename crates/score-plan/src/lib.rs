@@ -11,7 +11,12 @@
 use thiserror::Error;
 
 mod generated {
-    #![allow(clippy::all, clippy::pedantic, reason = "generated from the schema")]
+    #![allow(
+        missing_docs,
+        clippy::all,
+        clippy::pedantic,
+        reason = "generated from the schema"
+    )]
     typify::import_types!(schema = "../../schema/bar-plan.schema.json");
 }
 

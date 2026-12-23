@@ -19,22 +19,18 @@ import { ScoreError } from '@score/core'
  * Computed as: `λ = (1/N) * Σ ln|r * (1 - 2x_n)|`
  *
  * @param r - Growth rate in (0, 4]. Use `r=4` for maximum chaos.
- * @param x0 - Initial value in [0, 1]. Default `0.5`.
+ * @param x0 - Initial value in [0, 1]. Default `0.1`. From `0.5`, `r=4` lands on 0 and stays there.
  * @param iterations - Number of iterations to average over. Default `1000`.
  * @returns Estimated Lyapunov exponent. Positive = chaotic, negative = stable.
  * @throws `ScoreError` if `r ≤ 0` or `r > 4`.
  *
  * @example
  * ```ts
- * lyapunovExponent(4)    // → ≈ 0.693 (ln 2) — maximally chaotic
- * lyapunovExponent(2)    // → negative — stable fixed point
- * lyapunovExponent(3.57) // → ≈ 0 — edge of chaos
- *
- * // Only drive modulation from chaotic regimes
- * if (lyapunovExponent(r) > 0) useLogisticMap(r)
+ * lyapunovExponent(4)  // → 0.693  (chaos)
+ * lyapunovExponent(2) < 0  // → true  (settles on one value)
  * ```
  */
-export const lyapunovExponent = (r: number, x0 = 0.5, iterations = 1000): number => {
+export const lyapunovExponent = (r: number, x0 = 0.1, iterations = 1000): number => {
   if (r <= 0 || r > 4) {
     throw ScoreError('lyapunovExponent: r must be in (0, 4]', {
       received: r,

@@ -16,7 +16,12 @@ const NOTE_LENGTH = /^(1|2|4|8|16|32|64)(n|t|\.)?$/
 
 // ── Internal schema definitions ───────────────────────────────────────────────
 
-const schemaSpeedMultiplier = z.number().refine(n => n !== 0, { message: 'Speed multiplier cannot be 0.' })
+/** Past this a bar holds more hits than anyone can hear apart. */
+const FASTEST = 64
+
+const schemaTimes           = z.number().min(1 / FASTEST).max(FASTEST)
+
+const schemaSpeedMultiplier = z.number().refine(n => Math.abs(n) >= 1 / FASTEST && Math.abs(n) <= FASTEST, { message: 'That speed is out of range.' })
 
 const schemaProbability     = z.number().min(0).max(1)
 
@@ -48,11 +53,13 @@ const schemaEuclideanHits   = z.number().int().min(0)
 
 const schemaEuclideanSteps  = z.number().int().min(1).max(128)
 
+const schemaStretchBars     = z.number().min(1 / 16).max(1024)
+
 const schemaShiftSteps      = z.number().int()
 
 const schemaStutterCount    = z.number().int().min(0).max(32)
 
-const schemaRepeatCount     = z.number().int().min(1)
+const schemaRepeatCount     = z.number().int().min(1).max(FASTEST)
 
 const schemaSemitones       = z.number().int().min(-48).max(48)
 
@@ -67,6 +74,8 @@ const schemaChokeGroup      = z.string().min(1)
 const schemaModulationParam = z.string().min(1)
 
 const schemaLfoRate         = z.number().min(0.01).max(50)
+
+const schemaPerBar          = z.number().min(0.01).max(64)
 
 const schemaLfoDepth        = z.number().min(0).max(1)
 
@@ -134,15 +143,15 @@ const parse = <T>(
 
 /** `.speed(n)` — non-zero number. */
 export const validateSpeed = (n: unknown): number =>
-  parse(schemaSpeedMultiplier, n, 'speed', 'Use a non-zero number e.g. .speed(0.5) or .speed(2).')
+  parse(schemaSpeedMultiplier, n, 'speed', 'Use 1/64 to 64, or negative for backwards, e.g. .speed(0.5) or .speed(-1).')
 
 /** `.slow(n)` / `.augment(n)` — positive number. */
 export const validateSlow = (n: unknown, method = 'slow'): number =>
-  parse(z.number().positive(), n, method, `Use a positive number e.g. .${method}(2).`)
+  parse(schemaTimes, n, method, `Use a number from 1/64 to 64 e.g. .${method}(2).`)
 
 /** `.fast(n)` / `.diminish(n)` — positive number. */
 export const validateFast = (n: unknown, method = 'fast'): number =>
-  parse(z.number().positive(), n, method, `Use a positive number e.g. .${method}(2).`)
+  parse(schemaTimes, n, method, `Use a number from 1/64 to 64 e.g. .${method}(2).`)
 
 /** `.euclidean(hits, steps)` — hits: non-negative integer, steps: 1–128. */
 export const validateEuclidean = (hits: unknown, steps: unknown): { hits: number; steps: number } => ({
@@ -176,7 +185,7 @@ export const validateEvery = (n: unknown): number =>
 
 /** `.repeat(n)` — positive integer. */
 export const validateRepeat = (n: unknown): number =>
-  parse(schemaRepeatCount, n, 'repeat', 'Use a positive integer e.g. .repeat(2).')
+  parse(schemaRepeatCount, n, 'repeat', 'Use a whole number from 1 to 64 e.g. .repeat(2).')
 
 /** `.pattern(pat)` — non-empty array. Text and functions are handled before this. */
 export const validatePattern = (pat: unknown): (string | number)[] =>
@@ -188,7 +197,7 @@ export const validateStepProb = (probs: unknown): number[] =>
 
 /** `.stretch(bars)` — positive number of bars. */
 export const validateStretch = (bars: unknown): number =>
-  parse(z.number().positive(), bars, 'stretch', 'Use a positive number e.g. .stretch(2).')
+  parse(schemaStretchBars, bars, 'stretch', 'Use a number of bars from 1/16 to 1024 e.g. .stretch(2).')
 
 /** `.phase(amount)` — -1 to 1. */
 export const validatePhase = (amount: unknown): number =>
@@ -315,7 +324,11 @@ export const validateDelay = (time: unknown, feedback: unknown): { time: string 
 export const validateModDepth = (depth: unknown, method: string): number =>
   parse(schemaLfoDepth, depth, method, `Use a depth 0–1 e.g. .${method}(0.5).`)
 
-/** `.tremolo(rate, depth?)` / `.vibrato(rate, depth?)` / `.autopan(rate, depth?)` / `.flutter(rate?)` / `.breathe(rate?)` — rate: 0.01–50 Hz. */
+/** `.wobble(perBar)` / `.tremolo(perBar)` / `.autopan(perBar)` / `.breathe(perBar?)` — 0.01–64 times a bar. */
+export const validatePerBar = (rate: unknown, method: string): number =>
+  parse(schemaPerBar, rate, method, `Use how often it moves in one bar, 0.01–64, e.g. .${method}(4) for every beat.`)
+
+/** `.vibrato(rate, depth?)` / `.flutter(rate?)` — rate: 0.01–50 Hz. */
 export const validateLfoRate = (rate: unknown, method: string): number =>
   parse(schemaLfoRate, rate, method, `Use a rate 0.01–50 Hz e.g. .${method}(4).`)
 

@@ -35,10 +35,10 @@ export const paramsOf = (track: SourceTrack): Params => {
 const BEATS_IN_WHOLE_NOTE = 4
 const LENGTHENED: Readonly<Record<string, number>> = { t: 2 / 3, '.': 3 / 2 }
 
-/** `'8n'` at 120 BPM is a quarter of a second. Numbers are seconds already. */
-const inSeconds = (time: string, bpm: number): number => {
-  const [, note = '4', kind = ''] = /^(\d+)(.?)$/.exec(time) ?? []
-  return BEATS_IN_WHOLE_NOTE / Number(note) * (LENGTHENED[kind] ?? 1) * 60 / bpm
+/** `'8n'` at 120 BPM is a quarter of a second. Text that is no note length stays, so the engine can say so. */
+const inSeconds = (time: string, bpm: number): number | string => {
+  const [, note, kind = ''] = /^(1|2|4|8|16|32|64)([nt.]?)$/.exec(time) ?? []
+  return note === undefined ? time : BEATS_IN_WHOLE_NOTE / Number(note) * (LENGTHENED[kind] ?? 1) * 60 / bpm
 }
 
 const atTempo = (params: Params, bpm: number): Params =>

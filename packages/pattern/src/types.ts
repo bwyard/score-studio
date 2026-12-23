@@ -48,6 +48,7 @@ export type PatternInput<T = number> = PatternArray<T> | PatternFn<T>
  * @param input - The pattern to resolve — either an array or a step function.
  * @param length - Number of steps to generate when resolving a function.
  * @param bar - Current bar number, passed to function patterns. Defaults to `0`.
+ * @param seed - Seed of the song, passed to function patterns.
  * @returns An array of `length` values — the resolved pattern at the given bar.
  *
  * @example

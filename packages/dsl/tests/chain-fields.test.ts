@@ -73,6 +73,17 @@ describe('modulation', () => {
   })
 })
 
+describe('movement', () => {
+  const paces = (built: ChainablePart) => built._modulations?.map(({ source }) => source.params)
+  it('counts per bar, and in Hz where the tempo does not matter', () => {
+    expect(paces(part.wobble(4).tremolo(8, 0.5).autopan(0.5).breathe())).toMatchObject([
+      { rate: 4, depth: 1, per: 'bar' }, { rate: 8, depth: 0.5, per: 'bar' }, { rate: 0.5, per: 'bar' }, { rate: 0.5, per: 'bar' },
+    ])
+    expect(paces(part.vibrato(5).flutter())?.map(params => 'per' in params)).toEqual([false, false])
+    expect(() => part.wobble(0)).toThrow(/in one bar/)
+  })
+})
+
 describe('303', () => {
   it('keeps its own methods through the chain', () => {
     expect(Bass303('A2').filter(500, 3).volume(0.5).accent([0]).slide([2]).props)

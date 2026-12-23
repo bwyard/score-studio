@@ -19,12 +19,12 @@
  *
  * @example
  * ```ts
- * entropy([1, 0, 1, 0, 1, 0, 1, 0])  // → 1.0  (maximum: perfectly alternating)
- * entropy([1, 1, 1, 1])               // → 0    (no entropy: all hits)
- * entropy([1, 0, 0, 0, 1, 0, 0, 0])  // → ~0.81 (musical sweet spot)
+ * entropy([1, 0, 1, 0, 1, 0, 1, 0])  // → 1  (half hits, half rests)
+ * entropy([1, 1, 1, 1])  // → 0  (only hits)
+ * entropy([1, 0, 0, 0, 1, 0, 0, 0])  // → 0.81  (musical sweet spot)
  *
- * // Filter out patterns that are too predictable or too chaotic
- * const candidates = [pattern1, pattern2, pattern3].filter(isMusical)
+ * // Keep the rhythms that are neither too plain nor too random
+ * const candidates = [euclidean(3, 8), euclidean(7, 8), euclidean(8, 8)].filter(p => isMusical(p))
  * ```
  *
  * @see {@link isMusical} — convenience check for the 0.6–0.95 musical range
@@ -53,13 +53,9 @@ export const entropy = (pattern: number[]): number => {
  *
  * @example
  * ```ts
- * isMusical([1, 0, 0, 0, 1, 0, 0, 0])  // → true   (sparse but coherent)
- * isMusical([1, 1, 1, 1, 1, 1, 1, 1])  // → false  (all hits, zero entropy)
- * isMusical([1, 0, 1, 0, 1, 0, 1, 0])  // → false  (entropy = 1.0, too regular)
- *
- * // Validate a generated euclidean pattern before using it
- * const pat = euclidean(5, 16)
- * if (isMusical(pat)) usePattern(pat)
+ * isMusical([1, 0, 0, 0, 1, 0, 0, 0])  // → true
+ * isMusical([1, 1, 1, 1, 1, 1, 1, 1])  // → false  (only hits)
+ * isMusical([1, 0, 1, 0, 1, 0, 1, 0])  // → false  (too regular)
  * ```
  *
  * @see {@link entropy} — the underlying measure
@@ -84,13 +80,9 @@ export const isMusical = (pattern: number[]): boolean => {
  *
  * @example
  * ```ts
- * density([1, 0, 0, 0, 1, 0, 0, 0])  // → 0.25  (one hit per 4 steps)
- * density([1, 1, 0, 0])               // → 0.5   (half hits)
- * density([1, 1, 1, 0])               // → 0.75  (dense)
- *
- * // Check if a pattern is in the sparse range before using as kick
- * const kick = euclidean(4, 16)
- * console.log(density(kick))  // → 0.25
+ * density([1, 0, 0, 0, 1, 0, 0, 0])  // → 0.25
+ * density([1, 1, 0, 0])  // → 0.5
+ * density(euclidean(4, 16))  // → 0.25
  * ```
  *
  * @see {@link entropy} — complexity measure (density alone doesn't capture it)

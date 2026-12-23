@@ -1,11 +1,17 @@
 import { ScoreError } from '@score/core'
 
 /**
- * Parse a space-separated note notation string.
- * '.' represents a rest (null). Consecutive spaces are collapsed.
+ * Split a line of note names into a list, with `null` for every `.`.
+ *
+ * To play a line like this, give it to an instrument: `Bass303('a1 . c2 . g1')`.
+ *
+ * @param notation - Note names and dots with spaces between them.
+ * @returns The names, and `null` for rests.
  *
  * @example
+ * ```ts
  * Sequence('A1 . C2 . G1') // → ['A1', null, 'C2', null, 'G1']
+ * ```
  */
 export const Sequence = (notation: string): (string | null)[] => {
   if (typeof notation !== 'string') {

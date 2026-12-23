@@ -27,14 +27,9 @@ const lcg = (seed: number): () => number => {
  *
  * @example
  * ```ts
- * drunk(0.1, 16, 42)  // → 16 slowly drifting values in [0,1]
- *
- * // Organic filter sweep over 16 steps
- * const lfo = drunk(0.1, 16)
- * const filterFreqs = range(200, 4000, lfo)
- *
- * // Breathable volume automation
- * const volume = range(0.6, 1.0, smooth(3, drunk(0.05, 32)))
+ * // 16 values from 0 to 1, each close to the one before
+ * const walk = drunk(0.1, 16, 42)
+ * const pitches = range(110, 440, walk)
  * ```
  *
  * @see {@link range} — map the output to any parameter range
