@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Kick, Snare, HiHat } from '../src/percussion.js'
 import { euclidean } from '@score/pattern'
+import { fromProps } from '../src/fromProps.js'
 import { Synth, SubSynth, FMSynth, Bass303, Arp, Sample, Theremin, Sax } from '../src/melodic.js'
 
 describe('Arp', () => {
@@ -247,5 +248,18 @@ describe('props objects', () => {
   ])('%s takes props and still chains', (_name, part) => {
     expect(part._volume).toBe(0.2)
     expect(part.volume(0.5).swing(0.1)._volume).toBe(0.5)
+  })
+
+  it.each([
+    ['Theremin', Theremin({ gain: 0.4, volume: 0.5 })],
+    ['Theremin the other way round', Theremin({ volume: 0.5, gain: 0.4 })],
+  ])('%s uses both gain and volume', (_name, part) => {
+    expect(part._volume).toBeCloseTo(0.2)
+    expect(part.props).toEqual({})
+  })
+
+  it('reads a volume next to a gain that is not a number', () => {
+    expect(fromProps({ gain: 'loud', volume: 0.5 })._volume).toBe(0.5)
+    expect(fromProps({ volume: 0.5, gain: 'loud' })._volume).toBe('loud')
   })
 })

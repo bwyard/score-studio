@@ -1,6 +1,7 @@
-use super::{has_ended, hit_envelope, mean, resonance, white_noise};
+use super::strike::{CURVED, Strike};
+use super::{mean, resonance, white_noise};
+use crate::convert::approximate;
 use crate::params::Params;
-use prime_osc::{AdsrParams, AdsrState, adsr_step};
 use prime_random::prng_range_f32;
 use prime_signal::{SvfState, svf_step};
 
@@ -9,23 +10,34 @@ const BANDS: [(f32, f32); 3] = [(3_500.0, 1.5), (6_000.0, 2.0), (10_000.0, 1.5)]
 /// Each hit moves its bands by up to this much, so a roll does not sound like a machine gun.
 const DETUNE: f32 = 0.02;
 const HIGH_CUTOFF: f32 = 4_000.0;
+/// Makes a closed hi-hat, which is over in no time, stand up to a kick.
+pub const LEVEL: f32 = 1.6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HihatSettings {
-    level: AdsrParams,
+    level: Strike,
     high_q: f32,
 }
 
 impl HihatSettings {
     pub fn read(params: Params) -> Self {
-        let open = params.flag("open");
-        let decay = params
-            .seconds("decay")
-            .unwrap_or(if open { 0.3 } else { 0.06 });
         Self {
-            level: hit_envelope(0.001, decay),
+            level: fade(params, false),
             high_q: resonance(1.0),
         }
+    }
+}
+
+/// How a hi-hat dies: a closed one in a curve, an open one almost in a straight line. Measured from
+/// recordings of a TR-808.
+pub fn fade(params: Params, always_open: bool) -> Strike {
+    let open = params.flag("open") || always_open;
+    let (length, bend) = if open { (0.3, 0.5) } else { (0.08, CURVED) };
+    Strike {
+        attack: 0.001,
+        hold: 0.0,
+        length: params.seconds("decay").unwrap_or(length),
+        bend,
     }
 }
 
@@ -60,7 +72,7 @@ pub struct Hihat {
     settings: HihatSettings,
     bands: [Band; BANDS.len()],
     high: SvfState,
-    level: AdsrState,
+    age: u32,
     noise: u32,
 }
 
@@ -74,7 +86,7 @@ impl Hihat {
             settings,
             bands: [low, middle, top],
             high: SvfState::REST,
-            level: AdsrState::IDLE,
+            age: 0,
             noise,
         }
     }
@@ -90,15 +102,19 @@ impl Hihat {
             self.settings.high_q,
             sample_rate,
         );
-        let (gain, level) = adsr_step(self.level, &self.settings.level, true, 1.0 / sample_rate);
+        let level = self.settings.level;
+        let age = approximate(self.age) / sample_rate;
         let next = Self {
             bands: filtered.map(|(_, band)| band),
             high,
-            level,
+            age: self.age.saturating_add(1),
             noise,
             ..self
         };
-        (sharp.high * gain, (!has_ended(&level)).then_some(next))
+        (
+            sharp.high * level.level(age) * LEVEL,
+            (!level.is_over(age)).then_some(next),
+        )
     }
 }
 

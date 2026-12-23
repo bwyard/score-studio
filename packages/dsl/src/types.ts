@@ -8,6 +8,7 @@ import type { InstrumentType } from '@score/instruments'
 export type KickProps = {
   readonly pattern?: number[]
   readonly volume?: number
+  /** `frequency` is the pitch in Hz it settles on (default 50), `pitchDrop` the seconds it takes to get there (default 0.1). */
   readonly synth?: { frequency?: number; pitchDrop?: number }
   /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
   readonly effects?: ReadonlyArray<EffectDescriptor>
@@ -39,6 +40,8 @@ export type SynthDSLProps = {
   readonly wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
   readonly frequency?: number
   readonly gain?: number
+  /** Volume of the track 0–2, on top of `gain`. */
+  readonly volume?: number
   readonly pattern?: (number | string)[]
   readonly sequence?: string[]  // parsed Sequence output
   readonly envelope?: {
@@ -82,6 +85,8 @@ export type ThereminDSLProps = {
   readonly vibratoDepth?: number
   /** Output gain 0–1. Default: 0.4. */
   readonly gain?: number
+  /** Volume of the track 0–2, on top of `gain`. */
+  readonly volume?: number
   /** Effects chain. */
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
@@ -92,6 +97,8 @@ export type SaxDSLProps = {
   readonly note?: string
   /** Peak output gain 0–1. Default: 0.4. */
   readonly gain?: number
+  /** Volume of the track 0–2, on top of `gain`. */
+  readonly volume?: number
   /** Note pattern — string note names (e.g. `'A3'`) or `0` for rest. */
   readonly pattern?: (number | string)[]
   /** Note duration in seconds. Default: 0.35. */
@@ -119,17 +126,17 @@ export type Kick808DSLProps = {
 export type Kick909DSLProps = {
   readonly pattern?: number[]
   readonly volume?: number
-  /** Initial pitch of the sine body in Hz. Default `65`. */
+  /** Initial pitch of the sine body in Hz. Default `290`. */
   readonly startFreq?: number
-  /** Final pitch after fall in Hz. Default `48`. */
+  /** Final pitch after fall in Hz. Default `56`. */
   readonly endFreq?: number
-  /** Duration of pitch fall in seconds. Default `0.12`. */
+  /** Duration of pitch fall in seconds. Default `0.15`. */
   readonly pitchFall?: number
   /** Sine body decay in seconds. Default `0.65`. */
   readonly decay?: number
-  /** Noise click level relative to body (0–1). Default `0.25` (≈ −12 dB). */
+  /** Click level relative to body (0–1). Default `0.25` (≈ −12 dB). */
   readonly clickLevel?: number
-  /** Noise click decay in seconds. Default `0.03`. */
+  /** Click decay in seconds. Default `0.01`. */
   readonly clickDecay?: number
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
@@ -138,7 +145,7 @@ export type Kick909DSLProps = {
 export type Hihat808DSLProps = {
   readonly pattern?: number[]
   readonly volume?: number
-  /** Amplitude decay in seconds. Default `0.06` (closed) or `0.3` (open). */
+  /** Amplitude decay in seconds. Default `0.08` (closed) or `0.3` (open). */
   readonly decay?: number
   /** When true, uses longer open hi-hat decay. Default `false`. */
   readonly open?: boolean

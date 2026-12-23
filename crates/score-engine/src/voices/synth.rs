@@ -1,7 +1,8 @@
+use super::strike::CURVED;
 use super::{Note, has_ended, resonance};
 use crate::params::Params;
 use prime_osc::{
-    AdsrParams, AdsrState, adsr_step, lfo_sine, lfo_triangle, osc_step, pulse_step, saw_step,
+    AdsrParams, AdsrState, adsr_curve_step, lfo_sine, osc_step, pulse_step, saw_step, triangle_step,
 };
 use prime_signal::{SvfState, svf_step};
 
@@ -44,7 +45,7 @@ impl Wave {
     fn step(self, phase: f32, hz: f32, sample_rate: f32) -> (f32, f32) {
         match self {
             Self::Sine => osc_step(phase, hz, sample_rate, lfo_sine),
-            Self::Triangle => osc_step(phase, hz, sample_rate, lfo_triangle),
+            Self::Triangle => triangle_step(phase, hz, sample_rate),
             Self::Square => pulse_step(phase, hz, sample_rate, 0.5),
             Self::Saw => saw_step(phase, hz, sample_rate),
         }
@@ -168,7 +169,8 @@ impl Synth {
             None => (tone, self.filter),
         };
         let held = self.gate > 0;
-        let (gain, level) = adsr_step(self.level, &settings.level, held, 1.0 / sample_rate);
+        let (gain, level) =
+            adsr_curve_step(self.level, &settings.level, CURVED, held, 1.0 / sample_rate);
         let next = Self {
             phase,
             filter,

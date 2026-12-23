@@ -7,6 +7,7 @@ mod hihat808;
 mod kick;
 mod kick909;
 mod snare;
+mod strike;
 mod synth;
 mod theremin;
 
@@ -17,7 +18,7 @@ use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
 use kick::{Kick, KickSettings};
 use kick909::{Kick909, Kick909Settings};
-use prime_osc::{AdsrParams, AdsrStage, AdsrState};
+use prime_osc::{AdsrStage, AdsrState};
 use prime_random::prng_next;
 use snare::{Snare, SnareSettings};
 use synth::{Synth, SynthSettings};
@@ -150,19 +151,19 @@ impl Voice {
     }
 }
 
-/// Pitch on its way from one note to the next.
+/// A pitch or level on its way from one note to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Glide {
-    hz: f32,
+    now: f32,
     target: f32,
     samples_left: u32,
 }
 
 impl Glide {
-    fn at(hz: f32) -> Self {
+    fn at(now: f32) -> Self {
         Self {
-            hz,
-            target: hz,
+            now,
+            target: now,
             samples_left: 0,
         }
     }
@@ -170,19 +171,16 @@ impl Glide {
     fn towards(self, target: f32, seconds: f32, sample_rate: f32) -> Self {
         Self {
             target,
-            samples_left: whole(f64::from(seconds * sample_rate)),
+            samples_left: whole(f64::from(seconds * sample_rate)).max(1),
             ..self
         }
     }
 
     fn step(self) -> Self {
         match self.samples_left {
-            0 => Self {
-                hz: self.target,
-                ..self
-            },
+            0 => self,
             left => Self {
-                hz: self.hz + (self.target - self.hz) / approximate(left),
+                now: self.now + (self.target - self.now) / approximate(left),
                 samples_left: left - 1,
                 ..self
             },
@@ -207,16 +205,6 @@ fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (f32,
     (sample, voice.map(wrap))
 }
 
-/// A rise and a fall to silence, for sounds that end by themselves.
-fn hit_envelope(attack: f32, decay: f32) -> AdsrParams {
-    AdsrParams {
-        attack,
-        decay,
-        sustain: 0.0,
-        release: 0.0,
-    }
-}
-
 fn has_ended(envelope: &AdsrState) -> bool {
     match envelope.stage {
         AdsrStage::Sustain => envelope.value <= 0.0,
@@ -238,6 +226,21 @@ mod tests {
     fn instrument(name: &str, params: &Value) -> Instrument {
         Instrument::read(name, Params::new(params.as_object().expect("settings")))
             .expect("a known instrument")
+    }
+
+    #[test]
+    fn a_mean_keeps_its_sign() {
+        assert!((mean([1.0, 2.0, 6.0]) - 3.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_glide_arrives_on_time_and_one_that_takes_no_time_arrives_at_once() {
+        for (seconds, steps) in [(0.0, 1), (0.1, 10)] {
+            let glide = Glide::at(100.0).towards(200.0, seconds, 100.0);
+            let arrived = (0..steps).fold(glide, |glide, _| glide.step());
+            assert!((arrived.now - 200.0).abs() < 1e-3, "in {seconds} s");
+            assert_eq!(arrived.step(), arrived);
+        }
     }
 
     #[test]

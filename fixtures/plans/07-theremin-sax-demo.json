@@ -32,7 +32,7 @@
     "id": "theremin-1",
     "instrument": "theremin",
     "muted": false,
-    "gain": 0.95,
+    "gain": 0.33249999999999996,
     "params": {
      "vibratoRate": 5,
      "vibratoDepth": 8
@@ -132,7 +132,7 @@
     "id": "theremin-1",
     "instrument": "theremin",
     "muted": false,
-    "gain": 0.95,
+    "gain": 0.33249999999999996,
     "params": {
      "vibratoRate": 5,
      "vibratoDepth": 8
@@ -232,7 +232,7 @@
     "id": "theremin-1",
     "instrument": "theremin",
     "muted": false,
-    "gain": 0.95,
+    "gain": 0.33249999999999996,
     "params": {
      "vibratoRate": 5,
      "vibratoDepth": 8
@@ -332,7 +332,7 @@
     "id": "theremin-1",
     "instrument": "theremin",
     "muted": false,
-    "gain": 0.95,
+    "gain": 0.33249999999999996,
     "params": {
      "vibratoRate": 5,
      "vibratoDepth": 8

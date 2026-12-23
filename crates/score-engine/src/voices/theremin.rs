@@ -73,7 +73,7 @@ impl Theremin {
         let settings = &self.settings;
         let pitch = self.pitch.step();
         let (sway, vibrato) = osc_step(self.vibrato, settings.rate, sample_rate, lfo_sine);
-        let hz = (pitch.hz + sway * settings.depth).clamp(0.0, sample_rate / 2.0);
+        let hz = (pitch.now + sway * settings.depth).clamp(0.0, sample_rate / 2.0);
         let (tone, phase) = osc_step(self.phase, hz, sample_rate, lfo_sine);
         let (gain, level) = adsr_step(self.level, &EDGES, self.gate > 0, 1.0 / sample_rate);
         let next = Self {
@@ -85,5 +85,102 @@ impl Theremin {
             ..self
         };
         (tone * gain, (!has_ended(&level)).then_some(next))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// How far the wave moves in one sample, `turn` of the way through a sway of `depth` Hz.
+    fn moved(hz: f32, depth: f32, turn: f32) -> f32 {
+        let params = json!({ "vibratoDepth": depth });
+        let settings = ThereminSettings::read(Params::new(params.as_object().expect("settings")));
+        let note = Note {
+            frequency: Some(hz),
+            gate: 100,
+            accent: false,
+            slide: false,
+            seed: 0,
+        };
+        let voice = Theremin {
+            vibrato: turn,
+            ..Theremin::start(settings, note)
+        };
+        voice.step(8_000.0).1.expect("a held note").phase * 8_000.0
+    }
+
+    #[test]
+    fn vibrato_sways_up_first_and_by_its_depth() {
+        assert!((moved(1_000.0, 200.0, 0.25) - 1_200.0).abs() < 0.1);
+        assert!((moved(1_000.0, 200.0, 0.75) - 800.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn vibrato_stops_at_the_highest_pitch_there_can_be() {
+        assert!((moved(3_900.0, 200.0, 0.25) - 4_000.0).abs() < 0.1);
+    }
+    fn note(gate: u32, slide: bool) -> Note {
+        Note {
+            frequency: Some(200.0),
+            gate,
+            accent: false,
+            slide,
+            seed: 0,
+        }
+    }
+
+    #[test]
+    fn only_a_held_sliding_note_glides_and_it_takes_over_the_next_one() {
+        let settings = ThereminSettings {
+            rate: 0.0,
+            depth: 0.0,
+            glide_seconds: 0.1,
+        };
+        let glide = |held: Note| {
+            Theremin::start(settings, held).slide_to(settings, note(500, true), 1_000.0)
+        };
+        assert_eq!(glide(note(10, false)), None);
+        assert_eq!(glide(note(0, true)), None);
+        assert_eq!(glide(note(0, false)), None);
+        let next = glide(note(10, true)).expect("a glide");
+        assert_eq!(
+            (next.gate, next.slide, next.pitch.target),
+            (500, true, 200.0)
+        );
+        let last = Theremin::start(settings, note(10, true))
+            .slide_to(settings, note(500, false), 1_000.0)
+            .expect("a glide");
+        assert!(!last.slide);
+    }
+
+    #[test]
+    fn it_starts_in_10_ms_and_stops_in_20() {
+        let settings = ThereminSettings {
+            rate: 0.0,
+            depth: 0.0,
+            glide_seconds: 0.0,
+        };
+        // A wave of 1,000 Hz, so a peak is never more than 5 samples away.
+        let high = Note {
+            frequency: Some(1_000.0),
+            ..note(500, false)
+        };
+        let mut voice = Some(Theremin::start(settings, high));
+        let sound: Vec<f32> = std::iter::from_fn(|| {
+            let (sample, next) = voice?.step(10_000.0);
+            voice = next;
+            Some(sample.abs())
+        })
+        .collect();
+        for (sample, level) in [(50, 0.5), (150, 1.0), (450, 1.0), (600, 0.5), (650, 0.25)] {
+            let around = sound
+                .get(sample - 5..sample + 5)
+                .expect("a note that still sounds");
+            let peak = around.iter().copied().fold(0.0, f32::max);
+            assert!((peak - level).abs() < 0.08, "{peak} after {sample}");
+        }
+        assert!((695..=705).contains(&sound.len()), "{}", sound.len());
     }
 }

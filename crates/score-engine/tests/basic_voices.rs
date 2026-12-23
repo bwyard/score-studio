@@ -48,23 +48,13 @@ fn left_out(instrument: &str, params: Value) -> Vec<String> {
 }
 
 #[test]
-fn a_kick_falls_from_its_start_pitch() {
-    let kick = |params| hit("kick", params);
-    let slow = kick(json!({ "frequency": 200, "pitchDrop": 1.0 }));
-    let front = strongest(&slow[..at(0.1)], 20..300);
-    let back = strongest(&slow[at(0.8)..at(1.0)], 20..300);
-    assert!((170..=200).contains(&front), "{front} Hz at the front");
-    assert!((40..=80).contains(&back), "{back} Hz at the back");
-}
-
-#[test]
 fn a_longer_pitch_drop_makes_a_longer_kick() {
     let ends = |drop: f32| {
         let kick = hit("kick", json!({ "synth": { "pitchDrop": drop } }));
         kick.iter().rposition(|x| *x != 0.0).expect("a sound") as f32 / SAMPLE_RATE as f32
     };
-    assert!((ends(0.1) - 0.25).abs() < 0.01, "{}", ends(0.1));
-    assert!((ends(0.3) - 0.45).abs() < 0.01, "{}", ends(0.3));
+    assert!((ends(0.1) - 0.35).abs() < 0.01, "{}", ends(0.1));
+    assert!((ends(0.3) - 0.55).abs() < 0.01, "{}", ends(0.3));
 }
 
 #[test]
@@ -90,7 +80,7 @@ fn a_snare_rattles_for_its_decay() {
 fn a_hihat_is_all_top_end_and_opens() {
     let closed = hit("hihat", json!({}));
     assert!(band(&closed[..at(0.05)], 50..120) > 10.0 * band(&closed[..at(0.05)], 1..15));
-    assert_eq!(peak(&closed[at(0.07)..]), 0.0);
+    assert_eq!(peak(&closed[at(0.09)..]), 0.0);
     let open = hit("hihat", json!({ "open": true }));
     assert!(peak(&open[at(0.15)..at(0.25)]) > 0.005);
 }
@@ -167,6 +157,28 @@ fn a_synth_follows_its_envelope() {
     assert!((around(0.1) / top - 0.5).abs() < 0.05);
     assert!((around(0.7) / top - 0.25).abs() < 0.02);
     assert_eq!(peak(&synth[at(1.11)..]), 0.0);
+}
+
+#[test]
+fn a_synth_note_falls_fast_at_first() {
+    let envelope = json!({ "attack": 0, "decay": 0.4, "sustain": 0, "release": 0.4 });
+    let falling = |seconds: f32| {
+        let notes = json!([{ "beat": 0, "frequency": 440, "seconds": seconds }]);
+        let params = json!({ "wave": "sine", "envelope": envelope });
+        sound(track("a", "synth", params, notes), 1.0)
+    };
+    let left = |signal: &[f32]| peak(&signal[at(0.2)..at(0.205)]) / peak(&signal[..at(0.005)]);
+    assert!((0.05..0.15).contains(&left(&falling(1.0))), "decay");
+    assert!((0.05..0.15).contains(&left(&falling(0.001))), "release");
+}
+
+#[test]
+fn a_high_triangle_has_no_false_tones() {
+    // Folded back overtones of 3530 Hz land between its true ones.
+    let synth = note("synth", json!({ "wave": "triangle" }), 3_530);
+    let steady = &synth[at(0.2)..at(0.9)];
+    let folded = 48_000.0 - 13.0 * 3_530.0;
+    assert!(level(steady, folded) < 0.0005 * level(steady, 3_530.0));
 }
 
 #[test]

@@ -184,7 +184,7 @@ fn changing_effects_while_they_sound_does_not_click() {
     // At this pitch the bar line falls in the middle of a wave, where a jump would show.
     let held = |effects: Value| {
         let params =
-            json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 0.3 } });
+            json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 1.5 } });
         with_effects(
             "a",
             params,
