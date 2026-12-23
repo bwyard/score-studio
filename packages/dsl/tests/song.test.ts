@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Song } from '../src/song.js'
+import { newSeed, Song } from '../src/song.js'
 import { Track } from '../src/track.js'
 import { createMockComponent } from './utils.js'
 
@@ -74,5 +74,35 @@ describe('Song', () => {
     comp.dispose()
     expect(comp.disposed).toBe(true)
     expect(song.bpm).toBe(140) // Song definition unaffected
+  })
+})
+
+describe('the seed of a song', () => {
+  const props = { bpm: 140, tracks: [Track(createMockComponent())] }
+
+  it('is the one the song chooses', () => {
+    const song = Song({ ...props, seed: 7 })
+    expect(song.seed).toBe(7)
+    expect(song.autoSeed).toBeUndefined()
+  })
+
+  it('keeps a chosen seed of 0', () => {
+    expect(Song({ ...props, seed: 0 })).toMatchObject({ seed: 0 })
+    expect(Song({ ...props, seed: 0 }).autoSeed).toBeUndefined()
+  })
+
+  it('is a new one, marked as such, when the song does not choose', () => {
+    const songs = Array.from({ length: 20 }, () => Song(props))
+    expect(songs.every(song => song.autoSeed === true)).toBe(true)
+    expect(new Set(songs.map(song => song.seed)).size).toBeGreaterThan(1)
+  })
+
+  it.each([1.5, -1, NaN, Infinity, 2 ** 53])('cannot be %s, which could not be played or typed', seed => {
+    expect(() => Song({ ...props, seed })).toThrow('Song seed must be a whole number')
+  })
+
+  it('is short enough to write down', () => {
+    const seeds = Array.from({ length: 1000 }, newSeed)
+    expect(seeds.every(seed => Number.isInteger(seed) && seed >= 1 && seed <= 999_999)).toBe(true)
   })
 })

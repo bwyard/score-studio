@@ -372,8 +372,10 @@ export type SongDefinition = {
   readonly arrangement: SectionDefinition[]
   readonly backend?: string
   readonly xdj?: { mode: 'score-mixer' | 'hardware-mixer' | 'hybrid' }
-  /** Resolved seed — always present (defaulted to Date.now() in Song() if not provided). */
+  /** Resolved seed — always present (a new one from newSeed() if the song has none). */
   readonly seed: number
+  /** True when the song did not choose its seed. */
+  readonly autoSeed?: true
   /** Visual theme name — passed through from {@link SongProps}. */
   readonly theme?: string
   /** Named colour palette — passed through from {@link SongProps}. */

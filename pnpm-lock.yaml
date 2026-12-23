@@ -23,6 +23,9 @@ importers:
       '@score/instruments':
         specifier: workspace:*
         version: link:packages/instruments
+      '@score/live':
+        specifier: workspace:*
+        version: link:packages/live
       '@score/math':
         specifier: workspace:*
         version: link:packages/math
@@ -92,6 +95,18 @@ importers:
         version: link:../core
 
   packages/instruments: {}
+
+  packages/live:
+    dependencies:
+      '@score/bar-plan':
+        specifier: workspace:*
+        version: link:../bar-plan
+      '@score/dsl':
+        specifier: workspace:*
+        version: link:../dsl
+      '@score/resolver':
+        specifier: workspace:*
+        version: link:../resolver
 
   packages/math:
     dependencies:

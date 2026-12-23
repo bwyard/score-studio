@@ -17,6 +17,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 |---|---|
 | `packages/dsl`, `pattern`, `math`, `musical`, `effects` | What songs import. Moved from the original repository |
 | `packages/instruments` | The list of instruments and how each one plays |
+| `packages/live` | Decides which bars to send when a song or its seed changes |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
@@ -37,7 +38,28 @@ pnpm typecheck && pnpm lint && pnpm test
 cargo test
 ```
 
-To hear a song, `pnpm build` and then `pnpm play song.js`. Add a number to choose how many bars.
+## Playing a song
+
+```
+pnpm play song.js
+```
+
+Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing. Add a number to stop after that many bars.
+
+### The same every time, or different
+
+Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions that use the `seed` they are given) all follow one number, the seed. The same song with the same seed always sounds the same.
+
+| To get | Do this |
+|---|---|
+| The same every time | `Song({ seed: 482913, … })` |
+| Something different each start | Leave the seed out |
+| Another version while it plays | Type `new` |
+| A version you heard before | Type its seed, or start with `--seed 482913` |
+| Something different, from a song with a seed | Start with `--seed new` |
+| One part that never changes | `.seed(7)` on that part |
+
+The seed is always shown. Saving the song keeps it, unless you write a different one in the song. `Math.random()` in a song ignores the seed.
 
 After changing the schema, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures/plans`.
 
