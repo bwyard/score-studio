@@ -82,3 +82,49 @@ impl Snare {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const RATE: f32 = 48_000.0;
+
+    fn hit(decay: f32) -> Vec<f32> {
+        let params = json!({ "decay": decay });
+        let settings = SnareSettings::read(Params::new(params.as_object().expect("settings")));
+        std::iter::successors(Some(Snare::start(settings, 7).step(RATE)), |(_, voice)| {
+            voice.map(|voice| voice.step(RATE))
+        })
+        .map(|(sample, _)| sample)
+        .take(4_000)
+        .collect()
+    }
+
+    #[test]
+    fn the_skin_is_two_tones_at_their_own_levels() {
+        for (n, sample) in (0_u16..).zip(hit(0.0)) {
+            let age = f32::from(n) / RATE;
+            // The oscillators start one sample in.
+            let tone = |hz: f32| ((age + 1.0 / RATE) * hz * std::f32::consts::TAU).sin();
+            let body = (0.6 * tone(182.0) + 0.2 * tone(330.0)) * BODY.level(age);
+            assert!((sample - body).abs() < 1e-3, "{sample} at {n}, not {body}");
+        }
+    }
+
+    #[test]
+    fn the_rattle_is_noise_added_to_the_skin_at_its_own_level() {
+        let noise =
+            std::iter::successors(Some(white_noise(7)), |(_, seed)| Some(white_noise(*seed)));
+        let (along, power) = hit(60.0).iter().zip(hit(0.0)).zip(noise).fold(
+            (0.0, 0.0),
+            |(along, power), ((both, body), (hiss, _))| {
+                let rattle = both - body;
+                (along + rattle * hiss, power + rattle * rattle)
+            },
+        );
+        assert!(along > 0.0);
+        let level = (power / 4_000.0).sqrt();
+        assert!((0.12..0.17).contains(&level), "{level}");
+    }
+}

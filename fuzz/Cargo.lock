@@ -137,17 +137,17 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "prime-osc"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#013b4399e798d707f037f4338d90690dd23eaa54"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 
 [[package]]
 name = "prime-random"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#013b4399e798d707f037f4338d90690dd23eaa54"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 
 [[package]]
 name = "prime-signal"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#013b4399e798d707f037f4338d90690dd23eaa54"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 dependencies = [
  "glam",
 ]

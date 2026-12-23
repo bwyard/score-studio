@@ -87,3 +87,38 @@ impl Theremin {
         (tone * gain, (!has_ended(&level)).then_some(next))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// How far the wave moves in one sample, `turn` of the way through a sway of `depth` Hz.
+    fn moved(hz: f32, depth: f32, turn: f32) -> f32 {
+        let params = json!({ "vibratoDepth": depth });
+        let settings = ThereminSettings::read(Params::new(params.as_object().expect("settings")));
+        let note = Note {
+            frequency: Some(hz),
+            gate: 100,
+            accent: false,
+            slide: false,
+            seed: 0,
+        };
+        let voice = Theremin {
+            vibrato: turn,
+            ..Theremin::start(settings, note)
+        };
+        voice.step(8_000.0).1.expect("a held note").phase * 8_000.0
+    }
+
+    #[test]
+    fn vibrato_sways_up_first_and_by_its_depth() {
+        assert!((moved(1_000.0, 200.0, 0.25) - 1_200.0).abs() < 0.1);
+        assert!((moved(1_000.0, 200.0, 0.75) - 800.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn vibrato_stops_at_the_highest_pitch_there_can_be() {
+        assert!((moved(3_900.0, 200.0, 0.25) - 4_000.0).abs() < 0.1);
+    }
+}
