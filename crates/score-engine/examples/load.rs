@@ -19,7 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-use score_engine::{Bar, player, prepare};
+use score_engine::{Bar, Sounds, player, prepare};
 use serde_json::json;
 use std::time::Instant;
 
@@ -45,7 +45,9 @@ fn bar(number: u64, tracks: usize) -> Box<Bar> {
         .collect();
     let plan = json!({ "version": 1, "bar": number, "bpm": 140, "beatsPerBar": 4, "seed": 1, "tracks": tracks });
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-    prepare(&plan, SAMPLE_RATE).expect("a playable plan").bar
+    prepare(&plan, SAMPLE_RATE, &Sounds::new())
+        .expect("a playable plan")
+        .bar
 }
 
 fn main() {

@@ -20,7 +20,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, peak, plan, sound, track};
-use score_engine::{Engine, PrepareError, prepare};
+use score_engine::{Engine, PrepareError, Sounds, prepare};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -206,7 +206,7 @@ fn reports_what_it_cannot_play_and_plays_the_rest() {
     kick["effects"] = json!([{ "effect": "reverb", "params": {} }]);
     let horn = track("horn", "horn", json!({}), json!([]));
     let plan = score_plan::read_plan(&plan(0, vec![kick, horn]).to_string()).expect("a valid plan");
-    let prepared = prepare(&plan, SAMPLE_RATE).expect("a playable plan");
+    let prepared = prepare(&plan, SAMPLE_RATE, &Sounds::new()).expect("a playable plan");
     let skipped: Vec<_> = prepared.skipped.iter().map(ToString::to_string).collect();
     assert_eq!(
         skipped,
@@ -225,7 +225,7 @@ fn refuses_plans_that_make_no_sense() {
         let mut plan = plan(0, vec![kick(json!({}))]);
         change(&mut plan);
         let plan = score_plan::read_plan(&plan.to_string()).expect("a valid shape");
-        prepare(&plan, SAMPLE_RATE)
+        prepare(&plan, SAMPLE_RATE, &Sounds::new())
             .map(|_| ())
             .expect_err("refused")
     };
@@ -264,7 +264,9 @@ fn accepts_every_plan_the_resolver_writes() {
         let plans: Vec<Value> = serde_json::from_str(&text).expect("a list of plans");
         for plan in plans {
             let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-            let bar = prepare(&plan, SAMPLE_RATE).expect("a playable plan").bar;
+            let bar = prepare(&plan, SAMPLE_RATE, &Sounds::new())
+                .expect("a playable plan")
+                .bar;
             let (heard, _) = frames(Engine::new(bar, SAMPLE_RATE), at(0.5));
             assert!(
                 heard
@@ -293,7 +295,7 @@ fn the_schema_has_the_limits_of_the_engine() {
         let mut plan = plan(0, vec![]);
         plan["bpm"] = json!(bpm);
         let plan = score_plan::read_plan(&plan.to_string()).expect("a plan");
-        prepare(&plan, SAMPLE_RATE).is_ok()
+        prepare(&plan, SAMPLE_RATE, &Sounds::new()).is_ok()
     };
     let bpm = |limit: &str| limits["bpm"][limit].as_f64().expect("a limit");
     let (slowest, fastest) = (bpm("minimum"), bpm("maximum"));

@@ -20,7 +20,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
-use score_engine::{Engine, prepare};
+use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};
 
 fn hit(instrument: &str, params: Value) -> Vec<f32> {
@@ -41,7 +41,7 @@ fn band(signal: &[f32], range: std::ops::Range<u32>) -> f64 {
 fn left_out(instrument: &str, params: Value) -> Vec<String> {
     let plan = plan(0, vec![track("a", instrument, params, json!([]))]);
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-    let skipped = prepare(&plan, SAMPLE_RATE)
+    let skipped = prepare(&plan, SAMPLE_RATE, &Sounds::new())
         .expect("a playable plan")
         .skipped;
     skipped.iter().map(ToString::to_string).collect()
@@ -309,7 +309,9 @@ fn extreme_settings_stay_finite() {
     for instrument in ["kick", "snare", "hihat", "synth", "sax", "theremin"] {
         let plan = plan(0, vec![track("a", instrument, huge.clone(), notes.clone())]);
         let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-        let bar = prepare(&plan, SAMPLE_RATE).expect("a playable plan").bar;
+        let bar = prepare(&plan, SAMPLE_RATE, &Sounds::new())
+            .expect("a playable plan")
+            .bar;
         let (signal, _) = frames(Engine::new(bar, SAMPLE_RATE), 96_000);
         assert!(
             signal

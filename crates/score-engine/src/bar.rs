@@ -1,7 +1,8 @@
 use crate::convert::{approximate, exact, lower_half, narrow, whole};
 use crate::effects::{Settings, Wanted};
 use crate::params::{Asked, Params};
-use crate::voices::{Instrument, Note};
+use crate::sound::{Sound, Sounds};
+use crate::voices::{Instrument, Missing, Note};
 use score_plan::{BarPlan, EffectPlan, NotePlan, TrackPlan};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -61,6 +62,11 @@ pub enum Skipped {
         track: String,
         name: String,
     },
+    Sound {
+        track: String,
+        path: String,
+        reason: String,
+    },
     Effect {
         track: String,
         name: String,
@@ -81,6 +87,11 @@ impl fmt::Display for Skipped {
         let (track, name, kind) = match self {
             Self::Instrument { track, name } => (track, name, "instrument"),
             Self::Effect { track, name } => (track, name, "effect"),
+            Self::Sound {
+                track,
+                path,
+                reason,
+            } => return write!(f, "{track}: cannot play '{path}': {reason}"),
             Self::EffectSetting {
                 track,
                 effect,
@@ -120,11 +131,16 @@ pub enum PrepareError {
 /// Turn a plan into a bar the engine can play.
 ///
 /// Allocates, so call it before the bar reaches the audio thread. Instruments, effects and settings
-/// the engine does not have are left out and listed in [`Prepared::skipped`].
+/// the engine does not have are left out and listed in [`Prepared::skipped`], and so are tracks whose
+/// sound file is not in `sounds`. [`sound_paths`] lists the ones a plan needs.
 ///
 /// # Errors
 /// When the tempo is out of range, or there are too many tracks or two with the same id.
-pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareError> {
+pub fn prepare(
+    plan: &BarPlan,
+    sample_rate: u32,
+    sounds: &Sounds,
+) -> Result<Prepared, PrepareError> {
     if !TEMPO.contains(&plan.bpm) {
         return Err(PrepareError::Tempo(plan.bpm));
     }
@@ -149,7 +165,9 @@ pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareErro
         .iter()
         .filter_map(|track| {
             let params = Params::new(&track.params);
-            Instrument::read(&track.instrument, params).map(|instrument| (track, instrument))
+            let instrument =
+                Instrument::read(&track.instrument, params, |params| find(params, sounds));
+            Some((track, instrument.ok()?))
         })
         .collect();
     let events = playable
@@ -167,8 +185,35 @@ pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareErro
             events: in_order(events.collect()).into(),
             revision: 0,
         }),
-        skipped: plan.tracks.iter().flat_map(skipped).collect(),
+        skipped: plan
+            .tracks
+            .iter()
+            .flat_map(|track| skipped(track, sounds))
+            .collect(),
     })
+}
+
+/// The sound files a plan plays, for [`prepare`].
+pub fn sound_paths(plan: &BarPlan) -> impl Iterator<Item = &str> {
+    plan.tracks
+        .iter()
+        .filter(|track| &*track.instrument == "sample")
+        .filter_map(|track| Params::new(&track.params).text("path"))
+}
+
+fn find(params: Params, sounds: &Sounds) -> Result<Sound, Missing> {
+    let missing = |path: &str, reason: &str| Missing::Sound {
+        path: path.to_string(),
+        reason: reason.to_string(),
+    };
+    let path = params
+        .text("path")
+        .ok_or_else(|| missing("", "no path to a sound file"))?;
+    match sounds.get(path) {
+        Some(Ok(sound)) => Ok(*sound),
+        Some(Err(reason)) => Err(missing(path, reason)),
+        None => Err(missing(path, "it has not been loaded")),
+    }
 }
 
 struct Time {
@@ -226,7 +271,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
             },
         }
     });
-    hold_slides(time, &in_order(events.collect()))
+    hold(time, &in_order(events.collect()), instrument.never_stops())
 }
 
 fn frequency(note: &NotePlan) -> Option<f32> {
@@ -237,9 +282,9 @@ fn gate(samples: f64, time: &Time) -> u32 {
     whole(samples.clamp(0.0, MOST_SECONDS * time.sample_rate))
 }
 
-/// Hold each sliding note until the next one starts. After the last note of the bar that is taken
+/// Hold each sliding note, or `every` note, until the next one starts. After the last note of the bar that is taken
 /// to be the first note of the same bar again, so a note cannot be left hanging.
-fn hold_slides(time: &Time, events: &[Event]) -> Vec<Event> {
+fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
     let first = events.first().map_or(0.0, |event| event.at) + time.length;
     let next_starts = events
         .iter()
@@ -251,7 +296,7 @@ fn hold_slides(time: &Time, events: &[Event]) -> Vec<Event> {
         .zip(next_starts)
         .map(|(event, next)| {
             let held = next - event.at + SLIDE_OVERLAP * time.sample_rate;
-            let gate = if event.note.slide {
+            let gate = if every || event.note.slide {
                 event.note.gate.max(gate(held, time))
             } else {
                 event.note.gate
@@ -308,13 +353,21 @@ fn pan(position: f32) -> [f32; 2] {
     [angle.cos(), angle.sin()].map(|side| side * std::f32::consts::SQRT_2)
 }
 
-fn skipped(track: &TrackPlan) -> Vec<Skipped> {
+fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
     let name = track.instrument.to_string();
     let id = track.id.to_string();
     let asked = Asked::default();
     let params = Params::noting(&track.params, &asked);
-    if Instrument::read(&name, params).is_none() {
-        return vec![Skipped::Instrument { track: id, name }];
+    match Instrument::read(&name, params, |params| find(params, sounds)) {
+        Err(Missing::Instrument) => return vec![Skipped::Instrument { track: id, name }],
+        Err(Missing::Sound { path, reason }) => {
+            return vec![Skipped::Sound {
+                track: id,
+                path,
+                reason,
+            }];
+        }
+        Ok(_) => {}
     }
     // `read_track` uses this one.
     let _ = params.number("gain", 0.0..=4.0);

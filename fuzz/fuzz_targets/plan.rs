@@ -2,7 +2,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use score_engine::{Engine, prepare};
+use score_engine::{Engine, Sounds, prepare};
 use score_plan::read_plan;
 
 const RATE: u32 = 8_000;
@@ -10,7 +10,7 @@ const FRAMES: usize = 2_000;
 
 fuzz_target!(|text: &str| {
     let Ok(plan) = read_plan(text) else { return };
-    let Ok(prepared) = prepare(&plan, RATE) else {
+    let Ok(prepared) = prepare(&plan, RATE, &Sounds::new()) else {
         return;
     };
     (0..FRAMES).fold(Engine::new(prepared.bar, RATE), |engine, _| {

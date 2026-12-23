@@ -20,7 +20,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, track};
-use score_engine::{Engine, prepare};
+use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -290,7 +290,7 @@ fn names_effects_and_effect_settings_it_does_not_know() {
     ]);
     let plan = plan(0, vec![blip(effects)]);
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-    let skipped = prepare(&plan, SAMPLE_RATE)
+    let skipped = prepare(&plan, SAMPLE_RATE, &Sounds::new())
         .expect("a playable plan")
         .skipped;
     let skipped: Vec<_> = skipped.iter().map(ToString::to_string).collect();

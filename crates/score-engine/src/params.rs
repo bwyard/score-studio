@@ -71,6 +71,10 @@ impl<'a> Params<'a> {
         self.get(name, Value::as_bool).unwrap_or(false)
     }
 
+    pub fn text(self, name: &str) -> Option<&'a str> {
+        self.get(name, Value::as_str)
+    }
+
     /// The choice a word stands for.
     pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
         self.get(name, |value| {

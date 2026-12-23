@@ -2,11 +2,11 @@
 
 Live coding for electronic music. Songs are JavaScript, sound is computed in Rust.
 
-This is the new home of [Score](https://github.com/bwyard/score). It is early: ten instruments and two effects make sound, enough for all the songs in `examples`. There is no app yet. To make music today, use the original.
+This is the new home of [Score](https://github.com/bwyard/score). It is early: eleven instruments and two effects make sound, enough for all the songs in `examples`. There is no app yet. To make music today, use the original.
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
-          JavaScript        JSON      ten instruments
+          JavaScript        JSON      eleven instruments
 ```
 
 A song is a function of time. The resolver asks it what happens in a bar and gets the same answer every time, in any order.
@@ -22,6 +22,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
+| `crates/score-samples` | Reads sound files |
 | `crates/score-device` | Sends the sound to the speakers |
 | `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |
 | `examples` | Songs |
@@ -62,6 +63,15 @@ pnpm play song.js
 ```
 
 Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
+
+### Your own sounds
+
+```js
+Sample('./samples/clap.wav').hits(4, 12)
+Sample({ path: './samples/break.flac', rate: 0.9, loop: true }).hits(0)
+```
+
+Paths start from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
 
 ### The same every time, or different
 

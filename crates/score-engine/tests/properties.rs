@@ -10,8 +10,9 @@
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::sample::select;
-use score_engine::{Bar, Engine, prepare};
+use score_engine::{Bar, Engine, Sound, Sounds, prepare};
 use serde_json::{Map, Value, json};
+use std::sync::LazyLock;
 
 const RATE: u32 = 8_000;
 const FRAMES: usize = 4_000;
@@ -27,6 +28,7 @@ const INSTRUMENTS: &[&str] = &[
     "bass-303",
     "sax",
     "theremin",
+    "sample",
     "kazoo",
 ];
 const EFFECTS: &[&str] = &["distortion", "delay", "sparkle"];
@@ -45,11 +47,13 @@ const SETTINGS: &[&str] = &[
     "frequency",
     "gain",
     "glide",
+    "loop",
     "mix",
     "mode",
     "open",
     "pitchDrop",
     "pitchFall",
+    "rate",
     "release",
     "resonance",
     "slideTime",
@@ -67,6 +71,15 @@ const WORDS: &[&str] = &[
     "sine", "triangle", "square", "sawtooth", "lowpass", "bandpass", "highpass", "soft", "hard",
     "foldback", "",
 ];
+
+/// As loud as a file can be, and different on every frame.
+static SOUNDS: LazyLock<Sounds> = LazyLock::new(|| {
+    let frames = (0_u8..200).map(|n| {
+        let loud = if n % 3 == 0 { -1.0 } else { 1.0 };
+        [loud, f32::from(n) / 200.0]
+    });
+    Sounds::from([("noise.wav".to_string(), Ok(Sound::new(frames.collect())))])
+});
 
 fn number() -> impl Strategy<Value = f64> {
     prop_oneof![
@@ -137,6 +150,9 @@ fn track() -> impl Strategy<Value = Value> {
                 "id": "", "instrument": instrument, "muted": false, "params": params, "effects": effects,
                 "notes": notes, "gain": gain, "pan": pan, "fade": { "from": from, "to": to }
             });
+            if instrument == "sample" {
+                track["params"]["path"] = json!("noise.wav");
+            }
             if let Some(choke) = choke {
                 track["chokeGroup"] = json!(choke);
             }
@@ -157,7 +173,7 @@ fn plan(number: u64) -> impl Strategy<Value = Value> {
 
 fn bar(plan: &Value) -> Box<Bar> {
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-    prepare(&plan, RATE).expect("a playable plan").bar
+    prepare(&plan, RATE, &SOUNDS).expect("a playable plan").bar
 }
 
 /// Changes to the second bar as soon as it is due, then repeats it.

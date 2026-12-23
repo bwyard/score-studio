@@ -1,7 +1,8 @@
 #![allow(dead_code)]
 
-use score_engine::{Bar, Engine, prepare};
+use score_engine::{Bar, Engine, Sound, Sounds, prepare};
 use serde_json::{Value, json};
+use std::sync::LazyLock;
 
 pub const SAMPLE_RATE: u32 = 48_000;
 
@@ -14,9 +15,21 @@ pub fn plan(bar: u64, tracks: Vec<Value>) -> Value {
     json!({ "version": 1, "bar": bar, "bpm": 120, "beatsPerBar": 4, "seed": 7, "tracks": tracks })
 }
 
+/// A test tone in `tone.wav`, higher on the right.
+pub fn sounds() -> &'static Sounds {
+    static SOUNDS: LazyLock<Sounds> = LazyLock::new(|| {
+        let side = |n: u16, hz: f32| {
+            (f32::from(n) * hz * std::f32::consts::TAU / SAMPLE_RATE as f32).sin() * 0.5
+        };
+        let tone = (0..24_000).map(|n| [side(n, 200.0), side(n, 300.0)]);
+        Sounds::from([("tone.wav".to_string(), Ok(Sound::new(tone.collect())))])
+    });
+    &SOUNDS
+}
+
 pub fn bar(plan: &Value) -> Box<Bar> {
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
-    let prepared = prepare(&plan, SAMPLE_RATE).expect("a playable plan");
+    let prepared = prepare(&plan, SAMPLE_RATE, sounds()).expect("a playable plan");
     assert_eq!(prepared.skipped, []);
     prepared.bar
 }
@@ -61,6 +74,12 @@ pub fn everything(number: u64) -> Value {
             ),
             track("noise", "hihat", json!({}), json!([{ "beat": 0.5 }])),
             track("sax", "sax", json!({}), bass.clone()),
+            track(
+                "sample",
+                "sample",
+                json!({ "path": "tone.wav", "rate": 1.3, "loop": number % 2 == 1 }),
+                json!([{ "beat": 0 }, { "beat": 2 }]),
+            ),
             drone,
             synth,
         ],

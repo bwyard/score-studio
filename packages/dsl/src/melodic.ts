@@ -230,7 +230,7 @@ export const Arp = (notes: (string | number)[] | ArpDSLProps): ChainablePart =>
 /**
  * Sample playback — load and trigger an audio file on each pattern hit.
  *
- * @param path - Absolute or relative path to the audio file (`.wav`, `.mp3`, `.ogg`).
+ * @param path - Absolute or relative path to the audio file (WAV, AIFF, FLAC, MP3, OGG).
  * @returns A `ChainablePart` for `'sample'`.
  *
  * @example

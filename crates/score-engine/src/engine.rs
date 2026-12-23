@@ -1,6 +1,7 @@
 use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track};
 use crate::convert::{approximate, exact, narrow};
 use crate::effects::Chain;
+use crate::sound::Frame;
 use crate::voices::{Instrument, Voice};
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
@@ -27,8 +28,8 @@ struct Sounding {
 }
 
 impl Sounding {
-    fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
-        let (sample, voice) = self.voice.step(sample_rate);
+    fn step(self, sample_rate: f32) -> (Frame, Option<Self>) {
+        let (frame, voice) = self.voice.step(sample_rate);
         let level = if self.cut {
             self.level - 1.0 / (CUT_SECONDS * sample_rate)
         } else {
@@ -39,7 +40,7 @@ impl Sounding {
             level,
             ..self
         });
-        (sample * self.level, next)
+        (frame.map(|x| x * self.level), next)
     }
 
     fn cut(self) -> Self {
@@ -186,17 +187,17 @@ impl Slot {
 
     /// Updated in place because copying every track for every sample costs more than the sound does.
     /// Only [`Engine::step`] calls this, on an engine it owns.
-    fn advance(&mut self, chain: &mut Chain, progress: f32, sample_rate: f32) -> [f32; 2] {
+    fn advance(&mut self, chain: &mut Chain, progress: f32, sample_rate: f32) -> Frame {
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
         let target = self.target(progress);
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
         }
-        let mut sample = 0.0;
+        let mut frame = [0.0; 2];
         for place in &mut self.voices {
             if let Some(voice) = place.take() {
                 let (heard, next) = voice.step(sample_rate);
-                sample += heard;
+                frame = add(frame, heard);
                 *place = next;
             }
         }
@@ -208,9 +209,9 @@ impl Slot {
         {
             self.voices = [None; VOICES];
         }
-        let (sample, next) = std::mem::take(chain).step(sample, sample_rate);
+        let (frame, next) = std::mem::take(chain).step(frame, sample_rate);
         *chain = next;
-        self.gain.map(|gain| gain * sample)
+        multiply(self.gain, frame)
     }
 }
 
@@ -360,7 +361,7 @@ impl Engine {
     ///
     /// At a bar line with no [`Engine::next_bar`], the bar repeats.
     #[must_use]
-    pub fn step(self) -> ([f32; 2], Self) {
+    pub fn step(self) -> (Frame, Self) {
         let engine = if self.at_bar_line() {
             self.next_bar(None).0
         } else {
@@ -380,9 +381,7 @@ impl Engine {
             else {
                 continue;
             };
-            let [left, right] = slot.advance(chain, progress, engine.sample_rate);
-            let [mixed_left, mixed_right] = mixed;
-            mixed = [mixed_left + left, mixed_right + right];
+            mixed = add(mixed, slot.advance(chain, progress, engine.sample_rate));
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
@@ -416,6 +415,14 @@ fn enter(
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
     }
+}
+
+fn add([a, b]: Frame, [c, d]: Frame) -> Frame {
+    [a + c, b + d]
+}
+
+fn multiply([a, b]: [f32; 2], [c, d]: Frame) -> Frame {
+    [a * c, b * d]
 }
 
 /// Leaves quiet sound alone and bends loud peaks so the output never passes 1.

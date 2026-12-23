@@ -2,6 +2,7 @@ import { existsSync, watch } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
+import { withFilesFrom } from './files.js'
 import { createLoader } from './load.js'
 import { readOptions, USAGE } from './options.js'
 import { perform } from './performance.js'
@@ -50,9 +51,10 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
   // The engine starts with the first bar, so a song that cannot be played never starts one.
   const running: { engine?: EngineProcess } = {}
   const engine = (): EngineProcess => running.engine ??= startEngine()
+  const withFiles = withFilesFrom(dirname(path))
   const performance = await perform({
     load: createLoader(version => importSong(path, version)),
-    send: plan => { engine().stdin.write(`${JSON.stringify(plan)}\n`) },
+    send: plan => { engine().stdin.write(`${JSON.stringify(withFiles(plan))}\n`) },
     finish: () => { engine().stdin.end() },
     say,
     bars: options.bars,

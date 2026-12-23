@@ -15,6 +15,7 @@ path = "src/main.rs"
 cpal.workspace = true
 score-engine.workspace = true
 score-plan.workspace = true
+score-samples.workspace = true
 thiserror.workspace = true
 
 [lints]
