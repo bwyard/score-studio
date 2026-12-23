@@ -1,3 +1,5 @@
+//! The kick, hi-hats and 303, measured by what comes out of the speakers.
+
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

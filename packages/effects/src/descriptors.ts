@@ -68,7 +68,7 @@ export const Filter = (props?: FilterProps):     EffectDescriptor => makeDescrip
  *
  * @example
  * ```ts
- * const drums = DrumGroup({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
+ * const drums = Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
  * ```
  */
 export const Compressor = (props?: CompressorProps): EffectDescriptor => makeDescriptor('compressor', props ?? {})
@@ -110,7 +110,7 @@ export const Distortion = (props?: DistortionProps): EffectDescriptor => makeDes
  *
  * @example
  * ```ts
- * const master = Song({ effects: [Limiter({ ceiling: -0.3, lookahead: 0.005 })] })
+ * const lead = Synth({ effects: [Limiter({ ceiling: -0.3, lookahead: 0.005 })] })
  * ```
  */
 export const Limiter = (props?: LimiterProps):   EffectDescriptor => makeDescriptor('limiter',    props ?? {})
@@ -124,7 +124,7 @@ export const Limiter = (props?: LimiterProps):   EffectDescriptor => makeDescrip
  *
  * @example
  * ```ts
- * const drums = DrumGroup({ effects: [BitCrusher({ bits: 8, mix: 0.6 })] })
+ * const drums = Snare909({ effects: [BitCrusher({ bits: 8, mix: 0.6 })] })
  * ```
  */
 export const BitCrusher = (props?: BitCrusherProps): EffectDescriptor => makeDescriptor('bitcrusher', props ?? {})
@@ -194,7 +194,7 @@ export const StereoWidener = (props?: StereoWidenerProps): EffectDescriptor => m
  *
  * @example
  * ```ts
- * const vox = Vocal({ effects: [Gate({ threshold: -50, attack: 0.002, release: 0.1 })] })
+ * const drums = Snare909({ effects: [Gate({ threshold: -50, attack: 0.002, release: 0.1 })] })
  * ```
  */
 export const Gate   = (props?: GateProps): EffectDescriptor => makeDescriptor('gate',       props ?? {})

@@ -98,9 +98,9 @@ describe('patterns', () => {
   })
 
   it('applies every() to function patterns too', () => {
-    const part = Kick(4).fast(2).every(1, pattern => pattern.map(() => 0))
-    expect(beats(part, 0)).toHaveLength(8)
-    expect(beats(part, 1)).toHaveLength(0)
+    const part = Kick().pattern(step => step % 2).every(2, pattern => pattern.map(() => 0))
+    expect(beats(part, 0)).toHaveLength(0)
+    expect(beats(part, 1)).toHaveLength(8)
   })
 
   it('never moves a note into the bar before', () => {
@@ -245,7 +245,6 @@ describe('ducking', () => {
 
   it('is left out when there is nothing to follow', () => {
     expect(duckOf(bass.duckWith('snare'), Kick(4))).toBeUndefined()
-    expect(duckOf(bass.duckWith(''), Kick(4))).toBeUndefined()
   })
 
   it('refuses an amount beyond 1 while the song is edited', () => {

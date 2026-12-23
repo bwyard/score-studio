@@ -1,4 +1,5 @@
-import type { PartDescriptor } from '@score/dsl'
+import { isPhrase, shiftedPhrase, withSteps } from '@score/dsl'
+import type { PartDescriptor, Phrase } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import { roll, withChance } from './random.js'
@@ -10,8 +11,18 @@ const STEPS_PER_BAR = BEATS_PER_BAR * STEPS_PER_BEAT
 /** What a pattern holds at one step: a hit, a rest, a pitch in Hz or a note name. */
 export type StepValue = number | string
 
+/** What a part plays: a list or function of steps, or text that has been read. */
+export type Source = PatternInput<StepValue> | Phrase
+
 /** Where and when a part is being resolved. */
-export type Moment = { readonly track: string; readonly bar: number; readonly bpm: number; readonly seed: number }
+export type Moment = {
+  readonly track: string
+  readonly bar: number
+  readonly bpm: number
+  readonly seed: number
+  /** How many milliseconds after the beat an unmoved note plays, so that others can come before it. */
+  readonly lead: number
+}
 
 /** What `Math.random` follows inside a song's functions: the same bar of the same track always gets the same chances. */
 export const chanceKey = ({ seed, track, bar }: Moment): string => `${String(seed)}/${track}/${String(bar)}`
@@ -25,6 +36,8 @@ export type Hit = {
   readonly order: number
   /** Start times in beats. More than one when the step stutters. */
   readonly beats: ReadonlyArray<number>
+  /** How many beats it lasts, when the text says so. */
+  readonly length?: number
 }
 
 type Pattern = ReadonlyArray<StepValue>
@@ -32,8 +45,10 @@ type Transform = (pattern: Pattern) => Pattern
 
 const range = (length: number): ReadonlyArray<number> => Array.from({ length }, (_, i) => i)
 
+const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
+
 export const isHit = (value: StepValue | undefined): value is StepValue =>
-  typeof value === 'string' ? value !== '' && value !== 'R' : value !== undefined && value > 0
+  typeof value === 'string' ? !RESTS.includes(value) : value !== undefined && value > 0
 
 // ── The pattern for one bar ───────────────────────────────────────────────────
 
@@ -42,95 +57,170 @@ const rotate = (amount: number): Transform => pattern => {
   return [...pattern.slice(offset), ...pattern.slice(0, offset)]
 }
 
-const repeat = (times: number): Transform => pattern =>
-  pattern.flatMap(value => range(Math.max(1, Math.round(times))).map(() => value))
-
-const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar, bpm, seed }: Moment): Pattern => {
-  const written = resolvePattern(source, STEPS_PER_BAR, bar, seed)
+/** The pattern as it is written, `barInPattern` bars into it. */
+const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar, bpm, seed }: Moment, barInPattern: number): Pattern => {
+  const written = resolvePattern(source, STEPS_PER_BAR, barInPattern, seed)
   if (written.length === 0) return []
-  const { _phase: phase, _repeat: times, _applyFn: apply } = part
+  const { _phase: phase, _applyFn: apply } = part
   const transforms: ReadonlyArray<Transform> = [
     ...(phase === undefined ? [] : [rotate(phase)]),
-    ...(times === undefined ? [] : [repeat(times)]),
     ...(apply === undefined ? [] : [((pattern: Pattern) =>
       apply(pattern as number[], { bar, bpm, steps: pattern.length, seed })) satisfies Transform]),
   ]
   return transforms.reduce<Pattern>((pattern, transform) => transform(pattern), written)
 }
 
-/** `every(n)` builds on its own last result, so cycle `c` has had the transform applied `c / n` times. */
-const patternsByCycle = (part: PartDescriptor, pattern: Pattern, first: number, last: number): ReadonlyArray<Pattern> => {
-  const every = part._every
-  if (every === undefined) return range(last - first + 1).map(() => pattern)
-  const applied = (cycle: number): number => Math.floor(cycle / every.n)
-  const advance = (from: Pattern, times: number): Pattern =>
-    range(times).reduce<Pattern>(current => every.fn(current as number[]), from)
-  return range(last - first).reduce<ReadonlyArray<Pattern>>(
-    (patterns, i) => [...patterns, advance(patterns[i] ?? pattern, applied(first + i + 1) - applied(first + i))],
-    [advance(pattern, applied(first))],
-  )
+/** The part as it plays in one bar, with every `.every()` that changes this bar applied in the order written. */
+export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor =>
+  withChance(`${chanceKey(moment)}/every`, () =>
+    (part._every ?? []).reduce((current, { n, change }) => moment.bar % n === 0 ? change(current) : current, part))
+
+// ── Where the pattern is ──────────────────────────────────────────────────────
+
+/** Rounding would drop or double a hit on a bar line. A billionth of a 16th is far too short to hear. */
+const TINY = 1e-9
+const tidy = (tick: number): number => Math.max(0, Math.round(tick * 1e9) / 1e9)
+
+/** One step of the pattern, counted from the start of the song, and when it plays in 16ths from the bar line. */
+type Place = { readonly position: number; readonly tick: number }
+
+/** Pattern steps for each 16th note. `.stretch()` picks the speed that makes the pattern fit. */
+const speedOf = (part: PartDescriptor, length: number): number =>
+  (part._speed ?? 1) * (part._stretch === undefined ? 1 : length / (part._stretch * STEPS_PER_BAR))
+
+/** The first step at or after a bar line. A bar ends where the next one starts, so no step is lost or played twice. */
+const firstAt = (bar: number, speed: number): number => Math.ceil(bar * STEPS_PER_BAR * speed - TINY)
+
+const placesIn = (bar: number, speed: number): ReadonlyArray<Place> => {
+  const first = firstAt(bar, speed)
+  return range(firstAt(bar + 1, speed) - first)
+    .map(i => ({ position: first + i, tick: tidy((first + i) / speed - bar * STEPS_PER_BAR) }))
+}
+
+/** A step that may sound, before chance and masks have had their say. */
+type Candidate = Place & Pick<Hit, 'value' | 'step' | 'order' | 'length'> & {
+  /** How many steps into the bar it is, so the repeats of a short pattern get chances of their own. */
+  readonly count: number
+  readonly chance?: number
 }
 
 // ── Which steps sound ─────────────────────────────────────────────────────────
 
-const survivesDegrade = (part: PartDescriptor, step: number, { bar, seed }: Moment): boolean =>
-  part._degrade === undefined || roll(((step * 1237 + bar * 4567) ^ seed) >>> 0) >= part._degrade
+const survivesDegrade = (part: PartDescriptor, count: number, { bar, seed }: Moment): boolean =>
+  part._degrade === undefined || roll(((count * 1237 + bar * 4567) ^ seed) >>> 0) >= part._degrade
 
-const passesMask = (part: PartDescriptor, step: number, { bar, seed }: Moment): boolean => {
+/** A mask is laid over the bar, not over the pattern. */
+const passesMask = (part: PartDescriptor, tick: number, { bar, seed }: Moment): boolean => {
   const mask = part._mask
   if (mask === undefined) return true
-  return Boolean(Array.isArray(mask) ? mask[step % mask.length] : mask(step, bar, seed))
+  const sixteenth = Math.floor(tick)
+  return Boolean(Array.isArray(mask) ? mask[sixteenth % mask.length] : mask(sixteenth, bar, seed))
 }
 
-const passesChance = (part: PartDescriptor, step: number, stepInSong: number, { seed }: Moment): boolean => {
+const survivesOwnChance = ({ chance, position }: Candidate, { seed }: Moment): boolean =>
+  chance === undefined || roll(seed ^ 0x5bd1e995, position) < chance
+
+const passesChance = (part: PartDescriptor, step: number, position: number, { seed }: Moment): boolean => {
   const chances = part._stepProb
-  return chances === undefined || roll(seed, stepInSong) < (chances[step % chances.length] ?? 1)
+  return chances === undefined || roll(seed, position) < (chances[step % chances.length] ?? 1)
 }
 
 // ── When they sound ───────────────────────────────────────────────────────────
 
-const jitter = (part: PartDescriptor, step: number, { bar, bpm, seed }: Moment): number => {
+const jitter = (part: PartDescriptor, count: number, { bar, bpm, seed }: Moment): number => {
   if (part._humanize === undefined) return 0
-  const random = roll(((step * 7919 + bar * 3571) ^ (step << 4) ^ seed) >>> 0)
+  const random = roll(((count * 7919 + bar * 3571) ^ (count << 4) ^ seed) >>> 0)
   return (random * 2 - 1) * part._humanize * bpm / 60
 }
 
-const swing = (part: PartDescriptor, step: number): number =>
-  step % 2 === 1 ? (part._swing ?? 0) * 0.5 / STEPS_PER_BEAT : 0
+/** Every second step moves. Steps are 16ths, or 8ths when nothing is faster. */
+const swing = (part: PartDescriptor, tick: number, step: number): number =>
+  (tick / step) % 2 === 1 ? (part._swing ?? 0) * 0.5 * step / STEPS_PER_BEAT : 0
 
-type Place = { readonly tick: number; readonly step: number; readonly stretch: number }
+/** How many beats a part plays after its written time. */
+export const nudge = (part: PartDescriptor, { bpm, lead }: Moment): number => ((part._nudge ?? 0) + lead) * bpm / 60_000
 
-/** A bar cannot change the one before it, so jitter never moves a hit earlier than the bar line. */
-const startTimes = (part: PartDescriptor, { tick, step, stretch }: Place, moment: Moment): ReadonlyArray<number> => {
-  const start = tick / STEPS_PER_BEAT + swing(part, step) + jitter(part, step, moment)
+/** How a part moves in one bar. */
+type Pace = { readonly speed: number; readonly swung: number }
+
+/** A bar cannot change the one before it, so nothing moves a hit earlier than the bar line. */
+const startTimes = (part: PartDescriptor, { tick, count, length }: Candidate, { speed, swung }: Pace, moment: Moment): ReadonlyArray<number> => {
+  const start = tick / STEPS_PER_BEAT + swing(part, tick, swung) + jitter(part, count, moment) + nudge(part, moment)
   const times = Math.max(1, part._stutter ?? 1)
-  return range(times).map(i => Math.max(0, start + stretch / STEPS_PER_BEAT * i / times))
+  const space = length ?? 1 / (speed * STEPS_PER_BEAT)
+  return range(times).map(i => Math.max(0, start + i * space / times))
 }
 
-const findHits = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> => {
-  const base = patternFor(part, source, moment)
-  if (base.length === 0) return []
+const listCandidates = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Candidate> => {
+  const patternAt = (barInPattern: number): Pattern => patternFor(part, source, moment, barInPattern)
+  const here = patternAt(moment.bar)
+  if (here.length === 0) return []
 
-  const stretch = Math.max(1, Math.round(part._stretch ?? 1))
-  const firstTick = moment.bar * STEPS_PER_BAR
-  const played = range(STEPS_PER_BAR)
-    .filter(tick => (firstTick + tick) % stretch === 0)
-    .map(tick => ({ tick, stepInSong: (firstTick + tick) / stretch }))
-  const cycleOf = (stepInSong: number): number => Math.floor(stepInSong / base.length)
-  const firstCycle = cycleOf(played[0]?.stepInSong ?? 0)
-  const patterns = patternsByCycle(part, base, firstCycle, cycleOf(played.at(-1)?.stepInSong ?? 0))
+  const places = placesIn(moment.bar, speedOf(part, here.length))
+  const barOf = (position: number): number => Math.floor(position / STEPS_PER_BAR)
+  // Only a function gives another pattern further on.
+  const isFixed = (bar: number): boolean => Array.isArray(source) || bar === moment.bar
+  const bars = [...new Set(places.map(({ position }) => barOf(position)))]
+  const patterns = new Map(bars.map(bar => [bar, isFixed(bar) ? here : patternAt(bar)]))
 
-  return played.flatMap(({ tick, stepInSong }) => {
-    const step = stepInSong % base.length
-    const pattern = patterns[cycleOf(stepInSong) - firstCycle] ?? base
-    const index = step % pattern.length
-    const value = pattern[index]
-    const sounds = isHit(value)
-      && survivesDegrade(part, step, moment)
-      && passesMask(part, step, moment)
-      && passesChance(part, step, stepInSong, moment)
-    if (!sounds) return []
-    return [{ value, step, order: pattern.slice(0, index).filter(isHit).length, beats: startTimes(part, { tick, step, stretch }, moment) }]
+  return places.flatMap(({ position, tick }, count) => {
+    const pattern = patterns.get(barOf(position)) ?? []
+    const step = position % pattern.length
+    const value = pattern[step]
+    return isHit(value) ? [{ value, step, position, tick, count, order: pattern.slice(0, step).filter(isHit).length }] : []
+  })
+}
+
+/** Text with the commands that work on its steps applied. */
+const phraseFor = ({ _phase: phase, _applyFn: apply }: PartDescriptor, phrase: Phrase, { bar, bpm, seed }: Moment): Phrase => {
+  const turned = phase === undefined ? phrase : shiftedPhrase(phrase, -phase * phrase.bars * STEPS_PER_BAR)
+  if (apply === undefined) return turned
+  return withSteps(turned, steps => apply(steps as number[], { bar, bpm, steps: steps.length, seed }))
+}
+
+/** Fine enough to give every common division a whole number, which chances need. */
+const POSITIONS_PER_STEP = 12
+
+const phraseCandidates = (part: PartDescriptor, source: Phrase, moment: Moment): ReadonlyArray<Candidate> => {
+  const phrase = phraseFor(part, source, moment)
+  const total = phrase.bars * STEPS_PER_BAR
+  const speed = speedOf(part, total)
+  const from = moment.bar * STEPS_PER_BAR * speed - TINY
+  const to = from + STEPS_PER_BAR * speed
+  const first = Math.floor(from / total)
+  const found = range(Math.floor(to / total) - first + 1)
+    .flatMap(i => phrase.events.map((event, order) => ({ ...event, order, place: (first + i) * total + event.at })))
+    .filter(({ place }) => place >= from && place < to)
+  // The notes of a chord count as one step, so chance and jitter treat them alike.
+  const places = [...new Set(found.map(({ place }) => tidy(place)))]
+  return found.map(({ value, at, length, chance, order, place }) => ({
+    value,
+    step: Math.floor(at + TINY),
+    position: Math.round(place * POSITIONS_PER_STEP),
+    tick: tidy(place / speed - moment.bar * STEPS_PER_BAR),
+    count: places.indexOf(tidy(place)),
+    order,
+    length: tidy(length / speed) / STEPS_PER_BEAT,
+    ...(chance === undefined ? {} : { chance }),
+  }))
+}
+
+/** A row of 8ths swings in 8ths. Lists always swing in 16ths. */
+const swungStep = (source: Source, candidates: ReadonlyArray<Candidate>): number =>
+  isPhrase(source) && candidates.every(({ tick }) => tick % 2 === 0) ? 2 : 1
+
+const findHits = (part: PartDescriptor, source: Source, moment: Moment): ReadonlyArray<Hit> => {
+  const candidates = isPhrase(source) ? phraseCandidates(part, source, moment) : listCandidates(part, source, moment)
+  const pace = { speed: part._speed ?? 1, swung: swungStep(source, candidates) }
+  return candidates.filter(candidate => {
+    const { step, position, tick, count } = candidate
+    return survivesDegrade(part, count, moment)
+      && survivesOwnChance(candidate, moment)
+      && passesMask(part, tick, moment)
+      && passesChance(part, step, position, moment)
+  }).map(candidate => {
+    const { value, step, order, length } = candidate
+    return { value, step, order, beats: startTimes(part, candidate, pace, moment), ...(length === undefined ? {} : { length }) }
   })
 }
 
@@ -142,5 +232,5 @@ const findHits = (part: PartDescriptor, source: PatternInput<StepValue>, moment:
  * @param moment - Track, bar, tempo and seed.
  * @returns The hits in playing order.
  */
-export const hitsInBar = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> =>
+export const hitsInBar = (part: PartDescriptor, source: Source, moment: Moment): ReadonlyArray<Hit> =>
   withChance(chanceKey(moment), () => findHits(part, source, moment))

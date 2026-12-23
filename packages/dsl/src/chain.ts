@@ -16,15 +16,19 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
-import { euclidean, fast, slow, rev, shift }      from '@score/pattern'
-import type { PatternInput }                       from '@score/pattern'
+import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
+import { applied, variation }                     from './every.js'
+import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
+import type { Phrase }                            from './notation.js'
+import type { PatternInput }                      from '@score/pattern'
+import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
-  validateSpeed,        validateSlow,         validateFast,
+  validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
-  validateEvery,        validateRepeat,       validatePattern,
+  validateEvery,        validateRepeat,
   validateStepProb,     validateStretch,      validatePhase,
   validateBarNumber,    validateFadeBars,
   validateNote,         validateNotes,        validateScale,
@@ -33,10 +37,11 @@ import {
   validateSustain,      validatePan,          validateWiden,
   validateFilter,       validateEq,           validateBit,
   validateSaturate,     validateReverbWet,    validateDelay,
-  validateModDepth,     validateLfoRate,      validateSwell,
+  validateModDepth,     validateLfoRate,      validatePerBar,      validateSwell,
   validateSend,         validateChokeGroup,   validateModulateParam,
   validateColor,        validateGlyph,        validateLabel,
   validateSeed,         validateModel,
+  validateCut,          validateRes,          validateNudge,
 } from './validators.js'
 
 export type {
@@ -62,7 +67,7 @@ type SimpleFxEntry = {
 }
 
 const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
-  { method: 'distortion', effectType: 'distortion', toProps: (amount = 0.5)            => ({ drive: Math.max(0, Math.min(1, amount)) }) },
+  { method: 'distortion', effectType: 'distortion', toProps: (amount = 0.5)            => ({ amount: Math.max(0, Math.min(1, amount)) }) },
   { method: 'phaser',     effectType: 'phaser',     toProps: (depth = 0.5, rate = 1)   => ({ depth: Math.max(0, Math.min(1, depth)), rate: Math.max(0.1, rate) }) },
   { method: 'compressor', effectType: 'compressor', toProps: (threshold = -24, ratio = 4) => ({ threshold, ratio: Math.max(1, ratio) }) },
   { method: 'limiter',    effectType: 'limiter',    toProps: (ceiling = -1)             => ({ ceiling }) },
@@ -71,8 +76,29 @@ const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
-const DEFAULT_PATTERN: PatternInput = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
-const LAST_STEP = 15
+/** Where a mask written as text lets hits through. It can last several bars. */
+const maskIn = (phrase: Phrase): PatternInput => {
+  const open = stepsWithin(phrase)
+  return (step, bar) => open[(bar * STEPS_PER_BAR + step) % open.length] ?? 0
+}
+
+const STEPS_PER_BAR = 16
+
+/** Where the filter of `.res()` is when no cutoff was set, in Hz. */
+const OPEN_ENOUGH = 1000
+
+/** In a live song `kick` is the instrument itself, and following it means the track with its name. */
+const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
+  if (typeof source !== 'function') return source
+  const { trackName } = source as { readonly trackName?: string }
+  return trackName ?? ''
+}
+
+/** Movement that follows the tempo: `rate` counts per bar. */
+const perBar = (rate: number, depth: number): ModulationDescriptor => {
+  const { params, ...source } = lfo(rate, depth)
+  return { ...source, params: { ...params, per: 'bar' } }
+}
 
 const makeFx = (effectType: string, props: Record<string, unknown>): EffectDescriptor => ({
   _type: 'EffectDescriptor',
@@ -145,87 +171,82 @@ export const createPart = (
   const cp = (next: Partial<PartDescriptor> & { readonly instrumentType: string }): ChainablePart =>
     buildExtensions(createPart(next, buildExtensions))
 
+  const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
+
+  // New notes replace those written in the text, and keep its rhythm.
+  const rhythmOnly: Partial<PartDescriptor> = isPhrase(desc._pattern) ? { _pattern: onlyHits(desc._pattern) } : {}
+
   const part: ChainablePart = {
     ...desc,
     connect:    (_dest: BackendNode) => part,
     disconnect: () => part,
     dispose:    () => undefined,
 
+    // ── Short names ──────────────────────────────────────────────────────────
+    play:   what => typeof what === 'number' ? part.euclidean(what) : part.pattern(what),
+    vol:    level => part.volume(level),
+    cut:    hz => cp({ ...desc, _filter: { ...desc._filter, frequency: validateCut(hz) } }),
+    res:    amount => cp({ ...desc, _filter: { frequency: desc._filter?.frequency ?? OPEN_ENOUGH, Q: validateRes(amount) } }),
+    oct:    octaves => part.octave(octaves),
+    echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
+    crunch: amount => part.distortion(amount),
+    crush:  (bits = 8) => part.bit(bits),
+    room:   (amount = 0.3) => part.reverb(amount),
+    wide:   (amount = 0.5) => part.widen(amount),
+    duck:   (source, amount = 0.8) => part.duckWith(trackOf(source), { amount }),
+    push:   (ms = 20) => cp({ ...desc, _nudge: -validateNudge(ms, 'push') }),
+    lay:    (ms = 20) => cp({ ...desc, _nudge: validateNudge(ms, 'lay') }),
+    use:    change => applied(change, buildExtensions(part)),
+
     // ── Pattern ──────────────────────────────────────────────────────────────
     speed: (n) => {
-      const validated = validateSpeed(n)
-      const base = desc._pattern ?? DEFAULT_PATTERN
-      if (validated < 0) return cp({ ...desc, _speed: validated, _pattern: rev(fast(Math.abs(validated), base)) })
-      if (validated === 1) return cp({ ...desc, _speed: validated })
-      return cp({ ...desc, _speed: validated, _pattern: validated > 1 ? fast(validated, base) : slow(1 / validated, base) })
+      const times = validateSpeed(n)
+      return cp({ ...desc, ...(times < 0 ? reversed(desc) : {}), ...faster(Math.abs(times)) })
     },
-    slow: (n) => {
-      const validated = validateSlow(n)
-      return cp({ ...desc, _speed: 1 / validated, _pattern: slow(validated, desc._pattern ?? DEFAULT_PATTERN) })
-    },
-    fast: (n) => {
-      const validated = validateFast(n)
-      return cp({ ...desc, _speed: validated, _pattern: fast(validated, desc._pattern ?? DEFAULT_PATTERN) })
-    },
-    rev:         () => cp({ ...desc, _speed: -1, _pattern: rev(desc._pattern ?? DEFAULT_PATTERN) }),
-    halfTime:    () => cp({ ...desc, _speed: 0.5,     _pattern: slow(2,     desc._pattern ?? DEFAULT_PATTERN) }),
-    doubleTime:  () => cp({ ...desc, _speed: 2,       _pattern: fast(2,     desc._pattern ?? DEFAULT_PATTERN) }),
-    tripletTime: () => cp({ ...desc, _speed: 2 / 3,   _pattern: fast(2 / 3, desc._pattern ?? DEFAULT_PATTERN) }),
-    retrograde:  () => cp({ ...desc, _speed: -1,      _pattern: rev(desc._pattern ?? DEFAULT_PATTERN) }),
-    augment:     (n = 2) => cp({ ...desc, _speed: 1 / n, _pattern: slow(n, desc._pattern ?? DEFAULT_PATTERN) }),
-    diminish:    (n = 2) => cp({ ...desc, _speed: n,     _pattern: fast(n, desc._pattern ?? DEFAULT_PATTERN) }),
+    slow:        (n)     => cp({ ...desc, ...faster(1 / validateSlow(n)) }),
+    fast:        (n)     => cp({ ...desc, ...faster(validateFast(n)) }),
+    halfTime:    ()      => cp({ ...desc, ...faster(1 / 2) }),
+    doubleTime:  ()      => cp({ ...desc, ...faster(2) }),
+    tripletTime: ()      => cp({ ...desc, ...faster(3 / 2) }),
+    augment:     (n = 2) => cp({ ...desc, ...faster(1 / validateSlow(n, 'augment')) }),
+    diminish:    (n = 2) => cp({ ...desc, ...faster(validateFast(n, 'diminish')) }),
+    repeat:      (n)     => cp({ ...desc, ...faster(validateRepeat(n)) }),
+    rev:         ()      => cp({ ...desc, ...reversed(desc) }),
+    retrograde:  ()      => cp({ ...desc, ...reversed(desc) }),
     euclidean: (hits, steps = 16) => {
       const validated = validateEuclidean(hits, steps)
-      return cp({ ...desc, _pattern: euclidean(validated.hits, validated.steps) })
+      return cp({ ...desc, ...keptNotes(desc), _pattern: euclidean(validated.hits, validated.steps) })
     },
-    shift: (n) => {
-      const validated = validateShift(n)
-      return cp({ ...desc, _pattern: shift(validated, desc._pattern ?? DEFAULT_PATTERN) })
-    },
+    shift: (n) => cp({ ...desc, ...shifted(desc, validateShift(n)) }),
     invert: () => {
-      const base = desc._pattern ?? DEFAULT_PATTERN
+      const base = desc._pattern ?? ownPattern(desc.instrumentType)
+      if (isPhrase(base)) return cp({ ...desc, ...keptNotes(desc), _pattern: inverted(base) })
       return cp({ ...desc, _pattern: Array.isArray(base)
         ? base.map(v => v ? 0 : 1)
         : (step, bar, seed) => base(step, bar, seed) ? 0 : 1 })
     },
-    mask:       (pattern) => cp({ ...desc, _mask: pattern }),
+    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? maskIn(readPhrase(pattern)) : pattern }),
     stutter: (n) => {
       const validated = validateStutter(n)
       if (validated === 0) return cp({ ...desc })
       return cp({ ...desc, _stutter: validated })
     },
-    palindrome: () => {
-      const base = desc._pattern ?? DEFAULT_PATTERN
-      // A function plays one bar forwards, then the same bar backwards.
-      return cp({ ...desc, _palindrome: true, _pattern: Array.isArray(base)
-        ? [...base, ...[...base].reverse().slice(1)]
-        : (step, bar, seed) => bar % 2 === 0 ? base(step, bar, seed) : base(LAST_STEP - step, bar - 1, seed) })
-    },
+    palindrome: () => cp({ ...desc, ...mirrored(desc) }),
     degrade:    (p) => cp({ ...desc, _degrade:   validateDegrade(p) }),
     humanize:   (amt) => cp({ ...desc, _humanize: validateHumanize(amt) }),
     swing:      (amount) => cp({ ...desc, _swing:   validateSwing(amount) }),
-    every: (n, fn) => {
-      const validated = validateEvery(n)
-      return cp({ ...desc, _every: { n: validated, fn } })
-    },
+    every: (n, change) => cp({ ...desc, _every: [
+      ...(desc._every ?? []),
+      { n: validateEvery(n), change: variation(change, buildExtensions(part), cp) },
+    ] }),
     apply:      (fn) => cp({ ...desc, _applyFn: fn }),
-    repeat: (n) => {
-      const validated = validateRepeat(n)
-      return cp({ ...desc, _repeat: validated })
-    },
     hits: (...args) => {
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))
       const steps = args.filter((a): a is number => typeof a === 'number')
       const total = opts?.of ?? 16
-      return cp({ ...desc, _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
+      return cp({ ...desc, ...keptNotes(desc), _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
     },
-    pattern: (pat) => {
-      const validated = validatePattern(pat)
-      const notePat   = validated.map((v) => (v === 0 ? 0 : 1))
-      const noteSeq   = validated.filter((v): v is string | number => v !== 0)
-      // A pattern of plain hits keeps the pitches the part already has.
-      return cp({ ...desc, _pattern: notePat, ...(noteSeq.length > 0 && noteSeq.every(v => v === 1) ? {} : { _notes: noteSeq }) })
-    },
+    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat) }),
     stepProb:   (probs)  => cp({ ...desc, _stepProb: validateStepProb(probs) }),
     stretch:    (bars)   => cp({ ...desc, _stretch:  validateStretch(bars) }),
     phase:      (amount) => cp({ ...desc, _phase:    validatePhase(amount) }),
@@ -235,8 +256,8 @@ export const createPart = (
     fadeOut:    (bars)   => cp({ ...desc, _fadeOutBars: validateFadeBars(bars, 'fadeOut') }),
 
     // ── Pitch / notes ─────────────────────────────────────────────────────────
-    note:       (pitch)      => cp({ ...desc, _notes:       [validateNote(pitch)] }),
-    notes:      (arr)        => cp({ ...desc, _notes:       validateNotes(arr) }),
+    note:       (pitch)      => cp({ ...desc, ...rhythmOnly, _notes: [validateNote(pitch)] }),
+    notes:      (arr)        => cp({ ...desc, ...rhythmOnly, _notes: validateNotes(arr) }),
     scale:      (name, root) => cp({ ...desc, _scale:       validateScale(name, root) }),
     pitch:      (semitones)  => cp({ ...desc, _pitchOffset: validatePitch(semitones) }),
     octave:     (n)          => cp({ ...desc, _octave:      validateOctave(n) }),
@@ -256,28 +277,28 @@ export const createPart = (
     sustain: (v) => cp({ ...desc, _adsr: { ...desc._adsr, sustain: validateSustain(v) } }),
     release: (s) => cp({ ...desc, _adsr: { ...desc._adsr, release: validateAdsrTime(s, 'release') } }),
     duckWith: (source, opts) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'duckWith'),
       amount:  opts?.amount  ?? 0.8,
       attack:  opts?.attack  ?? 0.001,
       release: opts?.release ?? 0.3,
       mode:    'duck',
     } }),
     pumpWith: (source, release = 0.3) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'pumpWith'),
       amount:  0.8,
       attack:  0.001,
       release,
       mode:    'duck',
     } }),
     swellWith: (source) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'swellWith'),
       amount:  0.8,
       attack:  0.001,
       release: 0.3,
       mode:    'reverse',
     } }),
     sidechain: (source, opts) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'sidechain'),
       amount:  opts?.amount  ?? 0.8,
       attack:  opts?.attack  ?? 0.001,
       release: opts?.release ?? 0.3,
@@ -321,12 +342,12 @@ export const createPart = (
     layer:      (...parts)   => cp({ ...desc, _layers:     [...(desc._layers ?? []), ...(parts as PartDescriptor[])] }),
 
     // ── Modulation ────────────────────────────────────────────────────────────
-    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'tremolo'), validateModDepth(depth, 'tremolo'))) }),
+    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'))) }),
     vibrato: (rate, depth = 8)   => cp({ ...desc, ...appendMod(desc, 'pitch',  sine(validateLfoRate(rate, 'vibrato'), depth)) }),
-    wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', lfo(validateLfoRate(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
-    autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    lfo(validateLfoRate(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
+    wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', perBar(validatePerBar(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
+    autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    perBar(validatePerBar(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
     flutter: (rate = 12)         => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'flutter'), 0.5)) }),
-    breathe: (rate = 0.3)        => cp({ ...desc, ...appendMod(desc, 'volume', lfo(validateLfoRate(rate, 'breathe'), 0.4)) }),
+    breathe: (rate = 0.5)        => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'breathe'), 0.4)) }),
     drift:   (amt = 0.3)         => cp({ ...desc, ...appendMod(desc, 'pitch',  ou(amt)) }),
     swell:   (bars)              => cp({ ...desc, ...appendMod(desc, 'volume', ramp(validateSwell(bars))) }),
     modulate: (param, source) => {
@@ -336,7 +357,12 @@ export const createPart = (
 
     // ── Meta ──────────────────────────────────────────────────────────────────
     seed:  (n)       => cp({ ...desc, _seed:  validateSeed(n) }),
-    name:  (label)   => cp({ ...desc, _name:  validateLabel(label, 'name') }),
+    name:  (label)   => cp({
+      ...desc,
+      // A second name makes a second track.
+      ...(desc._name === undefined ? {} : { id: uid(desc.instrumentType) }),
+      _name: validateLabel(label, 'name'),
+    }),
     model: (variant) => {
       const v = validateModel(variant)
       const newType = `${desc.instrumentType}${v}`

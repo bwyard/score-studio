@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { basename } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { SongDefinition } from '@score/dsl'
+import { readSongFile } from '@score/play'
 
 type RecordedNote = { readonly bar: number; readonly beat: number; readonly frequency?: number }
 
@@ -23,8 +25,9 @@ export const exampleSongs = songsIn('examples/')
 export const recordedSongs = [...exampleSongs, ...songsIn('fixtures/songs/')]
 
 export const loadSong = async (url: URL): Promise<SongDefinition> => {
-  const { default: song } = await import(/* @vite-ignore */ url.pathname.replace(/^\/([A-Z]:)/i, '$1')) as { default: SongDefinition }
-  return { ...song, seed: 42 }
+  const importSong = async () =>
+    (await import(/* @vite-ignore */ url.pathname.replace(/^\/([A-Z]:)/i, '$1')) as { default: unknown }).default
+  return { ...await readSongFile(fileURLToPath(url), importSong) as SongDefinition, seed: 42 }
 }
 
 export const loadRecording = (name: string): Recording =>

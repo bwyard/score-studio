@@ -20,6 +20,9 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Ducking that is late, clicks, or follows the wrong track | `ducking.rs` measures the level against the formula, sample for sample |
 | A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders 64 bars of every example and measures them |
 | A set that drifts: late after an hour, or slowly louder, quieter or duller | `bars.rs` plays an hour. `songs.rs` compares every repeated bar with the first time it played |
+| A command that plays other beats than it says | `language.test.ts` has the beats of every timing command over several bars |
+| Documentation that is missing, wrong or out of date | `docs.test.ts` runs every example and compares the pages with the code |
+| A command the engine quietly ignores | `commands.rs` gives the engine every documented example. `fixtures/ignored.json` lists what it leaves out, and the pages say so |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
@@ -43,6 +46,8 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
 
 CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+
+When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test commands`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 
 After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test songs` and read the diff in `fixtures/balance.json`. It is in decibels per frequency band.
 

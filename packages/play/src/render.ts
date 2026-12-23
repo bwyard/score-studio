@@ -8,6 +8,8 @@ import type { EngineProcess, Surroundings } from './index.js'
 import { createLoader } from './load.js'
 import { readRenderOptions, RENDER_USAGE } from './options.js'
 import { openSong } from './performance.js'
+import { reason } from './reason.js'
+import { readSongFile } from './song-file.js'
 
 /** What the render command needs from the program that runs it. */
 export type RenderSurroundings = Pick<Surroundings, 'importSong' | 'say'> & {
@@ -40,13 +42,13 @@ export const render = async (args: ReadonlyArray<string>, surroundings: RenderSu
     say(`There is no song at ${path}`)
     return 1
   }
-  const ready = await openSong(createLoader(version => importSong(path, version)), options.seed)
+  const ready = await openSong(createLoader(version => readSongFile(path, () => importSong(path, version))), options.seed)
     .then(({ song: read, seed }) => {
       const song = { ...read, seed }
       return { song, lines: linesOf(song, options.bars, dirname(path)) }
     })
     .catch((error: unknown) => {
-      say(`Cannot render this song: ${error instanceof Error ? error.message : String(error)}`)
+      say(`Cannot render this song: ${reason(error)}`)
       return undefined
     })
   if (ready === undefined) return 1

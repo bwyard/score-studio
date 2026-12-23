@@ -4,6 +4,9 @@ import schema from '../../../schema/bar-plan.schema.json'
 import { resolveBar } from '../src/index.js'
 import { loadRecording, loadSong, recordedSongs } from './songs.js'
 
+/** `.halfTime()`, `.repeat()` and `.every()`, which the original played wrongly. `language.test.ts` has their beats. */
+const REPAIRED: Readonly<Record<string, ReadonlyArray<number>>> = { 'drum-chain-methods': [3, 14, 16, 17] }
+
 const validate = new Ajv().compile(schema)
 
 describe.each(recordedSongs)('$name', ({ name, url }) => {
@@ -16,6 +19,10 @@ describe.each(recordedSongs)('$name', ({ name, url }) => {
       if (instrument === 'theremin') return
       const resolved = plans.flatMap(plan => (plan.tracks[index]?.notes ?? []).map(note => ({ bar: plan.bar, ...note })))
       const label = `track ${String(index)}, ${instrument}`
+      if (REPAIRED[name]?.includes(index)) {
+        expect(resolved.map(note => note.bar * 4 + note.beat), label).not.toEqual(notes.map(note => note.bar * 4 + note.beat))
+        return
+      }
       expect(resolved.length, label).toBe(notes.length)
       notes.forEach((expected, i) => {
         expect(resolved[i]?.bar, label).toBe(expected.bar)

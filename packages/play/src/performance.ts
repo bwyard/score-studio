@@ -1,3 +1,4 @@
+import { reason } from './reason.js'
 import type { BarPlan } from '@score/bar-plan'
 import { newSeed } from '@score/dsl'
 import type { SongDefinition } from '@score/dsl'
@@ -29,8 +30,6 @@ export type Performance = {
   /** Something was typed: `new` or a seed. */
   readonly typed: (line: string) => Promise<void>
 }
-
-const reason = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
 /** Read a song with the seed it will play. A song that writes its own is only known once it has been read. */
 const loadFor = async (

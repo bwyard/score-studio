@@ -1,19 +1,20 @@
-import { resolveFreq } from '@score/dsl'
+import { pitchClasses, resolveFreq } from '@score/dsl'
 import type { PartDescriptor } from '@score/dsl'
-import { scaleNotes } from '@score/pattern'
 import type { StepValue } from './steps.js'
 
-const MINOR_LIKE = ['minor', 'dorian', 'phrygian', 'locrian']
+const A4 = 69
 
-const scaleKey = ({ name, root }: { readonly name: string; readonly root: string }): string => {
-  if (MINOR_LIKE.includes(name.toLowerCase())) return `${root}m`
-  return name.toLowerCase() === 'major' ? root : name
-}
+const frequencyOf = (midi: number): number => 440 * 2 ** ((midi - A4) / 12)
 
-const snapToScale = (frequency: number, scale: { readonly name: string; readonly root: string }): number =>
-  scaleNotes(scaleKey(scale), 0, 5)
-    .map(resolveFreq)
+/** The closest note of a scale, in whichever octave the note is. */
+const snapToScale = (frequency: number, { name, root }: { readonly name: string; readonly root: string }): number => {
+  const classes = pitchClasses(name, root)
+  const nearest = Math.round(A4 + 12 * Math.log2(frequency / 440))
+  return Array.from({ length: 25 }, (_, i) => nearest - 12 + i)
+    .filter(midi => classes.includes(((midi % 12) + 12) % 12))
+    .map(frequencyOf)
     .reduce((best, note) => Math.abs(note - frequency) < Math.abs(best - frequency) ? note : best)
+}
 
 /** Powers differ in their last digit between machines. Rounding there makes a plan the same everywhere. */
 const settle = (frequency: number): number => Number(frequency.toPrecision(14))

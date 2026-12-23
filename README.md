@@ -28,7 +28,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
 
-The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
+The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
 
 ## Working on it
 
@@ -45,7 +45,7 @@ cargo xtask check
 
 ### Rust rules, and where they are broken
 
-No `unsafe`, no panics, no unchecked indexing, no silent number conversions. `Cargo.toml` and `clippy.toml` hold the full list. The exceptions:
+No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no public item without documentation. `Cargo.toml` and `clippy.toml` hold the full list. The exceptions:
 
 | Where | What | Why |
 |---|---|---|
@@ -58,9 +58,21 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions. `Ca
 
 ## Playing a song
 
+```js
+bpm(128)
+
+kick('x*4')
+hat('x*8').vol(.3).swing(.2)
+bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))
+```
+
+Every line is a track. Text in quotes fills one bar: `x*4` is four hits, `~` a rest, `[a2 e3]` two notes in the time of one. Put `//` in front of a line to stop it. [Commands](docs/commands.md) explains the rest.
+
 ```
 pnpm play song.js
 ```
+
+[`examples/new-song.js`](examples/new-song.js) is a song to start from.
 
 Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
 
@@ -75,9 +87,10 @@ This writes 64 bars, and one more in which the last notes ring out, to a 24-bit 
 ### Your own sounds
 
 ```js
-Sample('./samples/clap.wav').hits(4, 12)
-Sample({ path: './samples/break.flac', rate: 0.9, loop: true }).hits(0)
+sample('./samples/clap.wav', '~ x ~ x')
 ```
+
+In a song with imports, `Sample({ path: './samples/break.flac', rate: 0.9, loop: true })` has more settings.
 
 Paths start from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
 
@@ -87,7 +100,7 @@ Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions
 
 | To get | Do this |
 |---|---|
-| The same every time | `Song({ seed: 482913, … })` |
+| The same every time | `seed(482913)` in the song |
 | Something different each start | Leave the seed out |
 | Another version while it plays | Type `new` |
 | A version you heard before | Type its seed, or start with `--seed 482913` |
@@ -96,7 +109,7 @@ Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions
 
 The seed is always shown. Saving the song keeps it, unless you write a different one in the song. `Math.random()` in a song follows the seed too.
 
-After changing the schema, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures`.
+After changing the schema, a command or its comment, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures`.
 
 ## License
 

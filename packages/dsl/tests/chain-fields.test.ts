@@ -9,7 +9,8 @@ const modulated = (built: ChainablePart) => built._modulations?.map(({ param }) 
 
 describe('settings', () => {
   it.each<[string, ChainablePart, object]>([
-    ['repeat',     part.repeat(2),             { _repeat: 2 }],
+    ['speed',      part.fast(4).slow(2),       { _speed: 2 }],
+    ['repeat',     part.repeat(2),             { _speed: 2 }],
     ['phase',      part.phase(0.25),           { _phase: 0.25 }],
     ['stretch',    part.stretch(2),            { _stretch: 2 }],
     ['stepProb',   part.stepProb([1, 0.5]),    { _stepProb: [1, 0.5] }],
@@ -43,11 +44,17 @@ describe('patterns', () => {
   const shape = (built: ChainablePart) => built._pattern
   it('inverts and mirrors', () => {
     expect(shape(part.hits(0, { of: 3 }).invert())).toEqual([0, 1, 1])
-    expect(shape(part.hits(0, 1, { of: 3 }).palindrome())).toEqual([1, 1, 0, 1, 1])
+    expect(shape(part.hits(0, 1, { of: 3 }).palindrome())).toEqual([1, 1, 0, 0, 1, 1])
   })
 
-  it.each(['rev', 'halfTime', 'doubleTime', 'tripletTime', 'retrograde', 'augment', 'diminish'] as const)(
-    '%s builds a new pattern', method => { expect(shape(part[method]())).not.toEqual(shape(part)) })
+  it.each(['rev', 'retrograde'] as const)('%s turns the pattern round', method => {
+    expect(shape(part.hits(0, { of: 3 })[method]())).toEqual([0, 0, 1])
+  })
+
+  it.each([['halfTime', 0.5], ['doubleTime', 2], ['tripletTime', 1.5], ['augment', 0.5], ['diminish', 2]] as const)(
+    '%s keeps the pattern and plays it at another speed', (method, speed) => {
+      expect(part[method]()).toMatchObject({ _pattern: part._pattern, _speed: speed })
+    })
 })
 
 describe('effects', () => {
@@ -63,6 +70,17 @@ describe('modulation', () => {
   it('records which setting moves', () => {
     const built = part.tremolo(4).vibrato(5).wobble(0.5).autopan(1).flutter().breathe().drift().swell(4)
     expect(modulated(built)).toEqual(['volume', 'pitch', 'filter', 'pan', 'volume', 'volume', 'pitch', 'volume'])
+  })
+})
+
+describe('movement', () => {
+  const paces = (built: ChainablePart) => built._modulations?.map(({ source }) => source.params)
+  it('counts per bar, and in Hz where the tempo does not matter', () => {
+    expect(paces(part.wobble(4).tremolo(8, 0.5).autopan(0.5).breathe())).toMatchObject([
+      { rate: 4, depth: 1, per: 'bar' }, { rate: 8, depth: 0.5, per: 'bar' }, { rate: 0.5, per: 'bar' }, { rate: 0.5, per: 'bar' },
+    ])
+    expect(paces(part.vibrato(5).flutter())?.map(params => 'per' in params)).toEqual([false, false])
+    expect(() => part.wobble(0)).toThrow(/in one bar/)
   })
 })
 

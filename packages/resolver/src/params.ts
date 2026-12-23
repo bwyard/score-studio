@@ -32,6 +32,18 @@ export const paramsOf = (track: SourceTrack): Params => {
   })
 }
 
-/** Effects in the order the song lists them. */
-export const effectsOf = (part: PartDescriptor): ReadonlyArray<EffectPlan> =>
-  (part._effects ?? []).map(({ effectType, props }) => ({ effect: effectType, params: defined(props) }))
+const BEATS_IN_WHOLE_NOTE = 4
+const LENGTHENED: Readonly<Record<string, number>> = { t: 2 / 3, '.': 3 / 2 }
+
+/** `'8n'` at 120 BPM is a quarter of a second. Text that is no note length stays, so the engine can say so. */
+const inSeconds = (time: string, bpm: number): number | string => {
+  const [, note, kind = ''] = /^(1|2|4|8|16|32|64)([nt.]?)$/.exec(time) ?? []
+  return note === undefined ? time : BEATS_IN_WHOLE_NOTE / Number(note) * (LENGTHENED[kind] ?? 1) * 60 / bpm
+}
+
+const atTempo = (params: Params, bpm: number): Params =>
+  typeof params['time'] === 'string' ? { ...params, time: inSeconds(params['time'], bpm) } : params
+
+/** Effects in the order the song lists them, with note lengths turned into seconds. */
+export const effectsOf = (part: PartDescriptor, bpm: number): ReadonlyArray<EffectPlan> =>
+  (part._effects ?? []).map(({ effectType, props }) => ({ effect: effectType, params: atTempo(defined(props), bpm) }))

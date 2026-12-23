@@ -93,11 +93,10 @@ export const clip = (min: number, max: number, pattern: readonly number[]): numb
  *
  * @example
  * ```ts
- * smooth(2, [1, 3, 5])  // → [1, 2, 4]  (each value averaged with previous)
+ * smooth(2, [1, 3, 5])  // → [1, 2, 4]  (each value averaged with the one before)
  *
- * // Smooth a random walk before routing to filter cutoff
- * const lfo = smooth(4, drunk(0.3, 32))
- * const filterFreqs = range(300, 3000, lfo)
+ * // Smooth a random walk before using it for pitches
+ * const wander = range(110, 440, smooth(4, drunk(0.3, 32)))
  * ```
  *
  * @see {@link drunk} — generate organic wandering sequences to smooth
@@ -151,11 +150,7 @@ export const quantize = (steps: number, pattern: readonly number[]): number[] =>
  * @example
  * ```ts
  * interp([0, 0], [1, 1], 0.5)  // → [0.5, 0.5]
- * interp([0, 0], [1, 1], 0)    // → [0, 0]
- * interp([0, 0], [1, 1], 1)    // → [1, 1]
- *
- * // Fade between two filter automation curves across a section
- * const morphed = interp(verseFreqs, chorusFreqs, sectionProgress)
+ * interp([100, 200], [200, 400], 0)  // → [100, 200]
  * ```
  *
  * @see {@link range} — to map the interpolated output to a parameter range

@@ -81,15 +81,15 @@ export const ramp = (bars = 8, loop = false): ModulationDescriptor =>
 
 /**
  * Lorenz attractor modulation source — deterministic chaos, never repeats.
- * x/y/z axes produce correlated outputs for multi-param modulation.
+ * `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
  *
  * @param opts - Options: `r` = Rayleigh number / chaos intensity (default `28`),
  *   `sigma` (default `10`), `b` (default `2.667`), `speed` = traversal speed (default `0.01`).
  *
  * @example
  * ```ts
- * Bass303('C2').modulate('filter', lorenz({ r: 28 }).x)
- * Pad('Am').modulate('volume', lorenz({ r: 28 }).y)
+ * Bass303('C2').modulate('filter', lorenz({ r: 28 }))
+ * Pad('a3').modulate('volume', lorenz({ r: 28, axis: 'y' }))
  * ```
  */
 export const lorenz = (opts?: { r?: number; sigma?: number; b?: number; speed?: number; axis?: 'x' | 'y' | 'z' }): ModulationDescriptor =>

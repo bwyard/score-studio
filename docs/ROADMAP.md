@@ -22,6 +22,29 @@ Later: DJ decks, clips, the Produce mode, plugins, playing together.
 
 ADR 032 allows only prototype work until its gate has passed. Steps 1 to 4 go past that. They come first because the listening test means more with whole songs than with three sounds. The gate still decides whether the app replaces the original.
 
+## Words for sounds
+
+Songs should use the words musicians use. In a study of 2694 settings saved by 263 music producers ([Stables and others, 2016](https://www.open-access.bcu.ac.uk/4105/)), some words belong almost entirely to one kind of effect:
+
+| Effect | Words used most, with how often |
+|---|---|
+| EQ | warm (440), bright (424), air (16), clear (16), thin (12) |
+| Compressor | punch (27), smooth (17), soft (15) |
+| Distortion | crunch (23), warm (20), fuzz (6) |
+| Reverb | room (30), air (13), big (11), hall (9), small (9) |
+
+`crunch` and `room` are commands. These can follow in step 3, when the engine has the effects they need:
+
+| Command | What the study says it does |
+|---|---|
+| `warm` | A boost around 500 Hz, and less of the highs |
+| `thin` | A boost around 5 kHz |
+| `bright` | EQ. The paper gives no curve for it, so it has to be tuned by ear |
+| `punch`, `smooth`, `soft` | Compression, from strong to light |
+| `hall` | A larger room |
+
+`push` and `lay` take milliseconds. Players shift notes by 0 to 50 ms or more to sound pushed or laid back, depending on instrument, tempo and style ([Sioros and others, 2019](https://archives.ismir.net/ismir2019/paper/000095.pdf)).
+
 ## Compared with SuperCollider
 
 SuperCollider has been the reference for this kind of work for over twenty years, so it is the right thing to measure against.

@@ -31,7 +31,7 @@ export { unheard } from './unheard.js'
  * ```
  */
 export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
-  const tracks = sourceTracks(song)
+  const tracks = sourceTracks(song, bar)
   const muted = mutedTracks(song, tracks, bar)
   return checkPlan({
     version: BAR_PLAN_VERSION,
@@ -46,8 +46,8 @@ export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
       ...mixOf(track, bar),
       ...duckOf(track, tracks),
       params: paramsOf(track),
-      effects: effectsOf(track.part),
-      notes: notesInBar(track.part, track.instrument, { track: track.id, bar, bpm: song.bpm, seed: track.part._seed ?? song.seed }),
+      effects: effectsOf(track.part, song.bpm),
+      notes: notesInBar(track),
     })),
   })
 }

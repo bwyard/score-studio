@@ -1,3 +1,5 @@
+//! Playing never allocates or frees memory.
+
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,

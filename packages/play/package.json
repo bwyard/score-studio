@@ -14,6 +14,7 @@
     "@score/bar-plan": "workspace:*",
     "@score/dsl": "workspace:*",
     "@score/live": "workspace:*",
-    "@score/resolver": "workspace:*"
+    "@score/resolver": "workspace:*",
+    "acorn": "^8.19.2"
   }
 }

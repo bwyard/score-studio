@@ -21,7 +21,7 @@ const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>
 }
 
 /**
- * List what a song asks for that the resolver cannot pass on yet. The engine reports the
+ * List what a song asks for that will not be heard: what the resolver cannot pass on yet, and missing tracks. The engine reports the
  * instruments, effects and settings it does not have by itself.
  *
  * @param song - The song to look at.
@@ -33,9 +33,13 @@ const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>
  * ```
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
-  const tracks = sourceTracks(song)
-  return tracks.flatMap(track => [
-    ...missingSource(track, tracks),
-    ...unheardIn(track.part).map(what => `${what} does nothing yet`),
-  ].map(message => `${track.id}: ${message}`))
+  // Every `.every()` changes bar 0, so what only some bars ask for is there too.
+  const tracks = sourceTracks(song, 0)
+  return [
+    ...tracks.flatMap(track => [
+      ...missingSource(track, tracks),
+      ...unheardIn(track.part).map(what => `${what} does nothing yet`),
+    ].map(message => `${track.id}: ${message}`)),
+    ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),
+  ]
 }

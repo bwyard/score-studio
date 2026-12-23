@@ -17,7 +17,10 @@ const makeSection = (sectionType: SectionType) =>
  *
  * @example
  * ```ts
- * Intro(4, [kick])
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ *
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(4, [kick])] })
  * ```
  *
  * @see {@link Song} — pass sections in the `arrangement` array
@@ -34,7 +37,10 @@ export const Intro     = makeSection('intro')
  *
  * @example
  * ```ts
- * Buildup(8, [kick, hihat, synth])
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ *
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Buildup(8, [kick, hats])] })
  * ```
  *
  * @see {@link Drop} — the release that follows a buildup
@@ -51,7 +57,10 @@ export const Buildup   = makeSection('buildup')
  *
  * @example
  * ```ts
- * Drop(16, [kick, snare, hihat, bass])
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ *
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats])] })
  * ```
  *
  * @see {@link Buildup} — the rising tension that precedes a drop
@@ -70,7 +79,10 @@ export const Drop      = makeSection('drop')
  *
  * @example
  * ```ts
- * Breakdown(8, [bass, synth])
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ *
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Breakdown(8, [hats])] })
  * ```
  *
  * @see {@link Buildup} — use after a breakdown to rebuild to the next drop
@@ -87,7 +99,10 @@ export const Breakdown = makeSection('breakdown')
  *
  * @example
  * ```ts
- * Outro(4, [kick, hihat])
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ *
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Outro(4, [kick])] })
  * ```
  *
  * @see {@link Intro} — the opening counterpart

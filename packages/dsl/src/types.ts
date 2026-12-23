@@ -405,6 +405,8 @@ export type SectionDefinition = {
   readonly sectionType: SectionType
   readonly bars: number
   readonly tracks: TrackComponent[]
+  /** Names the song asks for here that no track has. */
+  readonly missing?: ReadonlyArray<string>
 }
 
 /**

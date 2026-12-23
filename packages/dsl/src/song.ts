@@ -21,30 +21,18 @@ const isSeed = (seed: number): boolean => Number.isSafeInteger(seed) && seed >= 
  *
  * @example
  * ```ts
- * newSeed() // → 482913
+ * newSeed()  // a number such as 482913
  * ```
  */
 export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
 
 /**
- * Define a complete song — the top-level DSL entry point.
- * Returns a {@link SongDefinition} that the engine renders to audio.
+ * Put parts together into a song. Every song file ends with `export default Song(...)`.
  *
- * Validates that `bpm` is positive and that at least one track is provided.
- * All other fields are optional — `arrangement` defaults to an empty array
- * (the engine loops all tracks indefinitely).
+ * All parts loop until something stops them. Give it one object to also set a `seed` or an `arrangement`.
  *
- * **Two call forms:**
- * ```ts
- * // Object form — full control over all props
- * export default Song({ bpm: 128, key: 'Am', tracks: [kick, snare] })
- *
- * // Shorthand form — bpm + tracks as positional args (live coding)
- * export default Song(128, [kick, snare, hihat, bass])
- * ```
- *
- * @param propsOrBpm - Either a full {@link SongProps} object, or a BPM number for the shorthand form.
- * @param shorthandTracks - When `propsOrBpm` is a number, the tracks array for the shorthand form.
+ * @param propsOrBpm - The tempo in beats per minute, or an object with `bpm`, `tracks`, `seed` and `arrangement`.
+ * @param shorthandTracks - The parts, when the first argument is a tempo.
  * @returns A validated {@link SongDefinition}.
  * @throws `ScoreError` if `bpm` is missing or non-positive.
  * @throws `ScoreError` if `tracks` is empty.
@@ -52,12 +40,11 @@ export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
  *
  * @example
  * ```ts
- * export default Song({
- *   bpm: 128,
- *   key: 'Am',
- *   tracks: [kick, snare, hihat, bass],
- *   arrangement: [Intro(4, [kick]), Drop(16, [kick, snare, hihat, bass])],
- * })
+ * const kick = Kick909(4)
+ * const hats = HiHat(8)
+ * const bass = Bass303('a2 - - a2 - - c3 -')
+ *
+ * export default Song(128, [kick, hats, bass])
  * ```
  *
  * @see {@link Kick}, {@link Snare}, {@link HiHat}, {@link Synth} — instrument factories

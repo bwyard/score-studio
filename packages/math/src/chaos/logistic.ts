@@ -35,7 +35,7 @@ const validateLogistic = (r: number, x0: number) => {
  * ideal for creating non-repeating modulation patterns.
  *
  * @param r - Growth rate in [0, 4]. Values in [3.57, 4] produce chaos; `r=4` is maximally chaotic.
- * @param x0 - Initial value in [0, 1]. Default `0.5`.
+ * @param x0 - Initial value in [0, 1], often `0.5`. With `r=4` pick another: from `0.5` it lands on 0 and stays there.
  * @param n - Number of iterations to return. Must be ≥ 1.
  * @returns Array of `n` values in [0, 1].
  * @throws `ScoreError` if `r < 0`, `r > 4`, `x0 < 0`, `x0 > 1`, or `n < 1`.
@@ -75,7 +75,7 @@ export const logisticMap = (r: number, x0: number, n: number): number[] => {
  * lazy: values are computed on demand, useful for real-time modulation.
  *
  * @param r - Growth rate in [0, 4]. Values in [3.57, 4] produce chaos.
- * @param x0 - Initial value in [0, 1]. Default `0.5`.
+ * @param x0 - Initial value in [0, 1]. Default `0.5`, which lands on 0 and stays there when `r=4`.
  * @returns A generator function `() => number` where each call returns the next value.
  * @throws `ScoreError` if `r < 0`, `r > 4`, `x0 < 0`, or `x0 > 1`.
  *

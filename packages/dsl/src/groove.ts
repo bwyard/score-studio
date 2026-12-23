@@ -13,8 +13,7 @@
  * `velocities` are multipliers on step amplitude (0.5 = half velocity, 1.5 = accent).
  * Both arrays must be 16 elements (one per step in a standard bar).
  *
- * The engine reads this from `SongDescriptor._groove` and applies it to every
- * part on every step tick.
+ * Songs do not use it yet.
  */
 export type GrooveDescriptor = {
   readonly _type: 'GrooveDescriptor'
@@ -44,8 +43,6 @@ export type GrooveDescriptor = {
  *   name: 'Reggae',
  *   offsets: Array.from({ length: 16 }, (_, i) => i % 2 === 0 ? 0 : 0.015),
  * })
- *
- * export default Song(80, [...]).groove(GrooveReggae)
  * ```
  *
  * @see {@link GrooveShuffle}, {@link GrooveSwing16}, {@link GrooveHipHop}

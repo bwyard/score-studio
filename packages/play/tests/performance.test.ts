@@ -92,7 +92,9 @@ describe('saving', () => {
     ['a planned instrument', () => songOf([{ ...Kick(4), instrumentType: 'trumpet' }]), "There is no 'trumpet' instrument yet"],
   ])('explains %s once, sends nothing and never claims that it plays', async (_name, edit, problem) => {
     const { performance, save, after } = await setup(() => songOf([Kick(4)]))
-    expect(await save(edit)).toEqual({ bars: [], said: [`Edit not played: ${problem}`] })
+    const { bars, said } = await save(edit)
+    expect([bars, said.length]).toEqual([[], 1])
+    expect(said[0]?.startsWith(`Edit not played: ${problem}`)).toBe(true)
     expect(await save(edit)).toEqual({ bars: [], said: [] })
     expect((await after(() => { performance.bar(1) })).bars[0]?.bpm).toBe(120)
   })

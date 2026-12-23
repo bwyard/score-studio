@@ -62,14 +62,12 @@ export const just = (): Record<string, number> => ({
  *
  * @example
  * ```ts
- * const t = pythagorean()
- * t['G']  // → 1.5         (pure fifth: 3/2)
- * t['D']  // → 1.125       (9/8 — two fifths up, octave down)
- * t['A']  // → 1.6875      (27/16)
+ * pythagorean()['G']  // → 1.5
+ * pythagorean()['D']  // → 1.125
+ * pythagorean()['A']  // → 1.6875
  *
- * // Wide bright major third characteristic of medieval tuning
- * const C4 = 261.63
- * const wideMajorThird = C4 * pythagorean()['E']  // → ~335 Hz (sharper than just)
+ * // The wide major third of medieval tuning, in Hz
+ * const third = 261.63 * pythagorean()['E']
  * ```
  *
  * @see {@link just} — pure harmonic ratios for clear chords
@@ -104,13 +102,11 @@ export const pythagorean = (): Record<string, number> => ({
  *
  * @example
  * ```ts
- * const t = meantone()
- * t['E']  // → 1.25    (pure major third: exactly 5/4)
- * t['G']  // → 1.4953  (slightly narrow fifth)
+ * meantone()['E']  // → 1.25  (a pure major third)
+ * meantone()['G']  // → 1.4953  (a slightly narrow fifth)
  *
- * // Warm Renaissance-style major chord
- * const C4 = 261.63
- * const chord = ['C', 'E', 'G'].map(n => C4 * meantone()[n])
+ * // A warm major chord, in Hz
+ * const triad = ['C', 'E', 'G'].map(note => 261.63 * meantone()[note])
  * ```
  *
  * @see {@link just} — rationally pure but key-dependent
@@ -145,13 +141,11 @@ export const meantone = (): Record<string, number> => ({
  *
  * @example
  * ```ts
- * const t = edo19()
- * t[0]   // → 1.0         (C4)
- * t[11]  // → 2^(11/19)   (≈ the major 7th in 19-EDO)
+ * edo19()[0]  // → 1
+ * edo19()[11]  // → 1.4938
  *
- * // Microtonal sweep across 19 steps
- * const C4 = 261.63
- * const scale = Object.values(edo19()).map(r => C4 * r)
+ * // All 19 notes above C4, in Hz
+ * const notes = Object.values(edo19()).map(ratio => 261.63 * ratio)
  * ```
  *
  * @see {@link edo31} — 31-EDO, even closer to just intonation
@@ -183,7 +177,7 @@ export const edo19 = (): Record<string, number> => {
  * ```ts
  * const t = edo31()
  * t[0]   // → 1.0           (C4)
- * t[18]  // → 2^(18/31)     (near-pure major 7th)
+ * t[18]  // → 1.4955  (a nearly pure fifth)
  *
  * // 31-EDO has more notes than 19-EDO
  * Object.keys(edo31()).length   // → 31

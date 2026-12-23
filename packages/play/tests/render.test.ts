@@ -15,7 +15,7 @@ const dir = { path: '' }
 const songPath = () => join(dir.path, 'song.mjs')
 beforeEach(() => {
   dir.path = mkdtempSync(join(tmpdir(), 'score-render-'))
-  writeFileSync(songPath(), '')
+  writeFileSync(songPath(), 'export {}')
 })
 afterEach(() => { rmSync(dir.path, { recursive: true, force: true }) })
 

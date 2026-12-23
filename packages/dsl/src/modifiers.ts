@@ -7,6 +7,7 @@
 import { createOUProcess } from '@score/math'
 import type { PatternFn, PatternInput } from '@score/pattern'
 import { resolvePattern } from '@score/pattern'
+import { noteName } from './notes.js'
 
 // ── Note transpose helper ─────────────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ const CHROMATIC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', '
  * Returns -1 on invalid input.
  */
 const noteToMidi = (note: string): number => {
-  const m = /^([A-G])(#|b)?(-?\d+)$/.exec(note)
+  const m = /^([A-G])(#|b)?(-?\d+)$/.exec(noteName(note) ?? '')
   if (!m) return -1
   const letter = m[1] as string
   const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0
