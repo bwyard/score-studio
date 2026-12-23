@@ -111,7 +111,7 @@ mod tests {
     fn each_hit_moves_its_bands_a_little() {
         let settings = HihatSettings::read(Params::new(&Map::new()));
         let hits: Vec<_> = (0..500)
-            .map(|seed| Hihat::start(settings, seed).centres)
+            .map(|seed| Hihat::start(settings, seed).bands.map(|band| band.centre))
             .collect();
         for (band, (usual, _)) in BANDS.iter().enumerate() {
             let moved = hits.iter().map(|centres| centres[band] / usual);

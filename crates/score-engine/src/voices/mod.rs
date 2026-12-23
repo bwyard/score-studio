@@ -233,7 +233,7 @@ fn resonance(decibels: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     fn instrument(name: &str, params: &Value) -> Instrument {
         Instrument::read(name, Params::new(params.as_object().expect("settings")))
@@ -286,7 +286,7 @@ mod tests {
                 .take(20_000)
                 .map(|(sample, _)| sample)
                 .collect();
-        let average = noise.iter().sum::<f32>() / noise.len() as f32;
+        let average = noise.iter().sum::<f32>() / 20_000.0;
         let lowest = noise.iter().copied().fold(0.0, f32::min);
         let highest = noise.iter().copied().fold(0.0, f32::max);
         assert!(average.abs() < 0.02, "{average}");
