@@ -12,11 +12,16 @@ const BARS: u64 = 16;
 fn bar(number: u64, tracks: usize) -> Box<Bar> {
     let tracks: Vec<_> = (0..tracks)
         .map(|n| {
-            let instrument = ["kick909", "hihat808", "bass-303", "hihat808"][n % 4];
+            let instrument = ["kick909", "hihat808", "bass-303", "hihat"][n % 4];
+            let effects = json!([
+                { "effect": "distortion", "params": { "amount": 0.2 } },
+                { "effect": "delay", "params": { "time": 0.375 } }
+            ]);
+            let effects = if n % 4 == 2 { effects } else { json!([]) };
             let notes: Vec<_> = (0..16)
                 .map(|step| json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }))
                 .collect();
-            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": [], "notes": notes })
+            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "notes": notes })
         })
         .collect();
     let plan = json!({ "version": 1, "bar": number, "bpm": 140, "beatsPerBar": 4, "seed": 1, "tracks": tracks });

@@ -2,11 +2,11 @@
 
 Live coding for electronic music. Songs are JavaScript, sound is computed in Rust.
 
-This is the new home of [Score](https://github.com/bwyard/score). It is early: three instruments make sound (909 kick, 808 hi-hat, 303 bass), with no effects and no app. To make music today, use the original.
+This is the new home of [Score](https://github.com/bwyard/score). It is early: ten instruments and two effects make sound, enough for all the songs in `examples`. There is no app yet. To make music today, use the original.
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
-          JavaScript        JSON      three instruments
+          JavaScript        JSON      ten instruments
 ```
 
 A song is a function of time. The resolver asks it what happens in a bar and gets the same answer every time, in any order.

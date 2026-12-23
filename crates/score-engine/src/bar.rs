@@ -1,7 +1,9 @@
+use crate::effects::{Settings, Wanted};
 use crate::params::{Asked, Params};
 use crate::voices::{Instrument, Note};
-use score_plan::{BarPlan, NotePlan, TrackPlan};
-use std::collections::HashSet;
+use score_plan::{BarPlan, EffectPlan, NotePlan, TrackPlan};
+use serde_json::Value;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
 /// The most tracks one bar can hold.
@@ -28,12 +30,13 @@ pub(crate) struct Mix {
     pub fade: [f32; 2],
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Track {
     pub id: u64,
     pub instrument: Instrument,
     pub mix: Mix,
     pub choke_group: Option<u64>,
+    pub effects: Wanted,
 }
 
 /// One bar, ready to play.
@@ -52,9 +55,23 @@ pub struct Bar {
 /// Something in a plan the engine cannot play yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Skipped {
-    Instrument { track: String, name: String },
-    Effect { track: String, name: String },
-    Setting { track: String, name: String },
+    Instrument {
+        track: String,
+        name: String,
+    },
+    Effect {
+        track: String,
+        name: String,
+    },
+    Setting {
+        track: String,
+        name: String,
+    },
+    EffectSetting {
+        track: String,
+        effect: String,
+        name: String,
+    },
 }
 
 impl fmt::Display for Skipped {
@@ -62,6 +79,16 @@ impl fmt::Display for Skipped {
         let (track, name, kind) = match self {
             Self::Instrument { track, name } => (track, name, "instrument"),
             Self::Effect { track, name } => (track, name, "effect"),
+            Self::EffectSetting {
+                track,
+                effect,
+                name,
+            } => {
+                return write!(
+                    f,
+                    "{track}: '{name}' does nothing on the '{effect}' effect yet"
+                )
+            }
             Self::Setting { track, name } => {
                 return write!(f, "{track}: '{name}' does nothing on this instrument yet")
             }
@@ -149,7 +176,7 @@ pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareErro
             length: time.length,
             tracks: playable
                 .iter()
-                .map(|(track, instrument)| read_track(track, *instrument))
+                .map(|(track, instrument)| read_track(track, *instrument, sample_rate as f32))
                 .collect(),
             events: in_order(events.collect()).into(),
             revision: 0,
@@ -251,7 +278,7 @@ fn hold_slides(time: &Time, events: Vec<Event>) -> Vec<Event> {
         .collect()
 }
 
-fn read_track(track: &TrackPlan, instrument: Instrument) -> Track {
+fn read_track(track: &TrackPlan, instrument: Instrument, sample_rate: f32) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
         Some(gain) => (gain as f32).clamp(0.0, 4.0),
@@ -274,6 +301,15 @@ fn read_track(track: &TrackPlan, instrument: Instrument) -> Track {
             .choke_group
             .as_ref()
             .map(|group| hash(0, group.as_bytes())),
+        effects: Wanted::new(
+            track
+                .effects
+                .iter()
+                .filter_map(|effect| {
+                    Settings::read(&effect.effect, Params::new(&effect.params), sample_rate)
+                })
+                .collect(),
+        ),
     }
 }
 
@@ -295,21 +331,57 @@ fn skipped(track: &TrackPlan) -> Vec<Skipped> {
         return vec![Skipped::Instrument { track: id, name }];
     }
     // `read_track` uses this one.
-    asked.borrow_mut().insert("gain".to_string());
+    let _ = params.number("gain", 0.0..=4.0);
     let asked = asked.into_inner();
     let settings = track
         .params
         .iter()
-        .filter(|(name, value)| !value.is_null() && !asked.contains(*name))
-        .map(|(name, _)| Skipped::Setting {
+        .flat_map(|(name, value)| unused(name, value, &asked))
+        .map(|name| Skipped::Setting {
             track: id.clone(),
-            name: name.clone(),
+            name,
         });
-    let effects = track.effects.iter().map(|effect| Skipped::Effect {
-        track: id.clone(),
-        name: effect.effect.to_string(),
-    });
+    let effects = track
+        .effects
+        .iter()
+        .flat_map(|effect| skipped_in_effect(&id, effect));
     settings.chain(effects).collect()
+}
+
+fn skipped_in_effect(track: &str, effect: &EffectPlan) -> Vec<Skipped> {
+    let name = effect.effect.to_string();
+    let track = track.to_string();
+    let asked = Asked::default();
+    // Which settings are used does not depend on the sample rate.
+    if Settings::read(&name, Params::noting(&effect.params, &asked), 1.0).is_none() {
+        return vec![Skipped::Effect { track, name }];
+    }
+    let asked = asked.into_inner();
+    effect
+        .params
+        .iter()
+        .flat_map(|(name, value)| unused(name, value, &asked))
+        .map(|setting| Skipped::EffectSetting {
+            track: track.clone(),
+            effect: name.clone(),
+            name: setting,
+        })
+        .collect()
+}
+
+/// The name of a setting nothing asked for, or of the ones inside it when it is a group.
+fn unused(name: &str, value: &Value, asked: &BTreeSet<String>) -> Vec<String> {
+    let is_unused = |name: &String, value: &Value| !value.is_null() && !asked.contains(name);
+    let name = name.to_string();
+    match value {
+        Value::Object(group) if asked.contains(&name) => group
+            .iter()
+            .map(|(inner, value)| (format!("{name}.{inner}"), value))
+            .filter(|(name, value)| is_unused(name, value))
+            .map(|(name, _)| name)
+            .collect(),
+        _ => Vec::from_iter(is_unused(&name, value).then_some(name)),
+    }
 }
 
 /// FNV-1a. Gives the same value on every platform and in every build.

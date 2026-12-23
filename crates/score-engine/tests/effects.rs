@@ -1,0 +1,317 @@
+mod common;
+
+use common::{at, bar, frames, level, peak, plan, track, SAMPLE_RATE};
+use score_engine::{prepare, Engine};
+use serde_json::{json, Value};
+
+const BAR: usize = 96_000;
+
+fn blip(effects: Value) -> Value {
+    let envelope = json!({ "attack": 0.002, "decay": 0.02, "sustain": 0, "release": 0 });
+    let params = json!({ "wave": "sine", "envelope": envelope });
+    with_effects(
+        "a",
+        params,
+        json!([{ "beat": 0, "frequency": 440 }]),
+        effects,
+    )
+}
+
+fn with_effects(id: &str, params: Value, notes: Value, effects: Value) -> Value {
+    let mut track = track(id, "synth", params, notes);
+    track["effects"] = effects;
+    track
+}
+
+fn delay(time: f32, feedback: f32, mix: f32) -> Value {
+    json!({ "effect": "delay", "params": { "time": time, "feedback": feedback, "mix": mix } })
+}
+
+fn distortion(mode: &str, amount: f32) -> Value {
+    json!({ "effect": "distortion", "params": { "mode": mode, "amount": amount, "mix": 1 } })
+}
+
+/// Left channel of a song given bar by bar, each bar 2 seconds.
+fn song(bars: Vec<Vec<Value>>) -> Vec<f32> {
+    let prepared = |(number, tracks)| bar(&plan(number, tracks));
+    let mut bars = (0..).zip(bars).map(prepared);
+    let engine = Engine::new(bars.next().expect("a first bar"), SAMPLE_RATE);
+    let (first, engine) = frames(engine, BAR);
+    let (sound, _) = bars.fold((first, engine), |(done, engine), next| {
+        let (new, engine) = frames(engine.next_bar(Some(next)).0, BAR);
+        ([done, new].concat(), engine)
+    });
+    sound.iter().map(|frame| frame[0]).collect()
+}
+
+/// A steady 200 Hz sine through an effect.
+fn tone(effect: Value) -> Vec<f32> {
+    let notes = json!([{ "beat": 0, "frequency": 200, "seconds": 1.8 }]);
+    let params = json!({ "wave": "sine", "envelope": { "sustain": 1 } });
+    song(vec![vec![with_effects(
+        "a",
+        params,
+        notes,
+        json!([effect]),
+    )]])
+}
+
+fn largest_jump(signal: &[f32]) -> f32 {
+    signal
+        .windows(2)
+        .fold(0.0, |most, pair| most.max((pair[1] - pair[0]).abs()))
+}
+
+#[test]
+fn a_delay_repeats_the_sound_quieter_each_time() {
+    let heard = song(vec![vec![blip(json!([delay(0.3, 0.5, 0.5)]))]]);
+    let echo = |n: usize| peak(&heard[at(0.3 * n as f32)..at(0.3 * n as f32 + 0.05)]);
+    assert!((echo(1) / echo(0) - 1.0).abs() < 0.01);
+    assert!((echo(2) / echo(1) - 0.5).abs() < 0.01);
+    assert!((echo(3) / echo(2) - 0.5).abs() < 0.01);
+    assert_eq!(peak(&heard[at(0.1)..at(0.29)]), 0.0);
+}
+
+/// The thesis for an effect: each sample follows from the dry sound and the time, and from nothing else.
+#[test]
+fn a_delay_is_the_sum_of_its_own_past() {
+    let (time, feedback) = (0.13, 0.6_f32);
+    let dry = song(vec![vec![blip(json!([]))]]);
+    let wet = song(vec![vec![blip(json!([delay(time, feedback, 1.0)]))]]);
+    let gap = at(time);
+    for now in (0..BAR).step_by(97) {
+        // y(t) = x(t - d) + f x(t - 2d) + f^2 x(t - 3d) + ...
+        let expected: f32 = (1..=now / gap)
+            .map(|n| feedback.powi(n as i32 - 1) * dry[now - n * gap])
+            .sum();
+        assert!((wet[now] - expected).abs() < 1e-5, "sample {now}");
+    }
+}
+
+#[test]
+fn a_mix_of_zero_leaves_the_sound_alone() {
+    let plain = song(vec![vec![blip(json!([]))]]);
+    assert!(plain == song(vec![vec![blip(json!([delay(0.3, 0.5, 0.0)]))]]));
+}
+
+#[test]
+fn echoes_carry_over_bar_lines_and_outlive_their_track() {
+    let track = || blip(json!([delay(0.7, 0.8, 0.5)]));
+    let silent = |track: Value| {
+        let mut track = track;
+        track["notes"] = json!([]);
+        track
+    };
+    let fifth = at(3.5)..at(3.55);
+    let kept = song(vec![vec![track()], vec![silent(track())]]);
+    assert!(peak(&kept[fifth.clone()]) > 0.05);
+    let removed = song(vec![vec![track()], vec![]]);
+    assert!(removed[..at(3.9)] == kept[..at(3.9)]);
+}
+
+#[test]
+fn echoes_end() {
+    let empty = Vec::new;
+    let heard = song(vec![
+        vec![blip(json!([delay(0.1, 0.3, 0.5)]))],
+        empty(),
+        empty(),
+    ]);
+    assert_eq!(peak(&heard[2 * BAR..]), 0.0);
+}
+
+#[test]
+fn a_new_track_does_not_inherit_echoes() {
+    let first = blip(json!([delay(0.7, 0.9, 0.5)]));
+    let other = with_effects("b", json!({}), json!([]), json!([delay(0.7, 0.9, 0.5)]));
+    let alone = song(vec![vec![first.clone()], vec![]]);
+    assert!(song(vec![vec![first], vec![other]]) == alone);
+}
+
+#[test]
+fn a_new_track_starts_clean_even_when_every_other_place_still_echoes() {
+    let full = |name: &str, notes: Value, effects: Value| {
+        let track = |n| {
+            with_effects(
+                &format!("{name}{n}"),
+                json!({}),
+                notes.clone(),
+                effects.clone(),
+            )
+        };
+        (0..64).map(track).collect::<Vec<_>>()
+    };
+    let once = json!([{ "beat": 0, "frequency": 440, "seconds": 0.1 }]);
+    let echo = json!([delay(0.7, 0.9, 0.5)]);
+    // The last 64 tracks take the places of the first 64, which do or do not echo.
+    let last_bar = |first: Value| {
+        let heard = song(vec![
+            full("a", first, echo.clone()),
+            full("b", once.clone(), echo.clone()),
+            full("c", once.clone(), echo.clone()),
+        ]);
+        heard[2 * BAR..].to_vec()
+    };
+    // Tracks are added up in another order, so the last digits may differ.
+    let furthest = last_bar(once.clone())
+        .iter()
+        .zip(last_bar(json!([])))
+        .fold(0.0_f32, |most, (a, b)| most.max((a - b).abs()));
+    assert!(furthest < 1e-4, "{furthest}");
+}
+
+#[test]
+fn changing_effects_while_they_sound_does_not_click() {
+    // At this pitch the bar line falls in the middle of a wave, where a jump would show.
+    let held = |effects: Value| {
+        let params =
+            json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 0.3 } });
+        with_effects(
+            "a",
+            params,
+            json!([{ "beat": 0, "frequency": 117.3, "seconds": 2.0 }]),
+            effects,
+        )
+    };
+    let quiet = |effects: Value| {
+        let mut track = held(effects);
+        track["notes"] = json!([]);
+        track
+    };
+    let before = json!([delay(0.3, 0.6, 0.5)]);
+    let edits = [
+        json!([]),
+        json!([delay(0.41, 0.6, 0.5)]),
+        json!([delay(2.5, 0.2, 0.9)]),
+        json!([distortion("soft", 0.2), delay(0.3, 0.6, 0.5)]),
+    ];
+    for edit in edits {
+        let heard = song(vec![vec![held(before.clone())], vec![quiet(edit.clone())]]);
+        let around =
+            largest_jump(&heard[at(1.0)..at(1.9)]).max(largest_jump(&heard[at(2.03)..at(2.25)]));
+        let change = largest_jump(&heard[at(1.99)..at(2.02)]);
+        assert!(
+            change < 1.5 * around,
+            "{change} against {around} after {edit}"
+        );
+    }
+}
+
+#[test]
+fn a_repeated_bar_keeps_its_effects() {
+    let effects = json!([delay(0.3, 0.5, 0.5)]);
+    let first = bar(&plan(0, vec![blip(json!([]))]));
+    let second = bar(&plan(1, vec![blip(effects)]));
+    let (_, engine) = frames(Engine::new(first, SAMPLE_RATE), BAR);
+    let (once, engine) = frames(engine.next_bar(Some(second)).0, BAR);
+    let (again, _) = frames(engine.next_bar(None).0, BAR);
+    let echo = |frames: &[[f32; 2]]| {
+        frames[at(0.3)..at(0.35)]
+            .iter()
+            .fold(0.0_f32, |most, frame| most.max(frame[0].abs()))
+    };
+    assert!(echo(&once) > 0.1 && echo(&again) > 0.1);
+}
+
+#[test]
+fn distortion_adds_overtones_and_more_of_them_with_amount() {
+    for mode in ["soft", "hard", "foldback"] {
+        let third = |amount: f32| {
+            let heard = tone(distortion(mode, amount));
+            let steady = &heard[at(0.2)..at(1.2)];
+            level(steady, 600.0) / level(steady, 200.0)
+        };
+        assert!(third(0.0) < 0.001, "{mode} at 0: {}", third(0.0));
+        assert!(third(0.2) > 0.02, "{mode} at 0.2: {}", third(0.2));
+        assert!(third(0.6) > third(0.2), "{mode}");
+    }
+}
+
+#[test]
+fn distortion_adds_few_false_tones() {
+    // 5 kHz clipped hard: the 5th overtone would be 25 kHz and folds back to 23 kHz, the 7th to 13 kHz.
+    let notes = json!([{ "beat": 0, "frequency": 5_000, "seconds": 1.8 }]);
+    let params = json!({ "wave": "sine", "envelope": { "sustain": 1 } });
+    let track = with_effects("a", params, notes, json!([distortion("hard", 0.9)]));
+    let heard = song(vec![vec![track]]);
+    let steady = &heard[at(0.2)..at(1.2)];
+    let false_tone = level(steady, 13_000.0) / level(steady, 5_000.0);
+    // Clipping without any care gives about 0.14.
+    assert!(false_tone < 0.05, "{false_tone}");
+}
+
+#[test]
+fn effects_run_in_the_order_they_are_written() {
+    let both = |effects: [Value; 2]| song(vec![vec![blip(json!(effects))]]);
+    let (drive, echo) = (distortion("hard", 0.8), delay(0.3, 0.5, 0.5));
+    assert!(both([drive.clone(), echo.clone()]) != both([echo, drive]));
+}
+
+#[test]
+fn volume_changes_how_loud_a_distorted_track_is_and_not_how_it_sounds() {
+    let at_gain = |gain: f32| {
+        let mut track = blip(json!([distortion("soft", 0.3)]));
+        track["gain"] = json!(gain);
+        song(vec![vec![track]])
+    };
+    let (loud, quiet) = (at_gain(0.8), at_gain(0.2));
+    assert!(loud
+        .iter()
+        .zip(&quiet)
+        .all(|(loud, quiet)| (loud - 4.0 * quiet).abs() < 1e-5));
+}
+
+#[test]
+fn names_effects_and_effect_settings_it_does_not_know() {
+    let effects = json!([
+        { "effect": "delay", "params": { "time": "1/8", "wobble": 1 } },
+        { "effect": "distortion", "params": { "mode": "fuzz" } },
+        { "effect": "shimmer", "params": {} }
+    ]);
+    let plan = plan(0, vec![blip(effects)]);
+    let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
+    let skipped = prepare(&plan, SAMPLE_RATE)
+        .expect("a playable plan")
+        .skipped;
+    let skipped: Vec<_> = skipped.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        skipped,
+        [
+            "a: 'time' does nothing on the 'delay' effect yet",
+            "a: 'wobble' does nothing on the 'delay' effect yet",
+            "a: 'mode' does nothing on the 'distortion' effect yet",
+            "a: the engine has no 'shimmer' effect yet"
+        ]
+    );
+}
+
+#[test]
+fn extreme_effects_stay_finite() {
+    let effects = json!([
+        { "effect": "distortion", "params": { "amount": 1e30, "mix": -5, "mode": "foldback" } },
+        { "effect": "distortion", "params": { "amount": 1, "mix": 9, "mode": "hard" } },
+        { "effect": "delay", "params": { "time": 0, "feedback": 1e30, "mix": 1 } },
+        { "effect": "delay", "params": { "time": 1e30, "feedback": -1e30, "mix": 1e30 } }
+    ]);
+    let heard = song(vec![vec![blip(effects)]; 4]);
+    assert!(heard.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+}
+
+#[test]
+fn a_new_note_does_not_make_the_echoes_before_it_jump() {
+    // At this pitch the bar line falls in the middle of a wave, where a jump would show.
+    let track = |frequency: f32, seconds: f32, gain: f32| {
+        let params = json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 0.05 } });
+        let notes = json!([{ "beat": 0, "frequency": frequency, "seconds": seconds }]);
+        let mut track = with_effects("a", params, notes, json!([delay(0.3, 0.5, 0.5)]));
+        track["gain"] = json!(gain);
+        track
+    };
+    let heard = song(vec![
+        vec![track(117.3, 1.85, 1.0)],
+        vec![track(117.3, 0.1, 0.2)],
+    ]);
+    let before = largest_jump(&heard[at(1.0)..at(1.9)]);
+    let change = largest_jump(&heard[at(1.99)..at(2.02)]);
+    assert!(change < 1.5 * before, "{change} against {before}");
+}

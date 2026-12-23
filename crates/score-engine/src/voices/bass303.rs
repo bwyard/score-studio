@@ -1,4 +1,4 @@
-use super::{has_ended, resonance, Note};
+use super::{has_ended, resonance, Glide, Note};
 use crate::params::Params;
 use prime_osc::{adsr_step, pulse_step, saw_step, AdsrParams, AdsrState};
 use prime_signal::{svf_step, SvfState};
@@ -37,7 +37,9 @@ impl Bass303Settings {
                 .group("envelope")
                 .envelope(params.group("ampAdsr").envelope(AMP)),
             filter: params.group("filterAdsr").envelope(FILTER),
-            square: params.text("wave") == Some("square"),
+            square: params
+                .one_of("wave", &[("square", true), ("sawtooth", false)])
+                .unwrap_or(false),
             hz: params
                 .number("frequency", 1.0..=20_000.0)
                 .unwrap_or(DEFAULT_HZ),
@@ -51,30 +53,6 @@ impl Bass303Settings {
                 .seconds("slideTime")
                 .or(params.seconds("glide"))
                 .unwrap_or(0.06),
-        }
-    }
-}
-
-/// Pitch on its way from one note to the next.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Glide {
-    hz: f32,
-    target: f32,
-    samples_left: u32,
-}
-
-impl Glide {
-    fn step(self) -> Self {
-        match self.samples_left {
-            0 => Self {
-                hz: self.target,
-                ..self
-            },
-            left => Self {
-                hz: self.hz + (self.target - self.hz) / left as f32,
-                samples_left: left - 1,
-                ..self
-            },
         }
     }
 }
@@ -98,11 +76,7 @@ impl Bass303 {
         let hz = note.frequency.unwrap_or(settings.hz);
         Self {
             settings,
-            pitch: Glide {
-                hz,
-                target: hz,
-                samples_left: 0,
-            },
+            pitch: Glide::at(hz),
             phase: 0.0,
             filter: SvfState::REST,
             filter_level: AdsrState::IDLE,
@@ -116,11 +90,11 @@ impl Bass303 {
     /// Move to the next note without starting the envelopes again.
     pub fn slide_to(self, note: Note, sample_rate: f32) -> Option<Self> {
         (self.slide && self.gate > 0).then(|| Self {
-            pitch: Glide {
-                target: note.frequency.unwrap_or(self.settings.hz),
-                samples_left: (self.settings.slide_seconds * sample_rate) as u32,
-                ..self.pitch
-            },
+            pitch: self.pitch.towards(
+                note.frequency.unwrap_or(self.settings.hz),
+                self.settings.slide_seconds,
+                sample_rate,
+            ),
             gate: note.gate,
             slide: note.slide,
             ..self
@@ -156,5 +130,64 @@ impl Bass303 {
         };
         let ended = has_ended(&amp_level);
         (filtered.low * gain * boost, (!ended).then_some(next))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const RATE: f32 = 1_000.0;
+
+    fn note(frequency: f32, gate: u32, slide: bool) -> Note {
+        Note {
+            frequency: Some(frequency),
+            gate,
+            accent: false,
+            slide,
+            seed: 0,
+        }
+    }
+
+    fn playing(gate: u32, slide: bool, samples: usize) -> Bass303 {
+        let params = json!({ "slideTime": 0.1 });
+        let settings = Bass303Settings::read(Params::new(
+            params.as_object().expect("an object of settings"),
+        ));
+        let start = Bass303::start(settings, note(100.0, gate, slide));
+        after(start, samples)
+    }
+
+    fn after(voice: Bass303, samples: usize) -> Bass303 {
+        (0..samples).fold(voice, |voice, _| {
+            voice.step(RATE).1.expect("a sounding note")
+        })
+    }
+
+    #[test]
+    fn a_slide_glides_to_the_next_pitch_without_striking_again() {
+        let held = playing(50, true, 20);
+        let slid = held
+            .slide_to(note(200.0, 500, false), RATE)
+            .expect("a slide");
+        assert_eq!(slid.amp_level, held.amp_level);
+        assert_eq!(slid.filter_level, held.filter_level);
+        assert_eq!((slid.gate, slid.slide), (500, false));
+        let pitches = [0, 25, 50, 75, 100, 150].map(|samples| after(slid, samples).pitch.hz);
+        for (pitch, expected) in pitches
+            .iter()
+            .zip([100.0, 125.0, 150.0, 175.0, 200.0, 200.0])
+        {
+            assert!((pitch - expected).abs() < 0.01, "{pitches:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_held_sliding_note_slides() {
+        let next = note(200.0, 500, false);
+        assert_eq!(playing(50, false, 20).slide_to(next, RATE), None);
+        assert_eq!(playing(20, true, 20).slide_to(next, RATE), None);
+        assert!(playing(20, true, 19).slide_to(next, RATE).is_some());
     }
 }
