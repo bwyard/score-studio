@@ -16,6 +16,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A sound file that plays wrong, or is damaged | `files.rs` writes its own files and damages them at random. `samples.rs` plays them through the engine |
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
+| A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders every example and measures it |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
@@ -39,5 +40,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
 
 CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+
+After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test songs` and read the diff in `fixtures/balance.json`. It is in decibels per frequency band.
 
 A random plan that failed is stored in `properties.proptest-regressions` and tried first from then on. Commit it. A plan that crashed the fuzz target becomes a test.

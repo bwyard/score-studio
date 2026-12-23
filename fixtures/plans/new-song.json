@@ -10,7 +10,7 @@
     "id": "kick-1",
     "instrument": "kick",
     "muted": false,
-    "gain": 2,
+    "gain": 0.85,
     "params": {},
     "effects": [],
     "notes": [
@@ -139,7 +139,7 @@
     "id": "kick-1",
     "instrument": "kick",
     "muted": false,
-    "gain": 2,
+    "gain": 0.85,
     "params": {},
     "effects": [],
     "notes": [
@@ -268,7 +268,7 @@
     "id": "kick-1",
     "instrument": "kick",
     "muted": false,
-    "gain": 2,
+    "gain": 0.85,
     "params": {},
     "effects": [],
     "notes": [
@@ -397,7 +397,7 @@
     "id": "kick-1",
     "instrument": "kick",
     "muted": false,
-    "gain": 2,
+    "gain": 0.85,
     "params": {},
     "effects": [],
     "notes": [
