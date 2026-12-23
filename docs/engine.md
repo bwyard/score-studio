@@ -52,6 +52,16 @@ The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of
 
 Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass resonance is a plain ratio.
 
+## Ducking
+
+`Bass303('A2').duckWith(kick)` makes room for the kick: the bass drops when the kick starts a note, and comes back.
+
+- **The level depends only on the time since the last hit**, `t`. With `amount` a, `attack` A and `release` R it falls in a straight line during A, and is then `1 - a × (1 - (t - A) / R)²` until it is back at 1. There is no level follower, so it is on the exact sample and the same every time.
+- **It follows notes, not loudness.** A kick with volume 0 still ducks the bass, which gives the pumping without the kick. A muted kick does not.
+- **The whole track ducks**, its echoes too.
+- **A hit during the way back** starts from the level it has then. An edit moves to the new level in 5 ms.
+- `.swellWith()` is the same curve upside down: quiet until the hit.
+
 ## Sound files
 
 `Sample('./clap.wav')` plays WAV, AIFF, FLAC, MP3 or Ogg Vorbis. The path starts from the folder the song is in.

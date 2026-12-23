@@ -1,4 +1,5 @@
 use crate::convert::{approximate, exact, lower_half, narrow, whole};
+use crate::duck::Duck;
 use crate::effects::{Settings, Wanted};
 use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
@@ -39,6 +40,7 @@ pub(crate) struct Track {
     pub instrument: Instrument,
     pub mix: Mix,
     pub choke_group: Option<u64>,
+    pub duck: Option<Duck>,
     pub effects: Wanted,
 }
 
@@ -180,7 +182,13 @@ pub fn prepare(
             length: time.length,
             tracks: playable
                 .iter()
-                .map(|(track, instrument)| read_track(track, *instrument, approximate(sample_rate)))
+                .map(|(track, instrument)| {
+                    let sample_rate = approximate(sample_rate);
+                    let ids = playable.iter().map(|(track, _)| track.id.as_str());
+                    let duck = track.duck.as_ref();
+                    let duck = duck.map(|duck| Duck::read(duck, ids, sample_rate));
+                    read_track(track, *instrument, duck, sample_rate)
+                })
                 .collect(),
             events: in_order(events.collect()).into(),
             revision: 0,
@@ -309,7 +317,12 @@ fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
         .collect()
 }
 
-fn read_track(track: &TrackPlan, instrument: Instrument, sample_rate: f32) -> Track {
+fn read_track(
+    track: &TrackPlan,
+    instrument: Instrument,
+    duck: Option<Duck>,
+    sample_rate: f32,
+) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
         Some(gain) => narrow(gain).clamp(0.0, 4.0),
@@ -332,6 +345,7 @@ fn read_track(track: &TrackPlan, instrument: Instrument, sample_rate: f32) -> Tr
             .choke_group
             .as_ref()
             .map(|group| hash(0, group.as_bytes())),
+        duck,
         effects: Wanted::new(
             track
                 .effects
