@@ -171,7 +171,7 @@ impl Glide {
     fn towards(self, target: f32, seconds: f32, sample_rate: f32) -> Self {
         Self {
             target,
-            samples_left: whole(f64::from(seconds * sample_rate)),
+            samples_left: whole(f64::from(seconds * sample_rate)).max(1),
             ..self
         }
     }
@@ -226,6 +226,16 @@ mod tests {
     fn instrument(name: &str, params: &Value) -> Instrument {
         Instrument::read(name, Params::new(params.as_object().expect("settings")))
             .expect("a known instrument")
+    }
+
+    #[test]
+    fn a_glide_arrives_on_time_and_one_that_takes_no_time_arrives_at_once() {
+        for (seconds, steps) in [(0.0, 1), (0.1, 10)] {
+            let glide = Glide::at(100.0).towards(200.0, seconds, 100.0);
+            let arrived = (0..steps).fold(glide, |glide, _| glide.step());
+            assert!((arrived.now - 200.0).abs() < 1e-3, "in {seconds} s");
+            assert_eq!(arrived.step(), arrived);
+        }
     }
 
     #[test]
