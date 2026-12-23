@@ -1,0 +1,176 @@
+import type { BarPlan } from '@score/bar-plan'
+import { Kick, Kick909, Song } from '@score/dsl'
+import type { ChainablePart, SongDefinition, SongProps } from '@score/dsl'
+import { describe, expect, it } from 'vitest'
+import { createLoader } from '../src/load.js'
+import { perform } from '../src/performance.js'
+
+type Read = () => unknown
+
+const songOf = (parts: ReadonlyArray<ChainablePart>, rest: Partial<SongProps> = {}): SongDefinition =>
+  Song({ bpm: 120, ...rest, tracks: parts as unknown as SongProps['tracks'] })
+
+const fails = (message: string): Read => () => { throw new Error(message) }
+
+/** A performance of a song file that a test can change. */
+const setup = async (read: Read, { bars = Infinity, seed }: { bars?: number; seed?: number | 'new' } = {}) => {
+  const file = { read }
+  const plans: BarPlan[] = []
+  const said: string[] = []
+  const ends: number[] = []
+  const performance = await perform({
+    load: createLoader(() => Promise.resolve().then(() => file.read())),
+    send: plan => { plans.push(plan) },
+    finish: () => { ends.push(plans.length) },
+    say: message => { said.push(message) },
+    bars,
+  }, seed)
+  /** Run something, and return the bars and messages it led to. */
+  const after = async (act: () => unknown) => {
+    const [sent, spoken] = [plans.length, said.length]
+    await act()
+    return { bars: plans.slice(sent), said: said.slice(spoken) }
+  }
+  const save = (next: Read) => after(() => { file.read = next; return performance.saved() })
+  return { performance, plans, said, ends, after, save }
+}
+
+/** Picks its rhythm while the song is being read. */
+const picked: Read = () => {
+  const steps = Array.from({ length: 16 }, () => Math.random() < 0.5 ? 1 : 0)
+  return songOf([Kick().pattern([1, ...steps])])
+}
+const notes = (plans: ReadonlyArray<BarPlan>) => plans.map(plan => plan.tracks.map(track => track.notes))
+
+describe('playing', () => {
+  it('sends the first bars, then one for each bar line', async () => {
+    const { performance, plans, after } = await setup(() => songOf([Kick(4)]))
+    expect(plans.map(({ bar }) => bar)).toEqual([0, 1, 2])
+    expect((await after(() => { performance.bar(1) })).bars.map(({ bar }) => bar)).toEqual([3])
+  })
+
+  it('ends once the last bar is playing, so it can still change until then', async () => {
+    const { performance, plans, ends } = await setup(() => songOf([Kick(4)]), { bars: 2 })
+    expect(ends).toEqual([])
+    performance.bar(1)
+    performance.bar(2)
+    expect(plans.map(({ bar }) => bar)).toEqual([0, 1])
+    expect(ends).toHaveLength(1)
+    expect((await setup(() => songOf([Kick(4)]), { bars: 1 })).ends).toEqual([1])
+  })
+
+  it('goes on when the song fails in a later bar, and says so once', async () => {
+    const late = Kick(4).apply((pattern, { bar }) => {
+      if (bar > 2 && bar < 5) throw new Error('oops')
+      return pattern
+    })
+    const { performance, after } = await setup(() => songOf([late]))
+    const failed = await after(() => { performance.bar(1); performance.bar(2) })
+    expect(failed).toEqual({ bars: [], said: ['The song failed, so the last bar repeats: oops'] })
+    performance.bar(3)
+    performance.bar(4)
+    expect((await after(() => { performance.bar(5) })).bars.map(({ bar }) => bar)).toEqual([5, 6, 7])
+  })
+
+  it('refuses a file that does not export a song', async () => {
+    await expect(setup(() => ({ tempo: 3 }))).rejects.toThrow("the file needs 'export default Song(...)'")
+  })
+})
+
+describe('saving', () => {
+  it('sends the waiting bars again', async () => {
+    const { save } = await setup(() => songOf([Kick(4)]))
+    const { bars, said } = await save(() => songOf([Kick(8)]))
+    expect(bars.map(({ bar }) => bar)).toEqual([1, 2])
+    expect(said).toEqual(['Edit plays from bar 2.'])
+  })
+
+  it.each([
+    ['a crash', fails('oops'), 'oops'],
+    ['text for a tempo', () => songOf([Kick(4)], { bpm: '120' as unknown as number }), 'The engine cannot play this bpm'],
+    ['a tempo out of range', () => songOf([Kick(4)], { bpm: 5000 }), 'The engine cannot play this bpm'],
+    ['a planned instrument', () => songOf([{ ...Kick(4), instrumentType: 'trumpet' }]), "There is no 'trumpet' instrument yet"],
+  ])('explains %s once, sends nothing and never claims that it plays', async (_name, edit, problem) => {
+    const { performance, save, after } = await setup(() => songOf([Kick(4)]))
+    expect(await save(edit)).toEqual({ bars: [], said: [`Edit not played: ${problem}`] })
+    expect(await save(edit)).toEqual({ bars: [], said: [] })
+    expect((await after(() => { performance.bar(1) })).bars[0]?.bpm).toBe(120)
+  })
+
+  it('plays only the last of several quick saves', async () => {
+    const { performance, said, save } = await setup(() => songOf([Kick(4)]))
+    const older = performance.saved()
+    const { said: spoken } = await save(() => songOf([Kick(8)]))
+    await older
+    expect(spoken).toEqual(['Edit plays from bar 2.'])
+    expect(said.filter(line => line.startsWith('Edit'))).toHaveLength(1)
+  })
+
+  it('names what does nothing yet, once', async () => {
+    const { said, save } = await setup(() => songOf([Kick909(4).eq(3, 0, 0)]))
+    expect(said.at(-1)).toBe('kick909-1: .eq() does nothing yet')
+    expect((await save(() => songOf([Kick909(4).eq(6, 0, 0).tremolo(2)]))).said)
+      .toEqual(['Edit plays from bar 2.', expect.stringMatching(/^kick909-1: modulating \w+ does nothing yet$/)])
+  })
+})
+
+describe('the seed', () => {
+  const seedOf = (said: ReadonlyArray<string>) => Number(/^Seed (\d+)/.exec(said[1] ?? '')?.[1])
+
+  it('is shown, and gives the same song again, with everything that Math.random picked', async () => {
+    const first = await setup(picked)
+    const again = await setup(picked, { seed: seedOf(first.said) })
+    expect(notes(again.plans)).toEqual(notes(first.plans))
+  })
+
+  it('comes from the song when it has one', async () => {
+    const written: Read = () => ({ ...(picked() as SongDefinition), seed: 7, autoSeed: undefined })
+    const [a, b] = [await setup(written), await setup(written)]
+    expect(seedOf(a.said)).toBe(7)
+    expect(notes(a.plans)).toEqual(notes(b.plans))
+    expect(notes((await setup(picked, { seed: 7 })).plans)).toEqual(notes(a.plans))
+  })
+
+  it('differs when a new one is asked for', async () => {
+    const written: Read = () => songOf([Kick(4)], { seed: 7 })
+    const seeds = await Promise.all([1, 2, 3].map(async () => seedOf((await setup(written, { seed: 'new' })).said)))
+    expect(seeds.some(seed => seed !== 7)).toBe(true)
+  })
+
+  it('stays the same when the song is saved', async () => {
+    const { plans, save } = await setup(picked, { seed: 5 })
+    const { bars, said } = await save(picked)
+    expect(notes(bars)).toEqual(notes(plans.slice(1, 3)))
+    expect(said).toEqual(['Edit plays from bar 2.'])
+  })
+
+  it('follows a different one written in an edit, and shows it', async () => {
+    const { save } = await setup(picked, { seed: 5 })
+    const { bars, said } = await save(() => ({ ...(picked() as SongDefinition), seed: 11, autoSeed: undefined }))
+    expect(said).toEqual(['Edit plays from bar 2 with seed 11.'])
+    expect(notes(bars)).toEqual(notes((await setup(picked, { seed: 11 })).plans.slice(1, 3)))
+  })
+
+  it.each([['a song that picks while it is read', picked], ['any other song', () => songOf([Kick(8).degrade(0.5)])]])(
+    'can be typed while playing, for %s', async (_name, read) => {
+      const { performance, plans, after } = await setup(read, { seed: 5 })
+      const changed = await after(() => performance.typed(' 6 '))
+      expect(changed.said).toEqual(['Seed 6 plays from bar 2.'])
+      expect(notes(changed.bars)).toEqual(notes((await setup(read, { seed: 6 })).plans.slice(1, 3)))
+      expect(notes((await after(() => performance.typed('5'))).bars)).toEqual(notes(plans.slice(1, 3)))
+      expect((await after(() => performance.typed('new'))).said[0]).toMatch(/^Seed \d+ plays from bar 2\.$/)
+    })
+
+  it('explains what can be typed', async () => {
+    const { performance, after } = await setup(picked)
+    expect((await after(() => performance.typed('hello'))).said).toEqual(['Type new for another seed, or a whole number to go back to one.'])
+    expect((await after(() => performance.typed(''))).said).toEqual([])
+  })
+})
+
+it('puts Math.random back, also when songs overlap or fail', async () => {
+  const original = Math.random
+  const load = createLoader(version => version === 2 ? Promise.reject(new Error('oops')) : Promise.resolve(songOf([Kick(4)])))
+  await Promise.allSettled([load(1), load(2), load(3)])
+  expect(Math.random).toBe(original)
+})

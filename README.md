@@ -18,6 +18,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/dsl`, `pattern`, `math`, `musical`, `effects` | What songs import. Moved from the original repository |
 | `packages/instruments` | The list of instruments and how each one plays |
 | `packages/live` | Decides which bars to send when a song or its seed changes |
+| `packages/play` | The `pnpm play` command |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
@@ -44,7 +45,7 @@ cargo test
 pnpm play song.js
 ```
 
-Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing. Add a number to stop after that many bars.
+Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
 
 ### The same every time, or different
 
@@ -59,7 +60,7 @@ Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions
 | Something different, from a song with a seed | Start with `--seed new` |
 | One part that never changes | `.seed(7)` on that part |
 
-The seed is always shown. Saving the song keeps it, unless you write a different one in the song. `Math.random()` in a song ignores the seed.
+The seed is always shown. Saving the song keeps it, unless you write a different one in the song. `Math.random()` in a song follows the seed too.
 
 After changing the schema, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures/plans`.
 

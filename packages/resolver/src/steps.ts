@@ -1,7 +1,7 @@
 import type { PartDescriptor } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
-import { roll } from './random.js'
+import { roll, withChance } from './random.js'
 
 export const BEATS_PER_BAR = 4
 const STEPS_PER_BEAT = 4
@@ -11,7 +11,10 @@ const STEPS_PER_BAR = BEATS_PER_BAR * STEPS_PER_BEAT
 export type StepValue = number | string
 
 /** Where and when a part is being resolved. */
-export type Moment = { readonly bar: number; readonly bpm: number; readonly seed: number }
+export type Moment = { readonly track: string; readonly bar: number; readonly bpm: number; readonly seed: number }
+
+/** What `Math.random` follows inside a song's functions: the same bar of the same track always gets the same chances. */
+export const chanceKey = ({ seed, track, bar }: Moment): string => `${String(seed)}/${track}/${String(bar)}`
 
 /** One step that sounds. */
 export type Hit = {
@@ -104,15 +107,7 @@ const startTimes = (part: PartDescriptor, { tick, step, stretch }: Place, moment
   return range(times).map(i => Math.max(0, start + stretch / STEPS_PER_BEAT * i / times))
 }
 
-/**
- * Work out which steps of a part sound in one bar, and when.
- *
- * @param part   - The part to play.
- * @param source - Its pattern, or the instrument's default.
- * @param moment - Bar, tempo and seed.
- * @returns The hits in playing order.
- */
-export const hitsInBar = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> => {
+const findHits = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> => {
   const base = patternFor(part, source, moment)
   if (base.length === 0) return []
 
@@ -138,3 +133,14 @@ export const hitsInBar = (part: PartDescriptor, source: PatternInput<StepValue>,
     return [{ value, step, order: pattern.slice(0, index).filter(isHit).length, beats: startTimes(part, { tick, step, stretch }, moment) }]
   })
 }
+
+/**
+ * Work out which steps of a part sound in one bar, and when.
+ *
+ * @param part   - The part to play.
+ * @param source - Its pattern, or the instrument's default.
+ * @param moment - Track, bar, tempo and seed.
+ * @returns The hits in playing order.
+ */
+export const hitsInBar = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> =>
+  withChance(chanceKey(moment), () => findHits(part, source, moment))

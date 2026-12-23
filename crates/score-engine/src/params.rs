@@ -1,18 +1,40 @@
 use prime_osc::AdsrParams;
 use serde_json::{Map, Value};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
+
+/// Names of the settings an instrument has asked for.
+pub type Asked = RefCell<BTreeSet<String>>;
 
 /// Instrument settings as the song wrote them.
 #[derive(Clone, Copy)]
-pub struct Params<'a>(Option<&'a Map<String, Value>>);
+pub struct Params<'a> {
+    values: Option<&'a Map<String, Value>>,
+    asked: Option<&'a Asked>,
+}
 
 impl<'a> Params<'a> {
     pub fn new(params: &'a Map<String, Value>) -> Self {
-        Self(Some(params))
+        Self {
+            values: Some(params),
+            asked: None,
+        }
+    }
+
+    /// Note every setting that is asked for in `asked`, to find the ones nothing uses.
+    pub fn noting(params: &'a Map<String, Value>, asked: &'a Asked) -> Self {
+        Self {
+            values: Some(params),
+            asked: Some(asked),
+        }
     }
 
     fn get(self, name: &str) -> Option<&'a Value> {
-        self.0.and_then(|params| params.get(name))
+        if let Some(asked) = self.asked {
+            asked.borrow_mut().insert(name.to_string());
+        }
+        self.values.and_then(|params| params.get(name))
     }
 
     /// A number kept within `range`, or `None` when the song does not set it.
@@ -34,7 +56,10 @@ impl<'a> Params<'a> {
     }
 
     pub fn group(self, name: &str) -> Self {
-        Self(self.get(name).and_then(Value::as_object))
+        Self {
+            values: self.get(name).and_then(Value::as_object),
+            asked: None,
+        }
     }
 
     pub fn envelope(self, default: AdsrParams) -> AdsrParams {

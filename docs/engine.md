@@ -19,7 +19,7 @@ app thread, may allocate      audio thread, may not
 
 ## Instruments
 
-`kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings, times and envelope shapes follow the original. Other instruments and all effects are left out of the sound for now, and `prepare` lists them.
+`kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings, times and envelope shapes follow the original. Other instruments and all effects are left out of the sound for now. `prepare` lists them, along with any setting that does nothing on its instrument.
 
 What differs from the original:
 

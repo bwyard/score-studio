@@ -1,4 +1,4 @@
-use crate::params::Params;
+use crate::params::{Asked, Params};
 use crate::voices::{Instrument, Note};
 use score_plan::{BarPlan, NotePlan, TrackPlan};
 use std::collections::HashSet;
@@ -54,6 +54,7 @@ pub struct Bar {
 pub enum Skipped {
     Instrument { track: String, name: String },
     Effect { track: String, name: String },
+    Setting { track: String, name: String },
 }
 
 impl fmt::Display for Skipped {
@@ -61,6 +62,9 @@ impl fmt::Display for Skipped {
         let (track, name, kind) = match self {
             Self::Instrument { track, name } => (track, name, "instrument"),
             Self::Effect { track, name } => (track, name, "effect"),
+            Self::Setting { track, name } => {
+                return write!(f, "{track}: '{name}' does nothing on this instrument yet")
+            }
         };
         write!(f, "{track}: the engine has no '{name}' {kind} yet")
     }
@@ -102,8 +106,8 @@ impl std::error::Error for PrepareError {}
 
 /// Turn a plan into a bar the engine can play.
 ///
-/// Allocates, so call it before the bar reaches the audio thread. Instruments and effects the engine
-/// does not have are left out and listed in [`Prepared::skipped`].
+/// Allocates, so call it before the bar reaches the audio thread. Instruments, effects and settings
+/// the engine does not have are left out and listed in [`Prepared::skipped`].
 ///
 /// # Errors
 /// When the tempo is out of range, or there are too many tracks or two with the same id.
@@ -285,17 +289,27 @@ fn pan(position: f32) -> [f32; 2] {
 fn skipped(track: &TrackPlan) -> Vec<Skipped> {
     let name = track.instrument.to_string();
     let id = track.id.to_string();
-    if Instrument::read(&name, Params::new(&track.params)).is_none() {
+    let asked = Asked::default();
+    let params = Params::noting(&track.params, &asked);
+    if Instrument::read(&name, params).is_none() {
         return vec![Skipped::Instrument { track: id, name }];
     }
-    track
-        .effects
+    // `read_track` uses this one.
+    asked.borrow_mut().insert("gain".to_string());
+    let asked = asked.into_inner();
+    let settings = track
+        .params
         .iter()
-        .map(|effect| Skipped::Effect {
+        .filter(|(name, value)| !value.is_null() && !asked.contains(*name))
+        .map(|(name, _)| Skipped::Setting {
             track: id.clone(),
-            name: effect.effect.to_string(),
-        })
-        .collect()
+            name: name.clone(),
+        });
+    let effects = track.effects.iter().map(|effect| Skipped::Effect {
+        track: id.clone(),
+        name: effect.effect.to_string(),
+    });
+    settings.chain(effects).collect()
 }
 
 /// FNV-1a. Gives the same value on every platform and in every build.

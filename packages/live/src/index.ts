@@ -31,7 +31,13 @@ const sendFrom = (playing: Playing, first: number): LiveUpdate => {
   return { session: { ...playing, nextUnsent: Math.max(first, end) }, plans }
 }
 
-const writtenSeed = ({ seed, autoSeed }: SongDefinition): number | undefined => autoSeed === true ? undefined : seed
+/**
+ * The seed a song chose itself.
+ *
+ * @param song - The song to look at.
+ * @returns Its seed, or `undefined` when it was picked for the song.
+ */
+export const writtenSeed = ({ seed, autoSeed }: SongDefinition): number | undefined => autoSeed === true ? undefined : seed
 
 /**
  * Start a song at bar 0.
@@ -67,6 +73,18 @@ export const barStarted = (session: LiveSession, bar: number): LiveUpdate =>
   sendFrom({ ...session, bar }, Math.max(session.nextUnsent, bar))
 
 /**
+ * The seed an edit will play: the one playing now, unless the edit writes a different one.
+ *
+ * @param session - The session so far.
+ * @param edit    - The new version of the song.
+ * @returns The seed.
+ */
+export const seedAfterEdit = (session: LiveSession, edit: SongDefinition): number => {
+  const written = writtenSeed(edit)
+  return written === undefined || written === session.writtenSeed ? session.song.seed : written
+}
+
+/**
  * Change the song. The edit is heard from the next bar line.
  *
  * The seed stays as it is, so an edit does not change the parts that use chance. Only writing a
@@ -74,6 +92,7 @@ export const barStarted = (session: LiveSession, bar: number): LiveUpdate =>
  *
  * @param session - The session so far.
  * @param edit    - The new version of the song.
+ * @param seed    - Plays this seed instead.
  * @returns The next session and the bars to send again.
  * @throws When the edit cannot be played. The session passed in is still good.
  *
@@ -82,11 +101,12 @@ export const barStarted = (session: LiveSession, bar: number): LiveUpdate =>
  * songEdited(session, edit).plans.map(plan => plan.bar) // → [1, 2]
  * ```
  */
-export const songEdited = (session: LiveSession, edit: SongDefinition): LiveUpdate => {
-  const written = writtenSeed(edit)
-  const seed = written === undefined || written === session.writtenSeed ? session.song.seed : written
-  return sendFrom({ song: { ...edit, seed }, writtenSeed: written, bar: session.bar }, session.bar + 1)
-}
+export const songEdited = (
+  session: LiveSession,
+  edit: SongDefinition,
+  seed: number = seedAfterEdit(session, edit),
+): LiveUpdate =>
+  sendFrom({ song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: session.bar }, session.bar + 1)
 
 /**
  * Play the same song with other chances, from the next bar line.

@@ -30,6 +30,9 @@
     },
     {
       "path": "packages/live"
+    },
+    {
+      "path": "packages/play"
     }
   ]
 }

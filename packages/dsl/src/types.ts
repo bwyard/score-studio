@@ -336,7 +336,7 @@ export type SongProps = {
   readonly xdj?: { mode: 'score-mixer' | 'hardware-mixer' | 'hybrid' }
   /**
    * Seed for stochastic pattern transforms (`degrade`, `humanize`).
-   * When omitted, `Date.now()` is used and logged so you can replay the groove.
+   * When omitted, a new one is picked and shown when the song plays, so you can replay the groove.
    * @example `Song({ bpm: 120, seed: 42, tracks: [...] })`
    */
   readonly seed?: number

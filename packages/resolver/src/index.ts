@@ -1,4 +1,4 @@
-import { BAR_PLAN_VERSION } from '@score/bar-plan'
+import { BAR_PLAN_VERSION, checkPlan } from '@score/bar-plan'
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
 import { mixOf, mutedTracks } from './mix.js'
@@ -7,16 +7,21 @@ import { effectsOf, paramsOf } from './params.js'
 import { BEATS_PER_BAR } from './steps.js'
 import { sourceTracks } from './tracks.js'
 
+export { chanceFrom } from './random.js'
+export type { Chance } from './random.js'
+export { unheard } from './unheard.js'
+
 /**
  * Work out everything a song plays in one bar.
  *
  * All of the song's own functions run here, ahead of playback. The result is plain data and depends
- * only on the song and the bar, so bars can be resolved in any order.
+ * only on the song and the bar, so bars can be resolved in any order. `Math.random` follows the seed.
  *
  * @param song - The song to play.
  * @param bar  - Bar number, counted from 0.
  * @returns The plan for that bar.
- * @throws `ScoreError` when a track is not an instrument, or names one that does not exist.
+ * @throws `ScoreError` when a track is not an instrument, names one that does not exist, or has a
+ * setting the engine could not play.
  *
  * @example
  * ```ts
@@ -27,7 +32,7 @@ import { sourceTracks } from './tracks.js'
 export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
   const tracks = sourceTracks(song)
   const muted = mutedTracks(song, tracks, bar)
-  return {
+  return checkPlan({
     version: BAR_PLAN_VERSION,
     bar,
     bpm: song.bpm,
@@ -40,7 +45,7 @@ export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
       ...mixOf(track, bar),
       params: paramsOf(track),
       effects: effectsOf(track.part),
-      notes: notesInBar(track.part, track.instrument, { bar, bpm: song.bpm, seed: track.part._seed ?? song.seed }),
+      notes: notesInBar(track.part, track.instrument, { track: track.id, bar, bpm: song.bpm, seed: track.part._seed ?? song.seed }),
     })),
-  }
+  })
 }
