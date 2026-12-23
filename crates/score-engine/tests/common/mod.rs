@@ -1,0 +1,92 @@
+#![allow(dead_code)]
+
+use score_engine::{prepare, Bar, Engine};
+use serde_json::{json, Value};
+
+pub const SAMPLE_RATE: u32 = 48_000;
+
+pub fn track(id: &str, instrument: &str, params: Value, notes: Value) -> Value {
+    json!({ "id": id, "instrument": instrument, "muted": false, "gain": 1.0, "params": params, "effects": [], "notes": notes })
+}
+
+/// One bar of 4 beats at 120 BPM, so a beat is half a second.
+pub fn plan(bar: u64, tracks: Vec<Value>) -> Value {
+    json!({ "version": 1, "bar": bar, "bpm": 120, "beatsPerBar": 4, "seed": 7, "tracks": tracks })
+}
+
+pub fn bar(plan: &Value) -> Box<Bar> {
+    let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
+    let prepared = prepare(&plan, SAMPLE_RATE).expect("a playable plan");
+    assert_eq!(prepared.skipped, []);
+    prepared.bar
+}
+
+/// A test signal that uses all three instruments. Not music.
+pub fn everything(number: u64) -> Value {
+    let beats = json!([{ "beat": 0 }, { "beat": 1 }, { "beat": 2 }, { "beat": 3 }]);
+    let bass = json!([
+        { "beat": 0.1, "frequency": 110, "seconds": 0.2, "slide": true },
+        { "beat": 1.1, "frequency": 220, "seconds": 0.2, "accent": true },
+        { "beat": 3.3, "frequency": 110, "seconds": 0.2, "slide": true }
+    ]);
+    plan(
+        number,
+        vec![
+            track("kick", "kick909", json!({}), beats.clone()),
+            track("hat", "hihat808", json!({ "decay": 0.7 }), beats),
+            track("bass", "bass-303", json!({}), bass),
+        ],
+    )
+}
+
+pub fn frames(engine: Engine, count: usize) -> (Vec<[f32; 2]>, Engine) {
+    (0..count).fold(
+        (Vec::with_capacity(count), engine),
+        |(mut frames, engine), _| {
+            let (frame, next) = engine.step();
+            frames.push(frame);
+            (frames, next)
+        },
+    )
+}
+
+/// Left channel of one bar, before the overall level and limiting.
+pub fn sound(track: Value, seconds: f32) -> Vec<f32> {
+    let engine = Engine::new(bar(&plan(0, vec![track])), SAMPLE_RATE);
+    let count = (seconds * SAMPLE_RATE as f32) as usize;
+    frames(engine, count)
+        .0
+        .iter()
+        .map(|frame| frame[0])
+        .collect()
+}
+
+pub fn peak(signal: &[f32]) -> f32 {
+    signal.iter().fold(0.0, |peak, x| peak.max(x.abs()))
+}
+
+pub fn at(seconds: f32) -> usize {
+    (seconds * SAMPLE_RATE as f32) as usize
+}
+
+/// Level of one frequency.
+pub fn level(signal: &[f32], hz: f32) -> f64 {
+    let (re, im) = signal
+        .iter()
+        .enumerate()
+        .fold((0.0, 0.0), |(re, im), (n, &x)| {
+            let angle = std::f64::consts::TAU * f64::from(hz) * n as f64 / f64::from(SAMPLE_RATE);
+            (
+                re + f64::from(x) * angle.cos(),
+                im + f64::from(x) * angle.sin(),
+            )
+        });
+    2.0 * re.hypot(im) / signal.len() as f64
+}
+
+/// The strongest whole-number frequency in a range.
+pub fn strongest(signal: &[f32], range: std::ops::Range<u32>) -> u32 {
+    range
+        .max_by(|&a, &b| level(signal, a as f32).total_cmp(&level(signal, b as f32)))
+        .expect("a range with frequencies")
+}

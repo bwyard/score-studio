@@ -1,0 +1,308 @@
+use crate::params::Params;
+use crate::voices::{Instrument, Note};
+use score_plan::{BarPlan, NotePlan, TrackPlan};
+use std::collections::HashSet;
+use std::fmt;
+
+/// The most tracks one bar can hold.
+pub const MAX_TRACKS: usize = 64;
+
+const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
+const MOST_SECONDS: f64 = 600.0;
+/// How long a held note outlasts the start of the note it glides into.
+const SLIDE_OVERLAP: f64 = 0.01;
+
+/// One note, ready to start at a sample.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Event {
+    /// Samples from the start of the bar.
+    pub at: f64,
+    pub track: usize,
+    pub note: Note,
+}
+
+/// Level of a track: left and right, and a straight-line fade across the bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Mix {
+    pub level: [f32; 2],
+    pub fade: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Track {
+    pub id: u64,
+    pub instrument: Instrument,
+    pub mix: Mix,
+    pub choke_group: Option<u64>,
+}
+
+/// One bar, ready to play.
+#[derive(Clone, Debug)]
+pub struct Bar {
+    pub(crate) number: u64,
+    /// Length in samples. Rarely a whole number.
+    pub(crate) length: f64,
+    pub(crate) tracks: Box<[Track]>,
+    /// In playing order.
+    pub(crate) events: Box<[Event]>,
+    /// Set when the bar is sent to a player.
+    pub(crate) revision: u64,
+}
+
+/// Something in a plan the engine cannot play yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Skipped {
+    Instrument { track: String, name: String },
+    Effect { track: String, name: String },
+}
+
+impl fmt::Display for Skipped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (track, name, kind) = match self {
+            Self::Instrument { track, name } => (track, name, "instrument"),
+            Self::Effect { track, name } => (track, name, "effect"),
+        };
+        write!(f, "{track}: the engine has no '{name}' {kind} yet")
+    }
+}
+
+/// A bar, and what had to be left out of it.
+#[derive(Clone, Debug)]
+pub struct Prepared {
+    pub bar: Box<Bar>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// Why a plan cannot be played at all.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PrepareError {
+    Tempo(f64),
+    TooManyTracks(usize),
+    DuplicateTrack(String),
+}
+
+impl fmt::Display for PrepareError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Tempo(bpm) => write!(
+                f,
+                "tempo {bpm} is outside {} to {} BPM",
+                TEMPO.start(),
+                TEMPO.end()
+            ),
+            Self::TooManyTracks(count) => {
+                write!(f, "{count} tracks, but a bar holds at most {MAX_TRACKS}")
+            }
+            Self::DuplicateTrack(id) => write!(f, "two tracks are both called '{id}'"),
+        }
+    }
+}
+
+impl std::error::Error for PrepareError {}
+
+/// Turn a plan into a bar the engine can play.
+///
+/// Allocates, so call it before the bar reaches the audio thread. Instruments and effects the engine
+/// does not have are left out and listed in [`Prepared::skipped`].
+///
+/// # Errors
+/// When the tempo is out of range, or there are too many tracks or two with the same id.
+pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareError> {
+    if !TEMPO.contains(&plan.bpm) {
+        return Err(PrepareError::Tempo(plan.bpm));
+    }
+    if plan.tracks.len() > MAX_TRACKS {
+        return Err(PrepareError::TooManyTracks(plan.tracks.len()));
+    }
+    let repeated = plan
+        .tracks
+        .iter()
+        .scan(HashSet::new(), |seen, track| {
+            Some((!seen.insert(track.id.as_str())).then(|| track.id.to_string()))
+        })
+        .flatten()
+        .next();
+    if let Some(id) = repeated {
+        return Err(PrepareError::DuplicateTrack(id));
+    }
+
+    let time = Time::of(plan, sample_rate);
+    let playable: Vec<(&TrackPlan, Instrument)> = plan
+        .tracks
+        .iter()
+        .filter_map(|track| {
+            let params = Params::new(&track.params);
+            Instrument::read(&track.instrument, params).map(|instrument| (track, instrument))
+        })
+        .collect();
+    let events = playable
+        .iter()
+        .enumerate()
+        .flat_map(|(index, (track, instrument))| events(&time, index, track, instrument));
+    Ok(Prepared {
+        bar: Box::new(Bar {
+            number: time.number,
+            length: time.length,
+            tracks: playable
+                .iter()
+                .map(|(track, instrument)| read_track(track, *instrument))
+                .collect(),
+            events: in_order(events.collect()).into(),
+            revision: 0,
+        }),
+        skipped: plan.tracks.iter().flat_map(skipped).collect(),
+    })
+}
+
+struct Time {
+    number: u64,
+    seed: u64,
+    sample_rate: f64,
+    beat: f64,
+    length: f64,
+}
+
+impl Time {
+    fn of(plan: &BarPlan, sample_rate: u32) -> Self {
+        let sample_rate = f64::from(sample_rate);
+        let beat = sample_rate * 60.0 / plan.bpm;
+        Self {
+            number: plan.bar,
+            seed: hash(0, &plan.seed.to_le_bytes()),
+            sample_rate,
+            beat,
+            length: beat * plan.beats_per_bar.get() as f64,
+        }
+    }
+
+    /// Start of a note. One written past the end of the bar plays just before the bar line.
+    fn start(&self, beat: f64) -> f64 {
+        (beat * self.beat).clamp(0.0, self.length - 1.0)
+    }
+}
+
+fn in_order(events: Vec<Event>) -> Vec<Event> {
+    let mut sorted = events;
+    sorted.sort_by(|a, b| a.at.total_cmp(&b.at).then(a.track.cmp(&b.track)));
+    sorted
+}
+
+fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument) -> Vec<Event> {
+    if track.muted {
+        return Vec::new();
+    }
+    let id = hash(time.seed, track.id.as_bytes());
+    let bar = hash(id, &time.number.to_le_bytes());
+    let events = track.notes.iter().zip(0_u64..).map(|(note, position)| {
+        let seconds = note
+            .seconds
+            .unwrap_or_else(|| f64::from(instrument.default_seconds()));
+        Event {
+            at: time.start(note.beat),
+            track: index,
+            note: Note {
+                frequency: frequency(note),
+                gate: gate(seconds * time.sample_rate, time),
+                accent: note.accent.unwrap_or(false),
+                slide: note.slide.unwrap_or(false),
+                seed: hash(bar, &position.to_le_bytes()) as u32,
+            },
+        }
+    });
+    hold_slides(time, in_order(events.collect()))
+}
+
+fn frequency(note: &NotePlan) -> Option<f32> {
+    note.frequency.map(|hz| (hz as f32).clamp(1.0, 20_000.0))
+}
+
+fn gate(samples: f64, time: &Time) -> u32 {
+    samples.clamp(0.0, MOST_SECONDS * time.sample_rate) as u32
+}
+
+/// Hold each sliding note until the next one starts. After the last note of the bar that is taken
+/// to be the first note of the same bar again, so a note cannot be left hanging.
+fn hold_slides(time: &Time, events: Vec<Event>) -> Vec<Event> {
+    let first = events.first().map_or(0.0, |event| event.at) + time.length;
+    let next_starts = events
+        .iter()
+        .skip(1)
+        .map(|event| event.at)
+        .chain(std::iter::once(first));
+    events
+        .iter()
+        .zip(next_starts)
+        .map(|(event, next)| {
+            let held = next - event.at + SLIDE_OVERLAP * time.sample_rate;
+            let gate = if event.note.slide {
+                event.note.gate.max(gate(held, time))
+            } else {
+                event.note.gate
+            };
+            Event {
+                note: Note { gate, ..event.note },
+                ..*event
+            }
+        })
+        .collect()
+}
+
+fn read_track(track: &TrackPlan, instrument: Instrument) -> Track {
+    let params = Params::new(&track.params);
+    let gain = match track.gain {
+        Some(gain) => (gain as f32).clamp(0.0, 4.0),
+        None => params
+            .number("gain", 0.0..=4.0)
+            .unwrap_or(instrument.default_gain()),
+    };
+    let gain = if track.muted { 0.0 } else { gain };
+    let [left, right] = pan(track.pan.unwrap_or(0.0) as f32);
+    Track {
+        id: hash(0, track.id.as_bytes()),
+        instrument,
+        mix: Mix {
+            level: [gain * left, gain * right],
+            fade: track.fade.as_ref().map_or([1.0, 1.0], |fade| {
+                [fade.from as f32, fade.to as f32].map(|level| level.clamp(0.0, 1.0))
+            }),
+        },
+        choke_group: track
+            .choke_group
+            .as_ref()
+            .map(|group| hash(0, group.as_bytes())),
+    }
+}
+
+/// Equal power, so a sound keeps its loudness as it moves. The centre leaves the level unchanged.
+fn pan(position: f32) -> [f32; 2] {
+    if position == 0.0 {
+        return [1.0, 1.0];
+    }
+    let angle = (position.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
+    [angle.cos(), angle.sin()].map(|side| side * std::f32::consts::SQRT_2)
+}
+
+fn skipped(track: &TrackPlan) -> Vec<Skipped> {
+    let name = track.instrument.to_string();
+    let id = track.id.to_string();
+    if Instrument::read(&name, Params::new(&track.params)).is_none() {
+        return vec![Skipped::Instrument { track: id, name }];
+    }
+    track
+        .effects
+        .iter()
+        .map(|effect| Skipped::Effect {
+            track: id.clone(),
+            name: effect.effect.to_string(),
+        })
+        .collect()
+}
+
+/// FNV-1a. Gives the same value on every platform and in every build.
+fn hash(start: u64, bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(start ^ 0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+        })
+}

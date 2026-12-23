@@ -1,0 +1,172 @@
+use crate::bar::Bar;
+use crate::engine::Engine;
+use rtrb::{Consumer, Producer, RingBuffer};
+
+/// Bars that can wait for the player, including ones an edit has replaced.
+pub const QUEUED_BARS: usize = 64;
+const LOGGED_BARS: usize = 1_024;
+
+/// A bar line the player has passed. In order, these are the log of a performance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Played {
+    /// Bar of the song that was due.
+    pub bar: u64,
+    /// The bar that was played, as numbered by [`Feed::send`].
+    pub revision: u64,
+    /// True when nothing had arrived for this bar, so the last one played again.
+    pub repeated: bool,
+    /// Sample at which it started.
+    pub sample: u64,
+}
+
+/// Connect an engine to a device. The [`Feed`] stays with the app, the [`Player`] goes to the audio
+/// thread. The first bar has revision 0.
+pub fn player(first: Box<Bar>, sample_rate: u32) -> (Feed, Player) {
+    let (bars, incoming) = RingBuffer::new(QUEUED_BARS);
+    // Room for every queued bar and the one playing, so the player never has to free one.
+    let (finished, retired) = RingBuffer::new(QUEUED_BARS + 1);
+    let (log, played) = RingBuffer::new(LOGGED_BARS);
+    let feed = Feed {
+        bars,
+        retired,
+        played,
+        revision: 0,
+    };
+    let player = Player {
+        engine: Some(Engine::new(first, sample_rate)),
+        incoming,
+        finished,
+        log,
+    };
+    (feed, player)
+}
+
+/// The app's side: sends bars and reads back what was played.
+pub struct Feed {
+    bars: Producer<Box<Bar>>,
+    retired: Consumer<Box<Bar>>,
+    played: Consumer<Played>,
+    revision: u64,
+}
+
+impl Feed {
+    /// Queue a bar and return its revision. To edit a bar that is already queued, send it again: the
+    /// last one sent for a bar number wins.
+    ///
+    /// # Errors
+    /// Hands the bar back when the queue is full.
+    pub fn send(&mut self, mut bar: Box<Bar>) -> Result<u64, Box<Bar>> {
+        while self.retired.pop().is_ok() {}
+        let revision = self.revision + 1;
+        bar.revision = revision;
+        match self.bars.push(bar) {
+            Ok(()) => {
+                self.revision = revision;
+                Ok(revision)
+            }
+            Err(rtrb::PushError::Full(bar)) => Err(bar),
+        }
+    }
+
+    /// The next bar line passed since the last call.
+    pub fn next_played(&mut self) -> Option<Played> {
+        self.played.pop().ok()
+    }
+}
+
+/// The audio thread's side.
+pub struct Player {
+    // Empty only while `fill` runs, because `Engine::step` takes the engine by value.
+    engine: Option<Engine>,
+    incoming: Consumer<Box<Bar>>,
+    finished: Producer<Box<Bar>>,
+    log: Producer<Played>,
+}
+
+impl Player {
+    /// Write the next samples into a device's buffer, `channels` per frame.
+    ///
+    /// HARDWARE BOUNDARY: the only STORE in the engine. Never allocates, frees, locks or waits.
+    pub fn fill(&mut self, output: &mut [f32], channels: usize) {
+        let Some(engine) = self.engine.take() else {
+            output.fill(0.0);
+            return;
+        };
+        let engine = output
+            .chunks_mut(channels.max(1))
+            .fold(engine, |engine, slot| {
+                let engine = if engine.at_bar_line() {
+                    self.change_bar(engine)
+                } else {
+                    engine
+                };
+                let (frame, engine) = engine.step();
+                write_frame(slot, frame);
+                engine
+            });
+        self.engine = Some(engine);
+    }
+
+    fn change_bar(&mut self, engine: Engine) -> Engine {
+        let next = self.take_bar(engine.bar_number() + 1);
+        let repeated = next.is_none();
+        let (engine, finished) = engine.next_bar(next);
+        if let Some(finished) = finished {
+            self.retire(finished);
+        }
+        // Only full when the app has not read the log for 1024 bars.
+        let _ = self.log.push(Played {
+            bar: engine.bar_number(),
+            revision: engine.revision(),
+            repeated,
+            sample: engine.sample(),
+        });
+        engine
+    }
+
+    /// The last bar sent for `number`. Bars before it in the queue are out of date and go back.
+    fn take_bar(&mut self, number: u64) -> Option<Box<Bar>> {
+        let waiting = self.incoming.slots();
+        // Leave the queue alone until the app has collected enough finished bars to make room.
+        if self.finished.slots() <= waiting {
+            return None;
+        }
+        let (found, stale) = {
+            let chunk = self.incoming.read_chunk(waiting).ok()?;
+            let (front, back) = chunk.as_slices();
+            let numbers = || front.iter().chain(back).map(|bar| bar.number);
+            let found = numbers()
+                .zip(0..)
+                .filter(|(bar, _)| *bar == number)
+                .map(|(_, place)| place)
+                .last();
+            (found, numbers().take_while(|bar| *bar < number).count())
+        };
+        for _ in 0..found.unwrap_or(stale) {
+            if let Ok(old) = self.incoming.pop() {
+                self.retire(old);
+            }
+        }
+        found.and_then(|_| self.incoming.pop().ok())
+    }
+
+    fn retire(&mut self, bar: Box<Bar>) {
+        if let Err(rtrb::PushError::Full(bar)) = self.finished.push(bar) {
+            // `take_bar` makes sure of room. Leaking would still be safer here than freeing.
+            std::mem::forget(bar);
+        }
+    }
+}
+
+/// Stereo on the first two channels, a mix of both on a mono device, silence on the rest.
+fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
+    match slot {
+        [mono] => *mono = (left + right) / 2.0,
+        [first, second, rest @ ..] => {
+            *first = left;
+            *second = right;
+            rest.fill(0.0);
+        }
+        [] => {}
+    }
+}

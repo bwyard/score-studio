@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/score-plan"]
+members = ["crates/score-device", "crates/score-engine", "crates/score-plan"]
 resolver = "2"
 
 [workspace.package]
@@ -14,3 +14,11 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+
+# Tests render minutes of audio.
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1

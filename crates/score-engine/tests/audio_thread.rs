@@ -1,0 +1,82 @@
+mod common;
+
+use common::{bar, everything, plan, SAMPLE_RATE};
+use score_engine::{player, QUEUED_BARS};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
+struct Counting;
+
+thread_local! {
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count() {
+    CALLS.with(|calls| calls.set(calls.get() + 1));
+}
+
+#[allow(unsafe_code)]
+// SAFETY: forwards every call to the system allocator unchanged.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count();
+        System.alloc(layout)
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        count();
+        System.dealloc(ptr, layout);
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+const BAR: usize = 96_000;
+
+#[test]
+fn playing_never_allocates_or_frees() {
+    let (mut feed, mut player) = player(bar(&everything(0)), SAMPLE_RATE);
+    for number in [1, 2, 3, 1, 2, 3] {
+        feed.send(bar(&everything(number)))
+            .expect("room in the queue");
+    }
+    let mut block = [0.0; 1_024];
+    let before = CALLS.with(Cell::get);
+    // Bars 0 to 3 with replaced bars in the queue, then a repeat.
+    (0..5 * BAR / 512).for_each(|_| player.fill(&mut block, 2));
+    assert_eq!(CALLS.with(Cell::get), before);
+    assert_eq!(std::iter::from_fn(|| feed.next_played()).count(), 4);
+}
+
+#[test]
+fn keeps_playing_when_the_app_stops_listening() {
+    let (mut feed, mut player) = player(bar(&everything(0)), SAMPLE_RATE);
+    let mut block = [0.0; 1_024];
+    let mut full = false;
+    for number in 1..=3 * QUEUED_BARS as u64 {
+        full |= feed.send(bar(&plan(number, vec![]))).is_err();
+    }
+    assert!(full, "a full queue hands the bar back");
+    let before = CALLS.with(Cell::get);
+    (0..3 * BAR / 512).for_each(|_| player.fill(&mut block, 2));
+    assert_eq!(CALLS.with(Cell::get), before);
+}
+
+#[test]
+fn fits_any_number_of_channels() {
+    let render = |channels: usize| {
+        let (_feed, mut player) = player(bar(&everything(0)), SAMPLE_RATE);
+        let mut output = vec![9.0; 1_000 * channels];
+        player.fill(&mut output, channels);
+        output
+    };
+    let stereo = render(2);
+    assert!(render(6)
+        .chunks(6)
+        .zip(stereo.chunks(2))
+        .all(|(six, two)| six[..2] == *two && six[2..] == [0.0; 4]));
+    assert!(render(1)
+        .iter()
+        .zip(stereo.chunks(2))
+        .all(|(mono, two)| *mono == (two[0] + two[1]) / 2.0));
+}

@@ -1,0 +1,185 @@
+mod common;
+
+use common::{at, level, peak, sound, strongest, track, SAMPLE_RATE};
+use serde_json::{json, Value};
+
+fn hit(instrument: &str, params: Value) -> Vec<f32> {
+    sound(track("a", instrument, params, json!([{ "beat": 0 }])), 1.5)
+}
+
+fn bass(params: Value, notes: Value) -> Vec<f32> {
+    sound(track("a", "bass-303", params, notes), 1.5)
+}
+
+fn largest_jump(signal: &[f32]) -> f32 {
+    signal
+        .windows(2)
+        .fold(0.0, |most, pair| most.max((pair[1] - pair[0]).abs()))
+}
+
+#[test]
+fn kick_falls_to_its_end_pitch() {
+    let kick = hit("kick909", json!({ "clickLevel": 0 }));
+    let tail = strongest(&kick[at(0.2)..at(0.5)], 30..100);
+    assert!((46..=50).contains(&tail), "tail at {tail} Hz");
+}
+
+#[test]
+fn kick_ends_after_its_decay() {
+    let kick = hit("kick909", json!({ "decay": 0.3 }));
+    assert!(peak(&kick[at(0.2)..at(0.3)]) > 0.05);
+    assert_eq!(peak(&kick[at(0.31)..]), 0.0);
+}
+
+#[test]
+fn kick_has_a_short_click_that_can_be_turned_off() {
+    let sharpest = |params| largest_jump(&hit("kick909", params)[..at(0.02)]);
+    assert!(sharpest(json!({})) > 5.0 * sharpest(json!({ "clickLevel": 0 })));
+}
+
+#[test]
+fn hihat_sits_above_the_other_drums() {
+    let hat = hit("hihat808", json!({}));
+    let low = (1..20).map(|n| level(&hat[..at(0.05)], 100.0 * n as f32));
+    let high = (60..100).map(|n| level(&hat[..at(0.05)], 100.0 * n as f32));
+    assert!(high.fold(0.0, f64::max) > 10.0 * low.fold(0.0, f64::max));
+}
+
+#[test]
+fn an_open_hihat_rings_longer() {
+    let closed = hit("hihat808", json!({}));
+    let open = hit("hihat808", json!({ "open": true }));
+    assert_eq!(peak(&closed[at(0.07)..]), 0.0);
+    assert!(peak(&open[at(0.2)..at(0.25)]) > 0.001);
+    assert_eq!(peak(&open[at(0.31)..]), 0.0);
+}
+
+#[test]
+fn bass_plays_the_written_pitch() {
+    for hz in [55, 110, 220] {
+        let note = bass(
+            json!({}),
+            json!([{ "beat": 0, "frequency": hz, "seconds": 1.0 }]),
+        );
+        assert_eq!(strongest(&note[at(0.3)..at(0.9)], 30..300), hz);
+    }
+}
+
+#[test]
+fn bass_filter_opens_and_closes() {
+    let note = bass(
+        json!({}),
+        json!([{ "beat": 0, "frequency": 110, "seconds": 1.0 }]),
+    );
+    let bright = |from: f32| {
+        level(&note[at(from)..at(from + 0.05)], 2_200.0)
+            / level(&note[at(from)..at(from + 0.05)], 110.0)
+    };
+    assert!(
+        bright(0.01) > 5.0 * bright(0.5),
+        "{} then {}",
+        bright(0.01),
+        bright(0.5)
+    );
+}
+
+#[test]
+fn bass_resonance_is_in_decibels() {
+    // Square and steady: no filter movement, cutoff on the third harmonic.
+    let third = |resonance: f32| {
+        let params =
+            json!({ "wave": "square", "cutoff": 330, "envDepth": 0, "resonance": resonance });
+        let note = bass(
+            params,
+            json!([{ "beat": 0, "frequency": 110, "seconds": 1.4 }]),
+        );
+        level(&note[at(0.4)..at(1.4)], 330.0)
+    };
+    let gained = 20.0 * (third(12.0) / third(0.0)).log10();
+    assert!((gained - 12.0).abs() < 1.0, "{gained} dB");
+}
+
+#[test]
+fn bass_stops_after_its_release() {
+    let note = bass(
+        json!({}),
+        json!([{ "beat": 0, "frequency": 110, "seconds": 0.3 }]),
+    );
+    assert!(peak(&note[at(0.25)..at(0.3)]) > 0.01);
+    assert_eq!(peak(&note[at(0.42)..]), 0.0);
+}
+
+#[test]
+fn an_accent_is_louder() {
+    let note = |accent: bool| {
+        let notes = json!([{ "beat": 0, "frequency": 110, "seconds": 0.5, "accent": accent }]);
+        level(&bass(json!({}), notes)[at(0.05)..at(0.45)], 110.0)
+    };
+    assert!(note(true) > 1.3 * note(false));
+}
+
+#[test]
+fn a_slide_holds_the_note_and_moves_to_the_next_pitch() {
+    let slide = |slide: bool| {
+        let notes = json!([
+            { "beat": 0, "frequency": 110, "seconds": 0.1, "slide": slide },
+            { "beat": 1, "frequency": 220, "seconds": 0.5 }
+        ]);
+        bass(json!({}), notes)
+    };
+    assert!(peak(&slide(true)[at(0.4)..at(0.49)]) > 0.01);
+    assert_eq!(peak(&slide(false)[at(0.4)..at(0.49)]), 0.0);
+    assert_eq!(strongest(&slide(true)[at(0.6)..at(0.9)], 50..300), 220);
+}
+
+#[test]
+fn a_new_note_takes_over_from_the_last_without_a_jump() {
+    let notes = json!([
+        { "beat": 0, "frequency": 110, "seconds": 1.0 },
+        { "beat": 1, "frequency": 82, "seconds": 0.9 }
+    ]);
+    // A filtered square this low moves slowly, so a cut-off note would stand out.
+    let both = bass(
+        json!({ "wave": "square", "cutoff": 200, "envDepth": 0, "resonance": 0 }),
+        notes,
+    );
+    let steady = largest_jump(&both[at(0.3)..at(0.45)]);
+    let change = largest_jump(&both[at(0.49)..at(0.51)]);
+    assert!(change < 2.0 * steady, "{change} against {steady}");
+    assert_eq!(strongest(&both[at(0.6)..at(1.0)], 50..150), 82);
+}
+
+#[test]
+fn hits_of_a_drum_overlap() {
+    let kicks = |notes| {
+        sound(
+            track("a", "kick909", json!({ "clickLevel": 0 }), notes),
+            1.0,
+        )
+    };
+    let first = kicks(json!([{ "beat": 0 }]));
+    let second = kicks(json!([{ "beat": 1 }]));
+    let both = kicks(json!([{ "beat": 0 }, { "beat": 1 }]));
+    let quiet = at(0.62)..at(0.65);
+    for n in quiet {
+        assert!((both[n] - first[n] - second[n]).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn extreme_settings_stay_finite() {
+    let huge = json!({
+        "startFreq": 1e30, "endFreq": -1e30, "pitchFall": 0, "decay": 1e30, "clickLevel": 1e30, "clickDecay": -1,
+        "cutoff": 1e30, "resonance": 1e30, "envDepth": 1e30, "accentAmount": 1e30, "slideTime": 0,
+        "ampAdsr": { "attack": -1, "decay": 0, "sustain": 9, "release": 0 }, "filterAdsr": { "attack": 0, "decay": 0 }
+    });
+    for instrument in ["kick909", "hihat808", "bass-303"] {
+        let notes = json!([{ "beat": 0, "frequency": 1e30, "seconds": 0.5, "accent": true, "slide": true }, { "beat": 1, "frequency": 1e-30 }]);
+        let signal = sound(track("a", instrument, huge.clone(), notes), 1.5);
+        assert!(
+            signal.iter().all(|x| x.is_finite() && x.abs() <= 1.0),
+            "{instrument}"
+        );
+    }
+    assert_eq!(SAMPLE_RATE, 48_000);
+}
