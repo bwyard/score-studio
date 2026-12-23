@@ -11,7 +11,7 @@ export default tseslint.config(
       'complexity': ['error', 10],
       'max-depth': ['error', 3],
       'max-params': ['error', 4],
-      'tsdoc/syntax': 'warn',
+      'tsdoc/syntax': 'error',
     },
   },
   // Songs can call rk4 directly, so its arguments stay as they are.

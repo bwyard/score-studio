@@ -18,6 +18,8 @@ The first group fixes faults in the original:
 - **Drums accept a props object.** `Kick({ pattern, volume })` plays its pattern. In the original it was silent.
 - **Function patterns work on melodic instruments**, so `.fast()`, `.rev()` and `.shift()` do too. The original replaced them with a default pattern.
 - **`.every()`, `.apply()`, `.phase()` and `.repeat()` work on function patterns.**
+- **A pattern of plain hits keeps the notes.** `Bass303().notes(['C3', 'E3']).pattern([1, 0, 1, 0])` plays C3 and E3.
+- **`.invert()` and `.palindrome()` work on function patterns** and on the default pattern.
 - **`.accent()` and `.slide()` reach the notes** on the 303.
 - **Descending arpeggios** walk down the chord. The original repeated the first note.
 - **`.seed()` on a part** changes that part.
@@ -33,4 +35,11 @@ The second group is a choice:
 
 ## Not in the plan yet
 
-Songs can use these without an error, but the resolver ignores them: `.duckWith()`, `.pumpWith()`, `.swellWith()`, `.sidechain()`, `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too.
+Songs can use these without an error, but the resolver ignores them: `.duckWith()`, `.pumpWith()`, `.swellWith()`, `.sidechain()`, `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
+
+A test goes through every chain method. Each one must change the plan or be named by `unheard`, so a method cannot silently do nothing.
+
+## Checks and chance
+
+- **Every plan is checked against the schema** before it leaves the resolver. A song that would give the engine a wrong value fails while it is being edited, with the setting named.
+- **`Math.random()` in a song follows the seed.** Each bar of each track has its own chances, so adding a track does not change the others. `packages/play` does the same while the song file is being read.

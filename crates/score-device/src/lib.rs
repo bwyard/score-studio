@@ -1,5 +1,9 @@
 //! Plays the engine through the default audio device.
 
+mod conduct;
+
+pub use conduct::{conduct, Failure};
+
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
 use score_engine::Player;

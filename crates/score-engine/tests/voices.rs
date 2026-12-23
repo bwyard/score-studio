@@ -168,14 +168,23 @@ fn hits_of_a_drum_overlap() {
 
 #[test]
 fn extreme_settings_stay_finite() {
-    let huge = json!({
-        "startFreq": 1e30, "endFreq": -1e30, "pitchFall": 0, "decay": 1e30, "clickLevel": 1e30, "clickDecay": -1,
-        "cutoff": 1e30, "resonance": 1e30, "envDepth": 1e30, "accentAmount": 1e30, "slideTime": 0,
-        "ampAdsr": { "attack": -1, "decay": 0, "sustain": 9, "release": 0 }, "filterAdsr": { "attack": 0, "decay": 0 }
-    });
-    for instrument in ["kick909", "hihat808", "bass-303"] {
+    let extremes = [
+        (
+            "kick909",
+            json!({ "startFreq": 1e30, "endFreq": -1e30, "pitchFall": 0, "decay": 1e30, "clickLevel": 1e30, "clickDecay": -1 }),
+        ),
+        ("hihat808", json!({ "decay": 1e30 })),
+        (
+            "bass-303",
+            json!({
+                "cutoff": 1e30, "resonance": 1e30, "envDepth": 1e30, "accentAmount": 1e30, "slideTime": 0,
+                "ampAdsr": { "attack": -1, "decay": 0, "sustain": 9, "release": 0 }, "filterAdsr": { "attack": 0, "decay": 0 }
+            }),
+        ),
+    ];
+    for (instrument, huge) in extremes {
         let notes = json!([{ "beat": 0, "frequency": 1e30, "seconds": 0.5, "accent": true, "slide": true }, { "beat": 1, "frequency": 1e-30 }]);
-        let signal = sound(track("a", instrument, huge.clone(), notes), 1.5);
+        let signal = sound(track("a", instrument, huge, notes), 1.5);
         assert!(
             signal.iter().all(|x| x.is_finite() && x.abs() <= 1.0),
             "{instrument}"

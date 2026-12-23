@@ -3,8 +3,8 @@ import type { PartDescriptor } from '@score/dsl'
 import type { EnvelopeTimes, InstrumentEntry } from '@score/instruments'
 import type { PatternInput } from '@score/pattern'
 import { pitchOf } from './pitch.js'
-import { roll } from './random.js'
-import { BEATS_PER_BAR, hitsInBar, isHit } from './steps.js'
+import { roll, withChance } from './random.js'
+import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit } from './steps.js'
 import type { Hit, Moment, StepValue } from './steps.js'
 
 const RELEASE_MARGIN = 0.02
@@ -14,11 +14,12 @@ type Notes = ReadonlyArray<StepValue>
 
 const wrap = (index: number, length: number): number => ((index % length) + length) % length
 
-const notesOf = (part: PartDescriptor, { bar, bpm, seed }: Moment): Notes => {
-  const notes = part._notes ?? []
-  return part._mapNotesFn === undefined || notes.length === 0
+const notesOf = (part: PartDescriptor, moment: Moment): Notes => {
+  const { _notes: notes = [], _mapNotesFn: mapNotes } = part
+  const { bar, bpm, seed } = moment
+  return mapNotes === undefined || notes.length === 0
     ? notes
-    : part._mapNotesFn([...notes], { bar, bpm, steps: notes.length, seed })
+    : withChance(`${chanceKey(moment)}/notes`, () => mapNotes([...notes], { bar, bpm, steps: notes.length, seed }))
 }
 
 const secondsFor = (part: PartDescriptor, envelope: EnvelopeTimes): number => {

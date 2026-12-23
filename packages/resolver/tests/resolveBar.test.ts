@@ -1,4 +1,4 @@
-import { Arp, Bass303, Drop, Intro, Kick, Kick909, Pluck, Sample, Song, SubSynth, Synth, Theremin, Track, Wurlitzer, noteHz } from '@score/dsl'
+import { Arp, Bass303, createPart, Drop, Intro, Kick, Kick909, Pluck, Sample, Song, SubSynth, Synth, Theremin, Track, Wurlitzer, noteHz } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
@@ -35,6 +35,11 @@ describe('pitch', () => {
     expect(beats(part).slice(0, 3)).toEqual([0, 0.5, 1])
   })
 
+  it('keeps the notes when a pattern of hits follows them', () => {
+    expect(pitches(Bass303().notes(['C3', 'E3']).pattern([1, 0, 1, 0])).slice(0, 2)).toEqual(['C3', 'E3'].map(hz))
+    expect(pitches(Bass303('A2').pattern([1, 0, 0, 0]))[0]).toBe(hz('A2'))
+  })
+
   it('leaves the pitch to the instrument when the song gives none', () => {
     expect(pitches(Bass303().hits(0))).toEqual([undefined])
   })
@@ -55,7 +60,37 @@ describe('pitch', () => {
   })
 })
 
+describe('Math.random in a song', () => {
+  const chancy = () => Kick(4).apply(pattern => pattern.map(() => Math.random() < 0.5 ? 1 : 0))
+  const heard = (seed: number, bar: number) => resolveBar(song([chancy()], { seed }), bar).tracks[0]?.notes
+
+  it('follows the seed and the bar', () => {
+    expect(heard(1, 0)).toEqual(heard(1, 0))
+    expect(heard(1, 0)).not.toEqual(heard(2, 0))
+    expect(heard(1, 0)).not.toEqual(heard(1, 1))
+  })
+
+  it('does not change when another track is added before it', () => {
+    const alone = resolveBar(song([chancy()]), 2).tracks[0]?.notes
+    expect(resolveBar(song([Kick909(4).apply(p => p.map(() => Math.random())), chancy()]), 2).tracks[1]?.notes).toEqual(alone)
+  })
+
+  it('is left as it was afterwards, even when the song fails', () => {
+    const original = Math.random
+    expect(() => resolveBar(song([Kick(4).apply(() => { throw new Error('oops') })]), 0)).toThrow('oops')
+    expect(Math.random).toBe(original)
+  })
+})
+
 describe('patterns', () => {
+  it('inverts and mirrors patterns that are functions', () => {
+    const sparse = Kick().pattern([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).slow(1).fast(1)
+    const written = createPart({ instrumentType: 'kick', _pattern: (step: number) => step === 1 ? 1 : 0 })
+    expect(beats(sparse.invert())).toHaveLength(15)
+    expect(beats(written.invert())).toHaveLength(15)
+    expect([0, 1].map(bar => beats(written.palindrome(), bar))).toEqual([[0.25], [3.5]])
+  })
+
   it('gives apply the current bar', () => {
     const part = Kick(4).apply((pattern, { bar }) => bar % 2 === 1 ? pattern.map(() => 0) : pattern)
     expect(beats(part, 0)).toHaveLength(4)

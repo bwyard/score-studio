@@ -258,3 +258,28 @@ fn accepts_every_plan_the_resolver_writes() {
         }
     }
 }
+
+/// The songs' side checks plans against the schema, so both must refuse the same ones.
+#[test]
+fn the_schema_has_the_limits_of_the_engine() {
+    let schema: Value = serde_json::from_str(include_str!("../../../schema/bar-plan.schema.json"))
+        .expect("the schema is JSON");
+    let limits = &schema["properties"];
+    assert_eq!(
+        limits["tracks"]["maxItems"],
+        json!(score_engine::MAX_TRACKS)
+    );
+
+    let plays = |bpm: f64| {
+        let mut plan = plan(0, vec![]);
+        plan["bpm"] = json!(bpm);
+        let plan = score_plan::read_plan(&plan.to_string()).expect("a plan");
+        prepare(&plan, SAMPLE_RATE).is_ok()
+    };
+    let bpm = |limit: &str| limits["bpm"][limit].as_f64().expect("a limit");
+    let (slowest, fastest) = (bpm("minimum"), bpm("maximum"));
+    assert_eq!(
+        [slowest - 0.1, slowest, fastest, fastest + 0.1].map(plays),
+        [false, true, true, false]
+    );
+}

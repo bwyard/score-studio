@@ -9,10 +9,10 @@
   "properties": {
     "version": { "description": "Format version. The engine refuses versions it does not know.", "type": "integer", "minimum": 1, "maximum": 1 },
     "bar": { "description": "Bar number, counted from 0 at the start of the song.", "type": "integer", "minimum": 0 },
-    "bpm": { "type": "number", "exclusiveMinimum": 0 },
+    "bpm": { "type": "number", "minimum": 10, "maximum": 1000 },
     "beatsPerBar": { "type": "integer", "minimum": 1 },
     "seed": { "description": "Song seed. All noise and variation in the engine derives from it.", "type": "integer" },
-    "tracks": { "type": "array", "items": { "$ref": "#/definitions/TrackPlan" } }
+    "tracks": { "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/TrackPlan" } }
   },
   "definitions": {
     "TrackPlan": {

@@ -35,6 +35,9 @@ importers:
       '@score/pattern':
         specifier: workspace:*
         version: link:packages/pattern
+      '@score/play':
+        specifier: workspace:*
+        version: link:packages/play
       '@score/resolver':
         specifier: workspace:*
         version: link:packages/resolver
@@ -66,7 +69,14 @@ importers:
         specifier: ^2.0.0
         version: 2.1.9(@types/node@25.9.13)
 
-  packages/bar-plan: {}
+  packages/bar-plan:
+    dependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.1.1
+        version: 4.1.9
+      '@score/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/core: {}
 
@@ -122,6 +132,21 @@ importers:
 
   packages/pattern: {}
 
+  packages/play:
+    dependencies:
+      '@score/bar-plan':
+        specifier: workspace:*
+        version: link:../bar-plan
+      '@score/dsl':
+        specifier: workspace:*
+        version: link:../dsl
+      '@score/live':
+        specifier: workspace:*
+        version: link:../live
+      '@score/resolver':
+        specifier: workspace:*
+        version: link:../resolver
+
   packages/resolver:
     dependencies:
       '@score/bar-plan':
@@ -169,6 +194,9 @@ packages:
 
   '@bcoe/v8-coverage@0.2.3':
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
+
+  '@cfworker/json-schema@4.1.9':
+    resolution: {integrity: sha512-H7IlKgkw7PsiKYpvVEPPZgQAv7kEKuobC4LWVdOW3REgcedGVx214jIwIOWlLSIrKl7497rUlr8upIZG5YqPRQ==}
 
   '@esbuild/aix-ppc64@0.21.5':
     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==}
@@ -1423,6 +1451,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.20
 
   '@bcoe/v8-coverage@0.2.3': {}
+
+  '@cfworker/json-schema@4.1.9': {}
 
   '@esbuild/aix-ppc64@0.21.5':
     optional: true
