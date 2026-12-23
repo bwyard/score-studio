@@ -229,3 +229,68 @@ fn has_ended(envelope: &AdsrState) -> bool {
 fn resonance(decibels: f32) -> f32 {
     10.0_f32.powf(decibels / 20.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn instrument(name: &str, params: &Value) -> Instrument {
+        Instrument::read(name, Params::new(params.as_object().expect("settings")))
+            .expect("a known instrument")
+    }
+
+    #[test]
+    fn every_instrument_has_its_own_volume() {
+        let volumes = [
+            ("kick", 0.85),
+            ("kick909", 0.9),
+            ("snare", 0.5),
+            ("hihat", 0.25),
+            ("hihat808", 0.7),
+            ("hihatopen808", 0.7),
+            ("synth", 0.25),
+            ("bass-303", 0.7),
+            ("sax", 0.4),
+            ("theremin", 0.4),
+        ];
+        for (name, volume) in volumes {
+            assert_eq!(
+                instrument(name, &json!({})).default_gain(),
+                volume,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_note_without_a_length_is_held_for_its_attack_and_decay() {
+        let times = json!({ "attack": 0.5, "decay": 0.25 });
+        let settings = json!({ "envelope": times, "ampAdsr": times });
+        for name in ["synth", "sax", "bass-303"] {
+            assert_eq!(
+                instrument(name, &settings).default_seconds(),
+                0.75,
+                "{name}"
+            );
+        }
+        for name in ["kick", "kick909", "snare", "hihat", "hihat808"] {
+            assert_eq!(instrument(name, &settings).default_seconds(), 0.0, "{name}");
+        }
+    }
+
+    #[test]
+    fn noise_is_centred_and_fills_its_range() {
+        let noise: Vec<f32> =
+            std::iter::successors(Some(white_noise(1)), |(_, seed)| Some(white_noise(*seed)))
+                .take(20_000)
+                .map(|(sample, _)| sample)
+                .collect();
+        let average = noise.iter().sum::<f32>() / noise.len() as f32;
+        let lowest = noise.iter().copied().fold(0.0, f32::min);
+        let highest = noise.iter().copied().fold(0.0, f32::max);
+        assert!(average.abs() < 0.02, "{average}");
+        assert!((-1.0..-0.99).contains(&lowest), "{lowest}");
+        assert!((0.99..=1.0).contains(&highest), "{highest}");
+    }
+}

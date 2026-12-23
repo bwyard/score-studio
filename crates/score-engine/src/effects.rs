@@ -360,3 +360,188 @@ impl Chain {
         (output, next)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const CURVES: [Curve; 6] = [
+        Curve::Clean,
+        Curve::Soft(3.0),
+        Curve::Soft(50.0),
+        Curve::Hard(0.4),
+        Curve::Fold(0.3),
+        Curve::Fold(0.8),
+    ];
+
+    /// Between and beyond the places where a curve turns.
+    fn inputs() -> impl Iterator<Item = f64> {
+        (-37..=37).map(|n| f64::from(n) * 0.0613)
+    }
+
+    fn assert_close(a: f64, b: f64, what: &str) {
+        assert!((a - b).abs() < 1e-6, "{what}: {a} is not {b}");
+    }
+
+    #[test]
+    fn curves_bend_as_described() {
+        let cases = [
+            (Curve::Clean, 0.7, 0.7),
+            (Curve::Soft(3.0), 1.0, 1.0),
+            (Curve::Soft(3.0), 0.5, 0.8),
+            (Curve::Soft(3.0), -0.5, -0.8),
+            (Curve::Hard(0.4), 0.1, 0.25),
+            (Curve::Hard(0.4), 0.4, 1.0),
+            (Curve::Hard(0.4), 0.9, 1.0),
+            (Curve::Hard(0.4), -0.9, -1.0),
+            (Curve::Fold(0.3), 0.2, 0.2),
+            (Curve::Fold(0.3), 0.5, 0.1),
+            (Curve::Fold(0.3), -0.5, -0.1),
+            (Curve::Fold(0.3), 1.0, -0.2),
+            (Curve::Fold(0.3), 1.3, 0.1),
+        ];
+        for (curve, x, bent) in cases {
+            assert_close(curve.bend(x), bent, &format!("{curve:?} at {x}"));
+        }
+    }
+
+    #[test]
+    fn the_area_is_the_sum_of_thin_slices_under_the_curve() {
+        const SLICES: i32 = 20_000;
+        for curve in CURVES {
+            for x in inputs() {
+                let width = x / f64::from(SLICES);
+                let sum: f64 = (0..SLICES)
+                    .map(|n| curve.bend((f64::from(n) + 0.5) * width) * width)
+                    .sum();
+                assert_close(curve.area(x), sum, &format!("{curve:?} up to {x}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_input_gives_the_curve_itself() {
+        for curve in CURVES {
+            for x in inputs() {
+                let what = format!("{curve:?} at {x}");
+                assert_close(curve.between(x, x), curve.bend(x), &what);
+                assert!(
+                    (curve.between(x, x + 2e-5) - curve.bend(x)).abs() < 2e-3,
+                    "{what}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_amount_and_mode_choose_the_curve() {
+        let read = |params: serde_json::Value| {
+            Curve::read(Params::new(params.as_object().expect("settings")))
+        };
+        let cases = [
+            (json!({}), Curve::Soft(50.0)),
+            (json!({ "amount": 0 }), Curve::Clean),
+            (json!({ "amount": 0, "mode": "hard" }), Curve::Clean),
+            (json!({ "amount": 0.25 }), Curve::Soft(25.0)),
+            (json!({ "amount": 0.5, "mode": "hard" }), Curve::Hard(0.55)),
+            (
+                json!({ "amount": 0.5, "mode": "foldback" }),
+                Curve::Fold(0.6),
+            ),
+            (json!({ "amount": 0.5, "mode": "fuzz" }), Curve::Soft(50.0)),
+        ];
+        for (params, curve) in cases {
+            assert_eq!(read(params.clone()), curve, "{params}");
+        }
+    }
+
+    /// 1,000 samples a second, so smoothing takes 5.
+    const RATE: f32 = 1_000.0;
+
+    fn delay(samples: usize) -> Settings {
+        Settings::Delay {
+            samples,
+            feedback: 0.5,
+            wet: 1.0,
+        }
+    }
+
+    fn clip(level: f64) -> Settings {
+        Settings::Distortion {
+            curve: Curve::Hard(level),
+            wet: 1.0,
+        }
+    }
+
+    fn edit(chain: Chain, settings: &[Settings]) -> Chain {
+        chain.enter_bar(Wanted::new(settings.to_vec()), true).0
+    }
+
+    fn chain(settings: &[Settings]) -> Chain {
+        Chain::default()
+            .enter_bar(Wanted::new(settings.to_vec()), false)
+            .0
+    }
+
+    fn listen(chain: Chain, input: &[f32]) -> (Vec<f32>, Chain) {
+        input
+            .iter()
+            .fold((Vec::new(), chain), |(heard, chain), sample| {
+                let (sample, next) = chain.step(*sample, RATE);
+                ([heard, vec![sample]].concat(), next)
+            })
+    }
+
+    #[test]
+    fn a_delay_made_longer_than_its_memory_keeps_the_new_time() {
+        let (_, played) = listen(chain(&[delay(3)]), &[0.0; 3]);
+        let (heard, _) = listen(edit(played, &[delay(5)]), &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(heard, [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn echoes_already_on_their_way_survive_a_change_of_time() {
+        let (_, played) = listen(chain(&[delay(6)]), &[1.0, 0.0]);
+        let (heard, _) = listen(edit(played, &[delay(5)]), &[0.0; 5]);
+        assert_eq!(heard, [0.0, 0.0, 0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn an_edit_carries_on_from_the_last_sample_and_fades_into_the_new_sound() {
+        let edits = [vec![clip(1.0)], vec![], vec![delay(4)]];
+        for settings in edits {
+            let (_, played) = listen(chain(&[clip(0.5)]), &[0.4; 9]);
+            let steady = settings.first().map_or(0.4, |first| match first {
+                Settings::Distortion { .. } => 0.4,
+                Settings::Delay { .. } => 0.0,
+            });
+            let (heard, _) = listen(edit(played, &settings), &[0.4; 4]);
+            let expected = [1.0, 0.8, 0.64, 0.512].map(|left| steady + (0.8 - steady) * left);
+            for (heard, expected) in heard.iter().zip(expected) {
+                assert_close(f64::from(*heard), expected, &format!("{settings:?}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_chain_rings_until_its_last_echo() {
+        let echoes_still_to_come = |chain: Chain, wait: usize| {
+            (0..wait).fold(chain, |chain, n| {
+                assert!(chain.is_ringing(), "after {n} silent samples");
+                chain.step(0.0, RATE).1
+            })
+        };
+        let (_, struck) = listen(chain(&[delay(5)]), &[1.0]);
+        echoes_still_to_come(struck, 5);
+
+        let (_, played) = listen(chain(&[delay(4)]), &[0.0]);
+        let (_, struck) = listen(edit(played, &[delay(7)]), &[1.0]);
+        echoes_still_to_come(struck, 7);
+
+        let (_, struck) = listen(chain(&[clip(0.5)]), &[1.0]);
+        let quiet = echoes_still_to_come(struck, 1);
+        let (_, quiet) = listen(quiet, &[0.0; 3]);
+        assert!(!quiet.is_ringing());
+    }
+}

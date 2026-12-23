@@ -257,6 +257,10 @@ fn names_settings_inside_a_group_and_values_it_does_not_know() {
             "a: 'wave' does nothing on this instrument yet"
         ]
     );
+    assert_eq!(
+        left_out("hihat", json!({ "filter": { "Q": 1 } })),
+        ["a: 'filter' does nothing on this instrument yet"]
+    );
 }
 
 #[test]
