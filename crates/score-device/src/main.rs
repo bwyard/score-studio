@@ -32,9 +32,14 @@ fn main() -> Result<(), Failure> {
         report(&mut feed)?;
         match lines.recv_timeout(POLL) {
             Ok(line) => {
-                let plan = read_plan(&line?)?;
-                send(&mut feed, bars.prepare(&plan)?)?;
-                last = plan;
+                // A bar that cannot be played must not stop the music: the last good one repeats.
+                match bars.read(&line?) {
+                    Ok((plan, bar)) => {
+                        send(&mut feed, bar)?;
+                        last = plan;
+                    }
+                    Err(problem) => bars.say_once(format!("Bar not played: {problem}")),
+                }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
@@ -74,12 +79,21 @@ impl Preparer {
     fn prepare(&mut self, plan: &BarPlan) -> Result<Box<Bar>, Failure> {
         let prepared = prepare(plan, self.sample_rate)?;
         for skipped in prepared.skipped {
-            let message = skipped.to_string();
-            if self.reported.insert(message.clone()) {
-                eprintln!("{message}");
-            }
+            self.say_once(skipped.to_string());
         }
         Ok(prepared.bar)
+    }
+
+    fn read(&mut self, line: &str) -> Result<(BarPlan, Box<Bar>), Failure> {
+        let plan = read_plan(line)?;
+        let bar = self.prepare(&plan)?;
+        Ok((plan, bar))
+    }
+
+    fn say_once(&mut self, message: String) {
+        if self.reported.insert(message.clone()) {
+            eprintln!("{message}");
+        }
     }
 }
 

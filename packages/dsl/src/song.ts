@@ -10,6 +10,8 @@ const OPTIONAL_FIELDS = ['key', 'genre', 'backend', 'xdj', 'theme', 'palette'] a
 const optionalFields = (props: SongProps): Partial<SongDefinition> =>
   Object.fromEntries(OPTIONAL_FIELDS.flatMap(field => props[field] === undefined ? [] : [[field, props[field]]]))
 
+const isSeed = (seed: number): boolean => Number.isSafeInteger(seed) && seed >= 0
+
 /**
  * Pick a seed: a number from 1 to 999999, short enough to read out or write down.
  *
@@ -46,6 +48,7 @@ export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
  * @returns A validated {@link SongDefinition}.
  * @throws `ScoreError` if `bpm` is missing or non-positive.
  * @throws `ScoreError` if `tracks` is empty.
+ * @throws `ScoreError` if `seed` is not a whole number of 0 or more.
  *
  * @example
  * ```ts
@@ -79,6 +82,13 @@ export const Song = (
     throw ScoreError('Song requires at least one track', {
       received: props.tracks,
       fix: 'Provide an array of tracks — e.g. Song({ bpm: 140, tracks: [kick] })',
+      docs: 'https://score.dev/docs/dsl/song',
+    })
+  }
+  if (props.seed !== undefined && !isSeed(props.seed)) {
+    throw ScoreError('Song seed must be a whole number of 0 or more', {
+      received: props.seed,
+      fix: 'Provide a whole number — e.g. Song({ bpm: 140, seed: 42, tracks: [...] }) — or leave it out',
       docs: 'https://score.dev/docs/dsl/song',
     })
   }

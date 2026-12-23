@@ -97,6 +97,10 @@ describe('the seed of a song', () => {
     expect(new Set(songs.map(song => song.seed)).size).toBeGreaterThan(1)
   })
 
+  it.each([1.5, -1, NaN, Infinity, 2 ** 53])('cannot be %s, which could not be played or typed', seed => {
+    expect(() => Song({ ...props, seed })).toThrow('Song seed must be a whole number')
+  })
+
   it('is short enough to write down', () => {
     const seeds = Array.from({ length: 1000 }, newSeed)
     expect(seeds.every(seed => Number.isInteger(seed) && seed >= 1 && seed <= 999_999)).toBe(true)
