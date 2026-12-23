@@ -51,7 +51,7 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions. `Ca
 |---|---|---|
 | `tests/audio_thread.rs` | `unsafe` | The only way to count allocations |
 | `src/convert.rs` | Number conversions that can lose something | Sound needs them. All of them are here, each with its reason |
-| `Slot::advance`, `Player::fill` | Change memory in place | Copying every track for every sample costs more than the sound |
+| `Slot::advance`, `Sounding::advance`, `Voice::advance`, `Player::fill` | Change memory in place | Copying every track and note for every sample costs too much. Each instrument and effect itself still takes its state and returns the next |
 | Tests and examples | `unwrap`, `expect`, `panic`, indexing, exact comparisons | A failure there is a failed test |
 | `Cargo.toml` | Prime comes from git | It has no release yet. `Cargo.lock` pins the commit |
 | CI | Runs on GitHub's machines | Public repository |

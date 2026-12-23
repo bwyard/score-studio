@@ -153,21 +153,21 @@ pub enum Voice {
 }
 
 impl Voice {
-    /// The next frame, and the voice after it. `None` once the note has ended.
-    pub fn step(self, sample_rate: f32) -> (Frame, Option<Self>) {
+    /// Move on by one frame. Returns its sound, and whether the note goes on.
+    ///
+    /// Each voice still takes itself and returns the next one. Only the result is written back in
+    /// place, because moving it in and out of this type costs up to a third of the sound itself.
+    pub fn advance(&mut self, sample_rate: f32) -> (Frame, bool) {
         match self {
-            Self::Kick(voice) => and_then(voice.step(sample_rate), Self::Kick),
-            Self::Kick909(voice) => and_then(voice.step(sample_rate), Self::Kick909),
-            Self::Snare(voice) => and_then(voice.step(sample_rate), Self::Snare),
-            Self::Hihat(voice) => and_then(voice.step(sample_rate), Self::Hihat),
-            Self::Hihat808(voice) => and_then(voice.step(sample_rate), Self::Hihat808),
-            Self::Synth(voice) => and_then(voice.step(sample_rate), Self::Synth),
-            Self::Bass303(voice) => and_then(voice.step(sample_rate), Self::Bass303),
-            Self::Theremin(voice) => and_then(voice.step(sample_rate), Self::Theremin),
-            Self::Sample(voice) => {
-                let (frame, next) = voice.step(sample_rate);
-                (frame, next.map(Self::Sample))
-            }
+            Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Hihat808(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Synth(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Sample(voice) => replace(voice, |voice| voice.step(sample_rate)),
         }
     }
 
@@ -235,9 +235,20 @@ fn mean<const N: usize>(samples: [f32; N]) -> f32 {
     sum / count
 }
 
+fn replace<V: Copy>(voice: &mut V, step: impl Fn(V) -> (Frame, Option<V>)) -> (Frame, bool) {
+    let (frame, next) = step(*voice);
+    if let Some(next) = next {
+        *voice = next;
+    }
+    (frame, next.is_some())
+}
+
 /// The same sound left and right.
-fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (Frame, Option<Voice>) {
-    ([sample; 2], voice.map(wrap))
+fn mono<V: Copy>(voice: &mut V, step: impl Fn(V) -> (f32, Option<V>)) -> (Frame, bool) {
+    replace(voice, |voice| {
+        let (sample, next) = step(voice);
+        ([sample; 2], next)
+    })
 }
 
 fn has_ended(envelope: &AdsrState) -> bool {

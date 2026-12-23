@@ -31,19 +31,14 @@ struct Sounding {
 }
 
 impl Sounding {
-    fn step(self, sample_rate: f32) -> (Frame, Option<Self>) {
-        let (frame, voice) = self.voice.step(sample_rate);
-        let level = if self.cut {
-            self.level - 1.0 / (CUT_SECONDS * sample_rate)
-        } else {
-            self.level
-        };
-        let next = voice.filter(|_| level > 0.0).map(|voice| Self {
-            voice,
-            level,
-            ..self
-        });
-        (frame.map(|x| x * self.level), next)
+    /// The next frame, and whether there is more to come. In place, as [`Slot::advance`].
+    fn advance(&mut self, sample_rate: f32) -> (Frame, bool) {
+        let (frame, goes_on) = self.voice.advance(sample_rate);
+        let level = self.level;
+        if self.cut {
+            self.level -= 1.0 / (CUT_SECONDS * sample_rate);
+        }
+        (frame.map(|x| x * level), goes_on && self.level > 0.0)
     }
 
     fn cut(self) -> Self {
@@ -198,10 +193,12 @@ impl Slot {
         }
         let mut frame = [0.0; 2];
         for place in &mut self.voices {
-            if let Some(voice) = place.take() {
-                let (heard, next) = voice.step(sample_rate);
+            if let Some(voice) = place {
+                let (heard, goes_on) = voice.advance(sample_rate);
                 frame = add(frame, heard);
-                *place = next;
+                if !goes_on {
+                    *place = None;
+                }
             }
         }
         if self
