@@ -73,7 +73,7 @@ impl Theremin {
         let settings = &self.settings;
         let pitch = self.pitch.step();
         let (sway, vibrato) = osc_step(self.vibrato, settings.rate, sample_rate, lfo_sine);
-        let hz = (pitch.hz + sway * settings.depth).clamp(0.0, sample_rate / 2.0);
+        let hz = (pitch.now + sway * settings.depth).clamp(0.0, sample_rate / 2.0);
         let (tone, phase) = osc_step(self.phase, hz, sample_rate, lfo_sine);
         let (gain, level) = adsr_step(self.level, &EDGES, self.gate > 0, 1.0 / sample_rate);
         let next = Self {

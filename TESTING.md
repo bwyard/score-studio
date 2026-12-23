@@ -12,6 +12,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A dropout, because the engine is too slow | `cargo run --release -p score-engine --example load`. By hand, see below |
 | A click after an edit | `bars.rs`, `effects.rs` |
 | An instrument or effect that does not do what its settings say | `voices.rs`, `basic_voices.rs`, `effects.rs`, and the curve tests in `src/effects.rs` |
+| A drum that no longer sounds like its machine | `real_drums.rs` compares it with numbers measured from recordings |
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |

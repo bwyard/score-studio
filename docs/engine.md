@@ -19,7 +19,7 @@ app thread, may allocate      audio thread, may not
 
 ## Instruments
 
-`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings, times and envelope shapes follow the original. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
+`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings follow the original. Sounds follow the machines, see below. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
 
 What differs from the original:
 
@@ -29,10 +29,26 @@ What differs from the original:
 - **At most four hits of a drum overlap.** A fifth cuts off the oldest.
 - **The output is limited per sample** instead of by a compressor: untouched up to 0.8, then bent so it never passes 1.
 
-- **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them.
+- **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them. `frequency` is the pitch it settles on, 50 Hz unless the song says otherwise. It starts two octaves higher.
+- **`gain` and `volume` both count.** With both on one instrument, the track plays at their product. In the original the last one written won.
+- **A slide takes the accent of the note it leads to.** In the first version of this engine it kept the old one.
 - **`Kick` volume is applied once.** The original applied it twice, so 0.5 came out as 0.25.
 - **A `Synth` note is one release longer.** Its release starts when the note ends. In the original it finished there.
 - **A theremin glides between notes** in 50 ms, or in its `glide` time. New vibrato settings are heard from the next bar.
+
+## Where the drum sounds come from
+
+The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of their sound was below 200 Hz, where small speakers play nothing. The numbers here are measured from [recordings of the machines](https://github.com/ritchse/tidal-drum-machines), and `tests/real_drums.rs` holds the engine to them. No recording is part of Score.
+
+| Sound | Pitch | Level |
+|---|---|---|
+| `kick909` | `56 + 234 × e^(-t / 30 ms)` Hz, overtones at -25 and -28 dB | full for 65 ms, then loses two thirds every 90 ms. A click of a few milliseconds |
+| `hihat808` | six square waves at the pitches [Werner, Abel and Smith](http://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf) give for the TR-808, filtered to within 2 dB of the recordings from 3 to 16 kHz | closed: a curve. Open: almost a straight line, as in the machine |
+| `snare` | two steady tones at 182 and 330 Hz | gone in 0.1 s, under noise that lasts for `decay` |
+
+`kick` and `hihat` have no machine to follow. They use the same kinds of curve.
+
+**Fades are curves.** A decay or release falls fast at first and then levels out, as in analogue synths, and ends exactly when the song says. The 303's filter moves by equal intervals instead of equal numbers of Hz, because that is how pitch is heard.
 
 Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass resonance is a plain ratio.
 
@@ -48,4 +64,4 @@ Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass reso
 
 ## Load
 
-`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC 32 tracks take about 20% of real time. ADR 032 allows 25%.
+`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC 32 tracks take about 23% of real time. ADR 032 allows 25%.

@@ -7,6 +7,7 @@ mod hihat808;
 mod kick;
 mod kick909;
 mod snare;
+mod strike;
 mod synth;
 mod theremin;
 
@@ -17,7 +18,7 @@ use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
 use kick::{Kick, KickSettings};
 use kick909::{Kick909, Kick909Settings};
-use prime_osc::{AdsrParams, AdsrStage, AdsrState};
+use prime_osc::{AdsrStage, AdsrState};
 use prime_random::prng_next;
 use snare::{Snare, SnareSettings};
 use synth::{Synth, SynthSettings};
@@ -150,19 +151,19 @@ impl Voice {
     }
 }
 
-/// Pitch on its way from one note to the next.
+/// A pitch or level on its way from one note to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Glide {
-    hz: f32,
+    now: f32,
     target: f32,
     samples_left: u32,
 }
 
 impl Glide {
-    fn at(hz: f32) -> Self {
+    fn at(now: f32) -> Self {
         Self {
-            hz,
-            target: hz,
+            now,
+            target: now,
             samples_left: 0,
         }
     }
@@ -178,11 +179,11 @@ impl Glide {
     fn step(self) -> Self {
         match self.samples_left {
             0 => Self {
-                hz: self.target,
+                now: self.target,
                 ..self
             },
             left => Self {
-                hz: self.hz + (self.target - self.hz) / approximate(left),
+                now: self.now + (self.target - self.now) / approximate(left),
                 samples_left: left - 1,
                 ..self
             },
@@ -205,16 +206,6 @@ fn mean<const N: usize>(samples: [f32; N]) -> f32 {
 
 fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (f32, Option<Voice>) {
     (sample, voice.map(wrap))
-}
-
-/// A rise and a fall to silence, for sounds that end by themselves.
-fn hit_envelope(attack: f32, decay: f32) -> AdsrParams {
-    AdsrParams {
-        attack,
-        decay,
-        sustain: 0.0,
-        release: 0.0,
-    }
 }
 
 fn has_ended(envelope: &AdsrState) -> bool {

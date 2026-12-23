@@ -1,9 +1,13 @@
+use super::strike::CURVED;
 use super::{Glide, Note, has_ended, resonance};
 use crate::params::Params;
-use prime_osc::{AdsrParams, AdsrState, adsr_step, pulse_step, saw_step};
+use prime_osc::{AdsrParams, AdsrState, adsr_curve_step, glide, pulse_step, saw_step};
 use prime_signal::{SvfState, svf_step};
 
 const DEFAULT_HZ: f32 = 110.0;
+const LOWEST_CUTOFF: f32 = 20.0;
+/// Less than a level's, because moving by equal intervals already falls fast at first.
+const SWEEP_BEND: f32 = 2.0;
 const AMP: AdsrParams = AdsrParams {
     attack: 0.003,
     decay: 0.2,
@@ -55,6 +59,16 @@ impl Bass303Settings {
                 .unwrap_or(0.06),
         }
     }
+
+    fn boost(&self, note: Note) -> f32 {
+        if note.accent { self.accent } else { 1.0 }
+    }
+
+    /// Where the filter is when its envelope is `open` between 0 and 1. It moves by equal intervals.
+    fn cutoff(&self, open: f32, boost: f32) -> f32 {
+        let peak = ((self.cutoff + self.sweep) * boost).clamp(LOWEST_CUTOFF, 20_000.0);
+        glide(self.cutoff, peak, open)
+    }
 }
 
 /// One oscillator through a resonant filter that sweeps down on every note.
@@ -67,7 +81,7 @@ pub struct Bass303 {
     filter_level: AdsrState,
     amp_level: AdsrState,
     gate: u32,
-    accent: bool,
+    boost: Glide,
     slide: bool,
 }
 
@@ -82,7 +96,7 @@ impl Bass303 {
             filter_level: AdsrState::IDLE,
             amp_level: AdsrState::IDLE,
             gate: note.gate,
-            accent: note.accent,
+            boost: Glide::at(settings.boost(note)),
             slide: note.slide,
         }
     }
@@ -92,6 +106,11 @@ impl Bass303 {
         (self.slide && self.gate > 0).then(|| Self {
             pitch: self.pitch.towards(
                 note.frequency.unwrap_or(self.settings.hz),
+                self.settings.slide_seconds,
+                sample_rate,
+            ),
+            boost: self.boost.towards(
+                self.settings.boost(note),
                 self.settings.slide_seconds,
                 sample_rate,
             ),
@@ -107,16 +126,16 @@ impl Bass303 {
         let held = self.gate > 0;
         let pitch = self.pitch.step();
         let (tone, phase) = if settings.square {
-            pulse_step(self.phase, pitch.hz, sample_rate, 0.5)
+            pulse_step(self.phase, pitch.now, sample_rate, 0.5)
         } else {
-            saw_step(self.phase, pitch.hz, sample_rate)
+            saw_step(self.phase, pitch.now, sample_rate)
         };
-        let boost = if self.accent { settings.accent } else { 1.0 };
-        let (open, filter_level) = adsr_step(self.filter_level, &settings.filter, held, dt);
-        let peak = (settings.cutoff + settings.sweep) * boost;
-        let cutoff = settings.cutoff + (peak - settings.cutoff) * open;
+        let boost = self.boost.step();
+        let (open, filter_level) =
+            adsr_curve_step(self.filter_level, &settings.filter, SWEEP_BEND, held, dt);
+        let cutoff = settings.cutoff(open, boost.now);
         let (filtered, filter) = svf_step(self.filter, tone, cutoff, settings.q, sample_rate);
-        let (gain, amp_level) = adsr_step(self.amp_level, &settings.amp, held, dt);
+        let (gain, amp_level) = adsr_curve_step(self.amp_level, &settings.amp, CURVED, held, dt);
         let next = Self {
             settings: self.settings,
             pitch,
@@ -125,11 +144,11 @@ impl Bass303 {
             filter_level,
             amp_level,
             gate: self.gate.saturating_sub(1),
-            accent: self.accent,
+            boost,
             slide: self.slide,
         };
         let ended = has_ended(&amp_level);
-        (filtered.low * gain * boost, (!ended).then_some(next))
+        (filtered.low * gain * boost.now, (!ended).then_some(next))
     }
 }
 
@@ -174,13 +193,35 @@ mod tests {
         assert_eq!(slid.amp_level, held.amp_level);
         assert_eq!(slid.filter_level, held.filter_level);
         assert_eq!((slid.gate, slid.slide), (500, false));
-        let pitches = [0, 25, 50, 75, 100, 150].map(|samples| after(slid, samples).pitch.hz);
+        let pitches = [0, 25, 50, 75, 100, 150].map(|samples| after(slid, samples).pitch.now);
         for (pitch, expected) in pitches
             .iter()
             .zip([100.0, 125.0, 150.0, 175.0, 200.0, 200.0])
         {
             assert!((pitch - expected).abs() < 0.01, "{pitches:?}");
         }
+    }
+
+    #[test]
+    fn the_filter_opens_by_equal_intervals_and_an_accent_opens_it_further() {
+        let params = json!({ "cutoff": 400, "envDepth": 2_800 });
+        let settings = Bass303Settings::read(Params::new(
+            params.as_object().expect("an object of settings"),
+        ));
+        for (open, boost, expected) in [
+            (0.0, 1.0, 400.0),
+            (0.5, 1.0, 1_131.4),
+            (1.0, 1.0, 3_200.0),
+            (1.0, 1.5, 4_800.0),
+            (0.0, 1.5, 400.0),
+        ] {
+            assert!((settings.cutoff(open, boost) / expected - 1.0).abs() < 1e-3);
+        }
+        let closing = Bass303Settings {
+            sweep: -5_000.0,
+            ..settings
+        };
+        assert!((closing.cutoff(1.0, 1.0) - LOWEST_CUTOFF).abs() < 0.01);
     }
 
     #[test]

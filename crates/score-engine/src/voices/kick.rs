@@ -1,18 +1,18 @@
-use super::{has_ended, hit_envelope};
+use super::strike::{CURVED, Strike, fall};
 use crate::convert::approximate;
 use crate::params::Params;
-use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
+use prime_osc::{lfo_sine, osc_step};
 
-const END_HZ: f32 = 30.0;
-const ATTACK: f32 = 0.003;
+/// How far above its pitch a kick starts.
+const START: f32 = 4.0;
 /// Seconds the sound goes on after the pitch has fallen.
-const TAIL: f32 = 0.15;
+const TAIL: f32 = 0.25;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KickSettings {
-    start_hz: f32,
+    hz: f32,
     drop_seconds: f32,
-    level: AdsrParams,
+    level: Strike,
 }
 
 impl KickSettings {
@@ -23,20 +23,24 @@ impl KickSettings {
         let drop = |params: Params| params.seconds("pitchDrop");
         let drop_seconds = drop(synth).or(drop(params)).unwrap_or(0.1);
         Self {
-            start_hz: hz(synth).or(hz(params)).unwrap_or(80.0),
+            hz: hz(synth).or(hz(params)).unwrap_or(50.0),
             drop_seconds,
-            level: hit_envelope(ATTACK, drop_seconds + TAIL - ATTACK),
+            level: Strike {
+                attack: 0.001,
+                hold: 0.15,
+                length: drop_seconds + TAIL,
+                bend: CURVED,
+            },
         }
     }
 }
 
-/// A falling sine.
+/// A sine that falls to its pitch.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kick {
     settings: KickSettings,
     age: u32,
     phase: f32,
-    level: AdsrState,
 }
 
 impl Kick {
@@ -45,36 +49,26 @@ impl Kick {
             settings,
             age: 0,
             phase: 0.0,
-            level: AdsrState::IDLE,
         }
     }
 
     pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
-        let settings = &self.settings;
-        let dt = 1.0 / sample_rate;
-        let pitch = fall(
-            settings.start_hz,
-            END_HZ,
-            settings.drop_seconds,
-            approximate(self.age) * dt,
-        );
+        let KickSettings {
+            hz,
+            drop_seconds,
+            level,
+        } = self.settings;
+        let age = approximate(self.age) / sample_rate;
+        let pitch = fall(START * hz, hz, drop_seconds, CURVED, age);
         let (tone, phase) = osc_step(self.phase, pitch, sample_rate, lfo_sine);
-        let (gain, level) = adsr_step(self.level, &settings.level, true, dt);
         let next = Self {
             age: self.age.saturating_add(1),
             phase,
-            level,
             ..self
         };
-        (tone * gain, (!has_ended(&level)).then_some(next))
-    }
-}
-
-/// A straight line from one pitch to another, which it then holds.
-pub fn fall(from: f32, to: f32, seconds: f32, age: f32) -> f32 {
-    if age < seconds {
-        from + (to - from) * age / seconds
-    } else {
-        to
+        (
+            tone * level.level(age),
+            (!level.is_over(age)).then_some(next),
+        )
     }
 }
