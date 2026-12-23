@@ -15,9 +15,9 @@ score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
 anyhow = "1.0"
 cpal = "0.18"
-prime-osc = { git = "https://github.com/bwyard/prime", branch = "feat/curved-envelopes" }
-prime-random = { git = "https://github.com/bwyard/prime", branch = "feat/curved-envelopes" }
-prime-signal = { git = "https://github.com/bwyard/prime", branch = "feat/curved-envelopes" }
+prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
+prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
+prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
 proptest = "1.12"
 rtrb = "0.4"
 serde = { version = "1.0", features = ["derive"] }

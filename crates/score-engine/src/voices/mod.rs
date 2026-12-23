@@ -178,10 +178,7 @@ impl Glide {
 
     fn step(self) -> Self {
         match self.samples_left {
-            0 => Self {
-                now: self.target,
-                ..self
-            },
+            0 => self,
             left => Self {
                 now: self.now + (self.target - self.now) / approximate(left),
                 samples_left: left - 1,

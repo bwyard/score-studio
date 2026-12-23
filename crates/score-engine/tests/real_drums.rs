@@ -19,6 +19,9 @@ mod common;
 use common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
 use serde_json::{Value, json};
 
+/// Level the engine leaves under full scale for tracks to add up in.
+const MASTER: f32 = 0.72;
+
 fn hit(instrument: &str, params: Value) -> Vec<f32> {
     sound(track("a", instrument, params, json!([{ "beat": 0 }])), 1.0)
 }
@@ -159,4 +162,29 @@ fn a_snare_has_two_steady_tones_that_die_before_the_rattle() {
     let body = |from: f32| level(&snare[at(from)..at(from + 0.03)], 180.0);
     assert!(body(0.08) < 0.06 * body(0.0));
     assert!(peak(&snare[at(0.12)..at(0.15)]) > 0.05);
+}
+
+#[test]
+fn a_909_click_is_half_pulse_and_half_noise_and_as_loud_as_asked() {
+    // Noise averages out, so the sum is that of the pulse: 0.1932 of its length, at half level.
+    let sum = |level: f32| {
+        let params = |level: f32| json!({ "clickLevel": level, "clickDecay": 0.3, "decay": 0.4 });
+        let click = hit("kick909", params(level));
+        let body = hit("kick909", params(0.0));
+        click.iter().zip(&body).map(|(a, b)| a - b).sum::<f32>()
+    };
+    let expected = 0.3 * SAMPLE_RATE as f32 * 0.1932 / 2.0 * MASTER;
+    for level in [0.1, 0.2] {
+        let share = sum(level) / (level * expected);
+        assert!((share - 1.0).abs() < 0.08, "{share} at {level}");
+    }
+}
+
+#[test]
+fn hihats_keep_their_place_under_a_kick() {
+    let kick = peak(&hit("kick909", json!({})));
+    for (hat, low, high) in [("hihat", 0.45, 0.7), ("hihat808", 0.13, 0.2)] {
+        let share = peak(&hit(hat, json!({}))) / kick;
+        assert!((low..high).contains(&share), "{hat}: {share}");
+    }
 }

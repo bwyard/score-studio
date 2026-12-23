@@ -620,17 +620,17 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 [[package]]
 name = "prime-osc"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=feat%2Fcurved-envelopes#4ba79707425ed834bcdcae17414dc31ef8c0d891"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 
 [[package]]
 name = "prime-random"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=feat%2Fcurved-envelopes#4ba79707425ed834bcdcae17414dc31ef8c0d891"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 
 [[package]]
 name = "prime-signal"
 version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=feat%2Fcurved-envelopes#4ba79707425ed834bcdcae17414dc31ef8c0d891"
+source = "git+https://github.com/bwyard/prime?branch=dev#ee4ca786bac90a350b1ef0d65d206e21d0ce3c16"
 dependencies = [
  "glam",
 ]

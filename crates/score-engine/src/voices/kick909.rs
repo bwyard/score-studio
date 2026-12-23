@@ -7,8 +7,6 @@ use prime_signal::{SvfState, svf_step};
 
 const CLICK_CUTOFF: f32 = 4_000.0;
 const CLICK_Q: f32 = 0.7;
-/// Seconds until the click's filter has gone quiet.
-const CLICK_RING: f32 = 0.003;
 
 /// The defaults are fitted to a recording of the machine.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,10 +87,10 @@ impl Kick909 {
         )
     }
 
-    /// A pulse and noise in equal parts. The filter is left alone to ring out for a while after it.
+    /// A pulse and noise in equal parts.
     fn click(self, age: f32, sample_rate: f32) -> (f32, Self) {
         let settings = &self.settings;
-        if age > settings.click.length + CLICK_RING {
+        if settings.click.is_over(age) {
             return (0.0, self);
         }
         let (hiss, noise) = white_noise(self.noise);
@@ -115,4 +113,16 @@ fn rounded_triangle(phase: f32) -> f32 {
     let second = 2.0 * sine * cosine;
     let third = sine * (3.0 - 4.0 * sine * sine);
     sine + 0.056 * second + 0.04 * third
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_overtones_add_to_the_front_of_the_wave() {
+        let eighth = std::f32::consts::FRAC_1_SQRT_2;
+        assert!((rounded_triangle(0.125) - (1.04 * eighth + 0.056)).abs() < 1e-5);
+        assert!((rounded_triangle(0.25) - 0.96).abs() < 1e-5);
+    }
 }
