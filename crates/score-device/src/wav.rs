@@ -1,7 +1,7 @@
 use crate::{Failure, render};
 use hound::{SampleFormat, WavSpec, WavWriter};
 use score_engine::Sound;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufRead, BufWriter, Write};
 use std::path::Path;
 
@@ -9,6 +9,9 @@ use std::path::Path;
 const FULL: f32 = 8_388_607.0;
 
 /// [`render`] bar plans to a 24-bit stereo WAV file, and return its length in seconds.
+///
+/// It is written beside `path`, as `.wav.part`, and moved there once it is whole. A failure leaves an
+/// earlier file as it was.
 ///
 /// # Errors
 /// When the file is not called `.wav`, so a song is never overwritten by mistake, when it cannot be
@@ -26,6 +29,23 @@ pub fn write_wav(
     {
         return Err(format!("{} does not end in .wav", path.display()).into());
     }
+    let part = path.with_extension("wav.part");
+    let written = write_whole(&part, plans, problems, sample_rate, load)
+        .and_then(|seconds| Ok(fs::rename(&part, path).map(|()| seconds)?));
+    if written.is_err() {
+        // It may not exist, and the first failure is the one to explain.
+        let _ = fs::remove_file(&part);
+    }
+    written
+}
+
+fn write_whole(
+    path: &Path,
+    plans: impl BufRead,
+    problems: &mut impl Write,
+    sample_rate: u32,
+    load: impl FnMut(&str, u32) -> Result<Sound, String>,
+) -> Result<f64, Failure> {
     let spec = WavSpec {
         channels: 2,
         sample_rate,

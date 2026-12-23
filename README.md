@@ -70,7 +70,7 @@ Save the file and the change is heard from the next bar. If an edit has a mistak
 pnpm render song.js song.wav 64
 ```
 
-This writes 64 bars, and one more in which the last notes ring out, to a 24-bit WAV file. With the same seed it is exactly what `pnpm play` plays.
+This writes 64 bars, and one more in which the last notes ring out, to a 24-bit WAV file. With the same seed it is what `pnpm play` plays, at 48 kHz. An earlier file is only replaced once the new one is whole.
 
 ### Your own sounds
 

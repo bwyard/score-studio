@@ -122,3 +122,27 @@ fn never_writes_over_a_song_and_leaves_no_file_behind_a_failure() {
     assert!(write_wav(&path, Cursor::new("{}"), &mut Vec::new(), RATE, no_files).is_err());
     assert!(!path.exists());
 }
+
+#[test]
+fn a_render_that_fails_halfway_keeps_the_file_from_before() {
+    let path = file("kept.wav");
+    let write = |lines: &str| {
+        let input = Cursor::new(lines.to_string());
+        write_wav(&path, input, &mut Vec::new(), RATE, no_files)
+    };
+    std::fs::write(&path, "an earlier render").unwrap();
+    assert!(
+        write(&format!(
+            "{}
+{{}}",
+            plan(0, "kick")
+        ))
+        .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"an earlier render");
+    assert!(!file("kept.wav.part").exists());
+
+    write(&plan(0, "kick")).unwrap();
+    assert_ne!(std::fs::read(&path).unwrap(), b"an earlier render");
+    assert!(!file("kept.wav.part").exists());
+}
