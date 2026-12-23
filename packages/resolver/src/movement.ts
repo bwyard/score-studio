@@ -1,0 +1,142 @@
+import type { Curve, Movement, TrackPlan, Wave } from '@score/bar-plan'
+import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { createLorenz, logisticSequence } from '@score/math'
+import { comesIn } from './mix.js'
+import { hash, roll } from './random.js'
+import { BEATS_PER_BAR } from './steps.js'
+import type { SourceTrack } from './tracks.js'
+
+type Written = NonNullable<PartDescriptor['_modulations']>[number]
+type Setting = Written['param']
+type Source = Written['source']
+type Params<Name extends Source['source']> = Extract<Source, { readonly source: Name }>['params']
+type Range = Pick<Movement, 'low' | 'high'>
+
+/** Points of a curve in each bar. */
+const POINTS = 16
+
+const OCTAVES_EACH_WAY = 2
+
+const LEVELS: Readonly<Record<Setting, Movement['setting']>> = { volume: 'level', pan: 'pan', pitch: 'pitch', filter: 'filter' }
+
+/** How far a source of some depth moves each setting. Volume only goes down, the others go both ways. */
+const RANGES: Readonly<Record<Setting, (depth: number) => Range>> = {
+  volume: depth => ({ low: Math.max(0, 1 - depth), high: 1 }),
+  pan:    depth => ({ low: -depth, high: depth }),
+  pitch:  depth => ({ low: -depth, high: depth }),
+  filter: depth => ({ low: -OCTAVES_EACH_WAY * depth, high: OCTAVES_EACH_WAY * depth }),
+}
+
+/** A ramp ends where the setting was written. */
+const RAMPS: Readonly<Record<Setting, Range>> = {
+  volume: { low: 0, high: 1 },
+  pan:    { low: -1, high: 1 },
+  pitch:  { low: -12, high: 0 },
+  filter: { low: -2 * OCTAVES_EACH_WAY, high: 0 },
+}
+
+const clamp = (value: number): number => Math.min(1, Math.max(0, value))
+const tidy = (value: number): number => Math.round(clamp(value) * 1e6) / 1e6
+const fraction = (value: number): number => value - Math.floor(value)
+
+const curve = (height: (point: number) => number, lines = POINTS): Curve =>
+  ({ points: Array.from({ length: lines + 1 }, (_, point) => tidy(height(point))) })
+
+/** From -1 to 1, as from 0 to 1. */
+const raised = (value: number): number => (value + 1) / 2
+
+/** The turns before this bar are counted, not remembered, so a wave goes on across bars and edits. */
+const wave = (shape: Wave['shape'], turns: number, start: number, bar: number): Wave =>
+  ({ shape, phase: fraction(start + turns * bar), turns })
+
+const rising = (bars: number, since: number): Curve => {
+  const height = (at: number): number => bars === 0 ? 1 : (since + at) / bars
+  const isStraight = Number.isInteger(bars)
+  return isStraight ? curve(height, 1) : curve(point => height(point / (4 * POINTS)), 4 * POINTS)
+}
+
+/** Shorter steps than this keep the attractor from flying apart. */
+const LONGEST_STEP = 0.02
+/** `speed` is the time that passes in each 64th of a bar. */
+const SPEEDS_PER_POINT = 64 / POINTS
+
+/** Middle and reach of each axis, which grow with `r` as the attractor does. */
+const heightOf = ({ r, b, axis }: Params<'lorenz'>): (state: { readonly x: number; readonly y: number; readonly z: number }) => number => {
+  const wing = Math.sqrt(b * Math.max(0, r - 1))
+  if (wing === 0) return () => 0.5
+  const reach = { x: 2.4 * wing, y: 3.2 * wing, z: Math.max(1, r - 1) }[axis]
+  return state => raised((axis === 'z' ? state.z - reach : state[axis]) / reach)
+}
+
+const storm = (params: Params<'lorenz'>, bar: number): Curve => {
+  const { r, sigma, b, speed } = params
+  const attractor = createLorenz({ rho: r, sigma, beta: b })
+  const time = speed * SPEEDS_PER_POINT
+  const steps = Math.max(1, Math.ceil(time / LONGEST_STEP))
+  const states = [attractor.state, ...Array.from({ length: (bar + 1) * POINTS * steps }, () => attractor.next(time / steps))]
+  const height = heightOf(params)
+  return curve(point => height(states[(bar * POINTS + point) * steps] ?? attractor.state))
+}
+
+/** Terms smaller than this cannot be heard. */
+const NEGLIGIBLE = 1e-3
+/** Keeps nearly all of the wandering within reach. */
+const CALM = 0.4
+
+/**
+ * An Ornstein-Uhlenbeck process, written as a sum: every past nudge, less for each step ago. So any bar can be worked
+ * out without the ones before it.
+ */
+const wandering = ({ theta }: Params<'ou'>, seed: number, bar: number): Curve => {
+  const kept = Math.exp(-theta)
+  const terms = Math.ceil(Math.log(NEGLIGIBLE) / -theta)
+  // Nudges between -1 and 1 have a variance of 1/3, and the sum has that times 1 / (1 - kept²).
+  const scale = Math.sqrt(3 * (1 - kept * kept)) * CALM
+  const nudge = (step: number): number => 2 * roll(seed, step) - 1
+  const at = (step: number): number => Array.from({ length: terms }, (_, ago) => kept ** ago * nudge(step - ago)).reduce((a, b) => a + b, 0)
+  return curve(point => raised(scale * at(bar * POINTS + point)))
+}
+
+const chaos = ({ r, seed }: Params<'logistic'>, bar: number): Curve => {
+  const next = logisticSequence(r, seed)
+  const values = Array.from({ length: (bar + 1) * POINTS + 1 }, next)
+  return curve(point => values[bar * POINTS + point] ?? 0)
+}
+
+type Place = { readonly bar: number; readonly bpm: number; readonly since: number; readonly seed: number }
+
+const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): Range & { readonly source: Movement['source'] } => {
+  const ranged = RANGES[param]
+  const turnsAt = (rate: number): number => rate * BEATS_PER_BAR * 60 / bpm
+  switch (source.source) {
+    case 'lfo': {
+      const { rate, depth, shape, phase = 0, per } = source.params
+      return { ...ranged(depth), source: wave(shape, per === 'bar' ? rate : turnsAt(rate), phase, bar) }
+    }
+    case 'sine': {
+      const { rate, depth, phaseOffset } = source.params
+      return { ...ranged(depth), source: wave('sine', turnsAt(rate), phaseOffset / (2 * Math.PI), bar) }
+    }
+    case 'ramp': {
+      const { bars, loop } = source.params
+      return { ...RAMPS[param], source: loop ? wave('sawtooth', 1 / bars, 0, bar) : rising(bars, since) }
+    }
+    case 'lorenz':   return { ...ranged(1), source: storm(source.params, bar) }
+    case 'ou':       return { ...ranged(source.params.sigma), source: wandering(source.params, seed, bar) }
+    case 'logistic': return { ...ranged(1), source: chaos(source.params, bar) }
+  }
+}
+
+/** The settings of a track that move by themselves in this bar. */
+export const movementOf = ({ part, moment }: SourceTrack, song: SongDefinition): Pick<TrackPlan, 'movement'> => {
+  const written = part._modulations ?? []
+  if (written.length === 0) return {}
+  const { bar, bpm, track, seed } = moment
+  const since = bar - comesIn(song, part, bar)
+  return {
+    movement: written.map((one, index) => ({
+      setting: LEVELS[one.param],
+      ...planned(one, { bar, bpm, since, seed: hash(`${String(seed)}/${track}/movement ${String(index)}`) }),
+    })),
+  }
+}

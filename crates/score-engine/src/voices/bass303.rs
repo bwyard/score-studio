@@ -1,5 +1,6 @@
 use super::strike::CURVED;
-use super::{Glide, Note, has_ended, resonance};
+use super::{Glide, Note, has_ended, moved, resonance};
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{AdsrParams, AdsrState, adsr_curve_step, glide, pulse_step, saw_step};
 use prime_signal::{SvfState, svf_step};
@@ -120,20 +121,21 @@ impl Bass303 {
         })
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let dt = 1.0 / sample_rate;
         let held = self.gate > 0;
         let pitch = self.pitch.step();
+        let hz = moved(pitch.now, motion.pitch);
         let (tone, phase) = if settings.square {
-            pulse_step(self.phase, pitch.now, sample_rate, 0.5)
+            pulse_step(self.phase, hz, sample_rate, 0.5)
         } else {
-            saw_step(self.phase, pitch.now, sample_rate)
+            saw_step(self.phase, hz, sample_rate)
         };
         let boost = self.boost.step();
         let (open, filter_level) =
             adsr_curve_step(self.filter_level, &settings.filter, SWEEP_BEND, held, dt);
-        let cutoff = settings.cutoff(open, boost.now);
+        let cutoff = moved(settings.cutoff(open, boost.now), motion.filter);
         let (filtered, filter) = svf_step(self.filter, tone, cutoff, settings.q, sample_rate);
         let (gain, amp_level) = adsr_curve_step(self.amp_level, &settings.amp, CURVED, held, dt);
         let next = Self {
@@ -180,7 +182,7 @@ mod tests {
 
     fn after(voice: Bass303, samples: usize) -> Bass303 {
         (0..samples).fold(voice, |voice, _| {
-            voice.step(RATE).1.expect("a sounding note")
+            voice.step(RATE, Motion::STILL).1.expect("a sounding note")
         })
     }
 

@@ -135,11 +135,5 @@
   ],
   "WobbleBass": [
     "wobble-1: the engine has no 'wobble' instrument yet"
-  ],
-  "lfo": [
-    "pad-1: the engine has no 'pad' instrument yet"
-  ],
-  "lorenz": [
-    "pad-1: the engine has no 'pad' instrument yet"
   ]
 }

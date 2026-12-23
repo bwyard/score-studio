@@ -62,13 +62,12 @@ describe('every chain method', () => {
 
 describe('unheard', () => {
   it('names the track and what is missing', () => {
-    const song = songOf(bass.eq(3, 0, 0).wobble(2).layer(Kick909(4)).send('verb').duckWith('snare'))
+    const song = songOf(bass.eq(3, 0, 0).layer(Kick909(4)).send('verb').duckWith('snare'))
     expect(unheard(song)).toEqual([
       "bass-303-1: there is no 'snare' track to follow, so it does not duck",
       'bass-303-1: .send() does nothing yet',
       'bass-303-1: .layer() does nothing yet',
       'bass-303-1: .eq() does nothing yet',
-      expect.stringMatching(/^bass-303-1: modulating \w+ does nothing yet$/),
     ])
   })
 

@@ -18,6 +18,7 @@ export const generateTypes = async () => {
   return `${source
     .replace(/\n?.*via the `definition`[^\n]*\n[^\n]*"[^\n]*"\.?/g, '')
     .replace(/\/\*\*\n \* @maxItems \d+\n \*\/\n/g, '')
+    .replace(/\n \* ?\n \* @minItems \d+/g, '')
     .replace(/export interface (\w+) \{/g, 'export type $1 = {')
     .replace(/^(\w+\??: )(\w+)\[\]/gm, '$1ReadonlyArray<$2>')
     .replace(/^(\w+\??: |\[k: string\])/gm, '  readonly $1')

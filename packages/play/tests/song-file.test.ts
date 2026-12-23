@@ -101,6 +101,13 @@ describe('lines that go on with a track', () => {
   })
 })
 
+describe('movement', () => {
+  it('takes every source by its name', () => {
+    const code = ['lfo(2)', 'ramp(4)', 'lorenz()', 'ou()', 'logistic()'].map(source => `bass('a2').modulate('cut', ${source})`).join('\n')
+    expect(planOf(code).tracks.map(({ movement }) => movement?.length)).toEqual([1, 1, 1, 1, 1])
+  })
+})
+
 describe('ducking', () => {
   const sources = (code: string) => planOf(code).tracks.map(({ duck }) => duck?.sources).filter(found => found !== undefined)
 

@@ -1,5 +1,6 @@
 use super::strike::CURVED;
-use super::{Note, has_ended, resonance};
+use super::{Note, has_ended, moved, resonance};
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{
     AdsrParams, AdsrState, adsr_curve_step, lfo_sine, osc_step, pulse_step, saw_step, triangle_step,
@@ -92,8 +93,8 @@ impl Filter {
         }
     }
 
-    fn step(&self, state: SvfState, input: f32, sample_rate: f32) -> (f32, SvfState) {
-        let (out, state) = svf_step(state, input, self.hz, self.q, sample_rate);
+    fn step(&self, state: SvfState, input: f32, hz: f32, sample_rate: f32) -> (f32, SvfState) {
+        let (out, state) = svf_step(state, input, hz, self.q, sample_rate);
         let kept = match self.keep {
             Keep::Low => out.low,
             // Divided by q so the centre passes at its own level.
@@ -122,6 +123,10 @@ impl SynthSettings {
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
         }
+    }
+
+    pub fn has_filter(&self) -> bool {
+        self.filter.is_some()
     }
 
     pub fn sax(params: Params) -> Self {
@@ -161,11 +166,17 @@ impl Synth {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
-        let (tone, phase) = settings.wave.step(self.phase, self.hz, sample_rate);
+        let (tone, phase) =
+            settings
+                .wave
+                .step(self.phase, moved(self.hz, motion.pitch), sample_rate);
         let (filtered, filter) = match &settings.filter {
-            Some(filter) => filter.step(self.filter, tone, sample_rate),
+            Some(filter) => {
+                let hz = moved(filter.hz, motion.filter);
+                filter.step(self.filter, tone, hz, sample_rate)
+            }
             None => (tone, self.filter),
         };
         let held = self.gate > 0;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as dsl from '../src/index.js'
 import type { ChainablePart } from '../src/index.js'
 
-const { Bass303, Kick } = dsl
+const { Bass303, Kick, lfo } = dsl
 const part = Kick(4)
 const effect = (built: ChainablePart) => built._effects?.map(({ effectType, props }) => [effectType, props])
 const modulated = (built: ChainablePart) => built._modulations?.map(({ param }) => param)
@@ -67,6 +67,10 @@ describe('effects', () => {
 })
 
 describe('modulation', () => {
+  it('takes the short names of settings', () => {
+    expect(modulated(part.modulate('vol', lfo()).modulate('cut', lfo()))).toEqual(['volume', 'filter'])
+  })
+
   it('records which setting moves', () => {
     const built = part.tremolo(4).vibrato(5).wobble(0.5).autopan(1).flutter().breathe().drift().swell(4)
     expect(modulated(built)).toEqual(['volume', 'pitch', 'filter', 'pan', 'volume', 'volume', 'pitch', 'volume'])

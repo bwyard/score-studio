@@ -164,6 +164,9 @@ importers:
       '@score/instruments':
         specifier: workspace:*
         version: link:../instruments
+      '@score/math':
+        specifier: workspace:*
+        version: link:../math
       '@score/pattern':
         specifier: workspace:*
         version: link:../pattern

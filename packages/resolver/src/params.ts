@@ -10,8 +10,12 @@ type Params = TrackPlan['params']
 const defined = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
 
-const filterParams = ({ instrumentType, props, _filter: filter }: PartDescriptor): Params => {
-  if (filter === undefined) return {}
+/** A synth without a filter gets one when it has to move, in Hz. */
+const HALF_OPEN = 1000
+
+const filterParams = ({ instrumentType, props, _filter: filter, _modulations: modulations = [] }: PartDescriptor): Params => {
+  const isMoving = modulations.some(({ param }) => param === 'filter')
+  if (filter === undefined) return isMoving && instrumentType === 'synth' ? { filter: { frequency: HALF_OPEN, ...(props['filter'] as object | undefined) } } : {}
   if (instrumentType === 'bass-303') return { cutoff: filter.frequency, resonance: filter.Q ?? props['resonance'] }
   return { filter: { ...(props['filter'] as object | undefined), ...filter } }
 }

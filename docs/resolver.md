@@ -45,12 +45,14 @@ The second group is a choice:
 - **Fades change in straight lines within each bar.**
 - **Masks and swing follow the bar**, not the pattern, so they also work on patterns that do not fill a bar.
 - **`.stretch(n)` makes any pattern last `n` bars.** The original only slowed it down.
-- **`.wobble()`, `.tremolo()`, `.autopan()` and `.breathe()` count per bar** instead of in Hz. They are not heard yet.
+- **Settings move by themselves.** The original ignored all of these. `.wobble()`, `.tremolo()`, `.autopan()` and `.breathe()` count per bar instead of in Hz, and `.vibrato()` bends in semitones instead of Hz, so it is as wide on every note.
+- **Movement is a function of the time in the song**, worked out for each bar: a wave with the turns that came before it, or a curve through 17 points. Nothing is remembered, so any bar can be resolved alone, and a movement goes on across bars and edits. After a tempo change, the ones in Hz go on from another point.
+- **`.swell()` and `ramp()` count from the bar where the part comes in**: the start of the song, `.fromBar()`, or its section. A swell added to a song that has been playing for longer is already at its end.
 - **`.duckWith()`, `.pumpWith()`, `.swellWith()` and `.sidechain()` work.** The original ignored them. `.duck(kick)` is the short way. They follow a part, or a name: `.duck(kick)` or `.duck('kick')`. A name is compared with the names given by `.name()`, then with track ids, then with instruments. `'kick'` also finds a `Kick909` when there is no plain `Kick`. If nothing matches, `unheard(song)` says so.
 
 ## Not in the plan yet
 
-Songs can use these without an error, but the resolver ignores them: `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
+Songs can use these without an error, but the resolver ignores them: `.send()`, `.layer()` and `.eq()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
 
 A test goes through every chain method. Each one must change the plan or be named by `unheard`, so a method cannot silently do nothing.
 

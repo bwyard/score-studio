@@ -434,8 +434,6 @@ Sample('./samples/clap.wav').hits(4, 12).volume(0.7)
 
 ### `Theremin(pitch?)`
 
-*Does nothing yet.*
-
 Theremin — continuous pitch/volume control, sine oscillator with LFO vibrato.
 Plays continuously; use `.note()` to set pitch and `.volume()` for amplitude.
 
@@ -471,8 +469,6 @@ Arp(['C4','E4','G4','B4']).euclidean(8, 16).volume(0.5).delay(0.375, 0.3)
 ```
 
 ### `Bass303(pitch?)`
-
-*Does nothing yet.*
 
 Roland TB-303-style acid bass — sawtooth/square oscillator + resonant filter with envelope.
 The defining voice of acid house, acid techno, and trance. Glide and accent are essential.
@@ -1673,13 +1669,12 @@ kick909(4).layer(snare(2).volume(0.5))
 
 ## Movement
 
-Settings that move by themselves. Speeds follow the tempo and count per bar, except where they are in Hz.
+Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
+where they are in Hz. Several movements add up.
 
 ### `.wobble(perBar, depth?)`
 
-*Does nothing yet.*
-
-Sweep the filter up and down.
+Sweep the filter up and down, two octaves each way from where `cut` puts it.
 
 - `perBar`: Sweeps in one bar. `4` is one every beat, `0.25` one every four bars.
 - `depth`: From 0 to 1. 1 without it.
@@ -1690,9 +1685,7 @@ bass('a2').wobble(4)
 
 ### `.tremolo(perBar, depth?)`
 
-*Does nothing yet.*
-
-Move the volume down and up.
+Move the volume down and up. It starts loud.
 
 - `perBar`: Times in one bar. `8` is every 8th note.
 - `depth`: From 0 to 1, where it goes down to silence. 0.8 without it.
@@ -1703,9 +1696,7 @@ sax('a3').tremolo(8)
 
 ### `.autopan(perBar, depth?)`
 
-*Does nothing yet.*
-
-Move the part from left to right and back.
+Move the part from side to side, starting in the middle.
 
 - `perBar`: Times in one bar.
 - `depth`: From 0 to 1, fully left and right. 0.8 without it.
@@ -1715,8 +1706,6 @@ hat(16).autopan(0.5)
 ```
 
 ### `.breathe(perBar?)`
-
-*Does nothing yet.*
 
 Move the volume slowly, like breathing.
 
@@ -1728,20 +1717,16 @@ sax('a3').breathe()
 
 ### `.vibrato(rate, depth?)`
 
-*Does nothing yet.*
-
 Bend the pitch up and down quickly, as a singer does. It does not follow the tempo.
 
 - `rate`: Times a second. 5 sounds natural.
-- `depth`: How far to bend, in Hz. 8 without it.
+- `depth`: How far to bend each way, in semitones. 0.3 without it.
 
 ```js
-synth('c4').vibrato(5, 6)
+synth('c4').vibrato(5, 0.5)
 ```
 
 ### `.flutter(rate?)`
-
-*Does nothing yet.*
 
 Move the volume very quickly, like a flute played with a rolling tongue. It does not follow the tempo.
 
@@ -1753,11 +1738,9 @@ synth('c4').flutter()
 
 ### `.drift(amount?)`
 
-*Does nothing yet.*
-
 Let the pitch wander a little, as old analogue synths do.
 
-- `amount`: How much it wanders. 0.3 without it.
+- `amount`: The furthest it goes, in semitones. 0.3 without it.
 
 ```js
 synth('c3').drift(0.2)
@@ -1765,9 +1748,8 @@ synth('c3').drift(0.2)
 
 ### `.swell(bars)`
 
-*Does nothing yet.*
-
-Get louder from silence over a number of bars, then stay there.
+Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
+start of the song, `.fromBar()`, or its section.
 
 - `bars`: How long it takes.
 
@@ -1777,11 +1759,9 @@ sax('a3').swell(8)
 
 ### `.modulate(param, source)`
 
-*Does nothing yet.*
-
 Move any setting with any source of movement.
 
-- `param`: `'volume'`, `'pan'`, `'pitch'` or `'filter'`.
+- `param`: `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
 - `source`: What moves it: `lfo`, `sine`, `ramp`, `lorenz`, `ou` or `logistic`.
 
 ```js

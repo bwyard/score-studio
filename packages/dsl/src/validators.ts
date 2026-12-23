@@ -73,7 +73,17 @@ const schemaSendAmount      = z.number().min(0).max(1)
 
 const schemaChokeGroup      = z.string().min(1)
 
-const schemaModulationParam = z.string().min(1)
+/** A setting that can move by itself. */
+export type MovingSetting = 'volume' | 'pan' | 'pitch' | 'filter'
+
+/** Settings that can move, by every name a song may use. */
+const MOVING = { volume: 'volume', vol: 'volume', pan: 'pan', pitch: 'pitch', filter: 'filter', cut: 'filter', cutoff: 'filter' } as const satisfies Readonly<Record<string, MovingSetting>>
+
+const schemaModulationParam = z.enum(Object.keys(MOVING) as [keyof typeof MOVING, ...(keyof typeof MOVING)[]])
+
+const schemaBend            = z.number().min(0).max(24)
+
+const schemaShape           = z.enum(['sine', 'triangle', 'square', 'sawtooth'])
 
 const schemaLfoRate         = z.number().min(0.01).max(50)
 
@@ -364,9 +374,25 @@ export const validateChokeGroup = (name: unknown): string =>
 
 // ── Modulation ────────────────────────────────────────────────────────────────
 
-/** `.modulate(param, source)` — param: non-empty string. */
-export const validateModulateParam = (param: unknown): string =>
-  parse(schemaModulationParam, param, 'modulate', 'Use a param name string e.g. .modulate("frequency", lfo(2)).')
+/** `.modulate(param, source)` — param: volume, pan, pitch or filter. */
+export const validateModulateParam = (param: unknown): MovingSetting =>
+  MOVING[parse(schemaModulationParam, param, 'modulate', 'Use volume, pan, pitch or filter, e.g. .modulate("filter", lfo(2)).')]
+
+/** `.vibrato(rate, depth?)` — depth: 0–24 semitones. */
+export const validateBend = (depth: unknown, method: string): number =>
+  parse(schemaBend, depth, method, `Use semitones, 0–24, e.g. .${method}(5, 0.3).`)
+
+/** `lfo(rate, depth, shape)` — the shape of the wave. */
+export const validateShape = (shape: unknown): 'sine' | 'triangle' | 'square' | 'sawtooth' =>
+  parse(schemaShape, shape, 'lfo', "Use 'sine', 'triangle', 'square' or 'sawtooth', e.g. lfo(2, 1, 'square').")
+
+/** `lorenz({ axis })` — x, y or z. */
+export const validateAxis = (axis: unknown): 'x' | 'y' | 'z' =>
+  parse(z.enum(['x', 'y', 'z']), axis, 'lorenz', "Use 'x', 'y' or 'z', e.g. lorenz({ axis: 'y' }).")
+
+/** A number that a source of movement needs, from `least` to `most`. */
+export const validateWithin = (name: string, value: unknown, [least, most]: readonly [number, number]): number =>
+  parse(z.number().min(least).max(most), value, name, `Use a number from ${String(least)} to ${String(most)}.`)
 
 // ── Visual / metadata ─────────────────────────────────────────────────────────
 

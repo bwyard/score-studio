@@ -10,6 +10,7 @@ import type { AudioComponent, EffectDescriptor } from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import type { PatternInput }                       from '@score/pattern'
 import type { ModulationDescriptor }               from './modulation.js'
+import type { MovingSetting }                      from './validators.js'
 import type { Phrase }                             from './notation.js'
 
 // ── Supporting types ──────────────────────────────────────────────────────────
@@ -125,7 +126,7 @@ export type PartDescriptor = {
   readonly _layers?:        ReadonlyArray<PartDescriptor>
   // ── Modulations ────────────────────────────────────────────────────────────
   readonly _modulations?:   ReadonlyArray<{
-    readonly param:  string
+    readonly param:  MovingSetting
     readonly source: ModulationDescriptor
   }>
   // ── Visual — per-track visual override ─────────────────────────────────────
@@ -801,10 +802,13 @@ export type SoundMethods<T> = {
   readonly layer:       (...parts: ChainablePart[]) => T
 }
 
-/** Settings that move by themselves. Speeds follow the tempo and count per bar, except where they are in Hz. */
+/**
+ * Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
+ * where they are in Hz. Several movements add up.
+ */
 export type MovementMethods<T> = {
   /**
-   * Sweep the filter up and down.
+   * Sweep the filter up and down, two octaves each way from where `cut` puts it.
    *
    * @param perBar - Sweeps in one bar. `4` is one every beat, `0.25` one every four bars.
    * @param depth - From 0 to 1. 1 without it.
@@ -812,7 +816,7 @@ export type MovementMethods<T> = {
    */
   readonly wobble:      (perBar: number, depth?: number) => T
   /**
-   * Move the volume down and up.
+   * Move the volume down and up. It starts loud.
    *
    * @param perBar - Times in one bar. `8` is every 8th note.
    * @param depth - From 0 to 1, where it goes down to silence. 0.8 without it.
@@ -820,7 +824,7 @@ export type MovementMethods<T> = {
    */
   readonly tremolo:     (perBar: number, depth?: number) => T
   /**
-   * Move the part from left to right and back.
+   * Move the part from side to side, starting in the middle.
    *
    * @param perBar - Times in one bar.
    * @param depth - From 0 to 1, fully left and right. 0.8 without it.
@@ -838,8 +842,8 @@ export type MovementMethods<T> = {
    * Bend the pitch up and down quickly, as a singer does. It does not follow the tempo.
    *
    * @param rate - Times a second. 5 sounds natural.
-   * @param depth - How far to bend, in Hz. 8 without it.
-   * @example `synth('c4').vibrato(5, 6)`
+   * @param depth - How far to bend each way, in semitones. 0.3 without it.
+   * @example `synth('c4').vibrato(5, 0.5)`
    */
   readonly vibrato:     (rate: number, depth?: number) => T
   /**
@@ -852,12 +856,13 @@ export type MovementMethods<T> = {
   /**
    * Let the pitch wander a little, as old analogue synths do.
    *
-   * @param amount - How much it wanders. 0.3 without it.
+   * @param amount - The furthest it goes, in semitones. 0.3 without it.
    * @example `synth('c3').drift(0.2)`
    */
   readonly drift:       (amount?: number) => T
   /**
-   * Get louder from silence over a number of bars, then stay there.
+   * Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
+   * start of the song, `.fromBar()`, or its section.
    *
    * @param bars - How long it takes.
    * @example `sax('a3').swell(8)`
@@ -866,11 +871,11 @@ export type MovementMethods<T> = {
   /**
    * Move any setting with any source of movement.
    *
-   * @param param - `'volume'`, `'pan'`, `'pitch'` or `'filter'`.
+   * @param param - `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
    * @param source - What moves it: `lfo`, `sine`, `ramp`, `lorenz`, `ou` or `logistic`.
    * @example `bass('a2').modulate('filter', lorenz({ speed: 0.02 }))`
    */
-  readonly modulate:    (param: string, source: ModulationDescriptor) => T
+  readonly modulate:    (param: MovingSetting | 'vol' | 'cut' | 'cutoff', source: ModulationDescriptor) => T
 }
 
 /** Which model an instrument is, and how it looks on screen. */

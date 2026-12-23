@@ -9,7 +9,7 @@ export const roll = (seed: number, n = 0): number => {
 }
 
 /** A number from 0 to 2^32 that depends on every part of a key (FNV-1a). */
-const hash = (key: string): number =>
+export const hash = (key: string): number =>
   Array.from(key).reduce((sum, letter) => Math.imul(sum ^ (letter.codePointAt(0) ?? 0), 0x01000193) >>> 0, 0x811C9DC5)
 
 /** A source of chance, and how often it has been used. */

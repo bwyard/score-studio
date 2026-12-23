@@ -18,6 +18,15 @@ const partsInSection = ({ arrangement }: SongDefinition, bar: number): ReadonlyS
   return new Set(section?.tracks.map(track => partOf(track).id))
 }
 
+/** The bar where a part last came in: where it starts, or its section does. */
+export const comesIn = (song: SongDefinition, part: PartDescriptor, bar: number): number => {
+  const { _fromBar: from = 0 } = part
+  const total = song.arrangement.reduce((sum, section) => sum + section.bars, 0)
+  const away = Array.from({ length: Math.min(total, bar + 1) }, (_, ago) => ago)
+    .find(ago => partsInSection(song, bar - ago)?.has(part.id) === false)
+  return away === undefined ? from : Math.max(from, bar - away + 1)
+}
+
 /** Decide which tracks are silent in a bar. */
 export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTrack>, bar: number): ReadonlyArray<boolean> => {
   const anySolo = tracks.some(isSoloed)

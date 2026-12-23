@@ -62,6 +62,19 @@ Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass reso
 - **A hit during the way back** starts from the level it has then. An edit moves to the new level in 5 ms.
 - `.swellWith()` is the same curve upside down: quiet until the hit.
 
+## Movement
+
+`bass('a2').wobble(4)` moves the filter. A bar plan says where a setting is at every moment of the bar, and the engine reads that for each sample.
+
+| Setting | How it moves |
+|---|---|
+| Level | Multiplied. It takes at most 5 ms to jump the whole way, so a square wave does not click |
+| Pan | Added to the pan of the track, with the same loudness everywhere |
+| Pitch | In semitones, on the synth, sax, 303 and theremin |
+| Filter | In octaves from where it is set, on the synth, sax and 303 |
+
+Notes that are sounding move too. Drums and sound files have no pitch or filter that moves yet, and the engine says so.
+
 ## Sound files
 
 `Sample('./clap.wav')` plays WAV, AIFF, FLAC, MP3 or Ogg Vorbis. The path starts from the folder the song is in.
@@ -86,4 +99,4 @@ Sound is stereo from the instrument on. The other instruments are the same on bo
 
 ## Load
 
-`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC 32 tracks take 18 to 21% of real time. ADR 032 allows 25%.
+`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM and every bass moving in all four ways, which is heavier than a song. On the development PC 32 tracks take 21 to 22% of real time. ADR 032 allows 25%.

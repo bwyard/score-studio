@@ -1,7 +1,8 @@
-use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track};
+use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track, pan};
 use crate::convert::{approximate, exact, narrow};
 use crate::duck::Ducking;
 use crate::effects::Chain;
+use crate::motion::{Motion, Movement};
 use crate::sound::Frame;
 use crate::voices::{Instrument, Voice};
 
@@ -40,8 +41,8 @@ struct Sounding {
 
 impl Sounding {
     /// The next frame, and whether there is more to come. In place, as [`Slot::advance`].
-    fn advance(&mut self, sample_rate: f32) -> (Frame, bool) {
-        let (frame, goes_on) = self.voice.advance(sample_rate);
+    fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
+        let (frame, goes_on) = self.voice.advance(sample_rate, motion);
         let level = self.level;
         if self.cut {
             self.level -= 1.0 / (CUT_SECONDS * sample_rate);
@@ -58,10 +59,13 @@ impl Sounding {
 #[derive(Clone, Copy, Debug)]
 struct Slot {
     id: u64,
-    in_bar: bool,
+    /// Its place in the bar, unless it only rings out.
+    track: Option<usize>,
     mix: Mix,
     choke_group: Option<u64>,
     ducking: Ducking,
+    /// Stays as it was when the track leaves the bar.
+    motion: Motion,
     gain: [f32; 2],
     notes: u32,
     voices: [Option<Sounding>; VOICES],
@@ -70,13 +74,16 @@ struct Slot {
 impl Slot {
     const EMPTY: Self = Self {
         id: 0,
-        in_bar: false,
+        track: None,
         mix: Mix {
+            gain: 0.0,
+            pan: 0.0,
             level: [0.0; 2],
             fade: [1.0; 2],
         },
         choke_group: None,
         ducking: Ducking::NONE,
+        motion: Motion::STILL,
         gain: [0.0; 2],
         notes: 0,
         voices: [None; VOICES],
@@ -90,7 +97,7 @@ impl Slot {
     fn leave_bar(self) -> Self {
         let end = self.mix.fade[1];
         Self {
-            in_bar: false,
+            track: None,
             mix: Mix {
                 fade: [end; 2],
                 ..self.mix
@@ -100,12 +107,12 @@ impl Slot {
         }
     }
 
-    fn enter_bar(self, track: &Track, now: Now) -> Self {
+    fn enter_bar(self, place: usize, track: &Track, now: Now) -> Self {
         let same_track = self.id == track.id;
         let kept = if same_track { self } else { Self::EMPTY };
         Self {
             id: track.id,
-            in_bar: true,
+            track: Some(place),
             mix: track.mix,
             choke_group: track.choke_group,
             ducking: kept
@@ -118,7 +125,12 @@ impl Slot {
     fn target(&self, progress: f32) -> [f32; 2] {
         let [from, to] = self.mix.fade;
         let fade = from + (to - from) * progress;
-        self.mix.level.map(|level| level * fade)
+        let level = if self.motion.pan == 0.0 {
+            self.mix.level
+        } else {
+            pan(self.mix.pan + self.motion.pan).map(|side| self.mix.gain * side)
+        };
+        level.map(|level| level * fade * self.motion.level)
     }
 
     fn cut(self) -> Self {
@@ -196,12 +208,22 @@ impl Slot {
 
     /// Updated in place because copying every track for every sample costs more than the sound does.
     /// Only [`Engine::step`] calls this, on an engine it owns.
-    fn advance(&mut self, chain: &mut Chain, progress: f32, now: Now) -> Frame {
+    fn advance(
+        &mut self,
+        chain: &mut Chain,
+        movements: &[Movement],
+        progress: f32,
+        now: Now,
+    ) -> Frame {
         let Now {
             sample,
             sample_rate,
         } = now;
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
+        if self.track.is_some() {
+            self.motion = Motion::at(movements, progress);
+        }
+        let motion = self.motion;
         let target = self.target(progress);
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
@@ -209,7 +231,7 @@ impl Slot {
         let mut frame = [0.0; 2];
         for place in &mut self.voices {
             if let Some(voice) = place {
-                let (heard, goes_on) = voice.advance(sample_rate);
+                let (heard, goes_on) = voice.advance(sample_rate, motion);
                 frame = add(frame, heard);
                 if !goes_on {
                     *place = None;
@@ -329,13 +351,22 @@ impl Engine {
         for slot in &mut self.slots {
             *slot = slot.leave_bar();
         }
-        for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
+        for (index, (place, track)) in self.places.iter_mut().zip(&mut self.bar.tracks).enumerate()
+        {
             *place = self.slots.iter().position(|slot| slot.id == track.id);
             if let Some(place) = *place {
-                enter(&mut self.slots, &mut self.chains, place, track, true, now);
+                enter(
+                    &mut self.slots,
+                    &mut self.chains,
+                    place,
+                    (index, track),
+                    true,
+                    now,
+                );
             }
         }
-        for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
+        for (index, (place, track)) in self.places.iter_mut().zip(&mut self.bar.tracks).enumerate()
+        {
             if place.is_some() {
                 continue;
             }
@@ -345,11 +376,18 @@ impl Engine {
                 .iter()
                 .zip(&self.chains)
                 .enumerate()
-                .filter(|(_, (slot, _))| !slot.in_bar)
+                .filter(|(_, (slot, _))| slot.track.is_none())
                 .min_by_key(|(_, (slot, chain))| !slot.is_silent() || chain.is_ringing())
                 .map(|(place, _)| place);
             if let Some(place) = *place {
-                enter(&mut self.slots, &mut self.chains, place, track, false, now);
+                enter(
+                    &mut self.slots,
+                    &mut self.chains,
+                    place,
+                    (index, track),
+                    false,
+                    now,
+                );
             }
         }
         self
@@ -377,6 +415,10 @@ impl Engine {
         }
         let Some(slot) = self.slots.get(place).copied() else {
             return self;
+        };
+        let slot = Slot {
+            motion: Motion::at(&track.movements, progress),
+            ..slot
         };
         let idle = slot.is_silent() && !chain.is_ringing();
         let playing = slot
@@ -414,7 +456,9 @@ impl Engine {
             else {
                 continue;
             };
-            mixed = add(mixed, slot.advance(chain, progress, now));
+            let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
+            let movements = track.map_or(&[][..], |track| &track.movements);
+            mixed = add(mixed, slot.advance(chain, movements, progress, now));
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
@@ -440,12 +484,12 @@ fn enter(
     slots: &mut [Slot],
     chains: &mut [Chain],
     place: usize,
-    track: &mut Track,
+    (index, track): (usize, &mut Track),
     same_track: bool,
     now: Now,
 ) {
     if let (Some(slot), Some(chain)) = (slots.get_mut(place), chains.get_mut(place)) {
-        *slot = slot.enter_bar(track, now);
+        *slot = slot.enter_bar(index, track, now);
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
     }

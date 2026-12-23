@@ -1,3 +1,4 @@
+import { lfo, logistic, lorenz, ou, ramp } from './modulation.js'
 import { ScoreError } from '@score/core'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart } from './chain.types.js'
@@ -15,6 +16,9 @@ const playing = (make: () => ChainablePart) => (what?: Played): ChainablePart =>
   what === undefined ? make() : make().play(what)
 
 const instrument = (about: string, make: (...args: never[]) => ChainablePart) => ({ about, make })
+
+/** Sources of movement for `.modulate()`. `sine` is an instrument here, and `lfo` is a sine already. */
+const SOURCES = { lfo, ramp, lorenz, ou, logistic }
 
 /** The instruments of a live song, by the name you type. */
 export const LIVE_INSTRUMENTS = {
@@ -212,6 +216,7 @@ export const createStage = (): Stage => {
       ...Object.fromEntries([...instruments, ...sections]),
       ...settings,
       chord,
+      ...SOURCES,
     },
 
     add,

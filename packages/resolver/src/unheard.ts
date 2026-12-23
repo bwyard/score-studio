@@ -3,14 +3,10 @@ import { followed } from './duck.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
-const modulated = ({ _modulations: modulations = [] }: PartDescriptor): ReadonlyArray<string> =>
-  modulations.map(({ param }) => `modulating ${param}`)
-
 const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
   ...(part._sends === undefined ? [] : ['.send()']),
   ...(part._layers === undefined ? [] : ['.layer()']),
   ...(part._eq === undefined ? [] : ['.eq()']),
-  ...modulated(part),
 ]
 
 const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {

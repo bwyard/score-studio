@@ -15,6 +15,7 @@
     "@score/core": "workspace:*",
     "@score/dsl": "workspace:*",
     "@score/instruments": "workspace:*",
+    "@score/math": "workspace:*",
     "@score/pattern": "workspace:*"
   }
 }

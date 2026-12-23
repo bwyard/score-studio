@@ -48,6 +48,10 @@ export type TrackPlan = {
   readonly fade?: Fade
   readonly duck?: Duck
 /**
+ * Settings that move during the bar. Several for the same setting add up, and levels multiply.
+ */
+  readonly movement?: ReadonlyArray<Movement>
+/**
  * Instrument settings, passed through as the song wrote them.
  */
   readonly params: {
@@ -90,6 +94,44 @@ export type Duck = {
  * The other way round: low until a note starts, and low again after it.
  */
   readonly rises: boolean
+}
+/**
+ * Moves one setting between `low` and `high`, as a function of the time in the bar.
+ */
+export type Movement = {
+/**
+ * `level` is multiplied, `pan` is added, `pitch` moves in semitones and `filter` in octaves.
+ */
+  readonly setting: ("level" | "pan" | "pitch" | "filter")
+  readonly low: number
+  readonly high: number
+  readonly source: (Wave | Curve)
+}
+/**
+ * Goes from `low` to `high` and back, again and again.
+ */
+export type Wave = {
+/**
+ * A sine and a triangle start halfway and rise, a square starts high, a sawtooth rises from low.
+ */
+  readonly shape: ("sine" | "triangle" | "square" | "sawtooth")
+/**
+ * How far through a turn the bar starts.
+ */
+  readonly phase: number
+/**
+ * Turns in this bar.
+ */
+  readonly turns: number
+}
+/**
+ * Straight lines between points that are spread evenly over the bar, from its first moment to its last.
+ */
+export type Curve = {
+/**
+ * 0 is `low` and 1 is `high`.
+ */
+  readonly points: ReadonlyArray<number>
 }
 /**
  * One effect and its settings.
@@ -223,6 +265,13 @@ export const barPlanSchema: object = {
         "duck": {
           "$ref": "#/definitions/Duck"
         },
+        "movement": {
+          "description": "Settings that move during the bar. Several for the same setting add up, and levels multiply.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Movement"
+          }
+        },
         "params": {
           "description": "Instrument settings, passed through as the song wrote them.",
           "type": "object",
@@ -303,6 +352,98 @@ export const barPlanSchema: object = {
         "rises": {
           "description": "The other way round: low until a note starts, and low again after it.",
           "type": "boolean"
+        }
+      }
+    },
+    "Movement": {
+      "description": "Moves one setting between `low` and `high`, as a function of the time in the bar.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "setting",
+        "low",
+        "high",
+        "source"
+      ],
+      "properties": {
+        "setting": {
+          "description": "`level` is multiplied, `pan` is added, `pitch` moves in semitones and `filter` in octaves.",
+          "type": "string",
+          "enum": [
+            "level",
+            "pan",
+            "pitch",
+            "filter"
+          ]
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "source": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Wave"
+            },
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        }
+      }
+    },
+    "Wave": {
+      "description": "Goes from `low` to `high` and back, again and again.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "phase",
+        "turns"
+      ],
+      "properties": {
+        "shape": {
+          "description": "A sine and a triangle start halfway and rise, a square starts high, a sawtooth rises from low.",
+          "type": "string",
+          "enum": [
+            "sine",
+            "triangle",
+            "square",
+            "sawtooth"
+          ]
+        },
+        "phase": {
+          "description": "How far through a turn the bar starts.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "turns": {
+          "description": "Turns in this bar.",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Curve": {
+      "description": "Straight lines between points that are spread evenly over the bar, from its first moment to its last.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "points"
+      ],
+      "properties": {
+        "points": {
+          "description": "0 is `low` and 1 is `high`.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
         }
       }
     },

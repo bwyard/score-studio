@@ -37,10 +37,16 @@ fn bar(number: u64, tracks: usize) -> Box<Bar> {
                 { "effect": "delay", "params": { "time": 0.375 } }
             ]);
             let effects = if n % 4 == 2 { effects } else { json!([]) };
+            // Every bass moves in all four ways.
+            let movement: Vec<_> = ["level", "pan", "pitch", "filter"]
+                .iter()
+                .filter(|_| n % 4 == 2)
+                .map(|setting| json!({ "setting": setting, "low": 0, "high": 1, "source": { "shape": "sine", "phase": 0, "turns": 4 } }))
+                .collect();
             let notes: Vec<_> = (0..16)
                 .map(|step| json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }))
                 .collect();
-            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "notes": notes })
+            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "movement": movement, "notes": notes })
         })
         .collect();
     let plan = json!({ "version": 1, "bar": number, "bpm": 140, "beatsPerBar": 4, "seed": 1, "tracks": tracks });

@@ -13,6 +13,7 @@ mod synth;
 mod theremin;
 
 use crate::convert::{approximate, whole};
+use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::{Frame, Sound};
 use bass303::{Bass303, Bass303Settings};
@@ -108,6 +109,22 @@ impl Instrument {
         }
     }
 
+    /// True when its pitch can move while it plays.
+    pub fn can_bend(&self) -> bool {
+        matches!(
+            self,
+            Self::Synth(_) | Self::Sax(_) | Self::Bass303(_) | Self::Theremin(_)
+        )
+    }
+
+    pub fn has_filter(&self) -> bool {
+        match self {
+            Self::Synth(settings) | Self::Sax(settings) => settings.has_filter(),
+            Self::Bass303(_) => true,
+            _ => false,
+        }
+    }
+
     /// True when a new note ends the one before it.
     pub fn one_note_at_a_time(&self) -> bool {
         matches!(
@@ -157,16 +174,16 @@ impl Voice {
     ///
     /// Each voice still takes itself and returns the next one. Only the result is written back in
     /// place, because moving it in and out of this type costs up to a third of the sound itself.
-    pub fn advance(&mut self, sample_rate: f32) -> (Frame, bool) {
+    pub fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
         match self {
             Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Hihat808(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Synth(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Synth(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Sample(voice) => replace(voice, |voice| voice.step(sample_rate)),
         }
     }
@@ -249,6 +266,11 @@ fn mono<V: Copy>(voice: &mut V, step: impl Fn(V) -> (f32, Option<V>)) -> (Frame,
         let (sample, next) = step(voice);
         ([sample; 2], next)
     })
+}
+
+/// A frequency that moves, kept where the oscillators and filters work.
+fn moved(hz: f32, ratio: f32) -> f32 {
+    (hz * ratio).clamp(1.0, 20_000.0)
 }
 
 fn has_ended(envelope: &AdsrState) -> bool {
