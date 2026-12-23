@@ -8,6 +8,9 @@
   ".compressor": [
     "snare-1: the engine has no 'compressor' effect yet"
   ],
+  ".crush": [
+    "hihat-1: the engine has no 'bitcrusher' effect yet"
+  ],
   ".flange": [
     "sax-1: the engine has no 'flanger' effect yet"
   ],
@@ -23,8 +26,14 @@
   ".reverb": [
     "sax-1: the engine has no 'reverb' effect yet"
   ],
+  ".room": [
+    "snare-1: the engine has no 'reverb' effect yet"
+  ],
   ".saturate": [
     "bass-303-1: the engine has no 'saturation' effect yet"
+  ],
+  ".wide": [
+    "synth-1: the engine has no 'stereo-widener' effect yet"
   ],
   ".widen": [
     "sax-1: the engine has no 'stereo-widener' effect yet"

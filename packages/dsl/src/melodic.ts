@@ -11,8 +11,8 @@ import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
 import { patternFields } from './shape.js'
-import { isStepText, steps } from './notation.js'
-import { noteName } from './notes.js'
+import { isPitch, readPhrase } from './notation.js'
+import { validateCut, validateRes } from './validators.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
@@ -22,7 +22,7 @@ import type {
 const pitched = (pitch: string | object | undefined): Partial<PartDescriptor> => {
   if (pitch === undefined) return {}
   if (typeof pitch === 'object') return fromProps(pitch)
-  return isStepText(pitch) ? patternFields(pitch) : { _notes: [pitch] }
+  return isPitch(pitch) ? { _notes: [pitch] } : patternFields(pitch)
 }
 
 const WAVES: Readonly<Record<string, string>> = {
@@ -56,7 +56,7 @@ const waveCalled = (name: string): string => {
  */
 export const Synth = (waveOrNotes: string | SynthDSLProps = 'sawtooth', notes?: string): ChainablePart => {
   if (typeof waveOrNotes === 'object') return createPart({ instrumentType: 'synth', ...fromProps(waveOrNotes) })
-  const isPlayed = notes === undefined && (isStepText(waveOrNotes) || noteName(waveOrNotes) !== undefined)
+  const isPlayed = notes === undefined && (isPitch(waveOrNotes) || /[^a-z]/i.test(waveOrNotes))
   return createPart({
     instrumentType: 'synth',
     props: { wave: isPlayed ? 'sawtooth' : waveCalled(waveOrNotes) },
@@ -236,6 +236,8 @@ const makeBass303 = (base: ChainablePart): Bass303Part => ({
   filter: (freq, q) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: freq, ...(q !== undefined ? { resonance: q } : {}) } }, makeBass303)),
   cutoff: (freq) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: freq } }, makeBass303)),
   resonance: (q) => makeBass303(createPart({ ...base, props: { ...base.props, resonance: q } }, makeBass303)),
+  cut: (hz) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: validateCut(hz) } }, makeBass303)),
+  res: (amount) => makeBass303(createPart({ ...base, props: { ...base.props, resonance: validateRes(amount) } }, makeBass303)),
   accent: (steps) => makeBass303(createPart({ ...base, props: { ...base.props, accentSteps: steps } }, makeBass303)),
   slide: (steps) => makeBass303(createPart({ ...base, props: { ...base.props, slideSteps: steps } }, makeBass303)),
 })
@@ -288,7 +290,7 @@ export const Bass303 = (pitch?: string): Bass303Part =>
  * @see {@link Bass303} — monophonic acid bassline alternative
  */
 export const Arp = (notes: string | (string | number)[] | ArpDSLProps): ChainablePart => {
-  const chord = typeof notes === 'string' ? steps(notes).filter(step => step !== 0) : notes
+  const chord = typeof notes === 'string' ? readPhrase(notes).events.map(({ value }) => value) : notes
   return createPart({
     instrumentType: 'arp',
     ...(Array.isArray(chord) ? { props: { notes: chord }, _notes: chord } : fromProps(chord)),

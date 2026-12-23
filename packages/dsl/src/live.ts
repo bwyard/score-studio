@@ -1,0 +1,192 @@
+import { ScoreError } from '@score/core'
+import type { PatternInput } from '@score/pattern'
+import type { ChainablePart } from './chain.types.js'
+import { isPart } from './every.js'
+import { Arp, Bass303, FMSynth, Pad, Pluck, Rhodes, Sample, Sax, SubSynth, SuperSaw, Synth, Theremin } from './melodic.js'
+import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick909, Snare } from './percussion.js'
+import { Song } from './song.js'
+import { chord } from './theory.js'
+import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
+
+/** What an instrument plays: text, evenly spread hits, a list of 16ths, or a function. */
+type Played = string | number | PatternInput<string | number> | (string | number)[]
+
+const playing = (make: () => ChainablePart) => (what?: Played): ChainablePart =>
+  what === undefined ? make() : make().play(what)
+
+const instrument = (about: string, make: (...args: never[]) => ChainablePart) => ({ about, make })
+
+/** The instruments of a live song, by the name you type. */
+export const LIVE_INSTRUMENTS = {
+  kick:     instrument('a short, round kick', playing(() => Kick())),
+  kick909:  instrument('a hard kick with a click, like a TR-909', playing(() => Kick909())),
+  snare:    instrument('a snare', playing(() => Snare())),
+  clap:     instrument('a clap', playing(() => Clap909())),
+  hat:      instrument('a closed hi-hat', playing(() => HiHat())),
+  hat808:   instrument('a closed hi-hat like a TR-808', playing(() => Hihat808())),
+  ohat:     instrument('an open hi-hat like a TR-808', playing(() => HihatOpen808())),
+  cowbell:  instrument('a cowbell like a TR-808', playing(() => Cowbell808())),
+  sample:   instrument('a sound file: its path, then what it plays', (path: string, what?: Played) => playing(() => Sample(path))(what)),
+  bass:     instrument('an acid bass like a TB-303', playing(() => Bass303())),
+  synth:    instrument('a plain synth with a saw wave', playing(() => Synth('saw'))),
+  square:   instrument('the same with a square wave: hollow', playing(() => Synth('square'))),
+  tri:      instrument('the same with a triangle wave: soft', playing(() => Synth('tri'))),
+  sine:     instrument('the same with a sine wave: pure', playing(() => Synth('sine'))),
+  sub:      instrument('a thicker synth with detuned waves', playing(() => SubSynth())),
+  fm:       instrument('a glassy or metallic FM synth', playing(() => FMSynth())),
+  supersaw: instrument('a wide stack of saws', playing(() => SuperSaw())),
+  pad:      instrument('slow, soft chords', playing(() => Pad())),
+  pluck:    instrument('a plucked string', playing(() => Pluck())),
+  keys:     instrument('an electric piano', playing(() => Rhodes())),
+  sax:      instrument('a saxophone', playing(() => Sax())),
+  theremin: instrument('one voice that glides from note to note', playing(() => Theremin())),
+  arp:      instrument('plays the notes you give it one after another', (notes: string | (string | number)[]) => Arp(notes)),
+} as const
+
+const refuse = (problem: string, fix: string): never => { throw ScoreError(`${problem}. ${fix}`, { received: undefined, fix, docs: '' }) }
+
+// ── Commands without an instrument ────────────────────────────────────────────
+
+type Command = { readonly name: string; readonly args: ReadonlyArray<unknown> }
+type Commands = Readonly<Record<string, unknown>>
+
+const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dispose', 'seed'])
+
+const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth()]
+  .flatMap(part => Object.entries(part).filter(([, value]) => typeof value === 'function').map(([name]) => name))
+  .filter(name => !NOT_COMMANDS.has(name)))
+
+/** Commands that take nothing, so they also work without brackets: `.every(4, rev)`. */
+const BARE: ReadonlySet<string> = new Set(['rev', 'retrograde', 'palindrome', 'invert', 'halfTime', 'doubleTime', 'tripletTime', 'mute', 'solo', 'open'])
+
+const run = (part: unknown, { name, args }: Command): unknown => {
+  const command = isPart(part) ? (part as unknown as Commands)[name] : undefined
+  if (typeof command === 'function') return (command as (...given: ReadonlyArray<unknown>) => unknown)(...args)
+  return refuse(isPart(part) ? `${part._name ?? part.instrumentType} has no "${name}"` : `"${name}" needs a track`, 'docs/commands.md lists what every instrument can do.')
+}
+
+type Sound = ((part: unknown) => unknown) & { readonly _type: 'Sound' }
+
+/** A function that puts commands on a part, and takes more commands itself: `cut(400).res(5)`. */
+const sound = (commands: ReadonlyArray<Command>): Sound => new Proxy((part?: unknown): unknown =>
+  // `rev()` means the same as `rev`.
+  part === undefined ? sound(commands) : commands.reduce(run, part), {
+  get: (target, key) => {
+    if (key === '_type') return 'Sound'
+    return typeof key === 'string' && COMMANDS.has(key)
+      ? (...args: ReadonlyArray<unknown>) => sound([...commands, { name: key, args }])
+      : Reflect.get(target, key) as unknown
+  },
+}) as Sound
+
+const isMarked = (value: unknown, type: string): boolean =>
+  typeof value === 'function' && (value as { readonly _type?: unknown })._type === type
+
+const freeCommand = (name: string): unknown => BARE.has(name)
+  ? sound([{ name, args: [] }])
+  : (...args: ReadonlyArray<unknown>) => sound([{ name, args }])
+
+// ── The stage ─────────────────────────────────────────────────────────────────
+
+/** Collects what the lines of a live song make. */
+export type Stage = {
+  /** Everything a line can use, by name. */
+  readonly scope: Readonly<Record<string, unknown>>
+  /**
+   * Take what a line made. An instrument becomes a track. Anything else passes through.
+   *
+   * @param value - What the line made.
+   * @param name - The name the line gave it, if any.
+   * @returns The value, to go on with.
+   */
+  readonly add: (value: unknown, name?: string) => unknown
+  /** The song so far. */
+  readonly song: () => SongDefinition
+}
+
+type Track = { readonly name: string; readonly part: ChainablePart }
+type Section = { readonly sectionType: SectionType; readonly bars: number; readonly names: ReadonlyArray<string> | undefined }
+
+const SECTIONS = { intro: 'intro', build: 'buildup', drop: 'drop', breakdown: 'breakdown', outro: 'outro' } as const satisfies Readonly<Record<string, SectionType>>
+
+const namesIn = (value: unknown): ReadonlyArray<string> => {
+  if (typeof value === 'string') return value.split(/[\s,]+/).filter(name => name !== '')
+  const name = isPart(value) ? value._name : (value as { readonly trackName?: unknown } | undefined)?.trackName
+  return typeof name === 'string' ? [name] : refuse('A section needs the names of its tracks', 'Write them as text, e.g. drop(16, "kick bass").')
+}
+
+const sectionOf = (sectionType: SectionType, bars: unknown, tracks: ReadonlyArray<unknown>): Section =>
+  Number.isInteger(bars) && Number(bars) > 0
+    ? { sectionType, bars: Number(bars), names: tracks.length === 0 ? undefined : tracks.flatMap(namesIn) }
+    : refuse('A section needs its length in bars', 'Write a whole number first, e.g. drop(16, "kick bass").')
+
+const arranged = (tracks: ReadonlyArray<Track>) => ({ sectionType, bars, names }: Section): SectionDefinition => {
+  const playing = names === undefined ? tracks : tracks.filter(({ name }) => names.includes(name))
+  return {
+    _type: 'SectionDefinition',
+    sectionType,
+    bars,
+    tracks: playing.map(({ part }) => part) as unknown as SectionDefinition['tracks'],
+    missing: (names ?? []).filter(name => !tracks.some(track => track.name === name)),
+  }
+}
+
+/** A line that goes on with a track, such as `lead.vol(0.5)`, changes it. Any other makes a new one. */
+const withTrack = (tracks: ReadonlyArray<Track>, track: Track): ReadonlyArray<Track> =>
+  tracks.some(({ part }) => part.id === track.part.id)
+    ? tracks.map(known => known.part.id === track.part.id ? track : known)
+    : [...tracks, track]
+
+const explainStray = (value: unknown): void => {
+  const { trackName } = (value ?? {}) as { readonly trackName?: string }
+  if (isMarked(value, 'Instrument')) refuse(`${trackName ?? ''} needs brackets`, `Write what it plays, e.g. ${trackName ?? 'kick'}('x*4').`)
+  if (isMarked(value, 'Sound')) refuse('A command needs a track', "Put it after an instrument, e.g. bass('a2*8').cut(400), or give it a name: dark = cut(400).")
+}
+
+/**
+ * Start collecting a live song.
+ *
+ * BOUNDARY — it remembers what the lines did, in order. The song it gives is plain data.
+ *
+ * @returns A stage with nothing on it, at 120 BPM.
+ */
+export const createStage = (): Stage => {
+  const state: { bpm: number; seed?: number; tracks: ReadonlyArray<Track>; sections: ReadonlyArray<Section> } =
+    { bpm: 120, tracks: [], sections: [] }
+
+  const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make }]) => [trackName, Object.assign(
+    (...args: ReadonlyArray<unknown>) => (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
+    { _type: 'Instrument', trackName },
+  )] as const)
+
+  const sections = Object.entries(SECTIONS).map(([name, sectionType]) => [name, (bars: unknown, ...tracks: ReadonlyArray<unknown>) => {
+    state.sections = [...state.sections, sectionOf(sectionType, bars, tracks)]
+  }] as const)
+
+  return {
+    scope: {
+      ...Object.fromEntries([...COMMANDS].map(name => [name, freeCommand(name)])),
+      ...Object.fromEntries([...instruments, ...sections]),
+      chord,
+      bpm: (tempo: number) => { state.bpm = tempo },
+      seed: (seed: number) => { state.seed = seed },
+    },
+
+    add: (value, name) => {
+      if (name === undefined) explainStray(value)
+      if (!isPart(value)) return value
+      const made = value as ChainablePart
+      const part = name === undefined || made._name === name ? made : made.name(name)
+      state.tracks = withTrack(state.tracks.filter(track => name === undefined || track.name !== name), { name: part._name ?? part.instrumentType, part })
+      return part
+    },
+
+    song: () => {
+      const { bpm, seed, tracks } = state
+      const parts = tracks.map(({ part }) => part) as unknown as SongProps['tracks']
+      // With every line commented out there is a song all the same: a silent one.
+      const song = Song({ bpm, tracks: parts.length > 0 ? parts : [Kick()] as unknown as SongProps['tracks'], ...(seed === undefined ? {} : { seed }) })
+      return { ...song, tracks: parts, arrangement: state.sections.map(arranged(tracks)) }
+    },
+  }
+}

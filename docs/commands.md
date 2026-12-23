@@ -2,28 +2,111 @@
 
 # Commands
 
-Every instrument is a function, and every command changes one thing about it. A line reads from left to right:
+A song is a list of tracks, one on each line:
 
 ```js
-import { Song, Kick909, HiHat, Bass303 } from '@score/dsl'
+bpm(128)
 
-const kick = Kick909('x--- x--- x--- x-x-')
-const hats = HiHat(16).volume(0.3).degrade(0.2)
-const bass = Bass303('a2 - - a2 - - c3 -')
-  .volume(0.5)
-  .cutoff(500)
-  .every(4, p => p.fast(2))
-
-export default Song(128, [kick, hats, bass])
+kick('x*4')
+hat('x*8').vol(.3).swing(.2)
+bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))
 ```
 
-The brackets of an instrument take what it plays: a pattern as text, a number of evenly spread hits for drums, or one note for melodic instruments. Commands can come in any order, except that effects work in the order they are written, and a new pattern replaces the one before it.
+Put `//` in front of a line and it stops. The quotes hold what the track plays, and each command after it changes one thing. Commands can come in any order, except that effects work in the order they are written.
+
+### Instruments
+
+| Name | What it is |
+|---|---|
+| `kick` | a short, round kick |
+| `kick909` | a hard kick with a click, like a TR-909 |
+| `snare` | a snare |
+| `clap` | a clap. *Makes no sound yet* |
+| `hat` | a closed hi-hat |
+| `hat808` | a closed hi-hat like a TR-808 |
+| `ohat` | an open hi-hat like a TR-808 |
+| `cowbell` | a cowbell like a TR-808. *Makes no sound yet* |
+| `sample` | a sound file: its path, then what it plays |
+| `bass` | an acid bass like a TB-303 |
+| `synth` | a plain synth with a saw wave |
+| `square` | the same with a square wave: hollow |
+| `tri` | the same with a triangle wave: soft |
+| `sine` | the same with a sine wave: pure |
+| `sub` | a thicker synth with detuned waves. *Makes no sound yet* |
+| `fm` | a glassy or metallic FM synth. *Makes no sound yet* |
+| `supersaw` | a wide stack of saws. *Makes no sound yet* |
+| `pad` | slow, soft chords. *Makes no sound yet* |
+| `pluck` | a plucked string. *Makes no sound yet* |
+| `keys` | an electric piano. *Makes no sound yet* |
+| `sax` | a saxophone |
+| `theremin` | one voice that glides from note to note |
+| `arp` | plays the notes you give it one after another. *Makes no sound yet* |
+
+### What goes between the quotes
+
+Text fills one bar, however many steps it has.
+
+| Text | What it plays |
+|---|---|
+| `x ~ x ~` | a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-` |
+| `a2 c#3 eb3` | notes, each a third of the bar |
+| `x*4` | four in the time of one |
+| `a2 [c3 e3]` | two in the time of one |
+| `<a2 c3>` | one in each bar, in turn |
+| `[a2,c3,e3]` | all at once: a chord |
+| `a2 _ _ c3` | hold the note. `a2@3 c3` is the same |
+| `a2!3 c3` | the same step three times |
+| `x(3,8)` | three hits spread over eight steps |
+| `x*8?` | each hit plays half of the time. `?0.2` leaves out one in five |
+
+For drums a number also works: `kick(4)` spreads four hits over the bar.
+
+### Names
+
+`lead = synth('a4 c5')` is a track called lead. `lead.vol(.5)` on a later line changes it. Commands without an instrument are a sound you can use again:
+
+```js
+dark = cut(400).res(5)
+
+bass('a2*8').use(dark)
+synth('a3 ~').use(dark)
+```
+
+### Sections
+
+Without sections every track loops. With them the song goes through each one, then starts again:
+
+```js
+kick('x*4')
+hat('x*8')
+bass('a2*8')
+
+intro(16, 'kick hat')
+build(8, 'hat bass')
+drop(32)
+```
+
+The number is a length in bars. A section without names plays every track. The five are `intro`, `build`, `drop`, `breakdown` and `outro`.
+
+### Songs with imports
+
+A file with `import` or `export` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names listed below, and the file ends with the song:
+
+```js
+import { Song, Kick, Bass303 } from '@score/dsl'
+
+const kick = Kick('x*4')
+const bass = Bass303('a2 ~ c3 [a2 e3]').cut(500)
+
+export default Song(128, [kick, bass])
+```
 
 The functions for patterns, scales, effects and math are on [their own page](functions.md).
 
 - [Song](#song)
 - [Drums and samples](#drums-and-samples)
 - [Melodic instruments](#melodic-instruments)
+- [Short](#short)
 - [Rhythm](#rhythm)
 - [Speed](#speed)
 - [Feel](#feel)
@@ -664,21 +747,179 @@ Flugelhorn — darker, softer trumpet variant. Planned: a song that uses it does
 Flugelhorn('c4 - e4 -')
 ```
 
+## Short
+
+The commands you type most, with short names. They do the same as the long ones further down.
+
+### `.play(what)`
+
+Set what the part plays. Text fills one bar, however many steps it has.
+
+- `what`: Text, a number of evenly spread hits, a list of 16ths, or a function `(step, bar, seed) => value`.
+
+```js
+kick().play('x*4')
+bass().play('a2 ~ c3 [a2 e3]')
+hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
+```
+
+### `.vol(level)`
+
+Set how loud it is.
+
+- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that.
+
+```js
+hat('x*8').vol(0.3)
+```
+
+### `.cut(hz)`
+
+Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
+
+- `hz`: Low is dark, high is open. From 20 to 20000.
+
+```js
+bass('a2*8').cut(500)
+```
+
+### `.res(amount)`
+
+Set the resonance: how much the filter sings at its cutoff.
+
+- `amount`: From 0.1 to 30.
+
+```js
+bass('a2*8').cut(500).res(15)
+```
+
+### `.oct(octaves)`
+
+Move the notes by octaves.
+
+- `octaves`: Up, or down when negative.
+
+```js
+synth('a2 c3 e3 g3').oct(1)
+```
+
+### `.echo(time?, feedback?)`
+
+Add echoes.
+
+- `time`: Note length such as `'8'` or `'8.'` (dotted), or seconds. A dotted 8th without it.
+- `feedback`: How much of each echo comes back, from 0 to 0.99. 0.4 without it.
+
+```js
+synth('a4 ~ ~ ~').echo('8.', 0.5)
+```
+
+### `.crunch(amount?)`
+
+Overdrive the sound.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+kick('x*4').crunch(0.4)
+```
+
+### `.crush(bits?)`
+
+*Does nothing yet.*
+
+Make the sound rough by keeping fewer digits of it.
+
+- `bits`: 16 is clean, 4 is harsh. 8 without it.
+
+```js
+hat('x*8').crush(6)
+```
+
+### `.room(amount?)`
+
+*Does nothing yet.*
+
+Put the sound in a room.
+
+- `amount`: How much of the room you hear, from 0 to 1. 0.3 without it.
+
+```js
+snare('~ x').room(0.3)
+```
+
+### `.wide(amount?)`
+
+*Does nothing yet.*
+
+Spread the sound over left and right.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+synth('a3').wide(0.7)
+```
+
+### `.duck(source, amount?)`
+
+*Does nothing yet.*
+
+Get out of the way whenever another track hits.
+
+- `source`: The track to follow, or its name.
+- `amount`: From 0 to 1, where 1 is down to silence. 0.8 without it.
+
+```js
+bass('a2*8').duck('kick')
+```
+
+### `.push(ms?)`
+
+Play ahead of the beat, for drive.
+
+Drummers who play pushed or laid back move by up to about 50 ms.
+
+- `ms`: Milliseconds, up to 100. 20 without it.
+
+```js
+hat('x*8').push(10)
+```
+
+### `.lay(ms?)`
+
+Play behind the beat, for a laid-back feel.
+
+- `ms`: Milliseconds, up to 100. 20 without it.
+
+```js
+snare('~ x ~ x').lay(15)
+```
+
+### `.use(change)`
+
+Put a sound of your own on the part.
+
+- `change`: Commands without an instrument in a live song, e.g. `dark = cut(400).res(5)`, or any function that changes a part.
+
+```js
+bass('a2*8').use(it => it.cut(400).res(5))
+```
+
 ## Rhythm
 
-When a part plays. A pattern is a loop of steps, and each step is a 16th note unless the speed is changed.
+When a part plays. Text fills one bar. In a list, each step is a 16th note unless the speed is changed.
 
 ### `.pattern(pattern)`
 
-Set the steps. `x` is a hit and `-` a rest. Note names need a space on both sides.
+Set the steps.
 
-- `pattern`: Text, a list of steps, or a function `(step, bar, seed) => value`.
+- `pattern`: Text that fills one bar, a list of 16ths, or a function `(step, bar, seed) => value`.
 
 ```js
-Kick909().pattern('x--- x--- x--- x-x-')
-Bass303().pattern('a2 - - a2 - - c3 -')
-Kick909().pattern([1, 0, 0, 0])
-HiHat().pattern((step, bar) => bar % 4 === 3 ? 1 : step % 2)
+kick909().pattern('x--- x--- x--- x-x-')
+bass().pattern('a2 - - a2 - - c3 -')
+kick909().pattern([1, 0, 0, 0])
+hat().pattern((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 ```
 
 ### `.hits(...steps)`
@@ -688,8 +929,8 @@ Hit on the steps you name. The first step is 0.
 - `steps`: Step numbers, and optionally `{ of }` for the length of the pattern. 16 without it.
 
 ```js
-Snare().hits(4, 12)
-HiHat().hits(0, 3, 6, { of: 7 })
+snare().hits(4, 12)
+hat().hits(0, 3, 6, { of: 7 })
 ```
 
 ### `.euclidean(hits, steps?)`
@@ -700,17 +941,17 @@ Spread hits as evenly as possible over a number of steps.
 - `steps`: How many steps. 16 without it.
 
 ```js
-HiHat().euclidean(5, 8)
+hat().euclidean(5, 8)
 ```
 
 ### `.shift(steps)`
 
-Move the whole pattern later by a number of steps. Steps that fall off the end come back at the start.
+Move the whole pattern later by a number of 16ths. Steps that fall off the end come back at the start.
 
-- `steps`: Steps to move. Negative moves earlier.
+- `steps`: 16ths to move. Negative moves earlier.
 
 ```js
-Snare(2).shift(4)
+snare(2).shift(4)
 ```
 
 ### `.phase(amount)`
@@ -720,7 +961,7 @@ Start part of the way through the pattern.
 - `amount`: From 0 to 1. `0.5` starts halfway.
 
 ```js
-Kick909(3).phase(0.25)
+kick909(3).phase(0.25)
 ```
 
 ### `.invert()`
@@ -728,7 +969,7 @@ Kick909(3).phase(0.25)
 Swap hits and rests.
 
 ```js
-HiHat(4).invert()
+hat(4).invert()
 ```
 
 ### `.mask(pattern)`
@@ -738,7 +979,7 @@ Only let through the hits that fall on a hit of another pattern. The mask is lai
 - `pattern`: The mask, as text, a list or a function.
 
 ```js
-HiHat(16).mask('xxxx xxxx xxxx ----')
+hat(16).mask('xxxx xxxx xxxx ----')
 ```
 
 ### `.stutter(times)`
@@ -748,7 +989,7 @@ Split every hit into several fast ones that fill its step.
 - `times`: Hits for each step, up to 32.
 
 ```js
-Snare(2).stutter(3)
+snare(2).stutter(3)
 ```
 
 ### `.rev()`
@@ -756,7 +997,7 @@ Snare(2).stutter(3)
 Play the pattern backwards. When every hit has its own note, the notes turn round too.
 
 ```js
-Bass303('a2 - c3 e3').rev()
+bass('a2 - c3 e3').rev()
 ```
 
 ### `.retrograde()`
@@ -764,7 +1005,7 @@ Bass303('a2 - c3 e3').rev()
 Another name for `.rev()`.
 
 ```js
-Bass303('a2 - c3 e3').retrograde()
+bass('a2 - c3 e3').retrograde()
 ```
 
 ### `.palindrome()`
@@ -772,7 +1013,7 @@ Bass303('a2 - c3 e3').retrograde()
 Play the pattern forwards, then backwards. It gets twice as long.
 
 ```js
-Synth('triangle', 'a3 c4 e4 g4').palindrome()
+tri('a3 c4 e4 g4').palindrome()
 ```
 
 ### `.every(n, change)`
@@ -786,9 +1027,9 @@ like the functions of `@score/pattern`. Several `.every()` add up.
 - `change`: What to do with the part in those bars.
 
 ```js
-Kick909(4).every(4, p => p.fast(2))
-Bass303('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))
-HiHat(8).every(4, rev)
+kick909(4).every(4, p => p.fast(2))
+bass('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))
+hat(8).every(4, rev)
 ```
 
 ### `.apply(change)`
@@ -798,7 +1039,7 @@ Change the list of steps with your own function. It runs in every bar.
 - `change`: Gets the steps, and `{ bar, bpm, steps, seed }`. Returns the new steps.
 
 ```js
-Kick909(4).apply((steps, { bar }) => bar % 8 === 7 ? steps.map(() => 1) : steps)
+kick909(4).apply((steps, { bar }) => bar % 8 === 7 ? steps.map(() => 1) : steps)
 ```
 
 ## Speed
@@ -812,7 +1053,7 @@ Play the pattern faster.
 - `times`: `2` doubles the speed, `1.5` makes triplets.
 
 ```js
-HiHat(8).fast(2)
+hat(8).fast(2)
 ```
 
 ### `.slow(times)`
@@ -822,7 +1063,7 @@ Play the pattern slower. A pattern of one bar then takes `times` bars.
 - `times`: `2` is half the speed.
 
 ```js
-Bass303('a2 - - a2 - - c3 -').slow(2)
+bass('a2 - - a2 - - c3 -').slow(2)
 ```
 
 ### `.speed(times)`
@@ -832,7 +1073,7 @@ Set how fast the pattern goes by with one number.
 - `times`: `2` is double speed and `0.5` half. Negative plays backwards.
 
 ```js
-Kick909(4).speed(0.5)
+kick909(4).speed(0.5)
 ```
 
 ### `.halfTime()`
@@ -840,7 +1081,7 @@ Kick909(4).speed(0.5)
 Half speed. The same as `.slow(2)`.
 
 ```js
-Snare(4).halfTime()
+snare(4).halfTime()
 ```
 
 ### `.doubleTime()`
@@ -848,7 +1089,7 @@ Snare(4).halfTime()
 Double speed. The same as `.fast(2)`.
 
 ```js
-HiHat(8).doubleTime()
+hat(8).doubleTime()
 ```
 
 ### `.tripletTime()`
@@ -856,7 +1097,7 @@ HiHat(8).doubleTime()
 Three hits in the time of two. The same as `.fast(1.5)`.
 
 ```js
-HiHat(8).tripletTime()
+hat(8).tripletTime()
 ```
 
 ### `.repeat(times)`
@@ -866,7 +1107,7 @@ Play the pattern a whole number of times in the time of one.
 - `times`: How many times.
 
 ```js
-Kick909(3).repeat(2)
+kick909(3).repeat(2)
 ```
 
 ### `.stretch(bars)`
@@ -876,7 +1117,7 @@ Make the pattern last a number of bars, however many steps it has.
 - `bars`: How long one round takes. Less than 1 also works.
 
 ```js
-HiHat('x-x-x').stretch(1)
+hat('x-x-x').stretch(1)
 ```
 
 ### `.augment(times?)`
@@ -886,7 +1127,7 @@ Another name for `.slow()`.
 - `times`: Times slower. 2 without it.
 
 ```js
-Synth('triangle', 'a3 c4 e4 g4').augment(4)
+tri('a3 c4 e4 g4').augment(4)
 ```
 
 ### `.diminish(times?)`
@@ -896,7 +1137,7 @@ Another name for `.fast()`.
 - `times`: Times faster. 2 without it.
 
 ```js
-Synth('triangle', 'a3 - c4 -').diminish()
+tri('a3 - c4 -').diminish()
 ```
 
 ## Feel
@@ -910,7 +1151,7 @@ Delay every second 16th note.
 - `amount`: From 0, straight, to 1. At `0.67` the 16ths swing like triplets.
 
 ```js
-HiHat(16).swing(0.3)
+hat(16).swing(0.3)
 ```
 
 ### `.humanize(seconds)`
@@ -920,7 +1161,7 @@ Play a little early or late, differently on every hit.
 - `seconds`: The furthest a hit can move. `0.01` is loose, `0.03` is sloppy.
 
 ```js
-HiHat(8).humanize(0.01)
+hat(8).humanize(0.01)
 ```
 
 ### `.degrade(chance)`
@@ -930,7 +1171,7 @@ Leave out hits at random, differently in every bar.
 - `chance`: From 0, keep all, to 1, drop all.
 
 ```js
-HiHat(16).degrade(0.3)
+hat(16).degrade(0.3)
 ```
 
 ### `.stepProb(chances)`
@@ -940,7 +1181,7 @@ Give each step its own chance to play.
 - `chances`: One number from 0 to 1 for each step. A short list starts over.
 
 ```js
-HiHat(16).stepProb([1, 0.3, 0.8, 0.3])
+hat(16).stepProb([1, 0.3, 0.8, 0.3])
 ```
 
 ### `.seed(seed)`
@@ -950,7 +1191,7 @@ Give this part a seed of its own, so it stays the same when the seed of the song
 - `seed`: A whole number of 0 or more.
 
 ```js
-HiHat(16).degrade(0.3).seed(7)
+hat(16).degrade(0.3).seed(7)
 ```
 
 ## Arrangement
@@ -964,7 +1205,7 @@ Stay silent before a bar.
 - `bar`: The first bar that plays.
 
 ```js
-HiHat(8).fromBar(8)
+hat(8).fromBar(8)
 ```
 
 ### `.untilBar(bar)`
@@ -974,7 +1215,7 @@ Stay silent from a bar on.
 - `bar`: The first bar that is silent.
 
 ```js
-Kick909(4).untilBar(32)
+kick909(4).untilBar(32)
 ```
 
 ### `.fadeIn(bars)`
@@ -984,7 +1225,7 @@ Get louder from silence, starting at bar 0 or at `.fromBar()`.
 - `bars`: How long it takes.
 
 ```js
-Sax('a3').fromBar(4).fadeIn(8)
+sax('a3').fromBar(4).fadeIn(8)
 ```
 
 ### `.fadeOut(bars)`
@@ -994,7 +1235,7 @@ Get quieter until silent at `.untilBar()`. Needs `.untilBar()`.
 - `bars`: How long it takes.
 
 ```js
-Sax('a3').untilBar(16).fadeOut(4)
+sax('a3').untilBar(16).fadeOut(4)
 ```
 
 ### `.mute()`
@@ -1002,7 +1243,7 @@ Sax('a3').untilBar(16).fadeOut(4)
 Silence this part.
 
 ```js
-Snare(2).mute()
+snare(2).mute()
 ```
 
 ### `.solo()`
@@ -1010,7 +1251,7 @@ Snare(2).mute()
 Silence every part that is not soloed.
 
 ```js
-Bass303('a2').solo()
+bass('a2').solo()
 ```
 
 ## Pitch
@@ -1024,7 +1265,7 @@ Play one pitch on every hit.
 - `pitch`: A note name, e.g. `'c3'`, `'f#2'`, `'bb4'`.
 
 ```js
-Synth().note('c3').hits(0, 6, 12)
+synth().note('c3').hits(0, 6, 12)
 ```
 
 ### `.notes(notes)`
@@ -1034,7 +1275,7 @@ Take notes in turn, one for each hit. Without a pattern, each note gets a step.
 - `notes`: Note names or frequencies in Hz. `'R'` is a rest.
 
 ```js
-Bass303().notes(['a2', 'c3', 'e3']).hits(0, 3, 6, 10)
+bass().notes(['a2', 'c3', 'e3']).hits(0, 3, 6, 10)
 ```
 
 ### `.scale(name, root)`
@@ -1045,7 +1286,7 @@ Move every note to the nearest one in a scale.
 - `root`: Its first note, without an octave.
 
 ```js
-Synth('triangle', 'a3 b3 c#4 d4').scale('minor', 'a')
+tri('a3 b3 c#4 d4').scale('minor', 'a')
 ```
 
 ### `.pitch(semitones)`
@@ -1055,7 +1296,7 @@ Move every note up or down.
 - `semitones`: Semitones. 12 is an octave, negative goes down.
 
 ```js
-Bass303('a2').pitch(-5)
+bass('a2').pitch(-5)
 ```
 
 ### `.octave(octaves)`
@@ -1065,7 +1306,7 @@ Move every note by whole octaves.
 - `octaves`: From -4 to 4.
 
 ```js
-Synth('triangle', 'a3 c4 e4').octave(1)
+tri('a3 c4 e4').octave(1)
 ```
 
 ### `.glide(seconds)`
@@ -1075,7 +1316,7 @@ Slide from one note to the next.
 - `seconds`: How long a slide takes.
 
 ```js
-Bass303('a2 c3 e3 -').glide(0.08)
+bass('a2 c3 e3 -').glide(0.08)
 ```
 
 ### `.dur(seconds)`
@@ -1085,7 +1326,7 @@ Hold every note for a fixed time, instead of the length of its envelope.
 - `seconds`: How long a note is held.
 
 ```js
-Synth('c3').hits(0, 8).dur(0.6)
+synth('c3').hits(0, 8).dur(0.6)
 ```
 
 ### `.mapNotes(change)`
@@ -1095,7 +1336,7 @@ Change the list of notes with your own function. It runs in every bar.
 - `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes.
 
 ```js
-Synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
+synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
 ```
 
 ## Level
@@ -1109,7 +1350,7 @@ Set how loud the part is.
 - `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most.
 
 ```js
-HiHat(8).volume(0.4)
+hat(8).volume(0.4)
 ```
 
 ### `.pan(position)`
@@ -1119,7 +1360,7 @@ Place the part between the speakers.
 - `position`: From -1, left, to 1, right.
 
 ```js
-HiHat(8).pan(0.3)
+hat(8).pan(0.3)
 ```
 
 ### `.attack(seconds)`
@@ -1129,7 +1370,7 @@ Set how long a note takes to reach full level.
 - `seconds`: `0.005` is a sharp start, `0.5` a slow one.
 
 ```js
-Sax('a3').attack(0.8)
+sax('a3').attack(0.8)
 ```
 
 ### `.decay(seconds)`
@@ -1139,7 +1380,7 @@ Set how long a note takes to fall from full level to its sustain level.
 - `seconds`: Time in seconds.
 
 ```js
-Synth('c3').decay(0.2)
+synth('c3').decay(0.2)
 ```
 
 ### `.sustain(level)`
@@ -1149,7 +1390,7 @@ Set the level a note stays at while it is held.
 - `level`: From 0 to 1.
 
 ```js
-Synth('c3').sustain(0.4)
+synth('c3').sustain(0.4)
 ```
 
 ### `.release(seconds)`
@@ -1159,7 +1400,7 @@ Set how long a note takes to fade out after it ends.
 - `seconds`: Time in seconds.
 
 ```js
-Sax('a3').release(2)
+sax('a3').release(2)
 ```
 
 ### `.chokeGroup(name)`
@@ -1169,7 +1410,7 @@ Cut off the other parts of a group with every hit, like an open and a closed hi-
 - `name`: Any name. Parts with the same one cut each other off.
 
 ```js
-HihatOpen808().hits(14).chokeGroup('hats')
+ohat().hits(14).chokeGroup('hats')
 ```
 
 ## Ducking
@@ -1186,7 +1427,7 @@ Get quieter whenever another part hits, then come back.
 - `opts`: `amount` from 0 to 1, `attack` and `release` in seconds. 0.8, 0.001 and 0.3 without them.
 
 ```js
-Bass303('a2').duckWith('kick', { amount: 0.6, release: 0.2 })
+bass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })
 ```
 
 ### `.pumpWith(source, release?)`
@@ -1199,7 +1440,7 @@ Duck by 0.8 and set only how long coming back takes.
 - `release`: Seconds to come back. 0.3 without it.
 
 ```js
-Sax('a3').pumpWith('kick', 0.4)
+sax('a3').pumpWith('kick', 0.4)
 ```
 
 ### `.swellWith(source)`
@@ -1211,7 +1452,7 @@ The opposite of ducking: be quiet, and get louder when another part hits.
 - `source`: The part to follow, or its name.
 
 ```js
-Sax('a3').swellWith('snare')
+sax('a3').swellWith('snare')
 ```
 
 ### `.sidechain(source, opts?)`
@@ -1224,7 +1465,7 @@ Every setting of ducking at once.
 - `opts`: The same as `.duckWith()`, and `mode`: `'duck'` or `'reverse'`.
 
 ```js
-Sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })
+sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })
 ```
 
 ## Sound
@@ -1239,7 +1480,7 @@ Take away everything above a frequency.
 - `q`: How much to boost the sound just at that frequency, from 0.1 to 30.
 
 ```js
-Synth('c2').filter(600, 2)
+synth('c2').filter(600, 2)
 ```
 
 ### `.tone(frequency)`
@@ -1249,7 +1490,7 @@ Set the main frequency of a snare's noise.
 - `frequency`: In Hz, from 20 to 20000.
 
 ```js
-Snare(2).tone(4000)
+snare(2).tone(4000)
 ```
 
 ### `.eq(low, mid, high)`
@@ -1263,7 +1504,7 @@ Make lows, mids and highs louder or quieter.
 - `high`: In dB, from -40 to 40.
 
 ```js
-Sax('a3').eq(-6, 0, 2)
+sax('a3').eq(-6, 0, 2)
 ```
 
 ### `.distortion(amount?)`
@@ -1273,7 +1514,7 @@ Overdrive the sound.
 - `amount`: From 0 to 1. 0.5 without it.
 
 ```js
-Bass303('a2').distortion(0.4)
+bass('a2').distortion(0.4)
 ```
 
 ### `.saturate(amount)`
@@ -1285,7 +1526,7 @@ Add warmth by overdriving softly.
 - `amount`: From 0 to 1.
 
 ```js
-Bass303('a2').saturate(0.4)
+bass('a2').saturate(0.4)
 ```
 
 ### `.bit(bits)`
@@ -1297,7 +1538,7 @@ Make the sound rougher by storing it with fewer bits.
 - `bits`: From 1 to 32. 8 is an old sampler.
 
 ```js
-Snare(2).bit(8)
+snare(2).bit(8)
 ```
 
 ### `.delay(time, feedback?)`
@@ -1308,8 +1549,8 @@ Repeat the sound as an echo.
 - `feedback`: How much of each echo is repeated again, from 0 to 0.99.
 
 ```js
-Synth('triangle', 'a3 - c4 -').delay('8.', 0.4)
-Synth('triangle', 'a3 - c4 -').delay(0.3)
+tri('a3 - c4 -').delay('8.', 0.4)
+tri('a3 - c4 -').delay(0.3)
 ```
 
 ### `.reverb(wet, opts?)`
@@ -1322,7 +1563,7 @@ Put the sound in a room.
 - `opts`: More settings of the reverb, e.g. `{ decay: 4 }`.
 
 ```js
-Sax('a3').reverb(0.4)
+sax('a3').reverb(0.4)
 ```
 
 ### `.chorus(depth?)`
@@ -1334,7 +1575,7 @@ Thicken the sound with detuned copies.
 - `depth`: From 0 to 1. 0.5 without it.
 
 ```js
-Sax('a3').chorus(0.6)
+sax('a3').chorus(0.6)
 ```
 
 ### `.flange(depth?)`
@@ -1346,7 +1587,7 @@ Sweep a comb filter through the sound, like a jet.
 - `depth`: From 0 to 1. 0.5 without it.
 
 ```js
-Sax('a3').flange(0.5)
+sax('a3').flange(0.5)
 ```
 
 ### `.phaser(depth?, rate?)`
@@ -1359,7 +1600,7 @@ Sweep notches through the sound.
 - `rate`: Sweeps a second. 1 without it.
 
 ```js
-Sax('a3').phaser(0.5, 0.3)
+sax('a3').phaser(0.5, 0.3)
 ```
 
 ### `.compressor(threshold?, ratio?)`
@@ -1372,7 +1613,7 @@ Make the loud parts quieter.
 - `ratio`: How strongly. 4 without it.
 
 ```js
-Snare(2).compressor(-20, 4)
+snare(2).compressor(-20, 4)
 ```
 
 ### `.limiter(ceiling?)`
@@ -1384,7 +1625,7 @@ Never let the sound get louder than a level.
 - `ceiling`: In dB. -1 without it.
 
 ```js
-Bass303('a2').limiter(-3)
+bass('a2').limiter(-3)
 ```
 
 ### `.gate(threshold?, ratio?)`
@@ -1397,7 +1638,7 @@ Silence the sound while it is quieter than a level.
 - `ratio`: How strongly. 10 without it.
 
 ```js
-Snare(2).gate(-30)
+snare(2).gate(-30)
 ```
 
 ### `.widen(amount)`
@@ -1409,7 +1650,7 @@ Widen the sound between the speakers.
 - `amount`: From 0 to 1.
 
 ```js
-Sax('a3').widen(0.8)
+sax('a3').widen(0.8)
 ```
 
 ### `.send(bus, amount?)`
@@ -1422,7 +1663,7 @@ Send some of the sound to an effect that parts share.
 - `amount`: From 0 to 1. 1 without it.
 
 ```js
-Snare(2).send('room', 0.3)
+snare(2).send('room', 0.3)
 ```
 
 ### `.layer(...parts)`
@@ -1434,7 +1675,7 @@ Play other parts along with this one, as one instrument.
 - `parts`: The other parts.
 
 ```js
-Kick909(4).layer(Snare(2).volume(0.5))
+kick909(4).layer(snare(2).volume(0.5))
 ```
 
 ## Movement
@@ -1451,7 +1692,7 @@ Sweep the filter up and down.
 - `depth`: From 0 to 1. 1 without it.
 
 ```js
-Bass303('a2').wobble(4)
+bass('a2').wobble(4)
 ```
 
 ### `.tremolo(perBar, depth?)`
@@ -1464,7 +1705,7 @@ Move the volume down and up.
 - `depth`: From 0 to 1, where it goes down to silence. 0.8 without it.
 
 ```js
-Sax('a3').tremolo(8)
+sax('a3').tremolo(8)
 ```
 
 ### `.autopan(perBar, depth?)`
@@ -1477,7 +1718,7 @@ Move the part from left to right and back.
 - `depth`: From 0 to 1, fully left and right. 0.8 without it.
 
 ```js
-HiHat(16).autopan(0.5)
+hat(16).autopan(0.5)
 ```
 
 ### `.breathe(perBar?)`
@@ -1489,7 +1730,7 @@ Move the volume slowly, like breathing.
 - `perBar`: Breaths in one bar. 0.5 without it: one every two bars.
 
 ```js
-Sax('a3').breathe()
+sax('a3').breathe()
 ```
 
 ### `.vibrato(rate, depth?)`
@@ -1502,7 +1743,7 @@ Bend the pitch up and down quickly, as a singer does. It does not follow the tem
 - `depth`: How far to bend, in Hz. 8 without it.
 
 ```js
-Synth('c4').vibrato(5, 6)
+synth('c4').vibrato(5, 6)
 ```
 
 ### `.flutter(rate?)`
@@ -1514,7 +1755,7 @@ Move the volume very quickly, like a flute played with a rolling tongue. It does
 - `rate`: Times a second. 12 without it.
 
 ```js
-Synth('c4').flutter()
+synth('c4').flutter()
 ```
 
 ### `.drift(amount?)`
@@ -1526,7 +1767,7 @@ Let the pitch wander a little, as old analogue synths do.
 - `amount`: How much it wanders. 0.3 without it.
 
 ```js
-Synth('c3').drift(0.2)
+synth('c3').drift(0.2)
 ```
 
 ### `.swell(bars)`
@@ -1538,7 +1779,7 @@ Get louder from silence over a number of bars, then stay there.
 - `bars`: How long it takes.
 
 ```js
-Sax('a3').swell(8)
+sax('a3').swell(8)
 ```
 
 ### `.modulate(param, source)`
@@ -1551,7 +1792,7 @@ Move any setting with any source of movement.
 - `source`: What moves it: `lfo`, `sine`, `ramp`, `lorenz`, `ou` or `logistic`.
 
 ```js
-Bass303('a2').modulate('filter', lorenz({ speed: 0.02 }))
+bass('a2').modulate('filter', lorenz({ speed: 0.02 }))
 ```
 
 ## Naming
@@ -1565,7 +1806,7 @@ Name the part. The name shows up in messages, and other parts can follow it.
 - `name`: Any text.
 
 ```js
-Kick909(4).name('low kick')
+kick909(4).name('low kick')
 ```
 
 ### `.model(variant)`
@@ -1575,7 +1816,7 @@ Choose the model of a drum. `Kick(4).model('909')` is `Kick909(4)`.
 - `variant`: `'808'` or `'909'`.
 
 ```js
-Kick(4).model('909')
+kick(4).model('909')
 ```
 
 ### `.open()`
@@ -1583,7 +1824,7 @@ Kick(4).model('909')
 Open a closed hi-hat. Works on the 808.
 
 ```js
-HiHat(4).model('808').open()
+hat(4).model('808').open()
 ```
 
 ### `.visual(look)`
@@ -1593,7 +1834,7 @@ Set everything about how the part looks.
 - `look`: Any of `color`, `glyph`, `label` and `opacity`.
 
 ```js
-Kick909(4).visual({ color: '#ff3366', label: 'boom' })
+kick909(4).visual({ color: '#ff3366', label: 'boom' })
 ```
 
 ### `.color(hex)`
@@ -1603,7 +1844,7 @@ Set the colour of the part.
 - `hex`: A CSS colour, e.g. `'#ff3366'`.
 
 ```js
-Kick909(4).color('#ff3366')
+kick909(4).color('#ff3366')
 ```
 
 ### `.glyph(kind)`
@@ -1613,7 +1854,7 @@ Set the symbol of the part.
 - `kind`: The name of a symbol.
 
 ```js
-Kick909(4).glyph('kick')
+kick909(4).glyph('kick')
 ```
 
 ### `.label(text)`
@@ -1623,7 +1864,7 @@ Set the text shown for the part.
 - `text`: Any text.
 
 ```js
-Kick909(4).label('boom')
+kick909(4).label('boom')
 ```
 
 ## Only on SubSynth

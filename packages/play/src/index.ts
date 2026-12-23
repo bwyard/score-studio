@@ -7,9 +7,11 @@ import { createLoader } from './load.js'
 import { readOptions, USAGE } from './options.js'
 import { perform } from './performance.js'
 import { reason } from './reason.js'
+import { readSongFile } from './song-file.js'
 
 export { render } from './render.js'
 export type { RenderSurroundings } from './render.js'
+export { readLiveSong, readSongFile } from './song-file.js'
 
 const SAVE_SETTLE_MS = 50
 
@@ -57,7 +59,7 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
   const engine = (): EngineProcess => running.engine ??= startEngine()
   const withFiles = withFilesFrom(dirname(path))
   const performance = await perform({
-    load: createLoader(version => importSong(path, version)),
+    load: createLoader(version => readSongFile(path, () => importSong(path, version))),
     send: plan => { engine().stdin.write(`${JSON.stringify(withFiles(plan))}\n`) },
     finish: () => { engine().stdin.end() },
     say,

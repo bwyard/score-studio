@@ -1,4 +1,4 @@
-import { Arp, Bass303, HiHat, Kick, Kick909, noteHz, Snare, Song, SubSynth, Synth } from '@score/dsl'
+import { Arp, Bass303, HiHat, Kick, Kick909, noteHz, Snare, Song, SubSynth, Synth, Theremin } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { Delay } from '@score/effects'
 import { fast, rev, slow } from '@score/pattern'
@@ -102,7 +102,7 @@ describe('direction', () => {
   it('reverses the notes together with their rhythm', () => {
     const part = Bass303('a2 - d3 e3').rev()
     expect(melody(part, 3)).toEqual(['E3', 'D3', 'A2'].map(hz))
-    expect(beats(part)[0]?.slice(0, 3)).toEqual([0, 0.25, 0.75])
+    expect(beats(part)).toEqual([[0, 1, 3]])
   })
 
   it('plays forwards, then backwards, and stays on the bar', () => {
@@ -172,9 +172,9 @@ describe('every', () => {
 describe('patterns written as text', () => {
   it.each<[string, Built, ReadonlyArray<number>]>([
     ['x and -',          Kick().pattern('x--- x--- x--- x-x-'), [0, 1, 2, 3, 3.5]],
-    ['as an argument',   Kick909('x--- --x-'),                  [0, 1.5, 2, 3.5]],
-    ['dots and tildes',  HiHat('..x. | ~~x~'),                  [0.5, 1.5, 2.5, 3.5]],
-    ['a mask',           Kick(16).mask('x---'),                 FOUR],
+    ['as an argument',   Kick909('x--- --x-'),                  [0, 3]],
+    ['dots and tildes',  HiHat('..x. | ~~x~'),                  [1, 3]],
+    ['a mask',           Kick(16).mask('x---'),                 [0, 0.25, 0.5, 0.75]],
   ])('%s', (_name, part, expected) => { expect(beats(part)).toEqual([expected]) })
 
   it('holds notes and rests', () => {
@@ -184,7 +184,7 @@ describe('patterns written as text', () => {
   })
 
   it('takes r for a rest, in text and in lists', () => {
-    expect(beats(Bass303('a2 r r c3'))[0]?.slice(0, 2)).toEqual([0, 0.75])
+    expect(beats(Bass303('a2 r r c3'))).toEqual([[0, 3]])
     expect(beats(Synth().notes(['a2', 'r', '-', 'c3']))[0]?.slice(0, 2)).toEqual([0, 0.75])
   })
 
@@ -201,14 +201,93 @@ describe('patterns written as text', () => {
 
 describe('chance and masks', () => {
   it('count along the bar, however short or fast the pattern', () => {
-    const kept = beats(Kick('x---').degrade(0.5), 40).map(bar => bar.length)
+    const kept = beats(Kick().pattern([1, 0, 0, 0]).degrade(0.5), 40).map(bar => bar.length)
     expect(new Set(kept).size).toBeGreaterThan(2)
     expect(beats(Kick('x---').mask('x--- ---- ---- ----'))).toEqual([[0]])
-    expect(beats(HiHat(16).fast(2).mask('x-'))[0]).toHaveLength(16)
+    expect(beats(HiHat(16).fast(2).mask('[x-]*8'))[0]).toHaveLength(16)
   })
 
   it('swings the off-beat sixteenths, whatever the length of the pattern', () => {
-    expect(beats(Kick('x-x').swing(0.5))).toEqual([[0, 0.5, 0.813, 1.313, 1.5, 2, 2.313, 2.813, 3, 3.5, 3.813]])
+    expect(beats(Kick().pattern([1, 0, 1]).swing(0.5))).toEqual([[0, 0.5, 0.813, 1.313, 1.5, 2, 2.313, 2.813, 3, 3.5, 3.813]])
+  })
+})
+
+describe('text that fills the bar', () => {
+  it('keeps its timing whatever is done to it', () => {
+    expect(beats(Kick('x*3'))).toEqual([[0, 1.333, 2.667]])
+    expect(beats(Kick('<x x*2>'), 3)).toEqual([[0], [0, 2], [0]])
+    expect(beats(Kick('x*2').fast(2))).toEqual([FOUR])
+    expect(beats(Kick('x*2').slow(2), 4)).toEqual([[0], [0], [0], [0]])
+    expect(beats(Kick('x*4').rev())).toEqual([FOUR])
+    expect(beats(Kick('x ~').shift(4))).toEqual([[1]])
+    expect(beats(Kick('x ~').phase(0.25))).toEqual([[3]])
+    expect(beats(Kick('x ~').palindrome(), 3)).toEqual([[0], [2], [0]])
+    expect(beats(Kick('x*4').invert())[0]).toHaveLength(12)
+    expect(beats(Kick('x ~').stretch(2), 3)).toEqual([[0], [], [0]])
+    expect(beats(Kick('x ~').stutter(2))).toEqual([[0, 1]])
+    expect(beats(Kick('x x').stepProb([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toEqual([[0]])
+  })
+
+  it('neither drops nor doubles a hit over 300 bars', () => {
+    const total = (speed: number) => beats(Kick('x*3').fast(speed), 300).flat().length
+    expect([1 / 3, 0.7, 1.5, 7].map(total)).toEqual([300, 630, 1350, 6300])
+  })
+
+  it('gives functions its steps, and fills the bar with what they return', () => {
+    expect(beats(Kick('x ~ ~ ~').apply(steps => [...steps].reverse()))).toEqual([[3]])
+    expect(beats(Kick('x ~ ~ ~').every(2, rev), 2)).toEqual([[3], [0]])
+    expect(melody(Bass303('a2 c3').mapNotes(notes => [...notes].reverse()), 2)).toEqual(['C3', 'A2'].map(hz))
+  })
+
+  it('drops a step with ? about as often as it says, the same way every time', () => {
+    const count = (text: string) => beats(HiHat(text), 200).flat().length / 3200
+    expect(count('x?*16')).toBeCloseTo(0.5, 1)
+    expect(count('x?0.2*16')).toBeCloseTo(0.8, 1)
+    expect(beats(HiHat('x?*16'), 4)).toEqual(beats(HiHat('x?*16'), 4))
+  })
+
+  it('holds notes as long as they are written', () => {
+    const seconds = (part: Built) => trackIn(part, 0).notes.map(note => note.seconds)
+    expect(seconds(Synth('a2 ~ c3 [a2 e3]'))).toEqual([0.5, 0.5, 0.25, 0.25])
+    expect(seconds(Synth('a2 _ _ c3'))).toEqual([1.5, 0.5])
+    expect(seconds(Synth('a2 c3').fast(2))).toEqual([0.5, 0.5, 0.5, 0.5])
+    expect(seconds(Synth('a2 c3').dur(0.1))).toEqual([0.1, 0.1])
+    expect(seconds(Synth('a2 ~').stutter(2))).toEqual([0.5, 0.5])
+  })
+
+  it('plays the notes of a chord together', () => {
+    expect(beats(Synth('[a2,c3,e3] ~'))).toEqual([[0, 0, 0]])
+    expect(pitches(Synth('[a2,c3,e3] ~'))).toEqual(['A2', 'C3', 'E3'].map(hz))
+  })
+
+  it('keeps its rhythm when it gets other notes', () => {
+    const part = Synth('a2 ~ c3 ~').notes(['e3', 'g3'])
+    expect(beats(part)).toEqual([[0, 2]])
+    expect(pitches(part)).toEqual(['E3', 'G3'].map(hz))
+  })
+
+  it('glides a theremin from note to note', () => {
+    const { notes } = trackIn(Theremin('a4 _ c5 e5'), 0)
+    expect(notes.map(({ beat, slide }) => [beat, slide])).toEqual([[0, true], [2, true], [3, true]])
+  })
+})
+
+describe('feel', () => {
+  it('swings 8ths when nothing is faster, and 16ths otherwise', () => {
+    expect(beats(HiHat('x*8').swing(0.5))).toEqual([[0, 0.625, 1, 1.625, 2, 2.625, 3, 3.625]])
+    expect(beats(HiHat('x*16').swing(0.5))[0]?.slice(0, 4)).toEqual([0, 0.313, 0.5, 0.813])
+  })
+
+  it('plays late, or lets everyone else wait for what is early', () => {
+    const song = Song({ bpm: 120, seed: 1, tracks: [Kick('x'), HiHat('x').push(50), Snare('x').lay(25)] as unknown as SongProps['tracks'] })
+    expect(resolveBar(song, 3).tracks.map(({ notes }) => notes[0]?.beat)).toEqual([0.1, 0, 0.15])
+  })
+
+  it('sets cutoff and resonance apart from each other', () => {
+    const filter = (part: Built) => trackIn(part, 0).params['filter']
+    expect(filter(Synth('a2').res(5).cut(500))).toEqual({ frequency: 500, Q: 5 })
+    expect(filter(Synth('a2').cut(500).res(5))).toEqual({ frequency: 500, Q: 5 })
+    expect(trackIn(Bass303('a2').cut(500).res(5), 0).params).toMatchObject({ cutoff: 500, resonance: 5 })
   })
 })
 

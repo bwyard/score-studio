@@ -13,7 +13,7 @@ const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
 ]
 
 /**
- * List what a song asks for that the resolver cannot pass on yet. The engine reports the
+ * List what a song asks for that will not be heard: what the resolver cannot pass on yet, and missing tracks. The engine reports the
  * instruments, effects and settings it does not have by itself.
  *
  * @param song - The song to look at.
@@ -26,4 +26,7 @@ const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> =>
   // Every `.every()` changes bar 0, so what only some bars ask for is there too.
-  sourceTracks(song, 0).flatMap(({ id, part }) => unheardIn(part).map(what => `${id}: ${what} does nothing yet`))
+  [
+    ...sourceTracks(song, 0).flatMap(({ id, part }) => unheardIn(part).map(what => `${id}: ${what} does nothing yet`)),
+    ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),
+  ]

@@ -146,6 +146,9 @@ importers:
       '@score/resolver':
         specifier: workspace:*
         version: link:../resolver
+      acorn:
+        specifier: ^8.19.2
+        version: 8.19.2
 
   packages/resolver:
     dependencies:

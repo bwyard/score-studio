@@ -367,20 +367,73 @@ resolveFreq(440)    // → 440
 resolveFreq(0)      // → 0 (silence)
 ```
 
-### `steps(text)`
+### `evenly(steps, bars)`
 
-Read a pattern written as text.
+Fill a number of bars with steps of the same length.
 
-`x` is a hit. `-`, `.` and `~` are rests. Anything else is a note name and needs a space on both sides.
-Spaces and `|` only make the text easier to read.
+- `steps`: Hits, note names and `0` for rests.
+- `bars`: How many bars they fill.
 
-- `text`: The pattern, e.g. `'x--x --x-'` or `'a2 - - d3'`.
-
-Returns: One value for each step: `1`, `0` or a note name.
+Returns: The phrase.
 
 ```js
-steps('x--x --x-') // → [1, 0, 0, 1, 0, 0, 1, 0]
-steps('a2 - - d3') // → ['A2', 0, 0, 'D3']
+evenly([1, 0], 1).events // → [{ at: 0, length: 8, value: 1 }]
+```
+
+### `isPhrase(pattern)`
+
+Whether a pattern was written as text.
+
+- `pattern`: Anything that can be a pattern.
+
+Returns: `true` for text that has been read.
+
+```js
+isPhrase(readPhrase('x*4')) // → true
+isPhrase([1, 0, 0, 0])      // → false
+```
+
+### `readPhrase(text)`
+
+Read a pattern written as text. It fills one bar, however many steps it has.
+
+`x` is a hit, `a2` a note, and `~`, `-`, `.` or `r` a rest. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
+gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
+and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
+
+- `text`: The pattern, e.g. `'x*4'` or `'a2 ~ c3 [a2 e3]'`.
+
+Returns: What sounds and when, in 16ths.
+
+```js
+readPhrase('x ~').events        // → [{ at: 0, length: 8, value: 1 }]
+readPhrase('<a2 c3 e3>').bars   // → 3
+```
+
+### `shiftedPhrase(phrase, by)`
+
+Move a phrase later by a number of 16ths. What falls off the end comes back at the start.
+
+- `phrase`: What to move.
+- `by`: 16ths. Negative moves earlier.
+
+Returns: The moved phrase.
+
+```js
+shiftedPhrase(readPhrase('x ~'), 4).events // → [{ at: 4, length: 8, value: 1 }]
+```
+
+### `stepsOf(phrase)`
+
+List a phrase as steps of the same length, for functions that work on lists. Of a chord, the first note stays.
+
+- `phrase`: What to list.
+
+Returns: A hit, a note name or `0` for each step, with as few steps as the rhythm needs.
+
+```js
+stepsOf(readPhrase('a2 ~ c3 ~')) // → ['A2', 0, 'C3', 0]
 ```
 
 ### `drift(center, sigma?, theta?)`

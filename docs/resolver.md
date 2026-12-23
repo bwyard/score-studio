@@ -35,6 +35,10 @@ The first group fixes faults in the original:
 
 The second group is a choice:
 
+- **Text fills one bar.** `'x*4'` is four hits and `'a2 c3'` two half notes. A list is still a row of 16ths. Notes in text last as long as they are written, unless `.dur()` says otherwise.
+- **Text swings in the notes it has.** A row of 8ths swings in 8ths. Anything faster, and every list, swings in 16ths.
+- **`.push()` makes the others wait.** A note cannot start before its bar, so the earliest track plays on the bar line and all others follow it by that many milliseconds.
+- **`.accent()`, `.slide()`, `.stepProb()` and `.shift()` count 16ths** in text.
 - **`.apply()` and `.mapNotes()` run for every bar** and receive the current bar. The original ran them once, with bar 0.
 - **`.humanize()` never moves a hit before its bar line.** A bar cannot change the bar before it, so an early downbeat lands on the beat.
 - **Mute and solo hold through an arrangement.** In the original, a section change could unmute a muted part.

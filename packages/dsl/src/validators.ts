@@ -27,6 +27,8 @@ const schemaProbability     = z.number().min(0).max(1)
 
 const schemaTimingSeconds   = z.number().min(0)
 
+const schemaNudge           = z.number().min(0).max(100)
+
 const schemaBarCount        = z.number().int().min(1)
 
 const schemaBars            = z.number().min(0)
@@ -179,6 +181,10 @@ export const validateHumanize = (amt: unknown): number =>
 export const validateSwing = (amount: unknown): number =>
   parse(schemaProbability, amount, 'swing', 'Use a number between 0 and 1 e.g. .swing(0.5).')
 
+/** `.push(ms)` / `.lay(ms)` — 0–100 milliseconds. */
+export const validateNudge = (ms: unknown, method: string): number =>
+  parse(schemaNudge, ms, method, `Use milliseconds from 0 to 100 e.g. .${method}(20).`)
+
 /** `.every(n, fn)` — n: positive integer. */
 export const validateEvery = (n: unknown): number =>
   parse(schemaEveryN, n, 'every', 'Use a positive integer e.g. .every(4, p => p.fast(2)).')
@@ -283,6 +289,14 @@ export const validateSource = <T>(source: T, method: string): T => {
 }
 
 // ── Tone / filter ─────────────────────────────────────────────────────────────
+
+/** `.cut(hz)` — 20–20000 Hz. */
+export const validateCut = (hz: unknown): number =>
+  parse(schemaFrequency, hz, 'cut', 'Use a frequency from 20 to 20000 Hz e.g. .cut(800).')
+
+/** `.res(q)` — 0.1–30. */
+export const validateRes = (amount: unknown): number =>
+  parse(schemaFilterQ, amount, 'res', 'Use a number from 0.1 to 30 e.g. .res(5).')
 
 /** `.filter(freq, q?)` — freq: 20–20000 Hz, Q: 0.1–30. */
 export const validateFilter = (freq: unknown, q: unknown): { frequency: number; Q?: number } => {

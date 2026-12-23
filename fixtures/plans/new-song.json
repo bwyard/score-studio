@@ -45,7 +45,7 @@
     ]
    },
    {
-    "id": "hihat-1",
+    "id": "hat-1",
     "instrument": "hihat",
     "muted": false,
     "gain": 0.25,
@@ -79,21 +79,14 @@
     ]
    },
    {
-    "id": "synth-1",
+    "id": "line-1",
     "instrument": "synth",
     "muted": false,
     "gain": 0.25,
     "params": {
      "wave": "sawtooth",
-     "envelope": {
-      "attack": 0.005,
-      "decay": 0.1,
-      "sustain": 0.5,
-      "release": 0.05
-     },
      "filter": {
-      "frequency": 800,
-      "Q": 1
+      "frequency": 800
      }
     },
     "effects": [],
@@ -101,27 +94,27 @@
      {
       "beat": 0,
       "frequency": 110,
-      "seconds": 0.17500000000000002
+      "seconds": 0.46875
      },
      {
       "beat": 1,
       "frequency": 110,
-      "seconds": 0.17500000000000002
+      "seconds": 0.1171875
      },
      {
       "beat": 1.5,
       "frequency": 97.998858995437,
-      "seconds": 0.17500000000000002
+      "seconds": 0.1171875
      },
      {
       "beat": 2,
       "frequency": 110,
-      "seconds": 0.17500000000000002
+      "seconds": 0.234375
      },
      {
       "beat": 3,
       "frequency": 82.406889228217,
-      "seconds": 0.17500000000000002
+      "seconds": 0.46875
      }
     ]
    }

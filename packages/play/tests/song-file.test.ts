@@ -1,0 +1,144 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { BarPlan } from '@score/bar-plan'
+import { LIVE_INSTRUMENTS } from '@score/dsl'
+import { resolveBar, unheard } from '@score/resolver'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readLiveSong, readSongFile } from '../src/song-file.js'
+
+const planOf = (code: string, bar = 0): BarPlan => resolveBar(readLiveSong(code), bar)
+const ids = (code: string): ReadonlyArray<string> => planOf(code).tracks.map(({ id }) => id)
+const beats = (code: string, bar = 0) => planOf(code, bar).tracks.map(({ notes }) => notes.map(({ beat }) => beat))
+/** Tracks that can be heard, bar by bar. */
+const heard = (code: string, bars: number) => Array.from({ length: bars }, (_, bar) =>
+  planOf(code, bar).tracks.filter(({ muted }) => !muted).map(({ id }) => id.replace(/-1$/, '')).join(' '))
+
+describe('a live song', () => {
+  it('plays every line that makes an instrument', () => {
+    const song = `
+      bpm(128)
+      kick('x*4').vol(.8)
+      hat('x*8')
+      // bass('a2*8')
+    `
+    expect(planOf(song).bpm).toBe(128)
+    expect(ids(song)).toEqual(['kick-1', 'hat-1'])
+    expect(beats(song)).toEqual([[0, 1, 2, 3], [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]])
+    expect(planOf(song).tracks[0]?.gain).toBe(0.8)
+  })
+
+  it.each(Object.keys(LIVE_INSTRUMENTS))('has an instrument called %s that can be planned', name => {
+    const code = name === 'sample' ? "sample('a.wav', 'x*2')" : `${name}('a4 c5')`
+    expect(planOf(code).tracks[0]?.notes.length).toBeGreaterThan(0)
+  })
+
+  it('is silent, not broken, when every line is commented out', () => { expect(ids("// kick('x*4')")).toEqual([]) })
+
+  it('keeps its seed', () => { expect(readLiveSong("seed(7)\nkick('x')").seed).toBe(7) })
+
+  it.each([
+    ['a name',              "lead = synth('a4')\nkick('x')",                     ['lead-1', 'kick-1']],
+    ['const',               "const lead = synth('a4')",                           ['lead-1']],
+    ['the instrument name', "kick = kick('x*4')",                                 ['kick-1']],
+    ['two without a name',  "kick('x*4')\nkick('~ x')",                          ['kick-1', 'kick-2']],
+    ['a copy',              "a = bass('a2')\nb = a.fast(2)",                      ['a-1', 'b-1']],
+    ['a changed track',     "lead = synth('a4')\nlead.vol(.5)",                  ['lead-1']],
+    ['the same name twice', "lead = synth('a4')\nlead = lead.fast(2)",           ['lead-1']],
+    ['several lines',       "bass('a2')\n  .vol(.5)\n  .fast(2)",                ['bass-1']],
+  ])('names tracks: %s', (_name, code, expected) => { expect(ids(code)).toEqual(expected) })
+
+  it('changes a named track with another line', () => {
+    expect(planOf("lead = synth('a4')\nlead.vol(.5)").tracks[0]?.gain).toBe(0.5)
+  })
+
+  it('keeps a sound for several tracks', () => {
+    const { tracks } = planOf("dark = cut(400).res(5)\nsynth('a2').use(dark)\nbass('a2').use(dark.vol(.5))")
+    expect(tracks.map(({ params }) => params)).toMatchObject([{ filter: { frequency: 400, Q: 5 } }, { cutoff: 400, resonance: 5 }])
+    expect(tracks[1]?.gain).toBe(0.5)
+  })
+
+  it('takes commands without an instrument in every()', () => {
+    expect([0, 1].map(bar => beats("kick('x ~').every(2, fast(2))", bar))).toEqual([[[0, 2]], [[0]]])
+    expect([0, 1].map(bar => beats("kick('x ~ ~ x').every(2, rev)", bar))).toEqual([[[0, 3]], [[0, 3]]])
+    expect([0, 1].map(bar => beats("kick('x x ~ ~').every(2, rev())", bar))).toEqual([[[2, 3]], [[0, 1]]])
+  })
+
+  it('takes numbers, lists and functions too', () => {
+    expect(beats("kick(4)\nhat([1, 0, 0, 0])\nsnare((step, bar) => step === 4 + bar ? 1 : 0)")).toEqual([[0, 1, 2, 3], [0, 1, 2, 3], [1]])
+  })
+
+  it('follows a track by its instrument or its name', () => {
+    const sources = readLiveSong("kick('x*4')\nbass('a2').duck(kick)\npad('a3').duck('kick', .5)").tracks
+      .map(track => (track as unknown as { _sidechain?: { source: unknown } })._sidechain?.source)
+    expect(sources).toEqual([undefined, 'kick', 'kick'])
+  })
+
+  it('finds tracks in loops and conditions, but not in functions', () => {
+    expect(ids("for (const note of ['a2', 'c3']) synth(note)\nif (1 > 0) { kick('x') } else hat('x')")).toEqual(['synth-1', 'synth-2', 'kick-1'])
+    expect(ids("function line(note) { bass(note); return synth(note) }\nline('a2')")).toEqual(['synth-1'])
+  })
+
+  it('changes the settings of an instrument in every()', () => {
+    const cutoffs = [0, 1].map(bar => planOf("bass('a2').cut(400).every(2, cutoff(900))", bar).tracks[0]?.params['cutoff'])
+    expect(cutoffs).toEqual([900, 400])
+  })
+
+  it('can use chance while it is read', () => { expect(ids("if (Math.random() < 2) bpm(90)\nkick('x')")).toEqual(['kick-1']) })
+})
+
+describe('sections', () => {
+  const tracks = "kick('x*4')\nhat('x*8')\nbass('a2')\n"
+
+  it('play the tracks they name, then start again', () => {
+    expect(heard(`${tracks}intro(1, 'hat')\nbuild(2, 'hat, bass')\ndrop(1)`, 5))
+      .toEqual(['hat', 'hat bass', 'hat bass', 'kick hat bass', 'hat'])
+  })
+
+  it('take tracks as well as names', () => { expect(heard(`${tracks}lead = synth('a4')\ndrop(1, kick, lead)`, 1)).toEqual(['kick lead']) })
+
+  it('go on without a track that is commented out, and say so', () => {
+    const song = readLiveSong("kick('x')\n// hat('x')\ndrop(4, 'kick hat')")
+    expect(unheard(song)).toEqual(['drop: there is no track called hat'])
+  })
+})
+
+describe('mistakes', () => {
+  it.each([
+    ['a missing bracket',     "bpm(120)\nkick('x*4'",             /^line 2: /],
+    ['an unknown word',       "bpm(120)\n\nkik('x*4')",           /^line 3: kik is not defined/],
+    ['an unknown command',    "kick('x').\n  volum(3)",           /^line 1: .*volum/],
+    ['text that means nothing', "kick('x')\nbass('a2 h3')",       /^line 2: .*"h3"/],
+    ['a setting out of range', "kick('x').vol(9)",                /^line 1: .*vol/],
+    ['no brackets',           "kick",                             /^line 1: kick needs brackets.*kick\('x\*4'\)/],
+    ['a command alone',       "cut(400)",                         /^line 1: A command needs a track/],
+    ['a command it lacks',    "kick('x').use(cutoff(3))",         /^line 1: kick has no "cutoff"/],
+    ['no length',             "kick('x')\ndrop('kick')",          /^line 2: A section needs its length/],
+    ['a number as a track',   "kick('x')\ndrop(4, 3)",            /^line 2: A section needs the names/],
+    ['a list of commands',    "kick('x').use(3)",                 /^line 1: use\(\)/],
+  ])('%s is explained with its line', (_name, code, message) => { expect(() => readLiveSong(code)).toThrow(message) })
+})
+
+describe('readSongFile', () => {
+  const dir = { path: '' }
+  beforeEach(() => { dir.path = mkdtempSync(join(tmpdir(), 'score-file-')) })
+  afterEach(() => { rmSync(dir.path, { recursive: true, force: true }) })
+  const write = (name: string, code: string): string => {
+    writeFileSync(join(dir.path, name), code)
+    return join(dir.path, name)
+  }
+
+  it('imports a file with imports or exports, and TypeScript', async () => {
+    const importSong = vi.fn(() => Promise.resolve('imported'))
+    await expect(readSongFile(write('a.js', "import { Kick } from '@score/dsl'"), importSong)).resolves.toBe('imported')
+    await expect(readSongFile(write('b.js', 'export default 1'), importSong)).resolves.toBe('imported')
+    await expect(readSongFile(write('c.ts', 'const a: number = 1'), importSong)).resolves.toBe('imported')
+    expect(importSong).toHaveBeenCalledTimes(3)
+  })
+
+  it('reads any other file as a live song', async () => {
+    const importSong = vi.fn(() => Promise.resolve())
+    await expect(readSongFile(write('d.js', "bpm(99)\nkick('x')"), importSong)).resolves.toMatchObject({ bpm: 99 })
+    expect(importSong).not.toHaveBeenCalled()
+  })
+})

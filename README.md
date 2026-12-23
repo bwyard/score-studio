@@ -59,14 +59,14 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no 
 ## Playing a song
 
 ```js
-import { Song, Kick909, HiHat, Bass303 } from '@score/dsl'
+bpm(128)
 
-const kick = Kick909('x--- x--- x--- x-x-')
-const hats = HiHat(16).volume(0.3).degrade(0.2)
-const bass = Bass303('a2 - - a2 - - c3 -').volume(0.5).cutoff(500).every(4, p => p.fast(2))
-
-export default Song(128, [kick, hats, bass])
+kick('x*4')
+hat('x*8').vol(.3).swing(.2)
+bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))
 ```
+
+Every line is a track. Text in quotes fills one bar: `x*4` is four hits, `~` a rest, `[a2 e3]` two notes in the time of one. Put `//` in front of a line to stop it. [Commands](docs/commands.md) explains the rest.
 
 ```
 pnpm play song.js
@@ -87,9 +87,10 @@ This writes 64 bars, and one more in which the last notes ring out, to a 24-bit 
 ### Your own sounds
 
 ```js
-Sample('./samples/clap.wav').hits(4, 12)
-Sample({ path: './samples/break.flac', rate: 0.9, loop: true }).hits(0)
+sample('./samples/clap.wav', '~ x ~ x')
 ```
+
+In a song with imports, `Sample({ path: './samples/break.flac', rate: 0.9, loop: true })` has more settings.
 
 Paths start from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
 
@@ -99,7 +100,7 @@ Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions
 
 | To get | Do this |
 |---|---|
-| The same every time | `Song({ seed: 482913, … })` |
+| The same every time | `seed(482913)` in the song |
 | Something different each start | Leave the seed out |
 | Another version while it plays | Type `new` |
 | A version you heard before | Type its seed, or start with `--seed 482913` |

@@ -2,6 +2,7 @@ import { ScoreError } from '@score/core'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart, PartDescriptor, Variation } from './chain.types.js'
+import { evenly, isPhrase, stepsOf } from './notation.js'
 import { isMelody, ownPattern } from './shape.js'
 
 type Step = string | number
@@ -12,13 +13,17 @@ const STEPS_PER_BAR = 16
 
 const FIX = 'Pass a function that changes the part or its steps, e.g. .every(4, p => p.fast(2)) or .every(4, rev).'
 
-const isPart = (value: unknown): value is PartDescriptor =>
+/** Whether something is an instrument with commands. */
+export const isPart = (value: unknown): value is PartDescriptor =>
   typeof value === 'object' && value !== null && (value as { _type?: unknown })._type === 'ChainablePart'
 
 const isPattern = (value: unknown): boolean => Array.isArray(value) || typeof value === 'function'
 
-const patternOf = (part: PartDescriptor): PatternInput<Step> =>
-  isMelody(part) ? [...part._notes ?? []] : (part._pattern ?? ownPattern(part.instrumentType))
+const patternOf = (part: PartDescriptor): PatternInput<Step> => {
+  if (isMelody(part)) return [...part._notes ?? []]
+  const pattern = part._pattern ?? ownPattern(part.instrumentType)
+  return isPhrase(pattern) ? stepsOf(pattern) : pattern
+}
 
 /** A function pattern is a different list in every bar, so it is changed when the bar is known. */
 const changed = (change: ChangeSteps, pattern: PatternInput<Step>): PatternInput<Step> =>
@@ -29,10 +34,19 @@ const changed = (change: ChangeSteps, pattern: PatternInput<Step>): PatternInput
         return steps[step % steps.length] ?? 0
       }
 
+/** Text fills its bars again with the new steps. */
+const patternAfter = (change: ChangeSteps, part: PartDescriptor): NonNullable<PartDescriptor['_pattern']> => {
+  const steps = patternOf(part)
+  const next = changed(change, steps)
+  return isPhrase(part._pattern) && Array.isArray(steps)
+    ? evenly(resolvePattern(next, steps.length), part._pattern.bars)
+    : next as PatternInput
+}
+
 const onSteps = (change: ChangeSteps, rebuild: Rebuild): Rebuild => part =>
   rebuild({
     ...part,
-    _pattern: changed(change, patternOf(part)) as PatternInput,
+    _pattern: patternAfter(change, part),
     // The steps are the notes now.
     ...(isMelody(part) ? { _notes: [] } : {}),
   })
@@ -41,6 +55,22 @@ const onPart = (change: (part: PartDescriptor) => unknown): Rebuild => part => {
   const result = change(part)
   if (isPart(result)) return result
   throw ScoreError(`every() — its function did not return a part. ${FIX}`, { received: result, fix: FIX, docs: '' })
+}
+
+const USE_FIX = 'Pass commands to add, e.g. .use(it => it.cut(400).res(5)).'
+
+/**
+ * Put a change on a part, for `.use()`.
+ *
+ * @param change - A function from the song.
+ * @param part   - The part it is used on.
+ * @returns The changed part.
+ * @throws `ScoreError` when it is not a function, or does not return a part.
+ */
+export const applied = (change: unknown, part: ChainablePart): ChainablePart => {
+  const result: unknown = typeof change === 'function' ? (change as (it: ChainablePart) => unknown)(part) : undefined
+  if (isPart(result)) return result as ChainablePart
+  throw ScoreError(`use() — that does not change a part. ${USE_FIX}`, { received: change, fix: USE_FIX, docs: '' })
 }
 
 type Attempt = { readonly value?: unknown; readonly error?: string }

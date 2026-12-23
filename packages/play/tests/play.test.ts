@@ -42,7 +42,7 @@ describe('play', () => {
   })
 
   it('does not start the engine for a song that cannot be played', async () => {
-    writeFileSync(songPath(), '')
+    writeFileSync(songPath(), 'export {}')
     const { code, said, startEngine } = setup([songPath()], () => Promise.resolve(undefined))
     expect(await code).toBe(1)
     expect(said).toEqual(["Cannot play this song: the file needs 'export default Song(...)'"])
@@ -50,7 +50,7 @@ describe('play', () => {
   })
 
   it('sends bars, follows bar lines and the keyboard, and ends with the engine', async () => {
-    writeFileSync(songPath(), '')
+    writeFileSync(songPath(), 'export {}')
     const { code, said, sent, input, engine } = setup([songPath()])
     await vi.waitFor(() => { expect(sent).toHaveLength(3) })
     engine.stdout.write('{"bar":1,"repeated":false}\n')
@@ -62,7 +62,7 @@ describe('play', () => {
   })
 
   it('says when the engine does not start', async () => {
-    writeFileSync(songPath(), '')
+    writeFileSync(songPath(), 'export {}')
     const { code, said, sent, engine } = setup([songPath()])
     await vi.waitFor(() => { expect(sent).toHaveLength(3) })
     engine.emit('error', new Error('no cargo'))

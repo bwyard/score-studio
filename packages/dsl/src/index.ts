@@ -31,7 +31,10 @@ export {
   validateGain,         validateBarCount,
 } from './validators.js'
 export { noteHz, resolveFreq } from './notes.js'
-export { steps } from './notation.js'
+export { createStage, LIVE_INSTRUMENTS } from './live.js'
+export type { Stage } from './live.js'
+export { evenly, isPhrase, readPhrase, shiftedPhrase, stepsOf } from './notation.js'
+export type { Phrase, PhraseEvent } from './notation.js'
 export { drift, keepFor } from './modifiers.js'
 export { lfo, sine, ramp, lorenz, ou, logistic } from './modulation.js'
 export type { ModulationDescriptor } from './modulation.js'

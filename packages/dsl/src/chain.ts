@@ -16,12 +16,12 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
-import { euclidean, shift }                       from '@score/pattern'
+import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
-import { variation }                              from './every.js'
-import { steps }                                  from './notation.js'
-import { mirrored, ownPattern, patternFields, reordered, reversed } from './shape.js'
+import { applied, variation }                     from './every.js'
+import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
+import { mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
@@ -39,6 +39,7 @@ import {
   validateSend,         validateChokeGroup,   validateModulateParam,
   validateColor,        validateGlyph,        validateLabel,
   validateSeed,         validateModel,
+  validateCut,          validateRes,          validateNudge,
 } from './validators.js'
 
 export type {
@@ -72,6 +73,16 @@ const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
 ]
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/** Where the filter of `.res()` is when no cutoff was set, in Hz. */
+const OPEN_ENOUGH = 1000
+
+/** In a live song `kick` is the instrument itself, and following it means the track with its name. */
+const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
+  if (typeof source !== 'function') return source
+  const { trackName } = source as { readonly trackName?: string }
+  return trackName ?? ''
+}
 
 /** Movement that follows the tempo: `rate` counts per bar. */
 const perBar = (rate: number, depth: number): ModulationDescriptor => {
@@ -152,11 +163,30 @@ export const createPart = (
 
   const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
 
+  // New notes replace those written in the text, and keep its rhythm.
+  const rhythmOnly: Partial<PartDescriptor> = isPhrase(desc._pattern) ? { _pattern: onlyHits(desc._pattern) } : {}
+
   const part: ChainablePart = {
     ...desc,
     connect:    (_dest: BackendNode) => part,
     disconnect: () => part,
     dispose:    () => undefined,
+
+    // ── Short names ──────────────────────────────────────────────────────────
+    play:   what => typeof what === 'number' ? part.euclidean(what) : part.pattern(what),
+    vol:    level => part.volume(level),
+    cut:    hz => cp({ ...desc, _filter: { ...desc._filter, frequency: validateCut(hz) } }),
+    res:    amount => cp({ ...desc, _filter: { frequency: desc._filter?.frequency ?? OPEN_ENOUGH, Q: validateRes(amount) } }),
+    oct:    octaves => part.octave(octaves),
+    echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
+    crunch: amount => part.distortion(amount),
+    crush:  (bits = 8) => part.bit(bits),
+    room:   (amount = 0.3) => part.reverb(amount),
+    wide:   (amount = 0.5) => part.widen(amount),
+    duck:   (source, amount = 0.8) => part.duckWith(trackOf(source), { amount }),
+    push:   (ms = 20) => cp({ ...desc, _nudge: -validateNudge(ms, 'push') }),
+    lay:    (ms = 20) => cp({ ...desc, _nudge: validateNudge(ms, 'lay') }),
+    use:    change => applied(change, buildExtensions(part)),
 
     // ── Pattern ──────────────────────────────────────────────────────────────
     speed: (n) => {
@@ -177,23 +207,21 @@ export const createPart = (
       const validated = validateEuclidean(hits, steps)
       return cp({ ...desc, _pattern: euclidean(validated.hits, validated.steps) })
     },
-    shift: (n) => {
-      const by = validateShift(n)
-      return cp({ ...desc, ...reordered(desc, pattern => shift(by, pattern)) })
-    },
+    shift: (n) => cp({ ...desc, ...shifted(desc, validateShift(n)) }),
     invert: () => {
       const base = desc._pattern ?? ownPattern(desc.instrumentType)
+      if (isPhrase(base)) return cp({ ...desc, _pattern: inverted(base) })
       return cp({ ...desc, _pattern: Array.isArray(base)
         ? base.map(v => v ? 0 : 1)
         : (step, bar, seed) => base(step, bar, seed) ? 0 : 1 })
     },
-    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? steps(pattern).map(value => value === 0 ? 0 : 1) : pattern }),
+    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? stepsWithin(readPhrase(pattern)) : pattern }),
     stutter: (n) => {
       const validated = validateStutter(n)
       if (validated === 0) return cp({ ...desc })
       return cp({ ...desc, _stutter: validated })
     },
-    palindrome: () => cp({ ...desc, ...reordered(desc, mirrored) }),
+    palindrome: () => cp({ ...desc, ...mirrored(desc) }),
     degrade:    (p) => cp({ ...desc, _degrade:   validateDegrade(p) }),
     humanize:   (amt) => cp({ ...desc, _humanize: validateHumanize(amt) }),
     swing:      (amount) => cp({ ...desc, _swing:   validateSwing(amount) }),
@@ -218,8 +246,8 @@ export const createPart = (
     fadeOut:    (bars)   => cp({ ...desc, _fadeOutBars: validateFadeBars(bars, 'fadeOut') }),
 
     // ── Pitch / notes ─────────────────────────────────────────────────────────
-    note:       (pitch)      => cp({ ...desc, _notes:       [validateNote(pitch)] }),
-    notes:      (arr)        => cp({ ...desc, _notes:       validateNotes(arr) }),
+    note:       (pitch)      => cp({ ...desc, ...rhythmOnly, _notes: [validateNote(pitch)] }),
+    notes:      (arr)        => cp({ ...desc, ...rhythmOnly, _notes: validateNotes(arr) }),
     scale:      (name, root) => cp({ ...desc, _scale:       validateScale(name, root) }),
     pitch:      (semitones)  => cp({ ...desc, _pitchOffset: validatePitch(semitones) }),
     octave:     (n)          => cp({ ...desc, _octave:      validateOctave(n) }),
@@ -319,7 +347,12 @@ export const createPart = (
 
     // ── Meta ──────────────────────────────────────────────────────────────────
     seed:  (n)       => cp({ ...desc, _seed:  validateSeed(n) }),
-    name:  (label)   => cp({ ...desc, _name:  validateLabel(label, 'name') }),
+    name:  (label)   => cp({
+      ...desc,
+      // A second name makes a second track.
+      ...(desc._name === undefined ? {} : { id: uid(desc.instrumentType) }),
+      _name: validateLabel(label, 'name'),
+    }),
     model: (variant) => {
       const v = validateModel(variant)
       const newType = `${desc.instrumentType}${v}`

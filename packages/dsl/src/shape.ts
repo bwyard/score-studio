@@ -1,8 +1,9 @@
 import { findInstrument } from '@score/instruments'
-import { resolvePattern, rev } from '@score/pattern'
+import { resolvePattern, rev, shift } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { PartDescriptor } from './chain.types.js'
-import { steps } from './notation.js'
+import { isPhrase, mirroredPhrase, readPhrase, reversedPhrase, shiftedPhrase } from './notation.js'
+import type { Phrase } from './notation.js'
 import { validatePattern } from './validators.js'
 
 const STEPS_PER_BAR = 16
@@ -23,9 +24,13 @@ const listOf = <V>(reshape: Reshape, values: ReadonlyArray<V>): V[] => resolvePa
 export const isMelody = ({ _pattern: pattern, _notes: notes = [] }: PartDescriptor): boolean =>
   pattern === undefined && notes.length > 1
 
+/** One change to the order of steps, for text and for lists. */
+type Reorder = { readonly phrase: (phrase: Phrase) => Phrase; readonly list: Reshape }
+
 /** Change the order of a part's steps. A melody without a pattern has one note for each step, so its notes change order. */
-export const reordered = (desc: PartDescriptor, reshape: Reshape): Partial<PartDescriptor> => {
+const reordered = (desc: PartDescriptor, { phrase, list: reshape }: Reorder): Partial<PartDescriptor> => {
   const { _pattern: pattern, _notes: notes = [] } = desc
+  if (isPhrase(pattern)) return { _pattern: phrase(pattern) }
   if (isMelody(desc)) return { _notes: listOf(reshape, notes) }
   const base = pattern ?? ownPattern(desc.instrumentType)
   return { _pattern: Array.isArray(base) ? listOf(reshape, base) : reshape(base) }
@@ -35,19 +40,28 @@ export const reordered = (desc: PartDescriptor, reshape: Reshape): Partial<PartD
 export const reversed = (desc: PartDescriptor): Partial<PartDescriptor> => {
   const { _pattern: pattern, _notes: notes = [] } = desc
   const paired = Array.isArray(pattern) && pattern.filter(value => value > 0).length === notes.length
-  return { ...reordered(desc, rev), ...(paired ? { _notes: [...notes].reverse() } : {}) }
+  return { ...reordered(desc, { phrase: reversedPhrase, list: rev }), ...(paired ? { _notes: [...notes].reverse() } : {}) }
 }
 
 /** Forwards, then backwards. Twice as long, so a one-bar pattern stays on the bar. */
-export const mirrored: Reshape = pattern => Array.isArray(pattern)
+const mirroredList: Reshape = pattern => Array.isArray(pattern)
   ? [...pattern, ...[...pattern].reverse()]
   // A function plays one bar forwards, then the same bar backwards.
   : (step, bar, seed) => bar % 2 === 0 ? pattern(step, bar, seed) : pattern(LAST_STEP - step, bar - 1, seed)
 
+/** Forwards, then backwards. */
+export const mirrored = (desc: PartDescriptor): Partial<PartDescriptor> =>
+  reordered(desc, { phrase: mirroredPhrase, list: mirroredList })
+
+/** Later by a number of 16ths, round the end. */
+export const shifted = (desc: PartDescriptor, by: number): Partial<PartDescriptor> =>
+  reordered(desc, { phrase: phrase => shiftedPhrase(phrase, by), list: pattern => shift(by, pattern) })
+
 /** What a written pattern sets: when to hit, and which notes to take in turn. */
 export const patternFields = (written: unknown): Pick<PartDescriptor, '_pattern' | '_notes'> => {
   if (typeof written === 'function') return { _pattern: written as PatternInput }
-  const values = typeof written === 'string' ? steps(written) : validatePattern(written)
+  if (typeof written === 'string') return { _pattern: readPhrase(written) }
+  const values = validatePattern(written)
   const notes = values.filter(value => value !== 0)
   return {
     _pattern: values.map(value => value === 0 ? 0 : 1),

@@ -13,8 +13,8 @@ import ts from 'typescript'
 const root = new URL('../', import.meta.url)
 const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
 
-/** Everything a song can import. */
-export const SCOPE = { ...effects, ...math, ...pattern, ...dsl }
+/** Everything a song can import, and the instruments of live songs. */
+export const SCOPE = { ...Object.fromEntries(Object.entries(dsl.LIVE_INSTRUMENTS).map(([name, { make }]) => [name, make])), ...effects, ...math, ...pattern, ...dsl }
 
 const COMMANDS = [
   ['Song', 'dsl', ['song', 'track', 'sections']],
@@ -31,7 +31,7 @@ const FUNCTIONS = [
   ['Making your own', 'dsl', ['chain', 'sequence']],
 ]
 /** Exported for other packages. Songs do not need them. */
-const NOT_FOR_SONGS = ['validators', 'genre', 'groove']
+const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live']
 
 // ── Reading the comments ──────────────────────────────────────────────────────
 
@@ -222,22 +222,99 @@ const sectionsOf = (list, functions, silent) => list.map(([title, pack, files]) 
   ],
 }))
 
-const WRITING = `Every instrument is a function, and every command changes one thing about it. A line reads from left to right:
+/** Whether the engine lacks an instrument, by what it says about an example with it. */
+const isPlanned = name => {
+  const { instrumentType } = dsl.LIVE_INSTRUMENTS[name].make('a4')
+  const ignored = readFileSync(inRepo('fixtures/ignored.json'), 'utf8')
+  return ignored.includes(`no '${instrumentType}' instrument`)
+}
+
+const instrumentTable = () => ['| Name | What it is |', '|---|---|', ...Object.entries(dsl.LIVE_INSTRUMENTS)
+  .map(([name, { about }]) => `| \`${name}\` | ${about}${isPlanned(name) ? '. *Makes no sound yet*' : ''} |`)].join('\n')
+
+const NOTATION = [
+  ['x ~ x ~', 'a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-`'],
+  ['a2 c#3 eb3', 'notes, each a third of the bar'],
+  ['x*4', 'four in the time of one'],
+  ['a2 [c3 e3]', 'two in the time of one'],
+  ['<a2 c3>', 'one in each bar, in turn'],
+  ['[a2,c3,e3]', 'all at once: a chord'],
+  ['a2 _ _ c3', 'hold the note. `a2@3 c3` is the same'],
+  ['a2!3 c3', 'the same step three times'],
+  ['x(3,8)', 'three hits spread over eight steps'],
+  ['x*8?', 'each hit plays half of the time. `?0.2` leaves out one in five'],
+]
+
+const notationTable = () => ['| Text | What it plays |', '|---|---|', ...NOTATION.map(([text, about]) => {
+  dsl.readPhrase(text)
+  return `| \`${text}\` | ${about} |`
+})].join('\n')
+
+const LIVE_SONG = `bpm(128)
+
+kick('x*4')
+hat('x*8').vol(.3).swing(.2)
+bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))`
+
+const WRITING = () => `A song is a list of tracks, one on each line:
 
 \`\`\`js
-import { Song, Kick909, HiHat, Bass303 } from '@score/dsl'
-
-const kick = Kick909('x--- x--- x--- x-x-')
-const hats = HiHat(16).volume(0.3).degrade(0.2)
-const bass = Bass303('a2 - - a2 - - c3 -')
-  .volume(0.5)
-  .cutoff(500)
-  .every(4, p => p.fast(2))
-
-export default Song(128, [kick, hats, bass])
+${LIVE_SONG}
 \`\`\`
 
-The brackets of an instrument take what it plays: a pattern as text, a number of evenly spread hits for drums, or one note for melodic instruments. Commands can come in any order, except that effects work in the order they are written, and a new pattern replaces the one before it.`
+Put \`//\` in front of a line and it stops. The quotes hold what the track plays, and each command after it changes one thing. Commands can come in any order, except that effects work in the order they are written.
+
+### Instruments
+
+${instrumentTable()}
+
+### What goes between the quotes
+
+Text fills one bar, however many steps it has.
+
+${notationTable()}
+
+For drums a number also works: \`kick(4)\` spreads four hits over the bar.
+
+### Names
+
+\`lead = synth('a4 c5')\` is a track called lead. \`lead.vol(.5)\` on a later line changes it. Commands without an instrument are a sound you can use again:
+
+\`\`\`js
+dark = cut(400).res(5)
+
+bass('a2*8').use(dark)
+synth('a3 ~').use(dark)
+\`\`\`
+
+### Sections
+
+Without sections every track loops. With them the song goes through each one, then starts again:
+
+\`\`\`js
+kick('x*4')
+hat('x*8')
+bass('a2*8')
+
+intro(16, 'kick hat')
+build(8, 'hat bass')
+drop(32)
+\`\`\`
+
+The number is a length in bars. A section without names plays every track. The five are \`intro\`, \`build\`, \`drop\`, \`breakdown\` and \`outro\`.
+
+### Songs with imports
+
+A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names listed below, and the file ends with the song:
+
+\`\`\`js
+import { Song, Kick, Bass303 } from '@score/dsl'
+
+const kick = Kick('x*4')
+const bass = Bass303('a2 ~ c3 [a2 e3]').cut(500)
+
+export default Song(128, [kick, bass])
+\`\`\``
 
 /** Make every file, by path. */
 export const generateDocs = () => {
@@ -252,7 +329,7 @@ export const generateDocs = () => {
     ],
   }))
   return {
-    'docs/commands.md': page('Commands', [WRITING, 'The functions for patterns, scales, effects and math are on [their own page](functions.md).'],
+    'docs/commands.md': page('Commands', [WRITING(), 'The functions for patterns, scales, effects and math are on [their own page](functions.md).'],
       [...sectionsOf(COMMANDS, functions, silent), ...methods]),
     'docs/functions.md': page('Functions', ['Helpers for building patterns, notes and effects. The commands of instruments are on [their own page](commands.md).'],
       sectionsOf(FUNCTIONS, functions, silent)),

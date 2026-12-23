@@ -53,9 +53,11 @@ const instrumentOf = (part: PartDescriptor): InstrumentEntry => {
 export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
   const parts = song.tracks.map(partOf)
   const labels = parts.map(part => part._name ?? part.instrumentType)
+  // A note cannot play before its bar, so all others wait for the earliest track.
+  const lead = Math.max(0, ...parts.map(part => -(part._nudge ?? 0)))
   return parts.map((written, index) => {
     const id = `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`
-    const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed }
+    const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead }
     const part = partInBar(written, moment)
     return { id, part, written, moment, instrument: instrumentOf(part), mix: unwrap(song.tracks[index] as SongTrack).mix }
   })
