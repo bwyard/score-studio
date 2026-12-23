@@ -164,6 +164,21 @@ fn ducking_goes_on_across_the_bar_line() {
 }
 
 #[test]
+fn a_bar_line_does_not_hurry_the_way_down() {
+    let ducked = || tone(duck(1.0, 0.1, 0.4, false));
+    let mut other = kick(&[]);
+    other["id"] = json!("other");
+    // The same settings, but the kick is now the third track of the bar.
+    let levels = levels(vec![
+        vec![ducked(), kick(&[3.9])],
+        vec![ducked(), other, kick(&[])],
+    ]);
+    // The hit is 0.05 s before the bar line.
+    assert_level(&levels, 1.99, 0.6);
+    assert_level(&levels, 2.02, 0.3);
+}
+
+#[test]
 fn a_muted_track_is_not_followed() {
     let mut muted = kick(&[1.0]);
     muted["muted"] = json!(true);
