@@ -48,6 +48,18 @@ fn left_out(instrument: &str, params: Value) -> Vec<String> {
 }
 
 #[test]
+fn a_held_note_stops_soon_after_the_next_one_starts() {
+    let params = json!({ "wave": "sine", "envelope": { "attack": 0.001, "decay": 0.001, "sustain": 1, "release": 0.01 } });
+    let notes = json!([
+        { "beat": 1, "frequency": 440, "seconds": 0.05, "slide": true },
+        { "beat": 1.5, "frequency": 440, "seconds": 0.05 }
+    ]);
+    let heard = sound(track("a", "synth", params, notes), 1.9);
+    assert!(peak(&heard[at(0.6)..at(0.74)]) > 0.01);
+    assert_eq!(peak(&heard[at(0.85)..]), 0.0);
+}
+
+#[test]
 fn a_longer_pitch_drop_makes_a_longer_kick() {
     let ends = |drop: f32| {
         let kick = hit("kick", json!({ "synth": { "pitchDrop": drop } }));

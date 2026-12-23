@@ -453,6 +453,23 @@ mod tests {
     }
 
     #[test]
+    fn each_side_is_bent_by_itself() {
+        let frames = [[0.1, 0.1], [0.1, 0.5], [0.3, 0.3], [0.3, -0.2]];
+        for curve in CURVES {
+            for from in frames {
+                for to in frames {
+                    let sides = [0, 1].map(|side| curve.between(from[side], to[side]));
+                    assert_eq!(
+                        curve.between_frames(from, to),
+                        sides,
+                        "{curve:?} {from:?} {to:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_amount_and_mode_choose_the_curve() {
         let read = |params: serde_json::Value| {
             Curve::read(Params::new(params.as_object().expect("settings")))
