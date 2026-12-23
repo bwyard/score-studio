@@ -296,3 +296,22 @@ fn extreme_effects_stay_finite() {
     let heard = song(vec![vec![blip(effects)]; 4]);
     assert!(heard.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
 }
+
+#[test]
+fn a_new_note_does_not_make_the_echoes_before_it_jump() {
+    // At this pitch the bar line falls in the middle of a wave, where a jump would show.
+    let track = |frequency: f32, seconds: f32, gain: f32| {
+        let params = json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 0.05 } });
+        let notes = json!([{ "beat": 0, "frequency": frequency, "seconds": seconds }]);
+        let mut track = with_effects("a", params, notes, json!([delay(0.3, 0.5, 0.5)]));
+        track["gain"] = json!(gain);
+        track
+    };
+    let heard = song(vec![
+        vec![track(117.3, 1.85, 1.0)],
+        vec![track(117.3, 0.1, 0.2)],
+    ]);
+    let before = largest_jump(&heard[at(1.0)..at(1.9)]);
+    let change = largest_jump(&heard[at(1.99)..at(2.02)]);
+    assert!(change < 1.5 * before, "{change} against {before}");
+}

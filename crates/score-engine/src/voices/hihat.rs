@@ -91,3 +91,25 @@ impl Hihat {
         (sharp.high * gain, (!has_ended(&level)).then_some(next))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Map;
+
+    #[test]
+    fn each_hit_moves_its_bands_a_little() {
+        let settings = HihatSettings::read(Params::new(&Map::new()));
+        let hits: Vec<_> = (0..500)
+            .map(|seed| Hihat::start(settings, seed).centres)
+            .collect();
+        for (band, (usual, _)) in BANDS.iter().enumerate() {
+            let moved = hits.iter().map(|centres| centres[band] / usual);
+            let (lowest, highest) = moved.fold((f32::MAX, f32::MIN), |(low, high), by| {
+                (low.min(by), high.max(by))
+            });
+            assert!((0.98..0.985).contains(&lowest), "{usual} Hz: {lowest}");
+            assert!((1.015..=1.02).contains(&highest), "{usual} Hz: {highest}");
+        }
+    }
+}

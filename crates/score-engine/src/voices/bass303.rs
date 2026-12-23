@@ -132,3 +132,62 @@ impl Bass303 {
         (filtered.low * gain * boost, (!ended).then_some(next))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const RATE: f32 = 1_000.0;
+
+    fn note(frequency: f32, gate: u32, slide: bool) -> Note {
+        Note {
+            frequency: Some(frequency),
+            gate,
+            accent: false,
+            slide,
+            seed: 0,
+        }
+    }
+
+    fn playing(gate: u32, slide: bool, samples: usize) -> Bass303 {
+        let params = json!({ "slideTime": 0.1 });
+        let settings = Bass303Settings::read(Params::new(
+            params.as_object().expect("an object of settings"),
+        ));
+        let start = Bass303::start(settings, note(100.0, gate, slide));
+        after(start, samples)
+    }
+
+    fn after(voice: Bass303, samples: usize) -> Bass303 {
+        (0..samples).fold(voice, |voice, _| {
+            voice.step(RATE).1.expect("a sounding note")
+        })
+    }
+
+    #[test]
+    fn a_slide_glides_to_the_next_pitch_without_striking_again() {
+        let held = playing(50, true, 20);
+        let slid = held
+            .slide_to(note(200.0, 500, false), RATE)
+            .expect("a slide");
+        assert_eq!(slid.amp_level, held.amp_level);
+        assert_eq!(slid.filter_level, held.filter_level);
+        assert_eq!((slid.gate, slid.slide), (500, false));
+        let pitches = [0, 25, 50, 75, 100, 150].map(|samples| after(slid, samples).pitch.hz);
+        for (pitch, expected) in pitches
+            .iter()
+            .zip([100.0, 125.0, 150.0, 175.0, 200.0, 200.0])
+        {
+            assert!((pitch - expected).abs() < 0.01, "{pitches:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_held_sliding_note_slides() {
+        let next = note(200.0, 500, false);
+        assert_eq!(playing(50, false, 20).slide_to(next, RATE), None);
+        assert_eq!(playing(20, true, 20).slide_to(next, RATE), None);
+        assert!(playing(20, true, 19).slide_to(next, RATE).is_some());
+    }
+}
