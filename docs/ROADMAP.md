@@ -1,0 +1,93 @@
+# Roadmap
+
+The goal is to play a real live set with Score. The order below puts what a set needs first.
+
+A step is done when it can be heard from a song and a test proves it. Code that no song can reach does not count.
+
+## Where things stand
+
+Songs, seeds and live editing work. The engine plays four of the 25 instruments the resolver knows, and no effects. Anything a song asks for that does nothing is named when it plays.
+
+| Step | What you can do after it | Status |
+|---|---|---|
+| 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | Next |
+| 2. Movement | Sweep any setting over time, and duck the bass under the kick | |
+| 3. Mixing | Use the remaining effects, sends, groups and EQ | |
+| 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
+| 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | |
+| 6. All instruments | Use every instrument the original has, export to a file, and record a set | |
+| 7. On stage | Control Score with MIDI hardware and sample live. Then play the first real set | |
+
+Later: DJ decks, clips, the Produce mode, plugins, playing together.
+
+ADR 032 allows only prototype work until its gate has passed. Steps 1 to 4 go past that. They come first because the listening test means more with whole songs than with three sounds. The gate still decides whether the app replaces the original.
+
+## Compared with SuperCollider
+
+SuperCollider has been the reference for this kind of work for over twenty years, so it is the right thing to measure against.
+
+| | SuperCollider | Score |
+|---|---|---|
+| Sounds available | Hundreds of building blocks | Four instruments today |
+| Making a new sound | Written in the same language as the music | Needs Rust today |
+| Sound routing | Buses and ordered groups | One level per track |
+| Cost of slow-moving signals | Worked out once per block of 64 samples | Everything is worked out for every sample |
+| Several processor cores | Yes, with `supernova` | No |
+| Start of a note | On a block boundary, unless the sound uses `OffsetOut` | On the exact sample, always |
+| Same set twice | Random generators can be seeded. Live timing depends on the clock and on when messages arrive | Bit for bit the same from the song, seed and log |
+| Saving the sound mid-note and carrying on | Not found in its documentation | Yes, and tested |
+| Licence | GPL 3 or later | Apache 2.0 |
+
+SuperCollider is well ahead on sounds, routing and making new sounds. Score is ahead on repeatability, which is the point of the project: a song is a pure function of time.
+
+### Decision: no SuperCollider backend
+
+The original roadmap planned one. It is dropped, for three reasons:
+
+- With two engines, a song would sound different depending on which one played it.
+- The claim that a performance can be replayed exactly would stop at the edge of another program.
+- Its licence would allow it only as a separate program that people install next to Score.
+
+Its ideas are not covered by the licence, and four of them are worth taking:
+
+| Idea | Step |
+|---|---|
+| Work out slow-moving signals less often than every sample | 2 |
+| Buses and groups that are processed in a fixed order | 3 |
+| Render to a file with exactly the code that plays live | 6 |
+| Describe a new sound in the song language | 6, open question 5 in ADR 032 |
+
+Sending notes from Score to a running SuperCollider would be a small addition later, through OSC. It would be an output, like MIDI.
+
+## Proven libraries first
+
+If a good library exists, use it. It has to pass these checks, because the engine's guarantees depend on them:
+
+1. Its licence allows use in an Apache 2.0 app.
+2. It never allocates or locks while playing.
+3. It is seeded, and shares no hidden state between notes.
+4. Its state can be copied, so that a save continues exactly.
+5. It gives the same samples for any block size.
+
+The tests in `crates/score-engine/tests` already check 2 to 5 for whatever is inside the engine.
+
+| Job | Library | Licence | Step |
+|---|---|---|---|
+| Sound output | `cpal` | Apache 2.0 | In use |
+| Passing bars to the audio thread | `rtrb` | MIT or Apache 2.0 | In use |
+| Oscillators, envelopes, filters, seeded noise | `prime` | Ours | In use |
+| Reading WAV, MP3, OGG and FLAC | `symphonia` | MPL 2.0, fine when unmodified | 1 |
+| Changing sample rate | `rubato` | MIT or Apache 2.0 | 1 |
+| Reverb, chorus, phaser, limiter | `fundsp` | MIT or Apache 2.0 | 3, trial |
+| Strings, FM, chords, 808-style drums | `mi-plaits-dsp`, a port of Mutable Instruments Plaits | MIT | 6, trial |
+| Writing WAV | `hound` | Apache 2.0 | 6 |
+| MIDI | `midir` | MIT | 7 |
+
+Known limits of the two on trial:
+
+- **`fundsp`** needs memory set aside before playing. An effect has to be built on the app thread and handed over with the bar.
+- **`mi-plaits-dsp`** draws all noise from one generator shared by the whole program, so it fails check 3. Its tuned sounds can be used. Its snare and other noisy sounds cannot, until each note can have its own generator. It is also tuned for 48 kHz.
+
+Not usable because of their licence: SuperCollider and SuperSonic (GPL, AGPL), Strudel's `superdough` (AGPL), `synfx-dsp` (GPL) and Ableton Link through `rusty_link` (GPL).
+
+The basic drums and synth in step 1 are not taken from a library. Each is a short recipe that existing songs already depend on, built from `prime`.

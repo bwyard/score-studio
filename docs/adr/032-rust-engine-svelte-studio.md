@@ -212,5 +212,5 @@ Track B step 1 does not depend on Track A. Tester bugs take priority over Track 
 1. Repository name, and whether it is public from the start.
 2. Does the CLI keep Node or embed a JavaScript runtime?
 3. Which platforms do the first testers use?
-4. Does the SuperCollider backend (Phase 12c) still have a purpose once Score has its own engine?
+4. ~~Does the SuperCollider backend (Phase 12c) still have a purpose once Score has its own engine?~~ No. The [roadmap](../ROADMAP.md#compared-with-supercollider) gives the comparison and the reasons.
 5. Can a new voice be described as data in JavaScript, so that sound design is also code as music?
