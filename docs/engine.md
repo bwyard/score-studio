@@ -60,7 +60,7 @@ Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass reso
 - **A new hit ends the one before it**, in 3 ms. `loop` repeats the file until the next hit. When the track is removed, a loop stops at the end of its bar.
 - **Files are read before the first bar that uses them**, by `crates/score-samples`, and changed to the engine's sample rate then. `prepare` is given the sounds, so it still depends only on what it is given. The audio thread never reads a file or frees one.
 - **A file that cannot be played** is named with the reason, and everything else plays. It is tried again with every bar, so it can be added while the song plays.
-- **Known limits.** A file is read once, so a changed file is heard after a restart, and it stays in memory until then. Ten minutes is the longest. While a long file is read the last bar may repeat. Of a file with more than two channels, the first two are heard.
+- **Known limits.** A file is read once, so a changed file is heard after a restart, and it stays in memory until then. Ten minutes is the longest. While a long file is read the last bar may repeat. Of a file with more than two channels, the first two are heard. A sample played faster than it was recorded (`rate` above 1) is not filtered, so very high sounds in it can come back as false lower tones.
 
 Sound is stereo from the instrument on. The other instruments are the same on both sides, and `pan` moves them.
 
