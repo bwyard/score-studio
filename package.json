@@ -16,7 +16,7 @@
     "lint": "eslint packages",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "play": "node tools/play.mjs",
+    "play": "tsc -b && node tools/play.mjs",
     "generate": "node tools/generate-types.mjs"
   },
   "devDependencies": {
@@ -29,6 +29,7 @@
     "@score/dsl": "workspace:*",
     "@score/bar-plan": "workspace:*",
     "@score/resolver": "workspace:*",
+    "@score/live": "workspace:*",
     "@types/node": "^25.5.0",
     "@vitest/coverage-v8": "^2.0.0",
     "ajv": "^8.17.0",

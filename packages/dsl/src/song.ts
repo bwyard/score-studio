@@ -11,6 +11,20 @@ const optionalFields = (props: SongProps): Partial<SongDefinition> =>
   Object.fromEntries(OPTIONAL_FIELDS.flatMap(field => props[field] === undefined ? [] : [[field, props[field]]]))
 
 /**
+ * Pick a seed: a number from 1 to 999999, short enough to read out or write down.
+ *
+ * BOUNDARY — not a pure function. Everything after it is.
+ *
+ * @returns A new seed.
+ *
+ * @example
+ * ```ts
+ * newSeed() // → 482913
+ * ```
+ */
+export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
+
+/**
  * Define a complete song — the top-level DSL entry point.
  * Returns a {@link SongDefinition} that the engine renders to audio.
  *
@@ -68,17 +82,13 @@ export const Song = (
       docs: 'https://score.dev/docs/dsl/song',
     })
   }
-  const seed = props.seed ?? Date.now()
-  if (props.seed === undefined) {
-    // BOUNDARY — IO: log resolved seed so artist can replay exact groove
-    console.log(`Score: Song loaded — seed: ${String(seed)} (add seed: ${String(seed)} to Song props to replay)`)
-  }
   return {
     _type: 'SongDefinition',
     bpm: props.bpm,
     tracks: props.tracks,
     arrangement: props.arrangement ?? [],
-    seed,
+    // Whoever plays the song shows the seed, so a version can be heard again.
+    ...(props.seed === undefined ? { seed: newSeed(), autoSeed: true } : { seed: props.seed }),
     ...optionalFields(props),
   }
 }

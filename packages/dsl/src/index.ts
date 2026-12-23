@@ -1,4 +1,4 @@
-export { Song } from './song.js'
+export { Song, newSeed } from './song.js'
 export { Intro, Buildup, Drop, Breakdown, Outro } from './sections.js'
 export { Track } from './track.js'
 export { Sequence } from './sequence.js'
