@@ -2,14 +2,25 @@
 //! so an edit never changes a note that is already playing.
 
 mod bass303;
+mod hihat;
 mod hihat808;
+mod kick;
 mod kick909;
+mod snare;
+mod synth;
+mod theremin;
 
 use crate::params::Params;
 use bass303::{Bass303, Bass303Settings};
+use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
+use kick::{Kick, KickSettings};
 use kick909::{Kick909, Kick909Settings};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState};
+use prime_random::prng_next;
+use snare::{Snare, SnareSettings};
+use synth::{Synth, SynthSettings};
+use theremin::{Theremin, ThereminSettings};
 
 /// What a note asks of an instrument.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,47 +36,73 @@ pub struct Note {
 /// An instrument with its settings read from the plan.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Instrument {
+    Kick(KickSettings),
     Kick909(Kick909Settings),
+    Snare(SnareSettings),
+    Hihat(HihatSettings),
     Hihat808(Hihat808Settings),
+    Synth(SynthSettings),
     Bass303(Bass303Settings),
+    Sax(SynthSettings),
+    Theremin(ThereminSettings),
 }
 
 impl Instrument {
     pub fn read(name: &str, params: Params) -> Option<Self> {
         match name {
+            "kick" => Some(Self::Kick(KickSettings::read(params))),
             "kick909" => Some(Self::Kick909(Kick909Settings::read(params))),
+            "snare" => Some(Self::Snare(SnareSettings::read(params))),
+            "hihat" => Some(Self::Hihat(HihatSettings::read(params))),
             "hihat808" => Some(Self::Hihat808(Hihat808Settings::read(params, false))),
             "hihatopen808" => Some(Self::Hihat808(Hihat808Settings::read(params, true))),
+            "synth" => Some(Self::Synth(SynthSettings::synth(params))),
             "bass-303" => Some(Self::Bass303(Bass303Settings::read(params))),
+            "sax" => Some(Self::Sax(SynthSettings::sax(params))),
+            "theremin" => Some(Self::Theremin(ThereminSettings::read(params))),
             _ => None,
         }
     }
 
     pub fn default_gain(&self) -> f32 {
         match self {
+            Self::Kick(_) => 0.85,
             Self::Kick909(_) => 0.9,
+            Self::Snare(_) => 0.5,
+            Self::Hihat(_) | Self::Synth(_) => 0.25,
             Self::Hihat808(_) | Self::Bass303(_) => 0.7,
+            Self::Sax(_) | Self::Theremin(_) => 0.4,
         }
     }
 
     /// Seconds until release when the plan does not say.
     pub fn default_seconds(&self) -> f32 {
         match self {
-            Self::Kick909(_) | Self::Hihat808(_) => 0.0,
             Self::Bass303(settings) => settings.amp.attack + settings.amp.decay,
+            Self::Synth(settings) | Self::Sax(settings) => {
+                settings.level.attack + settings.level.decay
+            }
+            _ => 0.0,
         }
     }
 
     /// True when a new note ends the one before it.
     pub fn one_note_at_a_time(&self) -> bool {
-        matches!(self, Self::Bass303(_))
+        matches!(self, Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_))
     }
 
     pub fn start(&self, note: Note) -> Voice {
         match self {
+            Self::Kick(settings) => Voice::Kick(Kick::start(*settings)),
             Self::Kick909(settings) => Voice::Kick909(Kick909::start(*settings, note.seed)),
+            Self::Snare(settings) => Voice::Snare(Snare::start(*settings, note.seed)),
+            Self::Hihat(settings) => Voice::Hihat(Hihat::start(*settings, note.seed)),
             Self::Hihat808(settings) => Voice::Hihat808(Hihat808::start(*settings)),
+            Self::Synth(settings) | Self::Sax(settings) => {
+                Voice::Synth(Synth::start(*settings, note))
+            }
             Self::Bass303(settings) => Voice::Bass303(Bass303::start(*settings, note)),
+            Self::Theremin(settings) => Voice::Theremin(Theremin::start(*settings, note)),
         }
     }
 }
@@ -73,28 +110,89 @@ impl Instrument {
 /// One sounding note.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Voice {
+    Kick(Kick),
     Kick909(Kick909),
+    Snare(Snare),
+    Hihat(Hihat),
     Hihat808(Hihat808),
+    Synth(Synth),
     Bass303(Bass303),
+    Theremin(Theremin),
 }
 
 impl Voice {
     /// The next sample, and the voice after it. `None` once the note has ended.
     pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
         match self {
+            Self::Kick(voice) => and_then(voice.step(sample_rate), Self::Kick),
             Self::Kick909(voice) => and_then(voice.step(sample_rate), Self::Kick909),
+            Self::Snare(voice) => and_then(voice.step(sample_rate), Self::Snare),
+            Self::Hihat(voice) => and_then(voice.step(sample_rate), Self::Hihat),
             Self::Hihat808(voice) => and_then(voice.step(sample_rate), Self::Hihat808),
+            Self::Synth(voice) => and_then(voice.step(sample_rate), Self::Synth),
             Self::Bass303(voice) => and_then(voice.step(sample_rate), Self::Bass303),
+            Self::Theremin(voice) => and_then(voice.step(sample_rate), Self::Theremin),
         }
     }
 
     /// Glide to the next note, if this one is being held for it.
-    pub fn slide_to(self, note: Note, sample_rate: f32) -> Option<Self> {
-        match self {
-            Self::Bass303(voice) => voice.slide_to(note, sample_rate).map(Self::Bass303),
-            Self::Kick909(_) | Self::Hihat808(_) => None,
+    pub fn slide_to(self, note: Note, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
+        match (self, instrument) {
+            (Self::Bass303(voice), Instrument::Bass303(_)) => {
+                voice.slide_to(note, sample_rate).map(Self::Bass303)
+            }
+            (Self::Theremin(voice), Instrument::Theremin(settings)) => voice
+                .slide_to(*settings, note, sample_rate)
+                .map(Self::Theremin),
+            _ => None,
         }
     }
+}
+
+/// Pitch on its way from one note to the next.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Glide {
+    hz: f32,
+    target: f32,
+    samples_left: u32,
+}
+
+impl Glide {
+    fn at(hz: f32) -> Self {
+        Self {
+            hz,
+            target: hz,
+            samples_left: 0,
+        }
+    }
+
+    fn towards(self, target: f32, seconds: f32, sample_rate: f32) -> Self {
+        Self {
+            target,
+            samples_left: (seconds * sample_rate) as u32,
+            ..self
+        }
+    }
+
+    fn step(self) -> Self {
+        match self.samples_left {
+            0 => Self {
+                hz: self.target,
+                ..self
+            },
+            left => Self {
+                hz: self.hz + (self.target - self.hz) / left as f32,
+                samples_left: left - 1,
+                ..self
+            },
+        }
+    }
+}
+
+/// The next sample of noise between -1 and 1, and the seed after it.
+fn white_noise(seed: u32) -> (f32, u32) {
+    let (draw, seed) = prng_next(seed);
+    (2.0 * draw - 1.0, seed)
 }
 
 fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (f32, Option<Voice>) {

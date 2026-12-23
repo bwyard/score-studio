@@ -21,7 +21,7 @@ pub fn bar(plan: &Value) -> Box<Bar> {
     prepared.bar
 }
 
-/// A test signal that uses all three instruments. Not music.
+/// A test signal that uses every voice and effect. Not music.
 pub fn everything(number: u64) -> Value {
     let beats = json!([{ "beat": 0 }, { "beat": 1 }, { "beat": 2 }, { "beat": 3 }]);
     let bass = json!([
@@ -29,12 +29,40 @@ pub fn everything(number: u64) -> Value {
         { "beat": 1.1, "frequency": 220, "seconds": 0.2, "accent": true },
         { "beat": 3.3, "frequency": 110, "seconds": 0.2, "slide": true }
     ]);
+    let drone = track(
+        "drone",
+        "theremin",
+        json!({}),
+        json!([{ "beat": 0, "frequency": 330, "seconds": 2, "slide": true }]),
+    );
+    let mut synth = track(
+        "synth",
+        "synth",
+        json!({ "filter": { "Q": 6 } }),
+        bass.clone(),
+    );
+    // Settings that change from bar to bar, some needing more memory.
+    synth["effects"] = json!([
+        { "effect": "distortion", "params": { "amount": 0.2 } },
+        { "effect": "delay", "params": { "time": 0.2 + 0.3 * number as f64, "feedback": 0.5 } }
+    ]);
     plan(
         number,
         vec![
             track("kick", "kick909", json!({}), beats.clone()),
             track("hat", "hihat808", json!({ "decay": 0.7 }), beats),
-            track("bass", "bass-303", json!({}), bass),
+            track("bass", "bass-303", json!({}), bass.clone()),
+            track("body", "kick", json!({}), json!([{ "beat": 2.5 }])),
+            track(
+                "snare",
+                "snare",
+                json!({}),
+                json!([{ "beat": 1 }, { "beat": 3 }]),
+            ),
+            track("noise", "hihat", json!({}), json!([{ "beat": 0.5 }])),
+            track("sax", "sax", json!({}), bass.clone()),
+            drone,
+            synth,
         ],
     )
 }

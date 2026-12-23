@@ -1,7 +1,6 @@
-use super::{has_ended, hit_envelope, resonance};
+use super::{has_ended, hit_envelope, resonance, white_noise};
 use crate::params::Params;
 use prime_osc::{adsr_step, lfo_sine, osc_step, AdsrParams, AdsrState};
-use prime_random::prng_next;
 use prime_signal::{svf_step, SvfState};
 
 const CLICK_CUTOFF: f32 = 150.0;
@@ -94,10 +93,10 @@ impl Kick909 {
         }
         let settings = &self.settings;
         let (level, click) = adsr_step(self.click, &settings.click, true, 1.0 / sample_rate);
-        let (draw, noise) = prng_next(self.noise);
+        let (hiss, noise) = white_noise(self.noise);
         let (filtered, click_filter) = svf_step(
             self.click_filter,
-            2.0 * draw - 1.0,
+            hiss,
             CLICK_CUTOFF,
             settings.click_q,
             sample_rate,

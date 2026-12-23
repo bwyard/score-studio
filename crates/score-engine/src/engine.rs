@@ -1,4 +1,5 @@
 use crate::bar::{Bar, Event, Mix, Track, MAX_TRACKS};
+use crate::effects::Chain;
 use crate::voices::{Instrument, Voice};
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
@@ -130,10 +131,10 @@ impl Slot {
     }
 
     /// Glide the held note into this one, if there is one.
-    fn slide(self, event: &Event, sample_rate: f32) -> Option<Self> {
+    fn slide(self, event: &Event, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
         let glided = self.voices.map(|voice| {
             let held = voice.filter(|voice| !voice.cut)?;
-            let voice = held.voice.slide_to(event.note, sample_rate)?;
+            let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
             Some(Sounding { voice, ..held })
         });
         let position = glided.iter().position(Option::is_some)?;
@@ -147,7 +148,8 @@ impl Slot {
         Some(Self { voices, ..self })
     }
 
-    fn start(self, event: &Event, instrument: &Instrument, progress: f32) -> Self {
+    /// `idle` when nothing of the track can be heard, echoes included.
+    fn start(self, event: &Event, instrument: &Instrument, progress: f32, idle: bool) -> Self {
         let order = self.notes.wrapping_add(1);
         let keep = if instrument.one_note_at_a_time() {
             1
@@ -155,7 +157,7 @@ impl Slot {
             MOST_SOUNDING as u32
         };
         // A silent track takes its level at once, so the front of the note is not softened.
-        let gain = if self.is_silent() {
+        let gain = if idle {
             self.target(progress)
         } else {
             self.gain
@@ -190,7 +192,7 @@ impl Slot {
 
     /// Updated in place because copying every track for every sample costs more than the sound does.
     /// Only [`Engine::step`] calls this, on an engine it owns.
-    fn advance(&mut self, progress: f32, sample_rate: f32) -> [f32; 2] {
+    fn advance(&mut self, chain: &mut Chain, progress: f32, sample_rate: f32) -> [f32; 2] {
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
         let target = self.target(progress);
         for (gain, target) in self.gain.iter_mut().zip(target) {
@@ -207,6 +209,8 @@ impl Slot {
         if self.gain == [0.0; 2] && self.mix.level == [0.0; 2] {
             self.voices = [None; VOICES];
         }
+        let (sample, next) = std::mem::take(chain).step(sample, sample_rate);
+        *chain = next;
         self.gain.map(|gain| gain * sample)
     }
 }
@@ -226,6 +230,8 @@ pub struct Engine {
     bar_start: f64,
     next_event: usize,
     slots: Box<[Slot]>,
+    /// Effects of each slot.
+    chains: Box<[Chain]>,
     /// One bit per slot, set while it sounds.
     sounding: u128,
     /// Slot of each track in the bar.
@@ -243,6 +249,7 @@ impl Engine {
             bar_start: 0.0,
             next_event: 0,
             slots: vec![Slot::EMPTY; SLOTS].into(),
+            chains: vec![Chain::default(); SLOTS].into(),
             sounding: 0,
             places: vec![None; MAX_TRACKS].into(),
         }
@@ -294,22 +301,26 @@ impl Engine {
         for slot in &mut self.slots {
             *slot = slot.leave_bar();
         }
-        for (place, track) in self.places.iter_mut().zip(&self.bar.tracks) {
+        for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
             *place = self.slots.iter().position(|slot| slot.id == track.id);
             if let Some(place) = *place {
                 self.slots[place] = self.slots[place].enter_bar(track);
+                enter_chain(&mut self.chains[place], track, true);
             }
         }
-        for (place, track) in self.places.iter_mut().zip(&self.bar.tracks) {
+        for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
             if place.is_some() {
                 continue;
             }
             // There are more slots than tracks, so one is always free. It may still be ringing out.
             *place = (0..SLOTS)
                 .filter(|&place| !self.slots[place].in_bar)
-                .min_by_key(|&place| !self.slots[place].is_silent());
+                .min_by_key(|&place| {
+                    !self.slots[place].is_silent() || self.chains[place].is_ringing()
+                });
             if let Some(place) = *place {
                 self.slots[place] = self.slots[place].enter_bar(track);
+                enter_chain(&mut self.chains[place], track, false);
             }
         }
         self
@@ -326,10 +337,11 @@ impl Engine {
                 .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
                 .for_each(|other| *other = other.cut());
         }
+        let idle = slot.is_silent() && !self.chains[place].is_ringing();
         let instrument = &self.bar.tracks[event.track].instrument;
         self.slots[place] = slot
-            .slide(event, self.sample_rate)
-            .unwrap_or_else(|| slot.start(event, instrument, progress));
+            .slide(event, instrument, self.sample_rate)
+            .unwrap_or_else(|| slot.start(event, instrument, progress, idle));
         self.sounding |= 1 << place;
         self
     }
@@ -354,9 +366,10 @@ impl Engine {
             let place = waiting.trailing_zeros() as usize;
             waiting &= waiting - 1;
             let slot = &mut engine.slots[place];
-            let [left, right] = slot.advance(progress, engine.sample_rate);
+            let chain = &mut engine.chains[place];
+            let [left, right] = slot.advance(chain, progress, engine.sample_rate);
             mixed = [mixed[0] + left, mixed[1] + right];
-            if slot.is_silent() {
+            if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
         }
@@ -375,6 +388,11 @@ impl Engine {
         }
         engine
     }
+}
+
+fn enter_chain(chain: &mut Chain, track: &mut Track, same_track: bool) {
+    let wanted = std::mem::take(&mut track.effects);
+    (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
 }
 
 /// Leaves quiet sound alone and bends loud peaks so the output never passes 1.

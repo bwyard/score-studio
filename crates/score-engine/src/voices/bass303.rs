@@ -1,4 +1,4 @@
-use super::{has_ended, resonance, Note};
+use super::{has_ended, resonance, Glide, Note};
 use crate::params::Params;
 use prime_osc::{adsr_step, pulse_step, saw_step, AdsrParams, AdsrState};
 use prime_signal::{svf_step, SvfState};
@@ -37,7 +37,9 @@ impl Bass303Settings {
                 .group("envelope")
                 .envelope(params.group("ampAdsr").envelope(AMP)),
             filter: params.group("filterAdsr").envelope(FILTER),
-            square: params.text("wave") == Some("square"),
+            square: params
+                .one_of("wave", &[("square", true), ("sawtooth", false)])
+                .unwrap_or(false),
             hz: params
                 .number("frequency", 1.0..=20_000.0)
                 .unwrap_or(DEFAULT_HZ),
@@ -51,30 +53,6 @@ impl Bass303Settings {
                 .seconds("slideTime")
                 .or(params.seconds("glide"))
                 .unwrap_or(0.06),
-        }
-    }
-}
-
-/// Pitch on its way from one note to the next.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Glide {
-    hz: f32,
-    target: f32,
-    samples_left: u32,
-}
-
-impl Glide {
-    fn step(self) -> Self {
-        match self.samples_left {
-            0 => Self {
-                hz: self.target,
-                ..self
-            },
-            left => Self {
-                hz: self.hz + (self.target - self.hz) / left as f32,
-                samples_left: left - 1,
-                ..self
-            },
         }
     }
 }
@@ -98,11 +76,7 @@ impl Bass303 {
         let hz = note.frequency.unwrap_or(settings.hz);
         Self {
             settings,
-            pitch: Glide {
-                hz,
-                target: hz,
-                samples_left: 0,
-            },
+            pitch: Glide::at(hz),
             phase: 0.0,
             filter: SvfState::REST,
             filter_level: AdsrState::IDLE,
@@ -116,11 +90,11 @@ impl Bass303 {
     /// Move to the next note without starting the envelopes again.
     pub fn slide_to(self, note: Note, sample_rate: f32) -> Option<Self> {
         (self.slide && self.gate > 0).then(|| Self {
-            pitch: Glide {
-                target: note.frequency.unwrap_or(self.settings.hz),
-                samples_left: (self.settings.slide_seconds * sample_rate) as u32,
-                ..self.pitch
-            },
+            pitch: self.pitch.towards(
+                note.frequency.unwrap_or(self.settings.hz),
+                self.settings.slide_seconds,
+                sample_rate,
+            ),
             gate: note.gate,
             slide: note.slide,
             ..self

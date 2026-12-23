@@ -19,7 +19,7 @@ app thread, may allocate      audio thread, may not
 
 ## Instruments
 
-`kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings, times and envelope shapes follow the original. Other instruments and all effects are left out of the sound for now. `prepare` lists them, along with any setting that does nothing on its instrument.
+`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808` and `bass-303`. Settings, times and envelope shapes follow the original. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
 
 What differs from the original:
 
@@ -29,7 +29,22 @@ What differs from the original:
 - **At most four hits of a drum overlap.** A fifth cuts off the oldest.
 - **The output is limited per sample** instead of by a compressor: untouched up to 0.8, then bent so it never passes 1.
 
-Low-pass and high-pass resonance is in decibels, as in Web Audio.
+- **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them.
+- **`Kick` volume is applied once.** The original applied it twice, so 0.5 came out as 0.25.
+- **A `Synth` note is one release longer.** Its release starts when the note ends. In the original it finished there.
+- **A theremin glides between notes** in 50 ms, or in its `glide` time. New vibrato settings are heard from the next bar.
+
+Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass resonance is a plain ratio.
+
+## Effects
+
+`distortion` and `delay`, in the order the song lists them. A track's volume comes after its effects, so turning it down does not change how it sounds. In the original, the `gain` of a synth also set how hard it was distorted.
+
+- **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
+- **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has.
+- **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
+- **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 
 ## Load
 

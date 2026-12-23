@@ -12,6 +12,8 @@ pub type Asked = RefCell<BTreeSet<String>>;
 pub struct Params<'a> {
     values: Option<&'a Map<String, Value>>,
     asked: Option<&'a Asked>,
+    /// Name of the group these settings are in.
+    group: Option<&'a str>,
 }
 
 impl<'a> Params<'a> {
@@ -19,6 +21,7 @@ impl<'a> Params<'a> {
         Self {
             values: Some(params),
             asked: None,
+            group: None,
         }
     }
 
@@ -27,14 +30,30 @@ impl<'a> Params<'a> {
         Self {
             values: Some(params),
             asked: Some(asked),
+            group: None,
         }
     }
 
-    fn get(self, name: &str) -> Option<&'a Value> {
+    fn note(self, name: &str) {
         if let Some(asked) = self.asked {
-            asked.borrow_mut().insert(name.to_string());
+            asked.borrow_mut().insert(match self.group {
+                Some(group) => format!("{group}.{name}"),
+                None => name.to_string(),
+            });
         }
+    }
+
+    fn value(self, name: &str) -> Option<&'a Value> {
         self.values.and_then(|params| params.get(name))
+    }
+
+    fn get(self, name: &str) -> Option<&'a Value> {
+        self.note(name);
+        self.value(name)
+    }
+
+    pub fn has(self, name: &str) -> bool {
+        self.value(name).is_some_and(|value| !value.is_null())
     }
 
     /// A number kept within `range`, or `None` when the song does not set it.
@@ -47,18 +66,23 @@ impl<'a> Params<'a> {
         self.get(name).and_then(Value::as_bool).unwrap_or(false)
     }
 
-    pub fn text(self, name: &str) -> Option<&'a str> {
-        self.get(name).and_then(Value::as_str)
+    /// The choice a word stands for. A word that is not listed counts as a setting nothing uses.
+    pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
+        let word = self.value(name)?.as_str()?;
+        let (_, choice) = choices.iter().find(|(choice, _)| *choice == word)?;
+        self.note(name);
+        Some(*choice)
     }
 
     pub fn seconds(self, name: &str) -> Option<f32> {
         self.number(name, 0.0..=60.0)
     }
 
-    pub fn group(self, name: &str) -> Self {
+    pub fn group(self, name: &'a str) -> Self {
         Self {
             values: self.get(name).and_then(Value::as_object),
-            asked: None,
+            asked: self.asked,
+            group: Some(name),
         }
     }
 

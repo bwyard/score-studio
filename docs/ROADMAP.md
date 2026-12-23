@@ -6,11 +6,11 @@ A step is done when it can be heard from a song and a test proves it. Code that 
 
 ## Where things stand
 
-Songs, seeds and live editing work. The engine plays four of the 25 instruments the resolver knows, and no effects. Anything a song asks for that does nothing is named when it plays.
+Songs, seeds and live editing work. The engine plays ten of the 25 instruments the resolver knows, and two effects. Anything a song asks for that does nothing is named when it plays.
 
 | Step | What you can do after it | Status |
 |---|---|---|
-| 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | Next |
+| 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | All but samples |
 | 2. Movement | Sweep any setting over time, and duck the bass under the kick | |
 | 3. Mixing | Use the remaining effects, sends, groups and EQ | |
 | 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
@@ -28,7 +28,7 @@ SuperCollider has been the reference for this kind of work for over twenty years
 
 | | SuperCollider | Score |
 |---|---|---|
-| Sounds available | Hundreds of building blocks | Four instruments today |
+| Sounds available | Hundreds of building blocks | Ten instruments today |
 | Making a new sound | Written in the same language as the music | Needs Rust today |
 | Sound routing | Buses and ordered groups | One level per track |
 | Cost of slow-moving signals | Worked out once per block of 64 samples | Everything is worked out for every sample |

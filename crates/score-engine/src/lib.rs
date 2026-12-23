@@ -8,6 +8,7 @@
 //! the only place that writes into memory owned by something else.
 
 mod bar;
+mod effects;
 mod engine;
 mod params;
 mod player;

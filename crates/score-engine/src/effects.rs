@@ -1,0 +1,362 @@
+//! The effects of a track, in the order the song lists them.
+
+use crate::params::Params;
+
+const LONGEST_DELAY: f32 = 5.0;
+const MOST_FEEDBACK: f32 = 0.95;
+/// Echoes below this level (-100 dB) have ended.
+const SILENCE: f32 = 1e-5;
+/// Seconds to smooth over the step an edit would cause.
+const SMOOTHING: f32 = 0.005;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Settings {
+    Distortion {
+        curve: Curve,
+        wet: f32,
+    },
+    Delay {
+        samples: usize,
+        feedback: f32,
+        wet: f32,
+    },
+}
+
+impl Settings {
+    pub fn read(name: &str, params: Params, sample_rate: f32) -> Option<Self> {
+        let wet = || params.number("mix", 0.0..=1.0).unwrap_or(0.5);
+        match name {
+            "distortion" => Some(Self::Distortion {
+                curve: Curve::read(params),
+                wet: wet(),
+            }),
+            "delay" => {
+                let seconds = params.number("time", 0.0..=LONGEST_DELAY).unwrap_or(0.25);
+                Some(Self::Delay {
+                    samples: ((seconds * sample_rate).round() as usize).max(1),
+                    feedback: params
+                        .number("feedback", 0.0..=MOST_FEEDBACK)
+                        .unwrap_or(0.3),
+                    wet: wet(),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Samples it can stay silent before sounding again.
+    fn longest_gap(&self) -> usize {
+        match self {
+            Self::Distortion { .. } => 0,
+            Self::Delay { samples, .. } => *samples,
+        }
+    }
+}
+
+/// How distortion bends the wave.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Curve {
+    Clean,
+    /// `(1 + k) x / (1 + k |x|)`
+    Soft(f64),
+    /// Cut off at this level, then brought back up to 1.
+    Hard(f64),
+    /// Reflected back at this level.
+    Fold(f64),
+}
+
+impl Curve {
+    fn read(params: Params) -> Self {
+        let amount = f64::from(params.number("amount", 0.0..=1.0).unwrap_or(0.5));
+        let soft = Self::Soft(amount * 100.0);
+        let curve = params
+            .one_of(
+                "mode",
+                &[
+                    ("soft", soft),
+                    ("hard", Self::Hard(1.0 - amount * 0.9)),
+                    ("foldback", Self::Fold(1.0 - amount * 0.8)),
+                ],
+            )
+            .unwrap_or(soft);
+        if amount < 1e-4 {
+            Self::Clean
+        } else {
+            curve
+        }
+    }
+
+    fn bend(self, x: f64) -> f64 {
+        match self {
+            Self::Clean => x,
+            Self::Soft(k) => (1.0 + k) * x / (1.0 + k * x.abs()),
+            Self::Hard(most) => x.clamp(-most, most) / most,
+            Self::Fold(most) => {
+                let place = (x + most).rem_euclid(4.0 * most) - most;
+                if place <= most {
+                    place
+                } else {
+                    2.0 * most - place
+                }
+            }
+        }
+    }
+
+    /// The area under [`Curve::bend`] from 0 to `x`.
+    fn area(self, x: f64) -> f64 {
+        match self {
+            Self::Clean => x * x / 2.0,
+            Self::Soft(k) => (1.0 + k) / k * (x.abs() - (k * x.abs()).ln_1p() / k),
+            Self::Hard(most) if x.abs() <= most => x * x / (2.0 * most),
+            Self::Hard(most) => x.abs() - most / 2.0,
+            Self::Fold(most) => {
+                let place = (x + most).rem_euclid(4.0 * most) - most;
+                if place <= most {
+                    place * place / 2.0
+                } else {
+                    most * most - (place - 2.0 * most).powi(2) / 2.0
+                }
+            }
+        }
+    }
+
+    /// The average of the curve between two samples. Bending each sample by itself would add
+    /// false tones (antiderivative anti-aliasing).
+    fn between(self, from: f64, to: f64) -> f64 {
+        let step = to - from;
+        if step.abs() < 1e-5 {
+            self.bend((from + to) / 2.0)
+        } else {
+            (self.area(to) - self.area(from)) / step
+        }
+    }
+}
+
+/// The recent past of a signal. Values are only ever added, one per sample, and the oldest make room.
+#[derive(Clone, Debug)]
+struct Past {
+    values: Box<[f32]>,
+    /// Samples since the start. A value lives at its time, modulo the length.
+    now: usize,
+}
+
+impl Past {
+    /// Silence, long enough to look back `samples`. The length is a power of two.
+    fn silent(samples: usize) -> Self {
+        Self {
+            values: vec![0.0; (samples + 1).next_power_of_two()].into(),
+            now: 0,
+        }
+    }
+
+    fn reaches(&self, samples: usize) -> bool {
+        samples < self.values.len()
+    }
+
+    fn at(&self, time: usize) -> usize {
+        time & (self.values.len() - 1)
+    }
+
+    /// The value `samples` before now.
+    fn ago(&self, samples: usize) -> f32 {
+        self.values[self.at(self.now.wrapping_sub(samples))]
+    }
+
+    fn append(mut self, value: f32) -> Self {
+        let place = self.at(self.now);
+        self.values[place] = value;
+        Self {
+            now: self.now.wrapping_add(1),
+            ..self
+        }
+    }
+}
+
+/// What an effect needs to know of the past.
+#[derive(Clone, Debug)]
+enum Memory {
+    Distortion { before: f64 },
+    Delay(Past),
+}
+
+/// One effect. [`Effect::step`] takes it and returns the next one, as the voices do.
+#[derive(Clone, Debug)]
+struct Effect {
+    settings: Settings,
+    memory: Memory,
+}
+
+impl Default for Effect {
+    /// Changes nothing. Never allocates.
+    fn default() -> Self {
+        Self {
+            settings: Settings::Distortion {
+                curve: Curve::Clean,
+                wet: 0.0,
+            },
+            memory: Memory::Distortion { before: 0.0 },
+        }
+    }
+}
+
+impl Effect {
+    fn new(settings: Settings) -> Self {
+        let memory = match settings {
+            Settings::Distortion { .. } => Memory::Distortion { before: 0.0 },
+            Settings::Delay { samples, .. } => Memory::Delay(Past::silent(samples)),
+        };
+        Self { settings, memory }
+    }
+
+    fn can_become(&self, settings: &Settings) -> bool {
+        match (&self.memory, settings) {
+            (Memory::Distortion { .. }, Settings::Distortion { .. }) => true,
+            (Memory::Delay(past), Settings::Delay { samples, .. }) => past.reaches(*samples),
+            _ => false,
+        }
+    }
+
+    fn step(self, input: f32) -> (f32, Self) {
+        let settings = self.settings;
+        let (output, memory) = match (settings, self.memory) {
+            (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
+                let now = f64::from(input);
+                let bent = curve.between(before, now) as f32;
+                (mix(input, bent, wet), Memory::Distortion { before: now })
+            }
+            (
+                Settings::Delay {
+                    samples,
+                    feedback,
+                    wet,
+                },
+                Memory::Delay(past),
+            ) => {
+                // y(t) = x(t) + feedback * y(t - d)
+                let echo = past.ago(samples);
+                let past = past.append(input + echo * feedback);
+                (mix(input, echo, wet), Memory::Delay(past))
+            }
+            (_, memory) => (input, memory),
+        };
+        (output, Self { settings, memory })
+    }
+}
+
+fn mix(dry: f32, wet: f32, amount: f32) -> f32 {
+    dry * (1.0 - amount) + wet * amount
+}
+
+/// The effects a bar asks for, with memory for them in case the track does not have it yet.
+#[derive(Clone, Debug, Default)]
+pub struct Wanted {
+    settings: Box<[Settings]>,
+    spare: Box<[Effect]>,
+}
+
+impl Wanted {
+    pub fn new(settings: Vec<Settings>) -> Self {
+        Self {
+            spare: settings.iter().copied().map(Effect::new).collect(),
+            settings: settings.into(),
+        }
+    }
+}
+
+/// The effects of a track while it plays. Outlives the bar they came from.
+#[derive(Clone, Debug, Default)]
+pub struct Chain {
+    effects: Box<[Effect]>,
+    last: f32,
+    /// Difference to the sound before an edit, on its way to 0.
+    step_left: f32,
+    changed: bool,
+    /// Samples that have to stay silent before the echoes count as over.
+    patience: usize,
+    waiting: usize,
+}
+
+impl Chain {
+    /// These effects as the next bar wants them, and the bar's part with whatever is no longer needed.
+    /// Never allocates or frees: the bar is freed away from the audio thread.
+    ///
+    /// With `same_track`, echoes that are still sounding carry on.
+    pub fn enter_bar(self, wanted: Wanted, same_track: bool) -> (Self, Wanted) {
+        let Wanted { settings, spare } = wanted;
+        let same_length = self.effects.len() == settings.len();
+        let every = |test: fn(&Effect, &Settings) -> bool| {
+            same_length && self.effects.iter().zip(&settings).all(|(a, b)| test(a, b))
+        };
+        if same_track && every(|effect, settings| effect.settings == *settings) {
+            return (self, Wanted { settings, spare });
+        }
+        let patience = settings.iter().map(Settings::longest_gap).sum();
+        if same_track && every(Effect::can_become) {
+            let mut effects = self.effects;
+            for (effect, settings) in effects.iter_mut().zip(&settings) {
+                effect.settings = *settings;
+            }
+            let chain = Self {
+                effects,
+                changed: true,
+                patience,
+                ..self
+            };
+            return (chain, Wanted { settings, spare });
+        }
+        let chain = if same_track {
+            Self {
+                effects: spare,
+                changed: true,
+                patience,
+                ..self
+            }
+        } else {
+            Self {
+                effects: spare,
+                patience,
+                ..Self::default()
+            }
+        };
+        // The bar keeps its settings, because it may have to play again.
+        let wanted = Wanted {
+            settings,
+            spare: self.effects,
+        };
+        (chain, wanted)
+    }
+
+    /// True while there may be echoes to come.
+    pub fn is_ringing(&self) -> bool {
+        self.waiting > 0
+    }
+
+    /// The next sample, and the effects after it.
+    pub fn step(self, input: f32, sample_rate: f32) -> (f32, Self) {
+        let mut effects = self.effects;
+        let bent = effects.iter_mut().fold(input, |sample, place| {
+            let (sample, next) = std::mem::take(place).step(sample);
+            *place = next;
+            sample
+        });
+        let step_left = if self.changed {
+            self.last - bent
+        } else {
+            self.step_left
+        };
+        let output = bent + step_left;
+        let next = Self {
+            effects,
+            last: output,
+            step_left: step_left * (1.0 - 1.0 / (SMOOTHING * sample_rate)),
+            changed: false,
+            patience: self.patience,
+            waiting: if input.abs().max(output.abs()) > SILENCE {
+                self.patience + 1
+            } else {
+                self.waiting.saturating_sub(1)
+            },
+        };
+        (output, next)
+    }
+}
