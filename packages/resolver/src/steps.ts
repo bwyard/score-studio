@@ -1,4 +1,4 @@
-import { evenly, isPhrase, shiftedPhrase, stepsOf } from '@score/dsl'
+import { isPhrase, shiftedPhrase, withSteps } from '@score/dsl'
 import type { PartDescriptor, Phrase } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
@@ -137,7 +137,8 @@ const jitter = (part: PartDescriptor, count: number, { bar, bpm, seed }: Moment)
 const swing = (part: PartDescriptor, tick: number, step: number): number =>
   (tick / step) % 2 === 1 ? (part._swing ?? 0) * 0.5 * step / STEPS_PER_BEAT : 0
 
-const nudge = (part: PartDescriptor, { bpm, lead }: Moment): number => ((part._nudge ?? 0) + lead) * bpm / 60_000
+/** How many beats a part plays after its written time. */
+export const nudge = (part: PartDescriptor, { bpm, lead }: Moment): number => ((part._nudge ?? 0) + lead) * bpm / 60_000
 
 /** How a part moves in one bar. */
 type Pace = { readonly speed: number; readonly swung: number }
@@ -174,8 +175,7 @@ const listCandidates = (part: PartDescriptor, source: PatternInput<StepValue>, m
 const phraseFor = ({ _phase: phase, _applyFn: apply }: PartDescriptor, phrase: Phrase, { bar, bpm, seed }: Moment): Phrase => {
   const turned = phase === undefined ? phrase : shiftedPhrase(phrase, -phase * phrase.bars * STEPS_PER_BAR)
   if (apply === undefined) return turned
-  const steps = stepsOf(turned)
-  return evenly(apply(steps as number[], { bar, bpm, steps: steps.length, seed }), phrase.bars)
+  return withSteps(turned, steps => apply(steps as number[], { bar, bpm, steps: steps.length, seed }))
 }
 
 /** Fine enough to give every common division a whole number, which chances need. */
@@ -188,19 +188,21 @@ const phraseCandidates = (part: PartDescriptor, source: Phrase, moment: Moment):
   const from = moment.bar * STEPS_PER_BAR * speed - TINY
   const to = from + STEPS_PER_BAR * speed
   const first = Math.floor(from / total)
-  return range(Math.floor(to / total) - first + 1)
+  const found = range(Math.floor(to / total) - first + 1)
     .flatMap(i => phrase.events.map((event, order) => ({ ...event, order, place: (first + i) * total + event.at })))
     .filter(({ place }) => place >= from && place < to)
-    .map(({ value, at, length, chance, order, place }, count) => ({
-      value,
-      step: Math.floor(at + TINY),
-      position: Math.round(place * POSITIONS_PER_STEP),
-      tick: tidy(place / speed - moment.bar * STEPS_PER_BAR),
-      count,
-      order,
-      length: tidy(length / speed) / STEPS_PER_BEAT,
-      ...(chance === undefined ? {} : { chance }),
-    }))
+  // The notes of a chord count as one step, so chance and jitter treat them alike.
+  const places = [...new Set(found.map(({ place }) => tidy(place)))]
+  return found.map(({ value, at, length, chance, order, place }) => ({
+    value,
+    step: Math.floor(at + TINY),
+    position: Math.round(place * POSITIONS_PER_STEP),
+    tick: tidy(place / speed - moment.bar * STEPS_PER_BAR),
+    count: places.indexOf(tidy(place)),
+    order,
+    length: tidy(length / speed) / STEPS_PER_BEAT,
+    ...(chance === undefined ? {} : { chance }),
+  }))
 }
 
 /** A row of 8ths swings in 8ths. Lists always swing in 16ths. */

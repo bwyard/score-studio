@@ -11,7 +11,7 @@ import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
 import { patternFields } from './shape.js'
-import { isPitch, readPhrase } from './notation.js'
+import { isPitch, namesIn, readPhrase } from './notation.js'
 import { validateCut, validateRes } from './validators.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
@@ -216,15 +216,15 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
   /**
    * Play some steps louder, with the filter further open.
    *
-   * @param steps - Step numbers. The first step is 0.
-   * @example `Bass303('a2 - - a2 - - c3 -').accent([0, 6])`
+   * @param steps - Which 16ths of the bar, counted from 0.
+   * @example `Bass303('a2 - - a2 - - c3 -').accent([0, 12])`
    */
   readonly accent: (steps: number[]) => Bass303Part
   /**
    * Slide into the notes on some steps, without starting the envelopes again.
    *
-   * @param steps - Step numbers. The first step is 0.
-   * @example `Bass303('a2 - - a2 - - c3 -').slide([6])`
+   * @param steps - Which 16ths of the bar, counted from 0.
+   * @example `Bass303('a2 - - a2 - - c3 -').slide([12])`
    */
   readonly slide: (steps: number[]) => Bass303Part
 }
@@ -271,6 +271,13 @@ export const Bass303 = (pitch?: string): Bass303Part =>
     }, makeBass303),
   )
 
+const namesOf = (text: string): string[] => {
+  const names = [...namesIn(readPhrase(text))]
+  if (names.length > 0) return names
+  const fix = "Write its notes first, then what it plays, e.g. arp('c4 e4 g4').play('x*8')."
+  throw ScoreError(`arp — there are no notes in "${text}". ${fix}`, { received: text, fix, docs: '' })
+}
+
 // ── Arp ───────────────────────────────────────────────────────────────────────
 
 /**
@@ -290,7 +297,7 @@ export const Bass303 = (pitch?: string): Bass303Part =>
  * @see {@link Bass303} — monophonic acid bassline alternative
  */
 export const Arp = (notes: string | (string | number)[] | ArpDSLProps): ChainablePart => {
-  const chord = typeof notes === 'string' ? readPhrase(notes).events.map(({ value }) => value) : notes
+  const chord = typeof notes === 'string' ? namesOf(notes) : notes
   return createPart({
     instrumentType: 'arp',
     ...(Array.isArray(chord) ? { props: { notes: chord }, _notes: chord } : fromProps(chord)),

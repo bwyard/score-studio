@@ -2,6 +2,7 @@ import { ScoreError } from '@score/core'
 import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
+import { withChance } from './random.js'
 import { partInBar } from './steps.js'
 import type { Moment } from './steps.js'
 
@@ -46,6 +47,10 @@ const instrumentOf = (part: PartDescriptor): InstrumentEntry => {
   })
 }
 
+/** How many milliseconds early a part ever plays, counting what `.every()` does to it. */
+const earliest = (part: PartDescriptor): number => withChance('lead', () =>
+  Math.max(...[part, ...(part._every ?? []).map(({ change }) => change(part))].map(({ _nudge: ms = 0 }) => -ms)))
+
 /**
  * List a song's tracks with ids that survive a reload: the track's name or instrument,
  * plus its position among tracks that share it.
@@ -54,7 +59,7 @@ export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<S
   const parts = song.tracks.map(partOf)
   const labels = parts.map(part => part._name ?? part.instrumentType)
   // A note cannot play before its bar, so all others wait for the earliest track.
-  const lead = Math.max(0, ...parts.map(part => -(part._nudge ?? 0)))
+  const lead = Math.max(0, ...parts.map(earliest))
   return parts.map((written, index) => {
     const id = `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`
     const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead }

@@ -87,6 +87,39 @@ describe('a live song', () => {
   it('can use chance while it is read', () => { expect(ids("if (Math.random() < 2) bpm(90)\nkick('x')")).toEqual(['kick-1']) })
 })
 
+describe('lines that go on with a track', () => {
+  const first = (code: string, bar = 0) => planOf(code, bar).tracks[0]
+
+  it('add up', () => {
+    expect(beats("a = kick('x*4')\na.fast(2)\na.vol(.5)")).toEqual([[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]])
+    expect(first("a = kick('x*4')\na.fast(2)\na.vol(.5)")?.gain).toBe(0.5)
+    expect(first("a = bass('a2')\na.cut(400)\na.res(5)")?.params).toMatchObject({ cutoff: 400, resonance: 5 })
+  })
+
+  it('do not change a copy made before them', () => {
+    expect(planOf("a = bass('a2')\nb = a.vol(.5)\na.vol(.2)").tracks.map(({ gain }) => gain)).toEqual([0.2, 0.5])
+  })
+})
+
+describe('where a track can be written', () => {
+  it.each([
+    ['a list',              "[kick('x'), hat('x')]",                                              ['kick-1', 'hat-1']],
+    ['a comma line',        "kick('x'), hat('x')",                                                ['kick-1', 'hat-1']],
+    ['try and finally',     "try { kick('x') } catch { hat('x') } finally { snare('x') }",        ['kick-1', 'snare-1']],
+    ['switch',              "switch (2) { case 1: kick('x'); break; case 2: hat('x') }",          ['hat-1']],
+    ['do',                  "do { kick('x') } while (false)",                                     ['kick-1']],
+    ['a label',             "here: { kick('x') }",                                                ['kick-1']],
+    ['const in a loop',     "for (const n of ['a2', 'c3']) { const lead = synth(n) }",            ['synth-1', 'synth-2']],
+    ['const like an instrument', "const hat = hat808('x')\nhat.vol(.5)",                           ['hat-1']],
+    ['an instrument, then its name', "kick('x')\nkick = kick('~ x')",                             ['kick-1', 'kick-2']],
+    ['a file that can run by itself', "#!/usr/bin/env score\nkick('x')",                         ['kick-1']],
+  ])('%s', (_name, code, expected) => { expect(ids(code)).toEqual(expected) })
+
+  it('sets the tempo and the seed with = too', () => {
+    expect(readLiveSong("bpm = 140\nseed = 1\nkick('x')")).toMatchObject({ bpm: 140, seed: 1 })
+  })
+})
+
 describe('sections', () => {
   const tracks = "kick('x*4')\nhat('x*8')\nbass('a2')\n"
 
@@ -115,6 +148,15 @@ describe('mistakes', () => {
     ['a command it lacks',    "kick('x').use(cutoff(3))",         /^line 1: kick has no "cutoff"/],
     ['no length',             "kick('x')\ndrop('kick')",          /^line 2: A section needs its length/],
     ['a number as a track',   "kick('x')\ndrop(4, 3)",            /^line 2: A section needs the names/],
+    ['a tempo of 0',          "kick('x')\nbpm(0)",                 /^line 2: bpm needs a tempo/],
+    ['a tempo in quotes',     "bpm('128')",                        /^line 1: bpm needs a tempo/],
+    ['a broken seed',         "\nseed = 1.5",                      /^line 2: seed needs a whole number/],
+    ['too many arguments',    "kick('x', 'x*2')",                  /^line 1: kick takes 1 thing /],
+    ['a bare section',        "kick('x')\ndrop",                   /^line 2: drop needs brackets/],
+    ['a bare command',        "kick('x')\ncut",                    /^line 2: cut needs brackets/],
+    ['a mistake in a loop',   "for (const n of [1]) {\n  kick('x')\n  kik('x')\n}", /^line 3: kik/],
+    ['waiting',               "kick('x')\nawait 1",                /^line 2: /],
+    ['a hit in an arp',       "arp('x*4')",                        /^line 1: .*no notes/],
     ['a list of commands',    "kick('x').use(3)",                 /^line 1: use\(\)/],
   ])('%s is explained with its line', (_name, code, message) => { expect(() => readLiveSong(code)).toThrow(message) })
 })

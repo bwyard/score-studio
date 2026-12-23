@@ -2,7 +2,7 @@ import { findInstrument } from '@score/instruments'
 import { resolvePattern, rev, shift } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { PartDescriptor } from './chain.types.js'
-import { isPhrase, mirroredPhrase, readPhrase, reversedPhrase, shiftedPhrase } from './notation.js'
+import { isPhrase, mirroredPhrase, namesIn, readPhrase, reversedPhrase, shiftedPhrase } from './notation.js'
 import type { Phrase } from './notation.js'
 import { validatePattern } from './validators.js'
 
@@ -56,6 +56,12 @@ export const mirrored = (desc: PartDescriptor): Partial<PartDescriptor> =>
 /** Later by a number of 16ths, round the end. */
 export const shifted = (desc: PartDescriptor, by: number): Partial<PartDescriptor> =>
   reordered(desc, { phrase: phrase => shiftedPhrase(phrase, by), list: pattern => shift(by, pattern) })
+
+/** The notes of a melody in text, for a part that gets another rhythm. */
+export const keptNotes = ({ _pattern: pattern }: Partial<PartDescriptor>): Pick<PartDescriptor, '_notes'> => {
+  const names = isPhrase(pattern) ? namesIn(pattern) : []
+  return names.length === 0 ? {} : { _notes: names }
+}
 
 /** What a written pattern sets: when to hit, and which notes to take in turn. */
 export const patternFields = (written: unknown): Pick<PartDescriptor, '_pattern' | '_notes'> => {

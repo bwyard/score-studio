@@ -966,7 +966,7 @@ kick909(3).phase(0.25)
 
 ### `.invert()`
 
-Swap hits and rests.
+Swap hits and rests. In text, every 16th where nothing starts becomes a hit.
 
 ```js
 hat(4).invert()
@@ -974,7 +974,8 @@ hat(4).invert()
 
 ### `.mask(pattern)`
 
-Only let through the hits that fall on a hit of another pattern. The mask is laid over the bar in 16ths.
+Only let through the hits that fall on a hit of another pattern. In a list, each step is a 16th. In text, `x` lets
+hits through for as long as it lasts, so `'x ~'` is the first half of the bar and `'<x ~>'` every other bar.
 
 - `pattern`: The mask, as text, a list or a function.
 
@@ -1021,7 +1022,7 @@ tri('a3 c4 e4 g4').palindrome()
 Change the part in one bar of every `n`: the first bar of the song, and every `n`th after it.
 
 The function gets the part, so any command works in it. It can also work on the steps as a list,
-like the functions of `@score/pattern`. Several `.every()` add up.
+like the functions of `@score/pattern`, but text then loses its chords, held notes and `?`. Several `.every()` add up.
 
 - `n`: Bars from one change to the next.
 - `change`: What to do with the part in those bars.
@@ -1035,6 +1036,8 @@ hat(8).every(4, rev)
 ### `.apply(change)`
 
 Change the list of steps with your own function. It runs in every bar.
+
+A list has no chords, held notes or `?`, so text loses them in the bars the function changes.
 
 - `change`: Gets the steps, and `{ bar, bpm, steps, seed }`. Returns the new steps.
 
@@ -1146,7 +1149,7 @@ Chance and feel. The same seed always gives the same result.
 
 ### `.swing(amount)`
 
-Delay every second 16th note.
+Delay every second 16th note, or every second 8th when text has nothing faster.
 
 - `amount`: From 0, straight, to 1. At `0.67` the 16ths swing like triplets.
 
@@ -1968,18 +1971,18 @@ Bass303('a2 - - a2').resonance(18)
 
 Play some steps louder, with the filter further open.
 
-- `steps`: Step numbers. The first step is 0.
+- `steps`: Which 16ths of the bar, counted from 0.
 
 ```js
-Bass303('a2 - - a2 - - c3 -').accent([0, 6])
+Bass303('a2 - - a2 - - c3 -').accent([0, 12])
 ```
 
 ### `.slide(steps)`
 
 Slide into the notes on some steps, without starting the envelopes again.
 
-- `steps`: Step numbers. The first step is 0.
+- `steps`: Which 16ths of the bar, counted from 0.
 
 ```js
-Bass303('a2 - - a2 - - c3 -').slide([6])
+Bass303('a2 - - a2 - - c3 -').slide([12])
 ```

@@ -4,7 +4,7 @@ import type { PartDescriptor } from '@score/dsl'
 import type { EnvelopeTimes } from '@score/instruments'
 import { pitchOf } from './pitch.js'
 import { roll, withChance } from './random.js'
-import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit, partInBar } from './steps.js'
+import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit, nudge, partInBar } from './steps.js'
 import type { Hit, Moment, Source, StepValue } from './steps.js'
 import type { SourceTrack } from './tracks.js'
 
@@ -59,7 +59,9 @@ const drumNotes = (part: PartDescriptor, pattern: Source, moment: Moment): Reado
 /** A note name in the pattern wins, then `.notes()`, then a pitch in Hz. A plain 1 only marks a hit. */
 const noteForHit = (part: PartDescriptor, { value, order }: Hit, notes: Notes): StepValue | undefined => {
   if (typeof value === 'string' && part._mapNotesFn === undefined) return value
-  if (notes.length > 0) return notes[order % notes.length]
+  const note = notes[order % notes.length]
+  // A plain hit between note names has no pitch of its own.
+  if (note !== undefined) return note === 1 ? undefined : note
   return value === 1 ? undefined : value
 }
 
@@ -112,10 +114,10 @@ const arpeggioNotes = ({ part, pattern, length }: Pitched, moment: Moment, befor
 const droneNotes = (part: PartDescriptor, moment: Moment): ReadonlyArray<NotePlan> => {
   // A melody in text glides from note to note.
   if (isPhrase(part._pattern)) {
-    return pitchedNotes({ part, pattern: part._pattern, length: { seconds: 0 } }, moment).map(note => ({ ...note, slide: true }))
+    return pitchedNotes({ part, pattern: part._pattern, length: { seconds: part._dur ?? 0 } }, moment).map(note => ({ ...note, slide: true }))
   }
   const note = notesOf(part, moment)[0] ?? (part.props['note'] as StepValue | undefined) ?? DRONE_PITCH
-  return [{ beat: 0, frequency: pitchOf(part, note), seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true }]
+  return [{ beat: nudge(part, moment), frequency: pitchOf(part, note), seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true }]
 }
 
 const patternOf = (part: PartDescriptor, own: ReadonlyArray<number>): Source =>

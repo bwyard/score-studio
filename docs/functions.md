@@ -436,6 +436,21 @@ Returns: A hit, a note name or `0` for each step, with as few steps as the rhyth
 stepsOf(readPhrase('a2 ~ c3 ~')) // → ['A2', 0, 'C3', 0]
 ```
 
+### `withSteps(phrase, change)`
+
+Change a phrase with a function that works on a list of steps.
+
+A list has no chords, held notes or chances, so they are lost when the function changes something.
+
+- `phrase`: What to change.
+- `change`: Gets the steps and returns new ones.
+
+Returns: The phrase as it was when the steps are the same, or the new steps spread over its bars.
+
+```js
+withSteps(readPhrase('x ~'), steps => [...steps].reverse()).events // → [{ at: 8, length: 8, value: 1 }]
+```
+
 ### `drift(center, sigma?, theta?)`
 
 Slowly drift note pitches around a center note using an Ornstein-Uhlenbeck process.

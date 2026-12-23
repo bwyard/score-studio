@@ -21,7 +21,9 @@ import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
 import { applied, variation }                     from './every.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
-import { mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
+import type { Phrase }                            from './notation.js'
+import type { PatternInput }                      from '@score/pattern'
+import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
@@ -73,6 +75,14 @@ const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
 ]
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/** Where a mask written as text lets hits through. It can last several bars. */
+const maskIn = (phrase: Phrase): PatternInput => {
+  const open = stepsWithin(phrase)
+  return (step, bar) => open[(bar * STEPS_PER_BAR + step) % open.length] ?? 0
+}
+
+const STEPS_PER_BAR = 16
 
 /** Where the filter of `.res()` is when no cutoff was set, in Hz. */
 const OPEN_ENOUGH = 1000
@@ -205,17 +215,17 @@ export const createPart = (
     retrograde:  ()      => cp({ ...desc, ...reversed(desc) }),
     euclidean: (hits, steps = 16) => {
       const validated = validateEuclidean(hits, steps)
-      return cp({ ...desc, _pattern: euclidean(validated.hits, validated.steps) })
+      return cp({ ...desc, ...keptNotes(desc), _pattern: euclidean(validated.hits, validated.steps) })
     },
     shift: (n) => cp({ ...desc, ...shifted(desc, validateShift(n)) }),
     invert: () => {
       const base = desc._pattern ?? ownPattern(desc.instrumentType)
-      if (isPhrase(base)) return cp({ ...desc, _pattern: inverted(base) })
+      if (isPhrase(base)) return cp({ ...desc, ...keptNotes(desc), _pattern: inverted(base) })
       return cp({ ...desc, _pattern: Array.isArray(base)
         ? base.map(v => v ? 0 : 1)
         : (step, bar, seed) => base(step, bar, seed) ? 0 : 1 })
     },
-    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? stepsWithin(readPhrase(pattern)) : pattern }),
+    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? maskIn(readPhrase(pattern)) : pattern }),
     stutter: (n) => {
       const validated = validateStutter(n)
       if (validated === 0) return cp({ ...desc })
@@ -234,9 +244,9 @@ export const createPart = (
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))
       const steps = args.filter((a): a is number => typeof a === 'number')
       const total = opts?.of ?? 16
-      return cp({ ...desc, _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
+      return cp({ ...desc, ...keptNotes(desc), _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
     },
-    pattern: (pat) => cp({ ...desc, ...patternFields(pat) }),
+    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat) }),
     stepProb:   (probs)  => cp({ ...desc, _stepProb: validateStepProb(probs) }),
     stretch:    (bars)   => cp({ ...desc, _stretch:  validateStretch(bars) }),
     phase:      (amount) => cp({ ...desc, _phase:    validatePhase(amount) }),

@@ -270,6 +270,13 @@ describe('text that fills the bar', () => {
     const { notes } = trackIn(Theremin('a4 _ c5 e5'), 0)
     expect(notes.map(({ beat, slide }) => [beat, slide])).toEqual([[0, true], [2, true], [3, true]])
   })
+
+  it('lets a theremin be short, and late', () => {
+    const seconds = (part: Built) => trackIn(part, 0).notes.map(note => note.seconds)
+    expect(seconds(Theremin('a4 c5').dur(0.25))).toEqual([0.25, 0.25])
+    expect(beats(Theremin().push(50))).toEqual([[0]])
+    expect(beats(Theremin().lay(50))).toEqual([[0.1]])
+  })
 })
 
 describe('feel', () => {
@@ -346,5 +353,50 @@ describe('slow() from @score/pattern', () => {
   it('spreads over bars without repeating hits', () => {
     const pattern = slow(2, [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     expect(beats(Kick().pattern(pattern), 3)).toEqual([[0, 0.5, 1], [], [0, 0.5, 1]])
+  })
+})
+
+describe('melodies written as text', () => {
+  const tune = () => Bass303('a2 c3')
+
+  it.each<[string, Built]>([
+    ['euclidean', tune().euclidean(4, 16)],
+    ['hits',      tune().hits(0, 4, 8, 12)],
+    ['pattern',   tune().pattern('x*4')],
+  ])('keep their notes in a new rhythm: %s', (_name, part) => {
+    expect(pitches(part)).toEqual(['A2', 'C3', 'A2', 'C3'].map(hz))
+  })
+
+  it('keep their notes when inverted', () => {
+    expect(melody(Bass303('a2 ~ c3 ~').invert(), 3)).toEqual(['A2', 'C3', 'A2'].map(hz))
+  })
+
+  it('give a plain hit the pitch of the instrument', () => {
+    expect(pitches(Bass303('x a2'))).toEqual([pitches(Bass303('x'))[0], hz('A2')])
+  })
+
+  it('keep chords and holds when .apply() changes nothing', () => {
+    const part = SubSynth('[a2,c3] _ e3')
+    expect(trackIn(part.apply(steps => steps), 0).notes).toEqual(trackIn(part, 0).notes)
+  })
+
+  it('play or drop the notes of a chord together', () => {
+    const counts = Array.from({ length: 16 }, (_, bar) => trackIn(SubSynth('[a2,c3,e3]').degrade(0.5), bar).notes.length)
+    expect(new Set(counts)).toEqual(new Set([0, 3]))
+  })
+})
+
+describe('masks written as text', () => {
+  it('can last several bars', () => { expect(beats(Kick(4).mask('<x ~>'), 3)).toEqual([FOUR, [], FOUR]) })
+  it('let hits through for as long as they last', () => { expect(beats(Kick(4).mask('x ~'))).toEqual([[0, 1]]) })
+})
+
+describe('playing early', () => {
+  it('makes the others wait, also when only .every() does it', () => {
+    const late = (bar: number) => resolveBar(Song({
+      bpm: 120, tracks: [Kick(4), HiHat(4).every(2, part => part.push(50))] as unknown as SongProps['tracks'],
+    }), bar).tracks.map(({ notes }) => Number(notes[0]?.beat.toFixed(6)))
+    expect(late(0)).toEqual([0.1, 0])
+    expect(late(1)).toEqual([0.1, 0.1])
   })
 })

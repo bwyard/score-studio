@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evenly, inverted, mirroredPhrase, readPhrase, reversedPhrase, shiftedPhrase, stepsOf } from '../src/notation.js'
+import { evenly, inverted, mirroredPhrase, readPhrase, reversedPhrase, shiftedPhrase, stepsOf, withSteps } from '../src/notation.js'
 
 /** Each event as `value@start+length` in 16ths. */
 const read = (text: string): string =>
@@ -110,4 +110,31 @@ describe('changing a phrase', () => {
     expect(places(evenly(stepsOf(phrase), 1))).toEqual([0, 8, 12, 14])
     expect(stepsOf(readPhrase('x*3 x*4'))).toHaveLength(24)
   })
+})
+
+describe('wrapping round the bar', () => {
+  const starts = (phrase: ReturnType<typeof readPhrase>) => phrase.events.map(({ at }) => at).sort((a, b) => a - b)
+
+  it('keeps every hit inside the phrase', () => {
+    const late = shiftedPhrase(readPhrase('x*4'), 2)
+    expect(starts(late)).toEqual([2, 6, 10, 14])
+    expect(starts(reversedPhrase(late))).toEqual([2, 6, 10, 14].map(at => (28 - at) % 16).sort((a, b) => a - b))
+    expect(starts(mirroredPhrase(late)).every(at => at >= 0 && at < 32)).toBe(true)
+    expect(starts(mirroredPhrase(late))).toHaveLength(8)
+  })
+})
+
+describe('withSteps', () => {
+  it('leaves a phrase alone when nothing changes', () => {
+    const phrase = readPhrase('[a2,c3]? _ e3')
+    expect(withSteps(phrase, steps => steps)).toBe(phrase)
+  })
+  it('spreads new steps over the same bars', () => {
+    expect(withSteps(readPhrase('x ~'), steps => [...steps].reverse()).events).toMatchObject([{ at: 8, length: 8, value: 1 }])
+  })
+})
+
+describe('the number after ?', () => {
+  it.each([['x?1', 0], ['x?0', 1]])('%s', (text, chance) => { expect(readPhrase(text).events[0]?.chance ?? 1).toBe(chance) })
+  it.each(['x?1.5', 'x?2', 'x?1.2.3'])('refuses %s', text => { expect(() => readPhrase(text)).toThrow('from 0 to 1') })
 })

@@ -82,7 +82,7 @@ const sometimes = (chance: number, piece: Piece): Piece => ({
 type Frame = { readonly open: '' | '[' | '<'; readonly layers: ReadonlyArray<Piece>; readonly items: ReadonlyArray<Item> }
 type Reading = { readonly frame: Frame; readonly outer: ReadonlyArray<Frame> }
 
-const TOKEN = /\s+|\||[[\]<>,]|[*@!][\d.]+|\?(?:0?\.\d+)?|\([^)]*\)|[^\s[\]<>,*@!?()|]+|./g
+const TOKEN = /\s+|\||[[\]<>,]|[*@!][\d.]+|\?[\d.]*|\([^)]*\)|[^\s[\]<>,*@!?()|]+|./g
 const MARKS = /^[xX10\-.~_]+$/
 const CLOSES: Readonly<Record<string, string>> = { '[': ']', '<': '>' }
 
@@ -156,6 +156,11 @@ const roomIn = (token: string): number => {
   return room > 0 && room <= MOST_REPEATS ? room : refuse(`"${token}" needs a number above 0`, token)
 }
 
+const chanceIn = (token: string): number => {
+  const left = token === '?' ? 0.5 : Number(token.slice(1))
+  return left >= 0 && left <= 1 ? 1 - left : refuse(`"${token}" needs a number from 0 to 1, e.g. "x?0.2"`, token)
+}
+
 type Read = (reading: Reading, token: string) => Reading
 
 const READERS: Readonly<Record<string, Read>> = {
@@ -169,7 +174,7 @@ const READERS: Readonly<Record<string, Read>> = {
   '!': (reading, token) => changeLast(reading, token, item => range(timesIn(token)).map(() => item)),
   '@': (reading, token) => longer(reading, token, () => roomIn(token)),
   '(': (reading, token) => changeLast(reading, token, item => [{ ...item, piece: spread(token, item.piece) }]),
-  '?': (reading, token) => changeLast(reading, token, item => [{ ...item, piece: sometimes(1 - Number(token.slice(1) || 0.5), item.piece) }]),
+  '?': (reading, token) => changeLast(reading, token, item => [{ ...item, piece: sometimes(chanceIn(token), item.piece) }]),
 }
 
 const readToken: Read = (reading, token) => {
@@ -233,17 +238,25 @@ export const isPitch = (text: string): boolean => noteName(text.trim()) !== unde
 
 // ── Changing a phrase ─────────────────────────────────────────────────────────
 
+const NEARLY = 1e-6
+
+/** Round the end of a loop. Rounding must not leave a note just before the start. */
+const around = (at: number, total: number): number => {
+  const place = ((at % total) + total) % total
+  return total - place < NEARLY ? 0 : place
+}
+
 /** Turn every bar round. A note starts where it used to end, so it stays on its beat. */
 export const reversedPhrase = ({ bars, events }: Phrase): Phrase => phraseOf(bars, events.map(event => {
   const bar = Math.floor(event.at / SIXTEENTHS) * SIXTEENTHS
-  return { ...event, at: 2 * bar + SIXTEENTHS - event.at - event.length }
+  return { ...event, at: bar + around(bar - event.at - event.length, SIXTEENTHS) }
 }))
 
 /** Forwards, then backwards. */
-export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => phraseOf(2 * bars, [
-  ...events,
-  ...events.map(event => ({ ...event, at: 2 * bars * SIXTEENTHS - event.at - event.length })),
-])
+export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => {
+  const total = bars * SIXTEENTHS
+  return phraseOf(2 * bars, [...events, ...events.map(event => ({ ...event, at: total + around(-event.at - event.length, total) }))])
+}
 
 /**
  * Move a phrase later by a number of 16ths. What falls off the end comes back at the start.
@@ -260,7 +273,7 @@ export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => phraseOf(2 *
 export const shiftedPhrase = (phrase: Phrase, by: number): Phrase => {
   const { bars, events } = phrase
   const total = bars * SIXTEENTHS
-  return phraseOf(bars, events.map(event => ({ ...event, at: (((event.at + by) % total) + total) % total })))
+  return phraseOf(bars, events.map(event => ({ ...event, at: around(event.at + by, total) })))
 }
 
 /** Hits where nothing started, in 16ths. */
@@ -269,13 +282,15 @@ export const inverted = ({ bars, events }: Phrase): Phrase => {
   return phraseOf(bars, range(bars * SIXTEENTHS).filter(at => !taken.has(at)).map(at => ({ at, length: 1, value: 1 })))
 }
 
+/** The note names in a phrase, in order. */
+export const namesIn = ({ events }: Phrase): ReadonlyArray<string> =>
+  events.flatMap(({ value }) => typeof value === 'string' ? [value] : [])
+
 /** The same rhythm as plain hits, for notes that come from somewhere else. */
 export const onlyHits = ({ bars, events }: Phrase): Phrase => ({ bars, events: events.map(event => ({ ...event, value: 1 })) })
 
-/** Steps in a bar that a list of steps can have. The last one holds every common division. */
-const GRIDS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 192] as const
+/** The most steps in a bar that a list can have. */
 const FINEST = 192
-const NEARLY = 1e-6
 
 /**
  * List a phrase as steps of the same length, for functions that work on lists. Of a chord, the first note stays.
@@ -295,7 +310,7 @@ export const stepsOf = (phrase: Phrase): (number | string)[] => {
     return Math.abs(step - Math.round(step)) < NEARLY
   }
   const fits = (grid: number): boolean => events.every(({ at, length }) => isStep(at, grid) && isStep(at + length, grid))
-  const grid = GRIDS.find(fits) ?? FINEST
+  const grid = range(FINEST).map(i => i + 1).find(fits) ?? FINEST
   const values = new Map([...events].reverse().map(({ at, value }) => [Math.round(at * grid / SIXTEENTHS), value]))
   return range(bars * grid).map(step => values.get(step) ?? 0)
 }
@@ -319,4 +334,25 @@ export const stepsWithin = ({ bars, events }: Phrase): number[] =>
 export const evenly = (steps: ReadonlyArray<number | string>, bars: number): Phrase => {
   const length = bars * SIXTEENTHS / steps.length
   return phraseOf(bars, steps.flatMap((value, i) => value === 0 || value === '' ? [] : [{ at: i * length, length, value }]))
+}
+
+/**
+ * Change a phrase with a function that works on a list of steps.
+ *
+ * A list has no chords, held notes or chances, so they are lost when the function changes something.
+ *
+ * @param phrase - What to change.
+ * @param change - Gets the steps and returns new ones.
+ * @returns The phrase as it was when the steps are the same, or the new steps spread over its bars.
+ *
+ * @example
+ * ```ts
+ * withSteps(readPhrase('x ~'), steps => [...steps].reverse()).events // → [{ at: 8, length: 8, value: 1 }]
+ * ```
+ */
+export const withSteps = (phrase: Phrase, change: (steps: (number | string)[]) => ReadonlyArray<number | string>): Phrase => {
+  const steps = stepsOf(phrase)
+  const next = change([...steps])
+  const isSame = next.length === steps.length && next.every((value, i) => value === steps[i])
+  return isSame ? phrase : evenly(next, phrase.bars)
 }

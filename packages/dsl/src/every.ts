@@ -2,7 +2,7 @@ import { ScoreError } from '@score/core'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart, PartDescriptor, Variation } from './chain.types.js'
-import { evenly, isPhrase, stepsOf } from './notation.js'
+import { isPhrase, stepsOf, withSteps } from './notation.js'
 import { isMelody, ownPattern } from './shape.js'
 
 type Step = string | number
@@ -35,13 +35,10 @@ const changed = (change: ChangeSteps, pattern: PatternInput<Step>): PatternInput
       }
 
 /** Text fills its bars again with the new steps. */
-const patternAfter = (change: ChangeSteps, part: PartDescriptor): NonNullable<PartDescriptor['_pattern']> => {
-  const steps = patternOf(part)
-  const next = changed(change, steps)
-  return isPhrase(part._pattern) && Array.isArray(steps)
-    ? evenly(resolvePattern(next, steps.length), part._pattern.bars)
-    : next as PatternInput
-}
+const patternAfter = (change: ChangeSteps, part: PartDescriptor): NonNullable<PartDescriptor['_pattern']> =>
+  isPhrase(part._pattern)
+    ? withSteps(part._pattern, steps => resolvePattern(change(steps), steps.length))
+    : changed(change, patternOf(part)) as PatternInput
 
 const onSteps = (change: ChangeSteps, rebuild: Rebuild): Rebuild => part =>
   rebuild({

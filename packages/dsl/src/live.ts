@@ -40,7 +40,7 @@ export const LIVE_INSTRUMENTS = {
   keys:     instrument('an electric piano', playing(() => Rhodes())),
   sax:      instrument('a saxophone', playing(() => Sax())),
   theremin: instrument('one voice that glides from note to note', playing(() => Theremin())),
-  arp:      instrument('plays the notes you give it one after another', (notes: string | (string | number)[]) => Arp(notes)),
+  arp:      instrument('plays the notes you give it one after another', (notes: string | (string | number)[], what?: Played) => playing(() => Arp(notes))(what)),
 } as const
 
 const refuse = (problem: string, fix: string): never => { throw ScoreError(`${problem}. ${fix}`, { received: undefined, fix, docs: '' }) }
@@ -82,9 +82,12 @@ const sound = (commands: ReadonlyArray<Command>): Sound => new Proxy((part?: unk
 const isMarked = (value: unknown, type: string): boolean =>
   typeof value === 'function' && (value as { readonly _type?: unknown })._type === type
 
+/** A function of the scope that knows its name, to explain itself when it is used without brackets. */
+const word = <F extends (...args: never[]) => unknown>(name: string, run: F): F => Object.assign(run, { _type: 'Word', word: name })
+
 const freeCommand = (name: string): unknown => BARE.has(name)
   ? sound([{ name, args: [] }])
-  : (...args: ReadonlyArray<unknown>) => sound([{ name, args }])
+  : word(name, (...args: ReadonlyArray<unknown>) => sound([{ name, args }]))
 
 // ── The stage ─────────────────────────────────────────────────────────────────
 
@@ -93,18 +96,26 @@ export type Stage = {
   /** Everything a line can use, by name. */
   readonly scope: Readonly<Record<string, unknown>>
   /**
-   * Take what a line made. An instrument becomes a track. Anything else passes through.
+   * Take what a line made. An instrument becomes a track, and so does every one in a list. Anything else passes through.
    *
    * @param value - What the line made.
    * @param name - The name the line gave it, if any.
    * @returns The value, to go on with.
    */
   readonly add: (value: unknown, name?: string) => unknown
+  /**
+   * Take what a line made from a variable, as in `lead.vol(0.5)`.
+   *
+   * @param variable - What the variable holds.
+   * @param value - What the line made.
+   * @returns What the variable holds from now on: the changed track, or what it held before.
+   */
+  readonly change: (variable: unknown, value: unknown) => unknown
   /** The song so far. */
   readonly song: () => SongDefinition
 }
 
-type Track = { readonly name: string; readonly part: ChainablePart }
+type Track = { readonly name: string; readonly part: ChainablePart; readonly variable?: string }
 type Section = { readonly sectionType: SectionType; readonly bars: number; readonly names: ReadonlyArray<string> | undefined }
 
 const SECTIONS = { intro: 'intro', build: 'buildup', drop: 'drop', breakdown: 'breakdown', outro: 'outro' } as const satisfies Readonly<Record<string, SectionType>>
@@ -131,14 +142,21 @@ const arranged = (tracks: ReadonlyArray<Track>) => ({ sectionType, bars, names }
   }
 }
 
+const tempoFrom = (tempo: unknown): number =>
+  typeof tempo === 'number' && Number.isFinite(tempo) && tempo > 0 ? tempo : refuse('bpm needs a tempo above 0', 'Write beats per minute, e.g. bpm(128).')
+
+const seedFrom = (seed: unknown): number =>
+  Number.isSafeInteger(seed) && Number(seed) >= 0 ? Number(seed) : refuse('seed needs a whole number of 0 or more', 'Write e.g. seed(42).')
+
 /** A line that goes on with a track, such as `lead.vol(0.5)`, changes it. Any other makes a new one. */
 const withTrack = (tracks: ReadonlyArray<Track>, track: Track): ReadonlyArray<Track> =>
   tracks.some(({ part }) => part.id === track.part.id)
-    ? tracks.map(known => known.part.id === track.part.id ? track : known)
+    ? tracks.map(known => known.part.id === track.part.id ? { ...known, ...track } : known)
     : [...tracks, track]
 
 const explainStray = (value: unknown): void => {
-  const { trackName } = (value ?? {}) as { readonly trackName?: string }
+  const { trackName, word: name } = (value ?? {}) as { readonly trackName?: string; readonly word?: string }
+  if (isMarked(value, 'Word')) refuse(`${name ?? ''} needs brackets`, 'docs/commands.md shows how to write it.')
   if (isMarked(value, 'Instrument')) refuse(`${trackName ?? ''} needs brackets`, `Write what it plays, e.g. ${trackName ?? 'kick'}('x*4').`)
   if (isMarked(value, 'Sound')) refuse('A command needs a track', "Put it after an instrument, e.g. bass('a2*8').cut(400), or give it a name: dark = cut(400).")
 }
@@ -155,30 +173,52 @@ export const createStage = (): Stage => {
     { bpm: 120, tracks: [], sections: [] }
 
   const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make }]) => [trackName, Object.assign(
-    (...args: ReadonlyArray<unknown>) => (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
+    (...args: ReadonlyArray<unknown>) => args.length > make.length
+      ? refuse(`${trackName} takes ${String(make.length)} thing${make.length === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2".')
+      : (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
     { _type: 'Instrument', trackName },
   )] as const)
 
-  const sections = Object.entries(SECTIONS).map(([name, sectionType]) => [name, (bars: unknown, ...tracks: ReadonlyArray<unknown>) => {
+  const sections = Object.entries(SECTIONS).map(([name, sectionType]) => [name, word(name, (bars: unknown, ...tracks: ReadonlyArray<unknown>) => {
     state.sections = [...state.sections, sectionOf(sectionType, bars, tracks)]
-  }] as const)
+  })] as const)
+
+  const settings: Readonly<Record<string, (value: unknown) => void>> = {
+    bpm: word('bpm', tempo => { state.bpm = tempoFrom(tempo) }),
+    seed: word('seed', seed => { state.seed = seedFrom(seed) }),
+  }
+
+  const addPart = (made: ChainablePart, name?: string): ChainablePart => {
+    const part = name === undefined || made._name === name ? made : made.name(name)
+    const others = state.tracks.filter(({ variable }) => name === undefined || variable !== name)
+    state.tracks = withTrack(others, { name: part._name ?? part.instrumentType, part, ...(name === undefined ? {} : { variable: name }) })
+    return part
+  }
+
+  const add: Stage['add'] = (value, name) => {
+    const setting = name === undefined ? undefined : settings[name]
+    if (setting !== undefined) {
+      setting(value)
+      return setting
+    }
+    if (name === undefined) explainStray(value)
+    if (Array.isArray(value)) return value.map((item: unknown) => isPart(item) ? addPart(item as ChainablePart) : item)
+    return isPart(value) ? addPart(value as ChainablePart, name) : value
+  }
 
   return {
     scope: {
       ...Object.fromEntries([...COMMANDS].map(name => [name, freeCommand(name)])),
       ...Object.fromEntries([...instruments, ...sections]),
+      ...settings,
       chord,
-      bpm: (tempo: number) => { state.bpm = tempo },
-      seed: (seed: number) => { state.seed = seed },
     },
 
-    add: (value, name) => {
-      if (name === undefined) explainStray(value)
-      if (!isPart(value)) return value
-      const made = value as ChainablePart
-      const part = name === undefined || made._name === name ? made : made.name(name)
-      state.tracks = withTrack(state.tracks.filter(track => name === undefined || track.name !== name), { name: part._name ?? part.instrumentType, part })
-      return part
+    add,
+
+    change: (variable, value) => {
+      const added = add(value)
+      return isPart(variable) && isPart(added) && variable.id === added.id ? added : variable
     },
 
     song: () => {
