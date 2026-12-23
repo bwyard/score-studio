@@ -59,12 +59,18 @@ pub fn everything(number: u64) -> Value {
         { "effect": "distortion", "params": { "amount": 0.2 } },
         { "effect": "delay", "params": { "time": 0.2 + 0.3 * number as f64, "feedback": 0.5 } }
     ]);
+    // Ducks under two tracks, by another amount in every bar.
+    let mut ducked = track("bass", "bass-303", json!({}), bass.clone());
+    ducked["duck"] = json!({
+        "sources": ["kick", "snare"], "amount": 0.3 + 0.2 * (number % 3) as f64, "attack": 0.003, "release": 0.3,
+        "rises": number % 4 == 3
+    });
     plan(
         number,
         vec![
             track("kick", "kick909", json!({}), beats.clone()),
             track("hat", "hihat808", json!({ "decay": 0.7 }), beats),
-            track("bass", "bass-303", json!({}), bass.clone()),
+            ducked,
             track("body", "kick", json!({}), json!([{ "beat": 2.5 }])),
             track(
                 "snare",

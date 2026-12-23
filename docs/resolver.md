@@ -32,10 +32,11 @@ The second group is a choice:
 - **`.humanize()` never moves a hit before its bar line.** A bar cannot change the bar before it, so an early downbeat lands on the beat.
 - **Mute and solo hold through an arrangement.** In the original, a section change could unmute a muted part.
 - **Fades change in straight lines within each bar.**
+- **`.duckWith()`, `.pumpWith()`, `.swellWith()` and `.sidechain()` work.** The original ignored them. They follow a part, or a name: `.duckWith(kick)` or `.duckWith('kick')`. A name is compared with the names given by `.name()`, then with track ids, then with instruments. `'kick'` also finds a `Kick909` when there is no plain `Kick`. If nothing matches, `unheard(song)` says so.
 
 ## Not in the plan yet
 
-Songs can use these without an error, but the resolver ignores them: `.duckWith()`, `.pumpWith()`, `.swellWith()`, `.sidechain()`, `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
+Songs can use these without an error, but the resolver ignores them: `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
 
 A test goes through every chain method. Each one must change the plan or be named by `unheard`, so a method cannot silently do nothing.
 
