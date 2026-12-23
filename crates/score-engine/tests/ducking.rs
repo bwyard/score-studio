@@ -171,11 +171,26 @@ fn a_bar_line_does_not_hurry_the_way_down() {
     // The same settings, but the kick is now the third track of the bar.
     let levels = levels(vec![
         vec![ducked(), kick(&[3.9])],
-        vec![ducked(), other, kick(&[])],
+        vec![ducked(), other, kick(&[2.0])],
     ]);
     // The hit is 0.05 s before the bar line.
     assert_level(&levels, 1.99, 0.6);
     assert_level(&levels, 2.02, 0.3);
+    assert_level(&levels, 2.99, 1.0);
+    assert_level(&levels, 3.05, 0.5);
+}
+
+#[test]
+fn a_track_that_was_removed_rings_out_without_following_anything() {
+    let mut other = kick(&[]);
+    other["id"] = json!("other");
+    // The kick keeps its place in the bar, and the tone is no longer in it.
+    let levels = levels(vec![
+        vec![tone(duck(0.8, 0.001, 0.4, false)), kick(&[1.0])],
+        vec![other, kick(&[1.0])],
+    ]);
+    assert_level(&levels, 0.502, 0.2);
+    assert_level(&levels, 2.502, 1.0);
 }
 
 #[test]
@@ -214,15 +229,25 @@ fn only_the_named_tracks_are_followed_and_any_of_them_counts() {
 fn an_edit_moves_to_the_new_level_without_a_click() {
     let hit = [3.9];
     let before = vec![tone(duck(0.9, 0.001, 1.0, false)), kick(&hit)];
+    // With the level 10 ms into the bar, which is 60 ms after the hit, and at the end of it.
+    let depth = (1.0_f32 - 0.059).powi(2);
     let edits = [
-        vec![tone(duck(0.2, 0.001, 1.0, false)), kick(&[])],
-        vec![tone(duck(0.9, 0.001, 1.0, true)), kick(&[])],
-        vec![tone(Value::Null)],
+        (
+            vec![tone(duck(0.2, 0.001, 1.0, false)), kick(&[])],
+            [1.0 - 0.2 * depth, 1.0],
+        ),
+        (
+            vec![tone(duck(0.9, 0.001, 1.0, true)), kick(&[])],
+            [0.1 + 0.9 * depth, 0.1],
+        ),
+        (vec![tone(Value::Null)], [1.0, 1.0]),
     ];
-    for edited in edits {
+    for (edited, [soon, late]) in edits {
         let levels = levels(vec![before.clone(), edited]);
         // At most the whole way in 5 ms, once the hit itself is over.
         let step = largest_step(&levels[at(1.96)..]);
         assert!(step < 1.1 / 240.0, "{step}");
+        assert_level(&levels, 2.01, soon);
+        assert_level(&levels, 3.9, late);
     }
 }

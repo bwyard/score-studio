@@ -117,11 +117,10 @@ impl Ducking {
         now: u64,
         sample_rate: f32,
     ) -> Self {
-        let same = match (self.duck, duck) {
-            (Some(old), Some(new)) => old.follows_the_same_curve(new),
-            (None, None) => true,
-            _ => false,
-        };
+        let same = self
+            .duck
+            .zip(duck)
+            .is_some_and(|(old, new)| old.follows_the_same_curve(new));
         if !same_track {
             Self {
                 duck,
@@ -156,4 +155,38 @@ fn samples(from: u64, to: u64) -> f32 {
 
 fn place(track: usize) -> u32 {
     u32::try_from(track).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_track_that_rises_is_low_from_its_first_sample() {
+        let rising = Duck {
+            sources: 1,
+            amount: 0.75,
+            attack: 48.0,
+            release: 480.0,
+            rises: true,
+        };
+        let ducking = Ducking::NONE.enter_bar(Some(rising), false, 0, 48_000.0);
+        assert!((ducking.level(0) - 0.25).abs() < 1e-6);
+        assert!((ducking.level(9_000) - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn follows_up_to_64_tracks() {
+        let last = Duck {
+            sources: 1 << 63,
+            amount: 1.0,
+            attack: 1.0,
+            release: 1.0,
+            rises: false,
+        };
+        let ducking = Ducking::NONE.enter_bar(Some(last), false, 0, 48_000.0);
+        let followed: Vec<usize> = (0..200).filter(|track| ducking.follows(*track)).collect();
+        assert_eq!(followed, [63]);
+        assert!(!ducking.leave_bar().follows(63));
+    }
 }
