@@ -949,6 +949,7 @@ dependencies = [
  "proptest",
  "rtrb",
  "score-plan",
+ "serde",
  "serde_json",
  "thiserror 2.0.22",
 ]

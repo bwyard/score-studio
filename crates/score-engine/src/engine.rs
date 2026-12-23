@@ -15,6 +15,9 @@ const _: () = assert!(MOST_SOUNDING as usize * 2 == VOICES);
 const CUT_SECONDS: f32 = 0.003;
 /// Seconds for a track's level to move from silent to full.
 const LEVEL_SECONDS: f32 = 0.005;
+/// Samples by which anything may start early. Bar lengths are added up, and without this the rounding
+/// can push a start that falls exactly on a sample to the one after it.
+const ROUNDING: f64 = 1e-4;
 const MASTER_LEVEL: f32 = 0.72;
 
 /// One sounding note, and how far it has been cut off.
@@ -260,7 +263,7 @@ impl Engine {
     /// True when the bar has been played and the next one is due.
     #[must_use]
     pub fn at_bar_line(&self) -> bool {
-        exact(self.sample) >= self.bar_start + self.bar.length
+        exact(self.sample) + ROUNDING >= self.bar_start + self.bar.length
     }
 
     /// Number of the bar that is playing, counted from the start of the song.
@@ -393,7 +396,7 @@ impl Engine {
     fn start_notes(self, position: f64, progress: f32) -> Self {
         let mut engine = self;
         while let Some(event) = engine.bar.events.get(engine.next_event).copied() {
-            if event.at > position {
+            if event.at > position + ROUNDING {
                 break;
             }
             engine.next_event += 1;

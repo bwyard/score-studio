@@ -88,7 +88,7 @@ Parts that use chance (`.degrade()`, `.stepProb()`, `.humanize()`, and functions
 
 The seed is always shown. Saving the song keeps it, unless you write a different one in the song. `Math.random()` in a song follows the seed too.
 
-After changing the schema, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures/plans`.
+After changing the schema, run `pnpm generate`. After an intended change to plans, run `pnpm vitest run -u` and read the diff in `fixtures`.
 
 ## License
 

@@ -18,7 +18,9 @@ const songsIn = (folder: string): ReadonlyArray<{ name: string; url: URL }> =>
     .filter(file => file.endsWith('.js'))
     .map(file => ({ name: basename(file, '.js'), url: new URL(`${folder}${file}`, root) }))
 
-export const recordedSongs = [...songsIn('examples/'), ...songsIn('fixtures/songs/')]
+export const exampleSongs = songsIn('examples/')
+
+export const recordedSongs = [...exampleSongs, ...songsIn('fixtures/songs/')]
 
 export const loadSong = async (url: URL): Promise<SongDefinition> => {
   const { default: song } = await import(/* @vite-ignore */ url.pathname.replace(/^\/([A-Z]:)/i, '$1')) as { default: SongDefinition }

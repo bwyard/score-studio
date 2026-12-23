@@ -16,7 +16,8 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A sound file that plays wrong, or is damaged | `files.rs` writes its own files and damages them at random. `samples.rs` plays them through the engine |
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
-| A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders every example and measures it |
+| A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders 64 bars of every example and measures them |
+| A set that drifts: late after an hour, or slowly louder, quieter or duller | `bars.rs` plays an hour. `songs.rs` compares every repeated bar with the first time it played |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |

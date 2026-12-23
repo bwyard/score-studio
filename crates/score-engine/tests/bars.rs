@@ -304,3 +304,47 @@ fn the_schema_has_the_limits_of_the_engine() {
         [false, true, true, false]
     );
 }
+
+#[test]
+fn an_hour_later_every_hit_is_on_its_sample_and_sounds_the_same() {
+    // A low sample rate, to get through an hour quickly.
+    const RATE: u32 = 8_000;
+    // A bar is 14918.4149… samples, so a rounding mistake would add up.
+    const BPM: f64 = 128.7;
+    let bar_length = f64::from(RATE) * 60.0 / BPM * 4.0;
+    let bars = (3_600.0 * f64::from(RATE) / bar_length) as u64;
+
+    let mut song = plan(0, vec![kick(json!({}))]);
+    song["bpm"] = json!(BPM);
+    // It has no noise, so every hit has to be exactly the same.
+    song["tracks"][0]["instrument"] = json!("kick");
+    song["tracks"][0]["params"] = json!({});
+    song["tracks"][0]["notes"] = json!([{ "beat": 0 }]);
+    let song = score_plan::read_plan(&song.to_string()).expect("a valid plan");
+    let first = prepare(&song, RATE, &Sounds::new()).expect("a playable plan");
+
+    let mut engine = Engine::new(first.bar, RATE);
+    let mut first_hit: Vec<[f32; 2]> = Vec::new();
+    let mut hit: Vec<[f32; 2]> = Vec::new();
+    for number in 0..bars {
+        // Worked out in whole numbers, so this side cannot round.
+        let due = (number * 80_000 * 240).div_ceil(1_287);
+        assert_eq!(engine.sample(), due, "bar {number}");
+        loop {
+            let (frame, next) = engine.step();
+            engine = next;
+            hit.push(frame);
+            if engine.at_bar_line() {
+                break;
+            }
+        }
+        if first_hit.is_empty() {
+            first_hit.clone_from(&hit);
+        }
+        let length = hit.len().min(first_hit.len());
+        assert!(length > 14_000);
+        assert!(hit[..length] == first_hit[..length], "bar {number} differs");
+        hit.clear();
+    }
+    assert!(bars > 1_900 && peak(&left(&first_hit)) > 0.1);
+}

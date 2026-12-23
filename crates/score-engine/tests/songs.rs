@@ -27,53 +27,74 @@ use score_engine::{Engine, prepare};
 use score_plan::BarPlan;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::{env, fs, path::PathBuf};
+use std::{env, fs, path::PathBuf, thread};
 
 const BANDS: [f32; 9] = [
     50.0, 100.0, 200.0, 400.0, 800.0, 1_600.0, 3_200.0, 6_400.0, 12_800.0,
 ];
+/// Decibels a repeated bar may differ from the first time. Noise is new in every bar.
+const STEADY: f64 = 1.0;
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
 }
 
-/// The stored bars are the start of a song, where some tracks still wait for their section.
-fn unmuted(mut bar: Value) -> Value {
-    for track in bar["tracks"].as_array_mut().expect("tracks") {
-        track["muted"] = json!(false);
-    }
-    bar
+fn stored<T: serde::de::DeserializeOwned>(file: &str) -> T {
+    let text = fs::read_to_string(fixtures().join(file)).expect("a stored file");
+    serde_json::from_str(&text).expect("JSON of the right shape")
 }
 
-/// Every example song with all its tracks, bar by bar.
-fn songs() -> BTreeMap<String, Vec<Value>> {
-    fs::read_dir(fixtures().join("../examples"))
+/// A whole example song: its different bars, and which of them plays in each bar.
+struct Song {
+    name: String,
+    distinct: Vec<Value>,
+    order: Vec<usize>,
+}
+
+impl Song {
+    fn bars(&self) -> Vec<Value> {
+        let numbered = |(number, place): (usize, &usize)| {
+            let mut bar = self.distinct[*place].clone();
+            bar["bar"] = json!(number);
+            bar
+        };
+        self.order.iter().enumerate().map(numbered).collect()
+    }
+}
+
+fn songs() -> Vec<Song> {
+    let songs: Vec<Song> = stored::<BTreeMap<String, Vec<usize>>>("order.json")
+        .into_iter()
+        .map(|(name, order)| Song {
+            distinct: stored(&format!("plans/{name}.json")),
+            name,
+            order,
+        })
+        .collect();
+    let examples = fs::read_dir(fixtures().join("../examples"))
         .expect("examples")
         .map(|entry| entry.expect("a readable entry").path())
         .filter(|path| path.extension().is_some_and(|kind| kind == "js"))
-        .map(|path| {
-            let name: String = path.file_stem().expect("a name").to_string_lossy().into();
-            let plans = fixtures().join(format!("plans/{name}.json"));
-            let text = fs::read_to_string(plans).expect("readable plans");
-            let bars: Vec<Value> = serde_json::from_str(&text).expect("a list of plans");
-            (name, bars.into_iter().map(unmuted).collect())
-        })
-        .collect()
+        .count();
+    assert_eq!(songs.len(), examples, "run pnpm vitest run -u");
+    songs
 }
 
 fn read(plan: &Value) -> BarPlan {
     score_plan::read_plan(&plan.to_string()).expect("a valid plan")
 }
 
-fn render(bars: &[Value]) -> Vec<[f32; 2]> {
+/// The sound of each bar.
+fn render(bars: &[Value]) -> Vec<Vec<[f32; 2]>> {
     let ready = |plan| {
         prepare(&read(plan), SAMPLE_RATE, sounds())
             .expect("a playable plan")
             .bar
     };
     let mut engine: Option<Engine> = None;
-    let mut heard = Vec::new();
+    let mut song = Vec::new();
     for plan in bars {
+        let mut heard = Vec::new();
         let mut playing = match engine.take() {
             None => Engine::new(ready(plan), SAMPLE_RATE),
             Some(engine) => engine.next_bar(Some(ready(plan))).0,
@@ -84,8 +105,9 @@ fn render(bars: &[Value]) -> Vec<[f32; 2]> {
             playing = next;
         }
         engine = Some(playing);
+        song.push(heard);
     }
-    heard
+    song
 }
 
 fn left(frames: &[[f32; 2]]) -> Vec<f32> {
@@ -137,11 +159,11 @@ fn notes_alone(bars: &[Value]) -> BTreeSet<String> {
 #[test]
 fn every_note_of_every_song_is_heard_at_its_time_and_pitch() {
     let mut pitches = 0;
-    for (name, bars) in songs() {
-        for text in notes_alone(&bars) {
+    for Song { name, distinct, .. } in songs() {
+        for text in notes_alone(&distinct) {
             let plan: Value = serde_json::from_str(&text).expect("a plan");
             let note = &plan["tracks"][0]["notes"][0];
-            let heard = left(&render(std::slice::from_ref(&plan)));
+            let heard = left(&render(std::slice::from_ref(&plan)).concat());
             let beat = 60.0 / plan["bpm"].as_f64().expect("a tempo") * f64::from(SAMPLE_RATE);
             let due = (note["beat"].as_f64().expect("a beat") * beat).ceil() as usize;
             let what = || format!("{name}: {}", plan["tracks"][0]);
@@ -205,55 +227,105 @@ fn measure(frames: &[[f32; 2]]) -> BTreeMap<String, f64> {
         .collect()
 }
 
-/// After an intended change to the sound, run with `SCORE_UPDATE=1` and read the difference.
-#[test]
-fn every_song_keeps_its_balance() {
-    let path = fixtures().join("balance.json");
-    let measured: BTreeMap<String, _> = songs()
-        .into_iter()
-        .map(|(name, bars)| (name, measure(&render(&bars))))
-        .collect();
-    if env::var("SCORE_UPDATE").is_ok() {
-        let text = serde_json::to_string_pretty(&measured).expect("numbers");
-        fs::write(&path, text + "\n").expect("a writable file");
-    }
-    let text = fs::read_to_string(&path).expect("fixtures/balance.json");
-    let stored: BTreeMap<String, BTreeMap<String, f64>> =
-        serde_json::from_str(&text).expect("numbers");
-    assert!(
-        stored.keys().eq(measured.keys()),
-        "songs were added or removed"
-    );
-    for (song, bands) in &stored {
-        for (band, level) in bands {
-            let now = measured[song][band];
-            assert!(
-                (now - level).abs() <= 0.5,
-                "{song}, {band}: {now} dB, was {level}"
-            );
-        }
-    }
+/// A repeated bar with the same two bars before it, which are where its echoes come from.
+fn first_like(order: &[usize], bar: usize) -> Option<usize> {
+    let recent = |bar: usize| &order[bar - 2..=bar];
+    (2..bar).find(|earlier| recent(*earlier) == recent(bar))
 }
 
-#[test]
-fn no_song_is_silent_clipped_or_off_centre() {
-    for (name, bars) in songs() {
-        let heard = render(&bars);
-        let peak = heard
+/// What is wrong with the sound of a song, whatever it is meant to sound like.
+fn faults(order: &[usize], bars: &[Vec<[f32; 2]>]) -> Vec<String> {
+    let whole = bars.concat();
+    let peak = whole
+        .iter()
+        .flatten()
+        .fold(0.0_f32, |most, x| most.max(x.abs()));
+    let offset = [0, 1].map(|side| {
+        let sum: f64 = whole.iter().map(|frame| f64::from(frame[side])).sum();
+        sum / whole.len() as f64
+    });
+    let bent = whole.iter().flatten().filter(|x| x.abs() > 0.8).count();
+    let share = bent as f64 / (whole.len() * 2) as f64;
+
+    let levels: Vec<_> = bars.iter().map(|bar| measure(bar)).collect();
+    let silent = (0..bars.len())
+        .filter(|bar| levels[*bar]["peak"] < -30.0)
+        .map(|bar| format!("bar {bar} is silent"));
+    let drifted = (2..bars.len()).flat_map(|bar| {
+        let first = first_like(order, bar);
+        let levels = &levels;
+        first.into_iter().flat_map(move |first| {
+            levels[bar].iter().filter_map(move |(band, now)| {
+                let then = levels[first][band];
+                // Where the waves of two instruments meet is different every time.
+                let is_level = band != "peak";
+                // Below this nobody hears a difference, and noise makes one.
+                let matters = is_level && now.max(then) > -50.0;
+                (matters && (now - then).abs() > STEADY)
+                    .then(|| format!("bar {bar}, {band}: {now} dB, but bar {first} had {then}"))
+            })
+        })
+    });
+    [
+        (!(0.1..1.0).contains(&peak)).then(|| format!("it peaks at {peak}")),
+        offset
             .iter()
-            .flatten()
-            .fold(0.0_f32, |most, x| most.max(x.abs()));
-        assert!((0.1..1.0).contains(&peak), "{name} peaks at {peak}");
-        for side in 0..2 {
-            let sum: f64 = heard.iter().map(|frame| f64::from(frame[side])).sum();
-            let offset = sum / heard.len() as f64;
-            assert!(offset.abs() < 0.005, "{name} is off centre by {offset}");
-        }
-        let bent = heard.iter().flatten().filter(|x| x.abs() > 0.8).count();
-        let share = bent as f64 / (heard.len() * 2) as f64;
-        assert!(
-            share < 0.01,
-            "{name}: the limiter bends {share} of the sound"
-        );
+            .any(|offset| offset.abs() > 0.005)
+            .then(|| format!("it is off centre by {offset:?}")),
+        (share > 0.01).then(|| format!("the limiter bends {share} of it")),
+    ]
+    .into_iter()
+    .flatten()
+    .chain(silent)
+    .chain(drifted)
+    .collect()
+}
+
+/// One test, because playing twenty minutes of music twice would be a waste.
+///
+/// After an intended change to the sound, run with `SCORE_UPDATE=1` and read the difference.
+#[test]
+fn every_whole_song_is_sound_steady_and_keeps_its_balance() {
+    let songs = songs();
+    let results: BTreeMap<String, (Vec<String>, BTreeMap<String, f64>)> = thread::scope(|scope| {
+        let playing: Vec<_> = songs
+            .iter()
+            .map(|song| {
+                scope.spawn(|| {
+                    let bars = render(&song.bars());
+                    let result = (faults(&song.order, &bars), measure(&bars.concat()));
+                    (song.name.clone(), result)
+                })
+            })
+            .collect();
+        playing
+            .into_iter()
+            .map(|song| song.join().expect("a finished song"))
+            .collect()
+    });
+    let measured: BTreeMap<_, _> = results.iter().map(|(name, (_, now))| (name, now)).collect();
+    if env::var("SCORE_UPDATE").is_ok() {
+        let text = serde_json::to_string_pretty(&measured).expect("numbers");
+        fs::write(fixtures().join("balance.json"), text + "\n").expect("a writable file");
     }
+    let before: BTreeMap<String, BTreeMap<String, f64>> = stored("balance.json");
+    assert!(
+        before.keys().eq(results.keys()),
+        "songs were added or removed"
+    );
+    let problems: Vec<String> = results
+        .iter()
+        .flat_map(|(name, (faults, now))| {
+            let changed = before[name]
+                .iter()
+                .filter(|(band, was)| (now[*band] - *was).abs() > 0.5)
+                .map(|(band, was)| format!("{band}: {} dB, was {was}", now[band]));
+            faults
+                .iter()
+                .cloned()
+                .chain(changed)
+                .map(move |fault| format!("{name}: {fault}"))
+        })
+        .collect();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
