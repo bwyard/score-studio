@@ -3,6 +3,8 @@ import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
 
+const hz = (name: string) => Number(noteHz(name).toPrecision(14))
+
 type Tracks = SongProps['tracks']
 
 const song = (tracks: ReadonlyArray<unknown>, rest: Partial<SongProps> = {}) =>
@@ -19,17 +21,17 @@ const beats = (part: unknown, bar = 0) => trackAt(part, bar).notes.map(note => n
 
 describe('pitch', () => {
   it('plays chained notes on the hits of the pattern', () => {
-    expect(pitches(Bass303('A2').hits(0, 4))).toEqual([noteHz('A2'), noteHz('A2')])
+    expect(pitches(Bass303('A2').hits(0, 4))).toEqual([hz('A2'), hz('A2')])
   })
 
   it('takes the notes in turn, starting over with the pattern', () => {
     expect(pitches(SubSynth().hits(0, 2, 4, { of: 8 }).notes(['C3', 'E3'])))
-      .toEqual(['C3', 'E3', 'C3', 'C3', 'E3', 'C3'].map(noteHz))
+      .toEqual(['C3', 'E3', 'C3', 'C3', 'E3', 'C3'].map(hz))
   })
 
   it('keeps the pitches of a mixed pattern', () => {
     const part = Bass303().pattern(['A2', 0, 'D3', 0])
-    expect(pitches(part).slice(0, 3)).toEqual(['A2', 'D3', 'A2'].map(noteHz))
+    expect(pitches(part).slice(0, 3)).toEqual(['A2', 'D3', 'A2'].map(hz))
     expect(beats(part).slice(0, 3)).toEqual([0, 0.5, 1])
   })
 
@@ -42,14 +44,14 @@ describe('pitch', () => {
   })
 
   it('transposes and snaps to a scale', () => {
-    expect(pitches(Synth('sine', 'A3').hits(0).octave(1))).toEqual([noteHz('A4')])
-    expect(pitches(Synth('sine', 'A3').hits(0).pitch(1).scale('minor', 'A'))).toEqual([noteHz('A3')])
+    expect(pitches(Synth('sine', 'A3').hits(0).octave(1))).toEqual([hz('A4')])
+    expect(pitches(Synth('sine', 'A3').hits(0).pitch(1).scale('minor', 'A'))).toEqual([hz('A3')])
   })
 
   it('gives mapNotes the current bar', () => {
     const part = Synth('sine').hits(0).notes(['A3', 'C4']).mapNotes((notes, { bar }) => bar === 1 ? [...notes].reverse() : notes)
-    expect(pitches(part, 0)).toEqual([noteHz('A3')])
-    expect(pitches(part, 1)).toEqual([noteHz('C4')])
+    expect(pitches(part, 0)).toEqual([hz('A3')])
+    expect(pitches(part, 1)).toEqual([hz('C4')])
   })
 })
 
@@ -111,24 +113,24 @@ describe('arpeggio', () => {
     pitches(Arp({ notes: four, mode })).slice(0, count)
 
   it('walks up, down and back again', () => {
-    expect(first('up', 5)).toEqual(['C4', 'E4', 'G4', 'B4', 'C4'].map(noteHz))
-    expect(first('down', 5)).toEqual(['B4', 'G4', 'E4', 'C4', 'B4'].map(noteHz))
-    expect(first('pingpong', 7)).toEqual(['C4', 'E4', 'G4', 'B4', 'G4', 'E4', 'C4'].map(noteHz))
+    expect(first('up', 5)).toEqual(['C4', 'E4', 'G4', 'B4', 'C4'].map(hz))
+    expect(first('down', 5)).toEqual(['B4', 'G4', 'E4', 'C4', 'B4'].map(hz))
+    expect(first('pingpong', 7)).toEqual(['C4', 'E4', 'G4', 'B4', 'G4', 'E4', 'C4'].map(hz))
   })
 
   it('carries on across bars and counts only the hits', () => {
     const part = Arp(four).hits(0, 5, 10)
-    expect(pitches(part, 0)).toEqual(['C4', 'E4', 'G4'].map(noteHz))
-    expect(pitches(part, 1)).toEqual(['B4', 'C4', 'E4'].map(noteHz))
+    expect(pitches(part, 0)).toEqual(['C4', 'E4', 'G4'].map(hz))
+    expect(pitches(part, 1)).toEqual(['B4', 'C4', 'E4'].map(hz))
   })
 
   it('stays on a note for rate hits', () => {
-    expect(pitches(Arp({ notes: four, rate: 2 })).slice(0, 4)).toEqual(['C4', 'C4', 'E4', 'E4'].map(noteHz))
+    expect(pitches(Arp({ notes: four, rate: 2 })).slice(0, 4)).toEqual(['C4', 'C4', 'E4', 'E4'].map(hz))
   })
 
   it('picks random notes from the chord, the same ones each time', () => {
     const part = Arp({ notes: ['C4', 'E4', 'G4'], mode: 'random' })
-    const chord = ['C4', 'E4', 'G4'].map(noteHz)
+    const chord = ['C4', 'E4', 'G4'].map(hz)
     expect(pitches(part)).toEqual(pitches(part))
     expect(pitches(part).every(pitch => chord.includes(pitch ?? 0))).toBe(true)
     expect(new Set(pitches(part)).size).toBeGreaterThan(1)
