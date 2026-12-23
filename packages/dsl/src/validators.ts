@@ -9,6 +9,10 @@
 
 import { z }          from 'zod'
 import { ScoreError } from '@score/core'
+import { pitchClasses } from './theory.js'
+
+/** `'8'` and `'8n'` are an eighth note, `'8t'` a triplet eighth and `'8.'` a dotted one. */
+const NOTE_LENGTH = /^(1|2|4|8|16|32|64)(n|t|\.)?$/
 
 // ── Internal schema definitions ───────────────────────────────────────────────
 
@@ -95,7 +99,7 @@ const schemaGlyphKind       = z.string().min(1)
 const schemaOpacity         = z.number().min(0).max(1)
 
 const schemaDelayTime       = z.union([
-  z.string().regex(/^\d+(\.\d+)?(n|t|\.)?$/, 'Delay time must be a seconds number or note value e.g. "8n", "4t".'),
+  z.string().regex(NOTE_LENGTH, 'A note length is 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted.'),
   z.number().min(0).max(10),
 ])
 
@@ -133,12 +137,12 @@ export const validateSpeed = (n: unknown): number =>
   parse(schemaSpeedMultiplier, n, 'speed', 'Use a non-zero number e.g. .speed(0.5) or .speed(2).')
 
 /** `.slow(n)` / `.augment(n)` — positive number. */
-export const validateSlow = (n: unknown): number =>
-  parse(z.number().positive(), n, 'slow', 'Use a positive number e.g. .slow(2).')
+export const validateSlow = (n: unknown, method = 'slow'): number =>
+  parse(z.number().positive(), n, method, `Use a positive number e.g. .${method}(2).`)
 
 /** `.fast(n)` / `.diminish(n)` — positive number. */
-export const validateFast = (n: unknown): number =>
-  parse(z.number().positive(), n, 'fast', 'Use a positive number e.g. .fast(2).')
+export const validateFast = (n: unknown, method = 'fast'): number =>
+  parse(z.number().positive(), n, method, `Use a positive number e.g. .${method}(2).`)
 
 /** `.euclidean(hits, steps)` — hits: non-negative integer, steps: 1–128. */
 export const validateEuclidean = (hits: unknown, steps: unknown): { hits: number; steps: number } => ({
@@ -168,15 +172,15 @@ export const validateSwing = (amount: unknown): number =>
 
 /** `.every(n, fn)` — n: positive integer. */
 export const validateEvery = (n: unknown): number =>
-  parse(schemaEveryN, n, 'every', 'Use a positive integer e.g. .every(4, p => p.reverse()).')
+  parse(schemaEveryN, n, 'every', 'Use a positive integer e.g. .every(4, p => p.fast(2)).')
 
 /** `.repeat(n)` — positive integer. */
 export const validateRepeat = (n: unknown): number =>
   parse(schemaRepeatCount, n, 'repeat', 'Use a positive integer e.g. .repeat(2).')
 
-/** `.pattern(pat)` — non-empty array. */
+/** `.pattern(pat)` — non-empty array. Text and functions are handled before this. */
 export const validatePattern = (pat: unknown): (string | number)[] =>
-  parse(schemaPatternArray, pat, 'pattern', 'Use a non-empty array e.g. .pattern([1, 0, 1, 0]).')
+  parse(schemaPatternArray, pat, 'pattern', 'Write it as text or a list e.g. .pattern("x-x-") or .pattern([1, 0, 1, 0]).')
 
 /** `.stepProb(probs)` — array of probabilities 0–1. */
 export const validateStepProb = (probs: unknown): number[] =>
@@ -208,11 +212,15 @@ export const validateNote = (pitch: unknown): string =>
 export const validateNotes = (arr: unknown): (string | number)[] =>
   parse(schemaNotesArray, arr, 'notes', 'Use a non-empty array e.g. .notes(["C4","E4","G4"]).')
 
-/** `.scale(name, root)` — non-empty strings. */
-export const validateScale = (name: unknown, root: unknown): { name: string; root: string } => ({
-  name: parse(schemaScaleName, name, 'scale', 'Use a scale name e.g. .scale("minor", "C").'),
-  root: parse(schemaScaleRoot, root, 'scale', 'Use a root note e.g. .scale("minor", "C").'),
-})
+/** `.scale(name, root)` — a known scale and a root note. */
+export const validateScale = (name: unknown, root: unknown): { name: string; root: string } => {
+  const scale = {
+    name: parse(schemaScaleName, name, 'scale', 'Use a scale name e.g. .scale("minor", "C").'),
+    root: parse(schemaScaleRoot, root, 'scale', 'Use a root note e.g. .scale("minor", "C").'),
+  }
+  pitchClasses(scale.name, scale.root)
+  return scale
+}
 
 /** `.pitch(semitones)` — integer -48 to +48. */
 export const validatePitch = (semitones: unknown): number =>
@@ -255,6 +263,15 @@ export const validatePan = (v: unknown): number =>
 /** `.widen(amt)` — 0–1. */
 export const validateWiden = (amt: unknown): number =>
   parse(schemaWiden, amt, 'widen', 'Use a number 0–1 e.g. .widen(0.5).')
+
+/** The part `.duckWith()` and its relatives listen to: another part, or its name. */
+export const validateSource = <T>(source: T, method: string): T => {
+  const isNamed = typeof source === 'string' && source !== ''
+  const isPart = typeof source === 'object' && source !== null && (source as { _type?: unknown })._type === 'ChainablePart'
+  if (isNamed || isPart) return source
+  const fix = `Pass another part, or its name, e.g. .${method}(kick). The part has to be defined above this line.`
+  throw ScoreError(`${method}() — there is no part to follow. ${fix}`, { received: source, fix, docs: '' })
+}
 
 // ── Tone / filter ─────────────────────────────────────────────────────────────
 

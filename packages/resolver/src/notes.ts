@@ -1,11 +1,12 @@
 import type { NotePlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
-import type { EnvelopeTimes, InstrumentEntry } from '@score/instruments'
+import type { EnvelopeTimes } from '@score/instruments'
 import type { PatternInput } from '@score/pattern'
 import { pitchOf } from './pitch.js'
 import { roll, withChance } from './random.js'
-import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit } from './steps.js'
+import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit, partInBar } from './steps.js'
 import type { Hit, Moment, StepValue } from './steps.js'
+import type { SourceTrack } from './tracks.js'
 
 const RELEASE_MARGIN = 0.02
 const DRONE_PITCH = 'A4'
@@ -77,15 +78,20 @@ const ARPEGGIOS: Readonly<Record<string, (position: number, length: number, seed
   random:   (position, length, seed) => Math.floor(roll(seed, position) * length),
 }
 
-const arpeggioNotes = ({ part, pattern, length }: Pitched, moment: Moment): ReadonlyArray<NotePlan> => {
+/** How many hits a part has had before this bar. */
+const hitsBefore = ({ written, moment }: SourceTrack, own: ReadonlyArray<number>): number =>
+  Array.from({ length: moment.bar }, (_, bar) => {
+    const then = { ...moment, bar }
+    const part = partInBar(written, then)
+    return hitsInBar(part, patternOf(part, own), then).length
+  }).reduce((sum, count) => sum + count, 0)
+
+const arpeggioNotes = ({ part, pattern, length }: Pitched, moment: Moment, before: number): ReadonlyArray<NotePlan> => {
   const notes = notesOf(part, moment)
   const { mode = 'up', rate = 1 } = part.props as { readonly mode?: string; readonly rate?: number }
   const pick = ARPEGGIOS[mode] ?? wrap
-  // Counted from the start of the song on purpose: the position is then a function of the bar alone.
-  const hitsBefore = Array.from({ length: moment.bar }, (_, bar) => hitsInBar(part, pattern, { ...moment, bar }).length)
-    .reduce((sum, count) => sum + count, 0)
   return hitsInBar(part, pattern, moment).flatMap((hit, i) => {
-    const note = notes[pick(Math.floor((hitsBefore + i) / rate), notes.length, moment.seed)]
+    const note = notes[pick(Math.floor((before + i) / rate), notes.length, moment.seed)]
     return isHit(note) ? plan(part, hit, { ...withPitch(part, note), ...length }) : []
   })
 }
@@ -95,14 +101,19 @@ const droneNotes = (part: PartDescriptor, moment: Moment): ReadonlyArray<NotePla
   return [{ beat: 0, frequency: pitchOf(part, note), seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true }]
 }
 
-/** Every note a part plays in one bar. */
-export const notesInBar = (part: PartDescriptor, instrument: InstrumentEntry, moment: Moment): ReadonlyArray<NotePlan> => {
+const patternOf = (part: PartDescriptor, own: ReadonlyArray<number>): PatternInput<StepValue> =>
+  part._pattern as PatternInput<StepValue> | undefined ?? [...own]
+
+/** Every note a track plays in its bar. */
+export const notesInBar = (track: SourceTrack): ReadonlyArray<NotePlan> => {
+  const { part, instrument, moment } = track
   if (instrument.kind === 'drone') return droneNotes(part, moment)
-  const pattern: PatternInput<StepValue> = part._pattern as PatternInput<StepValue> | undefined ?? [...instrument.pattern]
+  const pattern = patternOf(part, instrument.pattern)
   switch (instrument.kind) {
     case 'drum':     return drumNotes(part, pattern, moment)
     case 'plucked':  return pitchedNotes({ part, pattern, length: {} }, moment)
     case 'pitched':  return pitchedNotes({ part, pattern, length: { seconds: secondsFor(part, instrument.envelope) } }, moment)
-    case 'arpeggio': return arpeggioNotes({ part, pattern, length: { seconds: secondsFor(part, instrument.envelope) } }, moment)
+    // Counted from the start of the song on purpose: the position is then a function of the bar alone.
+    case 'arpeggio': return arpeggioNotes({ part, pattern, length: { seconds: secondsFor(part, instrument.envelope) } }, moment, hitsBefore(track, instrument.pattern))
   }
 }

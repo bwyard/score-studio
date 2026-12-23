@@ -2,11 +2,17 @@ import { ScoreError } from '@score/core'
 import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
+import { partInBar } from './steps.js'
+import type { Moment } from './steps.js'
 
 /** One track of a song, with its part, its instrument and any settings from `Track()`. */
 export type SourceTrack = {
   readonly id: string
+  /** As it plays in this bar. */
   readonly part: PartDescriptor
+  /** As it is written, to ask how it plays in other bars. */
+  readonly written: PartDescriptor
+  readonly moment: Moment
   readonly instrument: InstrumentEntry
   readonly mix: TrackProps
 }
@@ -44,13 +50,13 @@ const instrumentOf = (part: PartDescriptor): InstrumentEntry => {
  * List a song's tracks with ids that survive a reload: the track's name or instrument,
  * plus its position among tracks that share it.
  */
-export const sourceTracks = (song: SongDefinition): ReadonlyArray<SourceTrack> => {
+export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
   const parts = song.tracks.map(partOf)
   const labels = parts.map(part => part._name ?? part.instrumentType)
-  return parts.map((part, index) => ({
-    id: `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`,
-    part,
-    instrument: instrumentOf(part),
-    mix: unwrap(song.tracks[index] as SongTrack).mix,
-  }))
+  return parts.map((written, index) => {
+    const id = `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`
+    const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed }
+    const part = partInBar(written, moment)
+    return { id, part, written, moment, instrument: instrumentOf(part), mix: unwrap(song.tracks[index] as SongTrack).mix }
+  })
 }

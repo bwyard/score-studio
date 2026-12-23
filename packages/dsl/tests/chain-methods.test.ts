@@ -121,18 +121,15 @@ describe('.widen()', () => {
 
 describe('.distortion()', () => {
   it('appends distortion effect', () => {
-    const fx = singleFx(part().distortion(0.5), 'distortion')
-    expect(typeof fx.props.drive).toBe('number')
+    expect(singleFx(part().distortion(0.3), 'distortion').props).toEqual({ amount: 0.3 })
   })
 
   it('uses default amount when omitted', () => {
-    const fx = singleFx(part().distortion(), 'distortion')
-    expect(typeof fx.props.drive).toBe('number')
+    expect(singleFx(part().distortion(), 'distortion').props).toEqual({ amount: 0.5 })
   })
 
-  it('clamps drive to 0–1', () => {
-    const fx = singleFx(part().distortion(2), 'distortion')
-    expect(fx.props.drive as number).toBeLessThanOrEqual(1)
+  it('keeps the amount between 0 and 1', () => {
+    expect(singleFx(part().distortion(2), 'distortion').props).toEqual({ amount: 1 })
   })
 })
 

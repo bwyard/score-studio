@@ -25,4 +25,5 @@ const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
  * ```
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> =>
-  sourceTracks(song).flatMap(({ id, part }) => unheardIn(part).map(what => `${id}: ${what} does nothing yet`))
+  // Every `.every()` changes bar 0, so what only some bars ask for is there too.
+  sourceTracks(song, 0).flatMap(({ id, part }) => unheardIn(part).map(what => `${id}: ${what} does nothing yet`))

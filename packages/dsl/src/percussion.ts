@@ -3,19 +3,21 @@
 // All factories return ChainablePart via createPart().
 // Model aliases (Kick808, Kick909, etc.) are thin wrappers: Kick().model('808').
 
-import { createPart }         from './chain.js'
+import { createPart } from './chain.js'
 import { euclidean }          from '@score/pattern'
 import type { ChainablePart } from './chain.js'
 import { fromProps }          from './fromProps.js'
+import { patternFields }      from './shape.js'
 import type {
   KickProps, SnareProps, HiHatProps,
   Kick808DSLProps, Kick909DSLProps, Hihat808DSLProps, HihatOpen808DSLProps, Snare909DSLProps,
 } from './types.js'
 
-const drum = (instrumentType: string, hits: number | object | undefined): ChainablePart =>
+const drum = (instrumentType: string, hits: number | string | object | undefined): ChainablePart =>
   createPart({
     instrumentType,
     ...(typeof hits === 'object' ? fromProps(hits) : {}),
+    ...(typeof hits === 'string' ? patternFields(hits) : {}),
     ...(typeof hits === 'number' ? { _pattern: euclidean(hits, 16) } : {}),
   })
 
@@ -39,7 +41,7 @@ const drum = (instrumentType: string, hits: number | object | undefined): Chaina
  * @see {@link Kick808} — 808-style sine kick
  * @see {@link Kick909} — 909-style kick with noise click transient
  */
-export const Kick = (hits?: number | KickProps): ChainablePart =>
+export const Kick = (hits?: number | string | KickProps): ChainablePart =>
   drum('kick', hits)
 
 // ── Snare ─────────────────────────────────────────────────────────────────────
@@ -61,7 +63,7 @@ export const Kick = (hits?: number | KickProps): ChainablePart =>
  *
  * @see {@link Snare909} — 909-style snare (tone + noise mix)
  */
-export const Snare = (hits?: number | SnareProps): ChainablePart =>
+export const Snare = (hits?: number | string | SnareProps): ChainablePart =>
   drum('snare', hits)
 
 // ── HiHat ─────────────────────────────────────────────────────────────────────
@@ -83,7 +85,7 @@ export const Snare = (hits?: number | SnareProps): ChainablePart =>
  *
  * @see {@link Hihat808} — 808-style hi-hat (six detuned square oscillators)
  */
-export const HiHat = (hits?: number | HiHatProps): ChainablePart =>
+export const HiHat = (hits?: number | string | HiHatProps): ChainablePart =>
   drum('hihat', hits)
 
 // ── Model aliases ─────────────────────────────────────────────────────────────
@@ -106,7 +108,7 @@ export const HiHat = (hits?: number | HiHatProps): ChainablePart =>
  * @see {@link Kick} — base kick factory
  * @see {@link Kick909} — 909-style kick with noise click transient
  */
-export const Kick808 = (hits?: number | Kick808DSLProps): ChainablePart => Kick(hits).model('808')
+export const Kick808 = (hits?: number | string | Kick808DSLProps): ChainablePart => Kick(hits).model('808')
 
 /**
  * Roland TR-909 kick drum — sine body with a short noise click transient for added punch.
@@ -123,7 +125,7 @@ export const Kick808 = (hits?: number | Kick808DSLProps): ChainablePart => Kick(
  * @see {@link Kick} — base kick factory
  * @see {@link Kick808} — 808-style kick
  */
-export const Kick909 = (hits?: number | Kick909DSLProps): ChainablePart => Kick(hits).model('909')
+export const Kick909 = (hits?: number | string | Kick909DSLProps): ChainablePart => Kick(hits).model('909')
 
 /**
  * Roland TR-808 hi-hat — six detuned square oscillators through bandpass + HPF filtering.
@@ -140,7 +142,7 @@ export const Kick909 = (hits?: number | Kick909DSLProps): ChainablePart => Kick(
  *
  * @see {@link HiHat} — base hi-hat factory
  */
-export const Hihat808 = (hits?: number | Hihat808DSLProps): ChainablePart => HiHat(hits).model('808')
+export const Hihat808 = (hits?: number | string | Hihat808DSLProps): ChainablePart => HiHat(hits).model('808')
 
 /**
  * Roland TR-808 open hi-hat — same six detuned square oscillators as {@link Hihat808}
@@ -160,7 +162,7 @@ export const Hihat808 = (hits?: number | Hihat808DSLProps): ChainablePart => HiH
  * @see {@link Hihat808} — closed variant
  * @see {@link HiHat} — base hi-hat factory
  */
-export const HihatOpen808 = (hits?: number | HihatOpen808DSLProps): ChainablePart => HiHat(hits).model('808').open()
+export const HihatOpen808 = (hits?: number | string | HihatOpen808DSLProps): ChainablePart => HiHat(hits).model('808').open()
 
 /**
  * Roland TR-909 snare drum — two triangle oscillators (tone) mixed with filtered white noise.
@@ -176,7 +178,7 @@ export const HihatOpen808 = (hits?: number | HihatOpen808DSLProps): ChainablePar
  *
  * @see {@link Snare} — base snare factory
  */
-export const Snare909 = (hits?: number | Snare909DSLProps): ChainablePart => Snare(hits).model('909')
+export const Snare909 = (hits?: number | string | Snare909DSLProps): ChainablePart => Snare(hits).model('909')
 
 // ── Clap909 ───────────────────────────────────────────────────────────────────
 
@@ -192,7 +194,7 @@ export const Snare909 = (hits?: number | Snare909DSLProps): ChainablePart => Sna
  * const clap = Clap909().volume(0.8)
  * ```
  */
-export const Clap909 = (hits?: number | KickProps): ChainablePart =>
+export const Clap909 = (hits?: number | string | KickProps): ChainablePart =>
   drum('clap909', hits)
 
 // ── Cowbell808 ────────────────────────────────────────────────────────────────
@@ -211,7 +213,7 @@ export const Clap909 = (hits?: number | KickProps): ChainablePart =>
  * const cowbell = Cowbell808(2).decay(0.4).volume(0.5)
  * ```
  */
-export const Cowbell808 = (hits?: number | KickProps): ChainablePart =>
+export const Cowbell808 = (hits?: number | string | KickProps): ChainablePart =>
   drum('cowbell808', hits)
 
 // ── KickHardstyle ─────────────────────────────────────────────────────────────
@@ -229,7 +231,7 @@ export const Cowbell808 = (hits?: number | KickProps): ChainablePart =>
  * const kick = KickHardstyle().volume(0.95)
  * ```
  */
-export const KickHardstyle = (hits?: number | KickProps): ChainablePart =>
+export const KickHardstyle = (hits?: number | string | KickProps): ChainablePart =>
   drum('kickHardstyle', hits)
 
 // ── KickHardcore ─────────────────────────────────────────────────────────────
@@ -247,5 +249,5 @@ export const KickHardstyle = (hits?: number | KickProps): ChainablePart =>
  * const kick = KickHardcore().volume(0.9)
  * ```
  */
-export const KickHardcore = (hits?: number | KickProps): ChainablePart =>
+export const KickHardcore = (hits?: number | string | KickProps): ChainablePart =>
   drum('kickHardcore', hits)

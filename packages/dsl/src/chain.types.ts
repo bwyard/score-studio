@@ -36,6 +36,12 @@ export type SidechainDescriptor = {
   readonly mode:    'duck' | 'reverse'
 }
 
+/** A change that only some bars play: bar 0 and every `n`th one after it. */
+export type Variation = {
+  readonly n: number
+  readonly change: (part: PartDescriptor) => PartDescriptor
+}
+
 // ── PartDescriptor — pure data shape carrying all chain state ─────────────────
 
 /**
@@ -65,18 +71,17 @@ export type PartDescriptor = {
   readonly _model?:         string
   // ── Pattern ────────────────────────────────────────────────────────────────
   readonly _pattern?:       PatternInput
+  /** How many times faster than written the pattern plays. Every speed command multiplies it. */
   readonly _speed?:         number
   readonly _degrade?:       number
   readonly _humanize?:      number
   readonly _swing?:         number
   readonly _stutter?:       number
-  readonly _palindrome?:    boolean
   readonly _mask?:          PatternInput
-  readonly _repeat?:        number
   readonly _stepProb?:      ReadonlyArray<number>
   readonly _applyFn?:       (p: number[], ctx: PatternCtx) => number[]
   readonly _mapNotesFn?:    (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]
-  readonly _every?:         { readonly n: number; readonly fn: (p: number[]) => number[] }
+  readonly _every?:         ReadonlyArray<Variation>
   readonly _stretch?:       number
   readonly _phase?:         number
   readonly _fromBar?:       number
@@ -180,7 +185,7 @@ export type ChainMethods<T> = {
   /** Flip 1s and 0s. */
   readonly invert:      () => T
   /** Mute steps where mask = 0. */
-  readonly mask:        (pattern: PatternInput) => T
+  readonly mask:        (pattern: string | PatternInput) => T
   /** Stutter — repeat last hit n times. n = 0 is a no-op. */
   readonly stutter:     (n: number) => T
   /** Palindrome — pattern + reversed pattern (exclusive center). */
@@ -192,7 +197,7 @@ export type ChainMethods<T> = {
   /** Swing offset on off-beats (0–1). */
   readonly swing:       (amount: number) => T
   /** Apply fn every n cycles. fn receives current pattern. */
-  readonly every:       (n: number, fn: (p: number[]) => number[]) => T
+  readonly every:       (n: number, change: (it: T & number[]) => PartDescriptor | PatternInput) => T
   /** Custom pattern transform: `(pattern, ctx) => pattern`. */
   readonly apply:       (fn: (p: number[], ctx: PatternCtx) => number[]) => T
   /** Play pattern n times per cycle. */
@@ -209,7 +214,7 @@ export type ChainMethods<T> = {
    * Bass303('A2').cutoff(600).pattern(['A2', 0, 0, 0, 'D3', 0, 0, 0])
    * ```
    */
-  readonly pattern:     (pat: (string | number)[]) => T
+  readonly pattern:     (pattern: string | PatternInput<string | number> | (string | number)[]) => T
   /** Per-step fire probability array. Engine applies with seeded PRNG. */
   readonly stepProb:    (probs: number[]) => T
   /** Fit pattern into exactly n bars. */

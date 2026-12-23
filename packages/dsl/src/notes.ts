@@ -1,7 +1,7 @@
 // noteHz — converts note names to frequencies
 // Formula: 440 * 2^((midi - 69) / 12)  where A4 = midi 69 = 440 Hz
 //
-// Supported format: letter + optional # or b + octave
+// Supported format: letter (either case) + optional # or b + octave
 // Examples: 'A4' = 440, 'C4' = 261.63, 'F#3' = 185.0, 'Bb2' = 116.5
 
 import { ScoreError } from '@score/core'
@@ -10,12 +10,18 @@ const NOTE_SEMITONES: Record<string, number> = {
   C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11,
 }
 
+const NOTE = /^([A-Ga-g])(#|b)?(-?\d+)$/
+
+/** A note name with its letter in upper case, or `undefined` when it is not one. */
+export const noteName = (text: string): string | undefined =>
+  NOTE.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : undefined
+
 /**
  * Convert a note name string to its frequency in Hz.
  *
  * Uses equal temperament tuning: `440 × 2^((midi − 69) / 12)`, with A4 = 440 Hz.
  *
- * @param name - Note name in the format `<Letter>[#|b]<Octave>`. E.g. `'A4'`, `'F#3'`, `'Bb2'`.
+ * @param name - Note name in the format `<Letter>[#|b]<Octave>`. E.g. `'A4'`, `'f#3'`, `'Bb2'`. Upper and lower case letters mean the same.
  * @returns Frequency in Hz.
  * @throws `ScoreError` if the note name does not match the expected format.
  *
@@ -27,7 +33,7 @@ const NOTE_SEMITONES: Record<string, number> = {
  * ```
  */
 export const noteHz = (name: string): number => {
-  const match = /^([A-G])(#|b)?(-?\d+)$/.exec(name)
+  const match = NOTE.exec(name)
   if (!match) {
     throw ScoreError(`Invalid note name: "${name}"`, {
       received: name,
@@ -35,7 +41,7 @@ export const noteHz = (name: string): number => {
       docs: 'https://score.dev/docs/dsl#note-hz',
     })
   }
-  const letter     = match[1] as string
+  const letter     = (match[1] as string).toUpperCase()
   const accidental = match[2]
   const octaveStr  = match[3] as string
   const semitone   = NOTE_SEMITONES[letter] ?? 0

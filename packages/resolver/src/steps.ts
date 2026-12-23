@@ -42,95 +42,109 @@ const rotate = (amount: number): Transform => pattern => {
   return [...pattern.slice(offset), ...pattern.slice(0, offset)]
 }
 
-const repeat = (times: number): Transform => pattern =>
-  pattern.flatMap(value => range(Math.max(1, Math.round(times))).map(() => value))
-
-const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar, bpm, seed }: Moment): Pattern => {
-  const written = resolvePattern(source, STEPS_PER_BAR, bar, seed)
+/** The pattern as it is written, `barInPattern` bars into it. */
+const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar, bpm, seed }: Moment, barInPattern: number): Pattern => {
+  const written = resolvePattern(source, STEPS_PER_BAR, barInPattern, seed)
   if (written.length === 0) return []
-  const { _phase: phase, _repeat: times, _applyFn: apply } = part
+  const { _phase: phase, _applyFn: apply } = part
   const transforms: ReadonlyArray<Transform> = [
     ...(phase === undefined ? [] : [rotate(phase)]),
-    ...(times === undefined ? [] : [repeat(times)]),
     ...(apply === undefined ? [] : [((pattern: Pattern) =>
       apply(pattern as number[], { bar, bpm, steps: pattern.length, seed })) satisfies Transform]),
   ]
   return transforms.reduce<Pattern>((pattern, transform) => transform(pattern), written)
 }
 
-/** `every(n)` builds on its own last result, so cycle `c` has had the transform applied `c / n` times. */
-const patternsByCycle = (part: PartDescriptor, pattern: Pattern, first: number, last: number): ReadonlyArray<Pattern> => {
-  const every = part._every
-  if (every === undefined) return range(last - first + 1).map(() => pattern)
-  const applied = (cycle: number): number => Math.floor(cycle / every.n)
-  const advance = (from: Pattern, times: number): Pattern =>
-    range(times).reduce<Pattern>(current => every.fn(current as number[]), from)
-  return range(last - first).reduce<ReadonlyArray<Pattern>>(
-    (patterns, i) => [...patterns, advance(patterns[i] ?? pattern, applied(first + i + 1) - applied(first + i))],
-    [advance(pattern, applied(first))],
-  )
+/** The part as it plays in one bar, with every `.every()` that changes this bar applied in the order written. */
+export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor =>
+  withChance(`${chanceKey(moment)}/every`, () =>
+    (part._every ?? []).reduce((current, { n, change }) => moment.bar % n === 0 ? change(current) : current, part))
+
+// ── Where the pattern is ──────────────────────────────────────────────────────
+
+/** Rounding would drop or double a hit on a bar line. A billionth of a 16th is far too short to hear. */
+const TINY = 1e-9
+const tidy = (tick: number): number => Math.max(0, Math.round(tick * 1e9) / 1e9)
+
+/** One step of the pattern, counted from the start of the song, and when it plays in 16ths from the bar line. */
+type Place = { readonly position: number; readonly tick: number }
+
+/** Pattern steps for each 16th note. `.stretch()` picks the speed that makes the pattern fit. */
+const speedOf = (part: PartDescriptor, length: number): number =>
+  (part._speed ?? 1) * (part._stretch === undefined ? 1 : length / (part._stretch * STEPS_PER_BAR))
+
+/** The first step at or after a bar line. A bar ends where the next one starts, so no step is lost or played twice. */
+const firstAt = (bar: number, speed: number): number => Math.ceil(bar * STEPS_PER_BAR * speed - TINY)
+
+const placesIn = (bar: number, speed: number): ReadonlyArray<Place> => {
+  const first = firstAt(bar, speed)
+  return range(firstAt(bar + 1, speed) - first)
+    .map(i => ({ position: first + i, tick: tidy((first + i) / speed - bar * STEPS_PER_BAR) }))
 }
 
 // ── Which steps sound ─────────────────────────────────────────────────────────
 
-const survivesDegrade = (part: PartDescriptor, step: number, { bar, seed }: Moment): boolean =>
-  part._degrade === undefined || roll(((step * 1237 + bar * 4567) ^ seed) >>> 0) >= part._degrade
+/** `count` is how many steps into the bar this one is, so the repeats of a short pattern get chances of their own. */
+const survivesDegrade = (part: PartDescriptor, count: number, { bar, seed }: Moment): boolean =>
+  part._degrade === undefined || roll(((count * 1237 + bar * 4567) ^ seed) >>> 0) >= part._degrade
 
-const passesMask = (part: PartDescriptor, step: number, { bar, seed }: Moment): boolean => {
+/** A mask is laid over the bar, not over the pattern. */
+const passesMask = (part: PartDescriptor, tick: number, { bar, seed }: Moment): boolean => {
   const mask = part._mask
   if (mask === undefined) return true
-  return Boolean(Array.isArray(mask) ? mask[step % mask.length] : mask(step, bar, seed))
+  const sixteenth = Math.floor(tick)
+  return Boolean(Array.isArray(mask) ? mask[sixteenth % mask.length] : mask(sixteenth, bar, seed))
 }
 
-const passesChance = (part: PartDescriptor, step: number, stepInSong: number, { seed }: Moment): boolean => {
+const passesChance = (part: PartDescriptor, step: number, position: number, { seed }: Moment): boolean => {
   const chances = part._stepProb
-  return chances === undefined || roll(seed, stepInSong) < (chances[step % chances.length] ?? 1)
+  return chances === undefined || roll(seed, position) < (chances[step % chances.length] ?? 1)
 }
 
 // ── When they sound ───────────────────────────────────────────────────────────
 
-const jitter = (part: PartDescriptor, step: number, { bar, bpm, seed }: Moment): number => {
+const jitter = (part: PartDescriptor, count: number, { bar, bpm, seed }: Moment): number => {
   if (part._humanize === undefined) return 0
-  const random = roll(((step * 7919 + bar * 3571) ^ (step << 4) ^ seed) >>> 0)
+  const random = roll(((count * 7919 + bar * 3571) ^ (count << 4) ^ seed) >>> 0)
   return (random * 2 - 1) * part._humanize * bpm / 60
 }
 
-const swing = (part: PartDescriptor, step: number): number =>
-  step % 2 === 1 ? (part._swing ?? 0) * 0.5 / STEPS_PER_BEAT : 0
+/** Only the 16ths between the 8ths move. */
+const swing = (part: PartDescriptor, tick: number): number =>
+  tick % 2 === 1 ? (part._swing ?? 0) * 0.5 / STEPS_PER_BEAT : 0
 
-type Place = { readonly tick: number; readonly step: number; readonly stretch: number }
+type Start = { readonly tick: number; readonly count: number; readonly speed: number }
 
 /** A bar cannot change the one before it, so jitter never moves a hit earlier than the bar line. */
-const startTimes = (part: PartDescriptor, { tick, step, stretch }: Place, moment: Moment): ReadonlyArray<number> => {
-  const start = tick / STEPS_PER_BEAT + swing(part, step) + jitter(part, step, moment)
+const startTimes = (part: PartDescriptor, { tick, count, speed }: Start, moment: Moment): ReadonlyArray<number> => {
+  const start = tick / STEPS_PER_BEAT + swing(part, tick) + jitter(part, count, moment)
   const times = Math.max(1, part._stutter ?? 1)
-  return range(times).map(i => Math.max(0, start + stretch / STEPS_PER_BEAT * i / times))
+  return range(times).map(i => Math.max(0, start + i / (times * speed * STEPS_PER_BEAT)))
 }
 
 const findHits = (part: PartDescriptor, source: PatternInput<StepValue>, moment: Moment): ReadonlyArray<Hit> => {
-  const base = patternFor(part, source, moment)
-  if (base.length === 0) return []
+  const patternAt = (barInPattern: number): Pattern => patternFor(part, source, moment, barInPattern)
+  const here = patternAt(moment.bar)
+  if (here.length === 0) return []
 
-  const stretch = Math.max(1, Math.round(part._stretch ?? 1))
-  const firstTick = moment.bar * STEPS_PER_BAR
-  const played = range(STEPS_PER_BAR)
-    .filter(tick => (firstTick + tick) % stretch === 0)
-    .map(tick => ({ tick, stepInSong: (firstTick + tick) / stretch }))
-  const cycleOf = (stepInSong: number): number => Math.floor(stepInSong / base.length)
-  const firstCycle = cycleOf(played[0]?.stepInSong ?? 0)
-  const patterns = patternsByCycle(part, base, firstCycle, cycleOf(played.at(-1)?.stepInSong ?? 0))
+  const speed = speedOf(part, here.length)
+  const places = placesIn(moment.bar, speed)
+  const barOf = (position: number): number => Math.floor(position / STEPS_PER_BAR)
+  // Only a function gives another pattern further on.
+  const isFixed = (bar: number): boolean => Array.isArray(source) || bar === moment.bar
+  const bars = [...new Set(places.map(({ position }) => barOf(position)))]
+  const patterns = new Map(bars.map(bar => [bar, isFixed(bar) ? here : patternAt(bar)]))
 
-  return played.flatMap(({ tick, stepInSong }) => {
-    const step = stepInSong % base.length
-    const pattern = patterns[cycleOf(stepInSong) - firstCycle] ?? base
-    const index = step % pattern.length
-    const value = pattern[index]
+  return places.flatMap(({ position, tick }, count) => {
+    const pattern = patterns.get(barOf(position)) ?? []
+    const step = position % pattern.length
+    const value = pattern[step]
     const sounds = isHit(value)
-      && survivesDegrade(part, step, moment)
-      && passesMask(part, step, moment)
-      && passesChance(part, step, stepInSong, moment)
+      && survivesDegrade(part, count, moment)
+      && passesMask(part, tick, moment)
+      && passesChance(part, step, position, moment)
     if (!sounds) return []
-    return [{ value, step, order: pattern.slice(0, index).filter(isHit).length, beats: startTimes(part, { tick, step, stretch }, moment) }]
+    return [{ value, step, order: pattern.slice(0, step).filter(isHit).length, beats: startTimes(part, { tick, count, speed }, moment) }]
   })
 }
 

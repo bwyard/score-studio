@@ -5,14 +5,14 @@ export { Sequence } from './sequence.js'
 export { Kick, Snare, HiHat, Kick808, Kick909, Hihat808, HihatOpen808, Snare909, Clap909, Cowbell808, KickHardstyle, KickHardcore } from './percussion.js'
 export { Synth, Sample, Theremin, Sax, Arp, Bass303, SubSynth, FMSynth, Pad, Pluck, Stab, Rhodes, Wurlitzer, Hammond, Clavinet, DX7Lead, WavetableSynth, SuperSaw, WobbleBass, KarplusSynth, Guitar, AcousticGuitar, BassGuitar, Trumpet, Trombone, FrenchHorn, Flugelhorn } from './melodic.js'
 export type { Bass303Part, FMSynthPart, SubSynthPart } from './melodic.js'
-export { chord, scale, progression, Scale, Progression } from './theory.js'
+export { chord, scale, progression, pitchClasses, Scale, Progression } from './theory.js'
 export type { ScaleObject, ProgressionObject } from './theory.js'
 export { defineGenre, DEFAULT_REGISTRY, Techno, House, DeepHouse, DnB, Dubstep, Hardstyle, Trance, FutureBass, Trap, Psytrance, IDM, Ambient, Synthwave, LoFi, MinimalTechno, AcidHouse } from './genre.js'
 export { defineGroove, GrooveStraight, GrooveShuffle, GrooveSwing16, GrooveHipHop, GrooveLatin, GrooveMPC } from './groove.js'
 export type { PartDescriptor, ChainablePart, ChainMethods, PatternCtx, SendDescriptor, SidechainDescriptor } from './chain.js'
 export { createPart, defineInstrument, extendPart } from './chain.js'
 export {
-  validateSpeed,        validateSlow,         validateFast,
+  validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
   validateEvery,        validateRepeat,       validatePattern,
@@ -31,6 +31,7 @@ export {
   validateGain,         validateBarCount,
 } from './validators.js'
 export { noteHz, resolveFreq } from './notes.js'
+export { steps } from './notation.js'
 export { drift, keepFor } from './modifiers.js'
 export { lfo, sine, ramp, lorenz, ou, logistic } from './modulation.js'
 export type { ModulationDescriptor } from './modulation.js'

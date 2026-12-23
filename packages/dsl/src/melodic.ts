@@ -9,15 +9,19 @@
 import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
+import { patternFields } from './shape.js'
+import { isStepText } from './notation.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
 } from './types.js'
 
-const pitched = (pitch: string | object | undefined): Partial<PartDescriptor> =>
-  typeof pitch === 'object' ? fromProps(pitch)
-  : pitch === undefined     ? {}
-  : { _notes: [pitch] }
+/** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
+const pitched = (pitch: string | object | undefined): Partial<PartDescriptor> => {
+  if (pitch === undefined) return {}
+  if (typeof pitch === 'object') return fromProps(pitch)
+  return isStepText(pitch) ? patternFields(pitch) : { _notes: [pitch] }
+}
 
 // ── Synth ─────────────────────────────────────────────────────────────────────
 
@@ -196,8 +200,7 @@ export const Bass303 = (pitch?: string): Bass303Part =>
   makeBass303(
     createPart({
       instrumentType: 'bass-303',
-      props: {},
-      ...( pitch !== undefined ? { _notes: [pitch] } : {}),
+      ...pitched(pitch),
     }, makeBass303),
   )
 
@@ -295,7 +298,7 @@ export const Sax = (pitch?: string | SaxDSLProps): ChainablePart =>
  * @returns A `ChainablePart` for `'pad'`.
  */
 export const Pad = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'pad', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'pad', ...pitched(pitch) })
 
 /**
  * Plucked string envelope — fast attack, fast decay.
@@ -303,7 +306,7 @@ export const Pad = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'pluck'`.
  */
 export const Pluck = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'pluck', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'pluck', ...pitched(pitch) })
 
 /**
  * Short stab voice — percussive attack, no sustain. Planned: a song that uses it does not play yet.
@@ -311,7 +314,7 @@ export const Pluck = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'stab'`.
  */
 export const Stab = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'stab', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'stab', ...pitched(pitch) })
 
 /**
  * Fender Rhodes electric piano — FM voice with tine character.
@@ -319,7 +322,7 @@ export const Stab = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'rhodes'`.
  */
 export const Rhodes = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'rhodes', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'rhodes', ...pitched(pitch) })
 
 /**
  * Wurlitzer electric piano — reedy, slightly overdriven. Planned: a song that uses it does not play yet.
@@ -327,7 +330,7 @@ export const Rhodes = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'wurlitzer'`.
  */
 export const Wurlitzer = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'wurlitzer', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'wurlitzer', ...pitched(pitch) })
 
 /**
  * Hammond B3-style tonewheel organ. Planned: a song that uses it does not play yet.
@@ -335,7 +338,7 @@ export const Wurlitzer = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'hammond'`.
  */
 export const Hammond = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'hammond', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'hammond', ...pitched(pitch) })
 
 /**
  * Hohner Clavinet — percussive clavichord, used in funk. Planned: a song that uses it does not play yet.
@@ -343,7 +346,7 @@ export const Hammond = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'clavinet'`.
  */
 export const Clavinet = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'clavinet', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'clavinet', ...pitched(pitch) })
 
 /**
  * DX7-style FM lead — bright, cutting, metallic. Planned: a song that uses it does not play yet.
@@ -351,7 +354,7 @@ export const Clavinet = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'dx7-lead'`.
  */
 export const DX7Lead = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'dx7-lead', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'dx7-lead', ...pitched(pitch) })
 
 /**
  * Wavetable synth — cycles through waveform tables. Planned: a song that uses it does not play yet.
@@ -359,7 +362,7 @@ export const DX7Lead = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'wavetable'`.
  */
 export const WavetableSynth = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'wavetable', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'wavetable', ...pitched(pitch) })
 
 /**
  * Supersaw — 7 detuned sawtooth oscillators (trance, big room, synthwave).
@@ -374,7 +377,7 @@ export const WavetableSynth = (pitch?: string): ChainablePart =>
  * ```
  */
 export const SuperSaw = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'supersaw', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'supersaw', ...pitched(pitch) })
 
 /**
  * Wobble bass — resonant sawtooth with an internal LFO sweeping the filter cutoff.
@@ -390,7 +393,7 @@ export const SuperSaw = (pitch?: string): ChainablePart =>
  * ```
  */
 export const WobbleBass = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'wobble', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'wobble', ...pitched(pitch) })
 
 /**
  * Karplus-Strong plucked string synthesis. Planned: a song that uses it does not play yet.
@@ -398,7 +401,7 @@ export const WobbleBass = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'karplus'`.
  */
 export const KarplusSynth = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'karplus', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'karplus', ...pitched(pitch) })
 
 /**
  * Electric guitar — Karplus-Strong with pick model. Planned: a song that uses it does not play yet.
@@ -406,28 +409,28 @@ export const KarplusSynth = (pitch?: string): ChainablePart =>
  * @returns A `ChainablePart` for `'guitar'`.
  */
 export const Guitar = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'guitar', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'guitar', ...pitched(pitch) })
 
 /** Acoustic guitar — Karplus with body resonance. Planned: a song that uses it does not play yet. */
 export const AcousticGuitar = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'acoustic-guitar', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'acoustic-guitar', ...pitched(pitch) })
 
 /** Bass guitar — Karplus with low-frequency body. Planned: a song that uses it does not play yet. */
 export const BassGuitar = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'bass-guitar', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'bass-guitar', ...pitched(pitch) })
 
 /** Trumpet — bright brass with mute options. Planned: a song that uses it does not play yet. */
 export const Trumpet = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'trumpet', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'trumpet', ...pitched(pitch) })
 
 /** Trombone — warm, sliding brass. Planned: a song that uses it does not play yet. */
 export const Trombone = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'trombone', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'trombone', ...pitched(pitch) })
 
 /** French horn — rich, mellow brass. Planned: a song that uses it does not play yet. */
 export const FrenchHorn = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'french-horn', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'french-horn', ...pitched(pitch) })
 
 /** Flugelhorn — darker, softer trumpet variant. Planned: a song that uses it does not play yet. */
 export const Flugelhorn = (pitch?: string): ChainablePart =>
-  createPart({ instrumentType: 'flugelhorn', props: {}, ...( pitch !== undefined ? { _notes: [pitch] } : {}) })
+  createPart({ instrumentType: 'flugelhorn', ...pitched(pitch) })

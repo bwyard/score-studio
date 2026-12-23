@@ -16,15 +16,17 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
-import { euclidean, fast, slow, rev, shift }      from '@score/pattern'
-import type { PatternInput }                       from '@score/pattern'
+import { euclidean, shift }                       from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
+import { variation }                              from './every.js'
+import { steps }                                  from './notation.js'
+import { mirrored, ownPattern, patternFields, reordered, reversed } from './shape.js'
 import {
-  validateSpeed,        validateSlow,         validateFast,
+  validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
-  validateEvery,        validateRepeat,       validatePattern,
+  validateEvery,        validateRepeat,
   validateStepProb,     validateStretch,      validatePhase,
   validateBarNumber,    validateFadeBars,
   validateNote,         validateNotes,        validateScale,
@@ -62,7 +64,7 @@ type SimpleFxEntry = {
 }
 
 const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
-  { method: 'distortion', effectType: 'distortion', toProps: (amount = 0.5)            => ({ drive: Math.max(0, Math.min(1, amount)) }) },
+  { method: 'distortion', effectType: 'distortion', toProps: (amount = 0.5)            => ({ amount: Math.max(0, Math.min(1, amount)) }) },
   { method: 'phaser',     effectType: 'phaser',     toProps: (depth = 0.5, rate = 1)   => ({ depth: Math.max(0, Math.min(1, depth)), rate: Math.max(0.1, rate) }) },
   { method: 'compressor', effectType: 'compressor', toProps: (threshold = -24, ratio = 4) => ({ threshold, ratio: Math.max(1, ratio) }) },
   { method: 'limiter',    effectType: 'limiter',    toProps: (ceiling = -1)             => ({ ceiling }) },
@@ -70,9 +72,6 @@ const SIMPLE_FX: ReadonlyArray<SimpleFxEntry & { readonly method: string }> = [
 ]
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
-
-const DEFAULT_PATTERN: PatternInput = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
-const LAST_STEP = 15
 
 const makeFx = (effectType: string, props: Record<string, unknown>): EffectDescriptor => ({
   _type: 'EffectDescriptor',
@@ -145,6 +144,8 @@ export const createPart = (
   const cp = (next: Partial<PartDescriptor> & { readonly instrumentType: string }): ChainablePart =>
     buildExtensions(createPart(next, buildExtensions))
 
+  const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
+
   const part: ChainablePart = {
     ...desc,
     connect:    (_dest: BackendNode) => part,
@@ -153,79 +154,55 @@ export const createPart = (
 
     // ── Pattern ──────────────────────────────────────────────────────────────
     speed: (n) => {
-      const validated = validateSpeed(n)
-      const base = desc._pattern ?? DEFAULT_PATTERN
-      if (validated < 0) return cp({ ...desc, _speed: validated, _pattern: rev(fast(Math.abs(validated), base)) })
-      if (validated === 1) return cp({ ...desc, _speed: validated })
-      return cp({ ...desc, _speed: validated, _pattern: validated > 1 ? fast(validated, base) : slow(1 / validated, base) })
+      const times = validateSpeed(n)
+      return cp({ ...desc, ...(times < 0 ? reversed(desc) : {}), ...faster(Math.abs(times)) })
     },
-    slow: (n) => {
-      const validated = validateSlow(n)
-      return cp({ ...desc, _speed: 1 / validated, _pattern: slow(validated, desc._pattern ?? DEFAULT_PATTERN) })
-    },
-    fast: (n) => {
-      const validated = validateFast(n)
-      return cp({ ...desc, _speed: validated, _pattern: fast(validated, desc._pattern ?? DEFAULT_PATTERN) })
-    },
-    rev:         () => cp({ ...desc, _speed: -1, _pattern: rev(desc._pattern ?? DEFAULT_PATTERN) }),
-    halfTime:    () => cp({ ...desc, _speed: 0.5,     _pattern: slow(2,     desc._pattern ?? DEFAULT_PATTERN) }),
-    doubleTime:  () => cp({ ...desc, _speed: 2,       _pattern: fast(2,     desc._pattern ?? DEFAULT_PATTERN) }),
-    tripletTime: () => cp({ ...desc, _speed: 2 / 3,   _pattern: fast(2 / 3, desc._pattern ?? DEFAULT_PATTERN) }),
-    retrograde:  () => cp({ ...desc, _speed: -1,      _pattern: rev(desc._pattern ?? DEFAULT_PATTERN) }),
-    augment:     (n = 2) => cp({ ...desc, _speed: 1 / n, _pattern: slow(n, desc._pattern ?? DEFAULT_PATTERN) }),
-    diminish:    (n = 2) => cp({ ...desc, _speed: n,     _pattern: fast(n, desc._pattern ?? DEFAULT_PATTERN) }),
+    slow:        (n)     => cp({ ...desc, ...faster(1 / validateSlow(n)) }),
+    fast:        (n)     => cp({ ...desc, ...faster(validateFast(n)) }),
+    halfTime:    ()      => cp({ ...desc, ...faster(1 / 2) }),
+    doubleTime:  ()      => cp({ ...desc, ...faster(2) }),
+    tripletTime: ()      => cp({ ...desc, ...faster(3 / 2) }),
+    augment:     (n = 2) => cp({ ...desc, ...faster(1 / validateSlow(n, 'augment')) }),
+    diminish:    (n = 2) => cp({ ...desc, ...faster(validateFast(n, 'diminish')) }),
+    repeat:      (n)     => cp({ ...desc, ...faster(validateRepeat(n)) }),
+    rev:         ()      => cp({ ...desc, ...reversed(desc) }),
+    retrograde:  ()      => cp({ ...desc, ...reversed(desc) }),
     euclidean: (hits, steps = 16) => {
       const validated = validateEuclidean(hits, steps)
       return cp({ ...desc, _pattern: euclidean(validated.hits, validated.steps) })
     },
     shift: (n) => {
-      const validated = validateShift(n)
-      return cp({ ...desc, _pattern: shift(validated, desc._pattern ?? DEFAULT_PATTERN) })
+      const by = validateShift(n)
+      return cp({ ...desc, ...reordered(desc, pattern => shift(by, pattern)) })
     },
     invert: () => {
-      const base = desc._pattern ?? DEFAULT_PATTERN
+      const base = desc._pattern ?? ownPattern(desc.instrumentType)
       return cp({ ...desc, _pattern: Array.isArray(base)
         ? base.map(v => v ? 0 : 1)
         : (step, bar, seed) => base(step, bar, seed) ? 0 : 1 })
     },
-    mask:       (pattern) => cp({ ...desc, _mask: pattern }),
+    mask:       (pattern) => cp({ ...desc, _mask: typeof pattern === 'string' ? steps(pattern).map(value => value === 0 ? 0 : 1) : pattern }),
     stutter: (n) => {
       const validated = validateStutter(n)
       if (validated === 0) return cp({ ...desc })
       return cp({ ...desc, _stutter: validated })
     },
-    palindrome: () => {
-      const base = desc._pattern ?? DEFAULT_PATTERN
-      // A function plays one bar forwards, then the same bar backwards.
-      return cp({ ...desc, _palindrome: true, _pattern: Array.isArray(base)
-        ? [...base, ...[...base].reverse().slice(1)]
-        : (step, bar, seed) => bar % 2 === 0 ? base(step, bar, seed) : base(LAST_STEP - step, bar - 1, seed) })
-    },
+    palindrome: () => cp({ ...desc, ...reordered(desc, mirrored) }),
     degrade:    (p) => cp({ ...desc, _degrade:   validateDegrade(p) }),
     humanize:   (amt) => cp({ ...desc, _humanize: validateHumanize(amt) }),
     swing:      (amount) => cp({ ...desc, _swing:   validateSwing(amount) }),
-    every: (n, fn) => {
-      const validated = validateEvery(n)
-      return cp({ ...desc, _every: { n: validated, fn } })
-    },
+    every: (n, change) => cp({ ...desc, _every: [
+      ...(desc._every ?? []),
+      { n: validateEvery(n), change: variation(change, buildExtensions(part), cp) },
+    ] }),
     apply:      (fn) => cp({ ...desc, _applyFn: fn }),
-    repeat: (n) => {
-      const validated = validateRepeat(n)
-      return cp({ ...desc, _repeat: validated })
-    },
     hits: (...args) => {
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))
       const steps = args.filter((a): a is number => typeof a === 'number')
       const total = opts?.of ?? 16
       return cp({ ...desc, _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
     },
-    pattern: (pat) => {
-      const validated = validatePattern(pat)
-      const notePat   = validated.map((v) => (v === 0 ? 0 : 1))
-      const noteSeq   = validated.filter((v): v is string | number => v !== 0)
-      // A pattern of plain hits keeps the pitches the part already has.
-      return cp({ ...desc, _pattern: notePat, ...(noteSeq.length > 0 && noteSeq.every(v => v === 1) ? {} : { _notes: noteSeq }) })
-    },
+    pattern: (pat) => cp({ ...desc, ...patternFields(pat) }),
     stepProb:   (probs)  => cp({ ...desc, _stepProb: validateStepProb(probs) }),
     stretch:    (bars)   => cp({ ...desc, _stretch:  validateStretch(bars) }),
     phase:      (amount) => cp({ ...desc, _phase:    validatePhase(amount) }),
@@ -256,28 +233,28 @@ export const createPart = (
     sustain: (v) => cp({ ...desc, _adsr: { ...desc._adsr, sustain: validateSustain(v) } }),
     release: (s) => cp({ ...desc, _adsr: { ...desc._adsr, release: validateAdsrTime(s, 'release') } }),
     duckWith: (source, opts) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'duckWith'),
       amount:  opts?.amount  ?? 0.8,
       attack:  opts?.attack  ?? 0.001,
       release: opts?.release ?? 0.3,
       mode:    'duck',
     } }),
     pumpWith: (source, release = 0.3) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'pumpWith'),
       amount:  0.8,
       attack:  0.001,
       release,
       mode:    'duck',
     } }),
     swellWith: (source) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'swellWith'),
       amount:  0.8,
       attack:  0.001,
       release: 0.3,
       mode:    'reverse',
     } }),
     sidechain: (source, opts) => cp({ ...desc, _sidechain: {
-      source,
+      source:  validateSource(source, 'sidechain'),
       amount:  opts?.amount  ?? 0.8,
       attack:  opts?.attack  ?? 0.001,
       release: opts?.release ?? 0.3,
