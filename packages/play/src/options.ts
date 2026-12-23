@@ -3,6 +3,9 @@ import { parseArgs } from 'node:util'
 /** How the play command is used. */
 export const USAGE = 'Usage: pnpm play <song.js> [bars] [--seed <number or new>]'
 
+/** How the render command is used. */
+export const RENDER_USAGE = 'Usage: pnpm render <song.js> <file.wav> <bars> [--seed <number or new>]'
+
 /** What to play. */
 export type PlayOptions = {
   readonly file: string
@@ -52,4 +55,23 @@ export const readOptions = (args: ReadonlyArray<string>): PlayOptions | undefine
   const seed = seedOption(parsed.values.seed)
   if (file === undefined || seed === undefined || !isBarCount(Number(bars))) return undefined
   return { file, bars: Number(bars), ...seed }
+}
+
+/** What to render, and where to. */
+export type RenderOptions = PlayOptions & { readonly output: string }
+
+/**
+ * Read the render command's arguments.
+ *
+ * @param args - Everything after the command.
+ * @returns The options, or `undefined` when the command was not used as {@link RENDER_USAGE} says.
+ */
+export const readRenderOptions = (args: ReadonlyArray<string>): RenderOptions | undefined => {
+  const parsed = parse(args)
+  if (parsed?.positionals.length !== 3) return undefined
+  const [file, output, bars] = parsed.positionals
+  const seed = seedOption(parsed.values.seed)
+  const count = Number(bars)
+  if (file === undefined || output === undefined || seed === undefined || !isBarCount(count) || count === Infinity) return undefined
+  return { file, output, bars: count, ...seed }
 }

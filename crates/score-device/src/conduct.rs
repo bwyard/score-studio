@@ -1,16 +1,12 @@
-use score_engine::{Bar, Feed, Played, Player, Sound, Sounds, player, prepare, sound_paths};
-use score_plan::{BarPlan, read_plan};
-use std::collections::HashSet;
-use std::error::Error;
+use crate::Failure;
+use crate::preparer::{Preparer, silence_after};
+use score_engine::{Bar, Feed, Played, Player, Sound, player};
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(5);
-
-/// Anything that stops the music.
-pub type Failure = Box<dyn Error>;
 
 /// Play bar plans, one line of JSON each.
 ///
@@ -34,13 +30,7 @@ pub fn conduct<P>(
     load: impl FnMut(&str, u32) -> Result<Sound, String>,
     start: impl FnOnce(Player) -> Result<P, Failure>,
 ) -> Result<(), Failure> {
-    let mut bars = Preparer {
-        sample_rate,
-        load,
-        sounds: Sounds::new(),
-        problems,
-        reported: HashSet::new(),
-    };
+    let mut bars = Preparer::new(sample_rate, load, problems);
     let lines = read_lines(plans);
     let first = lines.recv().map_err(|_| "no bars to play")??;
     let (mut last, bar) = bars.read(&first)?;
@@ -63,8 +53,7 @@ pub fn conduct<P>(
     }
 
     // An empty bar lets the last notes ring out. The bar after it is the first repeat.
-    last.bar += 1;
-    last.tracks.clear();
+    last = silence_after(&last);
     send(&mut feed, bars.prepare(&last)?, bar_lines)?;
     while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
         sleep(POLL);
@@ -83,45 +72,6 @@ fn read_lines(input: impl BufRead + Send + 'static) -> Receiver<io::Result<Strin
         }
     });
     received
-}
-
-struct Preparer<'a, L, W> {
-    sample_rate: u32,
-    load: L,
-    sounds: Sounds,
-    problems: &'a mut W,
-    reported: HashSet<String>,
-}
-
-impl<L: FnMut(&str, u32) -> Result<Sound, String>, W: Write> Preparer<'_, L, W> {
-    fn read(&mut self, line: &str) -> Result<(BarPlan, Box<Bar>), Failure> {
-        let plan = read_plan(line)?;
-        let bar = self.prepare(&plan)?;
-        Ok((plan, bar))
-    }
-
-    /// Prepare a bar, and say once for each thing the engine has to leave out.
-    fn prepare(&mut self, plan: &BarPlan) -> Result<Box<Bar>, Failure> {
-        for path in sound_paths(plan) {
-            if !matches!(self.sounds.get(path), Some(Ok(_))) {
-                let sound = (self.load)(path, self.sample_rate);
-                self.sounds.insert(path.to_string(), sound);
-            }
-        }
-        let prepared = prepare(plan, self.sample_rate, &self.sounds)?;
-        for skipped in prepared.skipped {
-            self.say_once(skipped.to_string());
-        }
-        Ok(prepared.bar)
-    }
-
-    fn say_once(&mut self, message: String) {
-        if !self.reported.contains(&message) {
-            // Nobody is reading the problems. The music goes on.
-            let _ = writeln!(self.problems, "{message}");
-            self.reported.insert(message);
-        }
-    }
 }
 
 fn send(feed: &mut Feed, bar: Box<Bar>, bar_lines: &mut impl Write) -> Result<(), Failure> {

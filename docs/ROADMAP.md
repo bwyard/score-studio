@@ -15,7 +15,7 @@ Songs, seeds and live editing work. The engine plays eleven of the 25 instrument
 | 3. Mixing | Use the remaining effects, sends, groups and EQ | |
 | 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
 | 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | |
-| 6. All instruments | Use every instrument the original has, export to a file, and record a set | |
+| 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | |
 | 7. On stage | Control Score with MIDI hardware and sample live. Then play the first real set | |
 
 Later: DJ decks, clips, the Produce mode, plugins, playing together.
@@ -80,7 +80,7 @@ The tests in `crates/score-engine/tests` check allocation and 3 to 5 for whateve
 | Changing sample rate | `rubato` | MIT or Apache 2.0 | In use |
 | Reverb, chorus, phaser, limiter | `fundsp` | MIT or Apache 2.0 | 3, trial |
 | Strings, FM, chords, 808-style drums | `mi-plaits-dsp`, a port of Mutable Instruments Plaits | MIT | 6, trial |
-| Writing WAV | `hound` | Apache 2.0 | 6 |
+| Writing WAV | `hound` | Apache 2.0 | In use |
 | MIDI | `midir` | MIT | 7 |
 
 Known limits of the two on trial:

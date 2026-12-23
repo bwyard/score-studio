@@ -7,6 +7,9 @@ import { createLoader } from './load.js'
 import { readOptions, USAGE } from './options.js'
 import { perform } from './performance.js'
 
+export { render } from './render.js'
+export type { RenderSurroundings } from './render.js'
+
 const SAVE_SETTLE_MS = 50
 
 /** The program that turns bars into sound: bars go in, bar lines come out. */

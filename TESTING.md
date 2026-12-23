@@ -16,6 +16,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A sound file that plays wrong, or is damaged | `files.rs` writes its own files and damages them at random. `samples.rs` plays them through the engine |
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
+| A file that is not what plays live | `render.rs` compares them sample for sample |
 | A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders 64 bars of every example and measures them |
 | A set that drifts: late after an hour, or slowly louder, quieter or duller | `bars.rs` plays an hour. `songs.rs` compares every repeated bar with the first time it played |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
@@ -25,7 +26,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 
 ## What no test covers
 
-- **Whether it sounds good.** The tests check numbers. Someone has to listen.
+- **Whether it sounds good.** The tests check numbers. Someone has to listen: `pnpm render` writes any song to a file.
 - **Real audio devices.** `conduct.rs` plays through a made-up one. Before a release, play a song on Windows, macOS and Linux.
 - **Speed.** Shared CI machines are too uneven to measure it. Run the `load` example before and after a change to the engine: 32 tracks have to stay under 25% of real time.
 

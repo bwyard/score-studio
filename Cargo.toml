@@ -19,6 +19,7 @@ cpal = "0.18"
 prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
+hound = "3.5"
 proptest = "1.12"
 rtrb = "0.4"
 rubato = { version = "5.1", default-features = false, features = ["fft_resampler"] }
