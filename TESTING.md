@@ -1,0 +1,41 @@
+# Testing
+
+Every change starts with a test that fails. A bug fix keeps the test that showed the bug.
+
+## What can go wrong, and what catches it
+
+| Risk | Caught by |
+|---|---|
+| A sample that hurts: too loud, or not a number | `properties.rs` plays random plans with absurd numbers. The `plan` fuzz target plays random text |
+| The same song sounds different the second time | `thesis.rs`, `properties.rs` |
+| A dropout, because the audio thread waited for memory | `audio_thread.rs` counts allocations while playing |
+| A dropout, because the engine is too slow | `cargo run --release -p score-engine --example load`. By hand, see below |
+| A click after an edit | `bars.rs`, `effects.rs` |
+| An instrument or effect that does not do what its settings say | `voices.rs`, `basic_voices.rs`, `effects.rs`, and the curve tests in `src/effects.rs` |
+| A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
+| An example song that no longer plays in full | `examples.rs` |
+| TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
+| Music that stops after a mistake in an edit | `conduct.rs` |
+| A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
+| A test that passes whatever the code does | `cargo xtask mutants` |
+
+## What no test covers
+
+- **Whether it sounds good.** The tests check numbers. Someone has to listen.
+- **Real audio devices.** `conduct.rs` plays through a made-up one. Before a release, play a song on Windows, macOS and Linux.
+- **Speed.** Shared CI machines are too uneven to measure it. Run the `load` example before and after a change to the engine: 32 tracks have to stay under 25% of real time.
+
+## Running
+
+| Command | When |
+|---|---|
+| `cargo xtask check` | Before a push. Format, lints, tests, dependencies |
+| `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
+| `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
+| `cargo xtask coverage` | To find code no test reaches |
+| `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
+| `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
+
+CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+
+A random plan that failed is stored in `properties.proptest-regressions` and tried first from then on. Commit it. A plan that crashed the fuzz target becomes a test.

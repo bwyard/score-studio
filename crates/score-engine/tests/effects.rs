@@ -1,8 +1,27 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::manual_assert_eq,
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
+)]
+
 mod common;
 
-use common::{at, bar, frames, level, peak, plan, track, SAMPLE_RATE};
-use score_engine::{prepare, Engine};
-use serde_json::{json, Value};
+use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, track};
+use score_engine::{Engine, prepare};
+use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
 
@@ -255,10 +274,11 @@ fn volume_changes_how_loud_a_distorted_track_is_and_not_how_it_sounds() {
         song(vec![vec![track]])
     };
     let (loud, quiet) = (at_gain(0.8), at_gain(0.2));
-    assert!(loud
-        .iter()
-        .zip(&quiet)
-        .all(|(loud, quiet)| (loud - 4.0 * quiet).abs() < 1e-5));
+    assert!(
+        loud.iter()
+            .zip(&quiet)
+            .all(|(loud, quiet)| (loud - 4.0 * quiet).abs() < 1e-5)
+    );
 }
 
 #[test]

@@ -1,5 +1,13 @@
-use score_plan::{read_plan, BarPlan, PlanError, PLAN_VERSION};
-use serde_json::{json, Value};
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+
+use score_plan::{BarPlan, PLAN_VERSION, PlanError, read_plan};
+use serde_json::{Value, json};
 use std::{fs, path::PathBuf};
 
 fn stored_plans() -> Vec<(String, Vec<Value>)> {
@@ -40,7 +48,7 @@ fn minimal() -> Value {
 #[test]
 fn reads_every_plan_the_resolver_writes_without_losing_anything() {
     let songs = stored_plans();
-    assert!(!songs.is_empty());
+    assert_ne!(songs.len(), 0);
     for (name, plans) in songs {
         for plan in plans {
             let read: BarPlan =

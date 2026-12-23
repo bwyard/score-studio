@@ -1,9 +1,28 @@
 //! The five tests from ADR 032 that make "a song is a pure function of time" checkable.
 
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::manual_assert_eq,
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
+)]
+
 mod common;
 
-use common::{bar, everything, frames, plan, track, SAMPLE_RATE};
-use score_engine::{player, Bar, Engine, Feed, Player};
+use common::{SAMPLE_RATE, bar, everything, frames, plan, track};
+use score_engine::{Bar, Engine, Feed, Player, player};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -92,17 +111,17 @@ fn replaying_the_log_reproduces_a_live_set() {
     let first = bar(&everything(0));
     sent.insert(0, first.clone());
     let (mut feed, mut player) = player(first, SAMPLE_RATE);
-    let mut send = |feed: &mut Feed, bar: Box<Bar>| {
+    let mut deliver = |feed: &mut Feed, bar: Box<Bar>| {
         let revision = feed.send(bar.clone()).expect("room in the queue");
         sent.insert(revision, bar);
     };
 
-    send(&mut feed, bar(&everything(1)));
-    send(&mut feed, bar(&everything(2)));
+    deliver(&mut feed, bar(&everything(1)));
+    deliver(&mut feed, bar(&everything(2)));
     let mut live = in_blocks(&mut player, 30_000, 333);
     // An edit during bar 0 replaces the queued bars 1 and 2, and nothing arrives for bar 3.
-    send(&mut feed, bar(&edited(1)));
-    send(&mut feed, bar(&edited(2)));
+    deliver(&mut feed, bar(&edited(1)));
+    deliver(&mut feed, bar(&edited(2)));
     live.extend(in_blocks(&mut player, 4 * BAR - 30_000, 512));
 
     let log: Vec<_> = std::iter::from_fn(|| feed.next_played()).collect();

@@ -1,54 +1,49 @@
 //! Plays the engine through the default audio device.
 
+#![forbid(unsafe_code)]
+
 mod conduct;
 
-pub use conduct::{conduct, Failure};
+pub use conduct::{Failure, conduct};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
 use score_engine::Player;
 use std::fmt;
+use thiserror::Error;
 
 /// Samples converted at a time for devices that do not take `f32`.
 const CHUNK: usize = 1_024;
 
 /// Why there is no sound.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum DeviceError {
     /// No output device is connected.
+    #[error("no audio output device found")]
     NoDevice,
     /// The device wants a sample format the player cannot write.
+    #[error("the audio device wants {0} samples")]
     Format(SampleFormat),
     /// The operating system refused.
-    System(cpal::Error),
-}
-
-impl fmt::Display for DeviceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoDevice => write!(f, "no audio output device found"),
-            Self::Format(format) => write!(f, "the audio device wants {format} samples"),
-            Self::System(error) => write!(f, "the audio device failed: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for DeviceError {}
-
-impl From<cpal::Error> for DeviceError {
-    fn from(error: cpal::Error) -> Self {
-        Self::System(error)
-    }
+    #[error("the audio device failed: {0}")]
+    System(#[from] cpal::Error),
 }
 
 /// The default output device.
+#[derive(Debug)]
 pub struct Speakers {
     device: Device,
     config: SupportedStreamConfig,
 }
 
 /// Sound that is playing. It stops when this is dropped.
-pub struct Playing(#[allow(dead_code)] cpal::Stream);
+pub struct Playing(#[expect(dead_code, reason = "held only to be dropped")] cpal::Stream);
+
+impl fmt::Debug for Playing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Playing").finish_non_exhaustive()
+    }
+}
 
 impl Speakers {
     /// # Errors
@@ -62,6 +57,7 @@ impl Speakers {
     }
 
     /// The rate bars must be prepared for.
+    #[must_use]
     pub fn sample_rate(&self) -> u32 {
         self.config.sample_rate()
     }
@@ -97,10 +93,11 @@ impl Speakers {
             config,
             move |output: &mut [T], _: &cpal::OutputCallbackInfo| {
                 for block in output.chunks_mut(samples.len()) {
-                    let samples = &mut samples[..block.len()];
-                    player.fill(samples, channels);
-                    for (place, sample) in block.iter_mut().zip(samples) {
-                        *place = T::from_sample(*sample);
+                    if let Some(samples) = samples.get_mut(..block.len()) {
+                        player.fill(samples, channels);
+                        for (place, sample) in block.iter_mut().zip(samples) {
+                            *place = T::from_sample(*sample);
+                        }
                     }
                 }
             },

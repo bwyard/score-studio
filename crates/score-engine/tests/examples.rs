@@ -1,5 +1,24 @@
 //! Every example song has to play in full.
 
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::manual_assert_eq,
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
+)]
+
 use score_engine::prepare;
 use serde_json::Value;
 use std::{fs, path::PathBuf};

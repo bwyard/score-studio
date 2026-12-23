@@ -1,0 +1,7 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Product and protocol names that pedantic `doc_markdown` would otherwise ask to backtick, e.g.
+# doc-valid-idents = ["..", "SMBus", "PawnIO"]. Keep ".." so the default list stays in place.

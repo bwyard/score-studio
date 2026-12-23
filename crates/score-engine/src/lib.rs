@@ -7,13 +7,16 @@
 //! [`player`] connects an engine to an audio device. [`Player::fill`] is the `HARDWARE BOUNDARY`:
 //! the only place that writes into memory owned by something else.
 
+#![forbid(unsafe_code)]
+
 mod bar;
+mod convert;
 mod effects;
 mod engine;
 mod params;
 mod player;
 mod voices;
 
-pub use bar::{prepare, Bar, PrepareError, Prepared, Skipped, MAX_TRACKS};
+pub use bar::{Bar, MAX_TRACKS, PrepareError, Prepared, Skipped, prepare};
 pub use engine::Engine;
-pub use player::{player, Feed, Played, Player, QUEUED_BARS};
+pub use player::{Feed, Played, Player, QUEUED_BARS, player};

@@ -12,9 +12,10 @@ name = "score-play"
 path = "src/main.rs"
 
 [dependencies]
-cpal = "0.18"
-score-engine = { path = "../score-engine" }
-score-plan = { path = "../score-plan" }
+cpal.workspace = true
+score-engine.workspace = true
+score-plan.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

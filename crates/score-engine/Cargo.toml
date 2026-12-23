@@ -8,12 +8,16 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
-prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
-prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
-rtrb = "0.4"
-score-plan = { path = "../score-plan" }
-serde_json = "1"
+prime-osc.workspace = true
+prime-random.workspace = true
+prime-signal.workspace = true
+rtrb.workspace = true
+score-plan.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

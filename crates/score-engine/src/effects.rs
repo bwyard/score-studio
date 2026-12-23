@@ -1,5 +1,6 @@
 //! The effects of a track, in the order the song lists them.
 
+use crate::convert::{narrow, whole};
 use crate::params::Params;
 
 const LONGEST_DELAY: f32 = 5.0;
@@ -33,7 +34,7 @@ impl Settings {
             "delay" => {
                 let seconds = params.number("time", 0.0..=LONGEST_DELAY).unwrap_or(0.25);
                 Some(Self::Delay {
-                    samples: ((seconds * sample_rate).round() as usize).max(1),
+                    samples: (whole(f64::from(seconds * sample_rate).round()) as usize).max(1),
                     feedback: params
                         .number("feedback", 0.0..=MOST_FEEDBACK)
                         .unwrap_or(0.3),
@@ -79,11 +80,7 @@ impl Curve {
                 ],
             )
             .unwrap_or(soft);
-        if amount < 1e-4 {
-            Self::Clean
-        } else {
-            curve
-        }
+        if amount < 1e-4 { Self::Clean } else { curve }
     }
 
     fn bend(self, x: f64) -> f64 {
@@ -125,7 +122,7 @@ impl Curve {
     fn between(self, from: f64, to: f64) -> f64 {
         let step = to - from;
         if step.abs() < 1e-5 {
-            self.bend((from + to) / 2.0)
+            self.bend(f64::midpoint(from, to))
         } else {
             (self.area(to) - self.area(from)) / step
         }
@@ -159,12 +156,15 @@ impl Past {
 
     /// The value `samples` before now.
     fn ago(&self, samples: usize) -> f32 {
-        self.values[self.at(self.now.wrapping_sub(samples))]
+        let place = self.at(self.now.wrapping_sub(samples));
+        self.values.get(place).copied().unwrap_or_default()
     }
 
     fn append(mut self, value: f32) -> Self {
         let place = self.at(self.now);
-        self.values[place] = value;
+        if let Some(oldest) = self.values.get_mut(place) {
+            *oldest = value;
+        }
         Self {
             now: self.now.wrapping_add(1),
             ..self
@@ -221,7 +221,7 @@ impl Effect {
         let (output, memory) = match (settings, self.memory) {
             (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
                 let now = f64::from(input);
-                let bent = curve.between(before, now) as f32;
+                let bent = narrow(curve.between(before, now));
                 (mix(input, bent, wet), Memory::Distortion { before: now })
             }
             (

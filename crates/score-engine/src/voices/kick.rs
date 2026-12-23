@@ -1,6 +1,7 @@
 use super::{has_ended, hit_envelope};
+use crate::convert::approximate;
 use crate::params::Params;
-use prime_osc::{adsr_step, lfo_sine, osc_step, AdsrParams, AdsrState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
 
 const END_HZ: f32 = 30.0;
 const ATTACK: f32 = 0.003;
@@ -55,7 +56,7 @@ impl Kick {
             settings.start_hz,
             END_HZ,
             settings.drop_seconds,
-            self.age as f32 * dt,
+            approximate(self.age) * dt,
         );
         let (tone, phase) = osc_step(self.phase, pitch, sample_rate, lfo_sine);
         let (gain, level) = adsr_step(self.level, &settings.level, true, dt);

@@ -1,3 +1,4 @@
+use crate::convert::{approximate, exact, lower_half, narrow, whole};
 use crate::effects::{Settings, Wanted};
 use crate::params::{Asked, Params};
 use crate::voices::{Instrument, Note};
@@ -5,6 +6,7 @@ use score_plan::{BarPlan, EffectPlan, NotePlan, TrackPlan};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
+use thiserror::Error;
 
 /// The most tracks one bar can hold.
 pub const MAX_TRACKS: usize = 64;
@@ -87,10 +89,10 @@ impl fmt::Display for Skipped {
                 return write!(
                     f,
                     "{track}: '{name}' does nothing on the '{effect}' effect yet"
-                )
+                );
             }
             Self::Setting { track, name } => {
-                return write!(f, "{track}: '{name}' does nothing on this instrument yet")
+                return write!(f, "{track}: '{name}' does nothing on this instrument yet");
             }
         };
         write!(f, "{track}: the engine has no '{name}' {kind} yet")
@@ -105,31 +107,15 @@ pub struct Prepared {
 }
 
 /// Why a plan cannot be played at all.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Error)]
 pub enum PrepareError {
+    #[error("tempo {0} is outside {low} to {high} BPM", low = TEMPO.start(), high = TEMPO.end())]
     Tempo(f64),
+    #[error("{0} tracks, but a bar holds at most {MAX_TRACKS}")]
     TooManyTracks(usize),
+    #[error("two tracks are both called '{0}'")]
     DuplicateTrack(String),
 }
-
-impl fmt::Display for PrepareError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Tempo(bpm) => write!(
-                f,
-                "tempo {bpm} is outside {} to {} BPM",
-                TEMPO.start(),
-                TEMPO.end()
-            ),
-            Self::TooManyTracks(count) => {
-                write!(f, "{count} tracks, but a bar holds at most {MAX_TRACKS}")
-            }
-            Self::DuplicateTrack(id) => write!(f, "two tracks are both called '{id}'"),
-        }
-    }
-}
-
-impl std::error::Error for PrepareError {}
 
 /// Turn a plan into a bar the engine can play.
 ///
@@ -176,7 +162,7 @@ pub fn prepare(plan: &BarPlan, sample_rate: u32) -> Result<Prepared, PrepareErro
             length: time.length,
             tracks: playable
                 .iter()
-                .map(|(track, instrument)| read_track(track, *instrument, sample_rate as f32))
+                .map(|(track, instrument)| read_track(track, *instrument, approximate(sample_rate)))
                 .collect(),
             events: in_order(events.collect()).into(),
             revision: 0,
@@ -202,7 +188,7 @@ impl Time {
             seed: hash(0, &plan.seed.to_le_bytes()),
             sample_rate,
             beat,
-            length: beat * plan.beats_per_bar.get() as f64,
+            length: beat * exact(plan.beats_per_bar.get()),
         }
     }
 
@@ -236,24 +222,24 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
                 gate: gate(seconds * time.sample_rate, time),
                 accent: note.accent.unwrap_or(false),
                 slide: note.slide.unwrap_or(false),
-                seed: hash(bar, &position.to_le_bytes()) as u32,
+                seed: lower_half(hash(bar, &position.to_le_bytes())),
             },
         }
     });
-    hold_slides(time, in_order(events.collect()))
+    hold_slides(time, &in_order(events.collect()))
 }
 
 fn frequency(note: &NotePlan) -> Option<f32> {
-    note.frequency.map(|hz| (hz as f32).clamp(1.0, 20_000.0))
+    note.frequency.map(|hz| narrow(hz).clamp(1.0, 20_000.0))
 }
 
 fn gate(samples: f64, time: &Time) -> u32 {
-    samples.clamp(0.0, MOST_SECONDS * time.sample_rate) as u32
+    whole(samples.clamp(0.0, MOST_SECONDS * time.sample_rate))
 }
 
 /// Hold each sliding note until the next one starts. After the last note of the bar that is taken
 /// to be the first note of the same bar again, so a note cannot be left hanging.
-fn hold_slides(time: &Time, events: Vec<Event>) -> Vec<Event> {
+fn hold_slides(time: &Time, events: &[Event]) -> Vec<Event> {
     let first = events.first().map_or(0.0, |event| event.at) + time.length;
     let next_starts = events
         .iter()
@@ -281,20 +267,20 @@ fn hold_slides(time: &Time, events: Vec<Event>) -> Vec<Event> {
 fn read_track(track: &TrackPlan, instrument: Instrument, sample_rate: f32) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
-        Some(gain) => (gain as f32).clamp(0.0, 4.0),
+        Some(gain) => narrow(gain).clamp(0.0, 4.0),
         None => params
             .number("gain", 0.0..=4.0)
             .unwrap_or(instrument.default_gain()),
     };
     let gain = if track.muted { 0.0 } else { gain };
-    let [left, right] = pan(track.pan.unwrap_or(0.0) as f32);
+    let [left, right] = pan(narrow(track.pan.unwrap_or(0.0)));
     Track {
         id: hash(0, track.id.as_bytes()),
         instrument,
         mix: Mix {
             level: [gain * left, gain * right],
             fade: track.fade.as_ref().map_or([1.0, 1.0], |fade| {
-                [fade.from as f32, fade.to as f32].map(|level| level.clamp(0.0, 1.0))
+                [fade.from, fade.to].map(|level| narrow(level).clamp(0.0, 1.0))
             }),
         },
         choke_group: track
