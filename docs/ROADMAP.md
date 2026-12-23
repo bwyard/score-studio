@@ -69,7 +69,7 @@ If a good library exists, use it. It has to pass these checks, because the engin
 4. Its state can be copied, so that a save continues exactly.
 5. It gives the same samples for any block size.
 
-The tests in `crates/score-engine/tests` already check 2 to 5 for whatever is inside the engine.
+The tests in `crates/score-engine/tests` check allocation and 3 to 5 for whatever is inside the engine. Licences and locks have to be checked by reading.
 
 | Job | Library | Licence | Step |
 |---|---|---|---|
