@@ -101,6 +101,23 @@ describe('lines that go on with a track', () => {
   })
 })
 
+describe('ducking', () => {
+  const sources = (code: string) => planOf(code).tracks.map(({ duck }) => duck?.sources).filter(found => found !== undefined)
+
+  it.each([
+    ['its instrument',        "kick('x*4')\nbass('a2').duck(kick)",                                  ['kick-1']],
+    ['its instrument family', "boom = kick909('x*4')\nbass('a2').duck(kick)",                        ['boom-1']],
+    ['its name',              "boom = kick('x*4')\nbass('a2').duck(boom)",                           ['boom-1']],
+    ['its name in quotes',    "boom = kick('x*4')\nbass('a2').duck('boom')",                         ['boom-1']],
+    ['a track that is changed later', "boom = kick('x*4')\nbass('a2').duck(boom)\nboom.vol(.5)",    ['boom-1']],
+    ['a track that is written again later', "boom = kick('x*4')\nbass('a2').duck(boom)\nboom = kick('x*2')", ['boom-1']],
+  ])('follows a track by %s', (_name, code, expected) => { expect(sources(code)).toEqual([expected]) })
+
+  it('says so when the track is commented out', () => {
+    expect(unheard(readLiveSong("// kick('x*4')\nbass('a2').duck(kick)"))).toEqual(["bass-1: there is no 'kick' track to follow, so it does not duck"])
+  })
+})
+
 describe('where a track can be written', () => {
   it.each([
     ['a list',              "[kick('x'), hat('x')]",                                              ['kick-1', 'hat-1']],

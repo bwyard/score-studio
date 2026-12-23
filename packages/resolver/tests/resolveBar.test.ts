@@ -215,6 +215,43 @@ describe('mix', () => {
   })
 })
 
+describe('ducking', () => {
+  const duckOf = (bass: ChainablePart, ...others: ReadonlyArray<unknown>) =>
+    resolveBar(song([bass, ...others]), 0).tracks[0]?.duck
+  const bass = Bass303('A2')
+
+  it('names the track of the part it follows, also when that part was changed afterwards', () => {
+    const kick = Kick909(4)
+    expect(duckOf(bass.duckWith(kick), Kick(4), kick.volume(0.5)))
+      .toEqual({ sources: ['kick909-1'], amount: 0.8, attack: 0.001, release: 0.3, rises: false })
+  })
+
+  it('finds a track by name, by instrument, or by how its instrument starts', () => {
+    const tracks = [Kick909(4).name('boom'), Kick909(2), Kick909(3)]
+    const sources = (name: string) => duckOf(bass.duckWith(name), ...tracks)?.sources
+    expect(sources('boom')).toEqual(['boom-1'])
+    expect(sources('kick909')).toEqual(['boom-1', 'kick909-1', 'kick909-2'])
+    expect(sources('kick909-2')).toEqual(['kick909-2'])
+    expect(sources('kick')).toEqual(['boom-1', 'kick909-1', 'kick909-2'])
+  })
+
+  it('passes on how far, how fast and which way', () => {
+    const kick = Kick(4)
+    expect(duckOf(bass.duckWith(kick, { amount: 0.5, attack: 0.01, release: 0.2 }), kick))
+      .toMatchObject({ amount: 0.5, attack: 0.01, release: 0.2 })
+    expect(duckOf(bass.pumpWith(kick, 0.4), kick)).toMatchObject({ release: 0.4, rises: false })
+    expect(duckOf(bass.swellWith(kick), kick)).toMatchObject({ rises: true })
+  })
+
+  it('is left out when there is nothing to follow', () => {
+    expect(duckOf(bass.duckWith('snare'), Kick(4))).toBeUndefined()
+  })
+
+  it('refuses an amount beyond 1 while the song is edited', () => {
+    expect(() => duckOf(bass.duckWith('kick', { amount: 2 }), Kick(4))).toThrow(/amount/)
+  })
+})
+
 describe('tracks', () => {
   it('keeps the same ids when the song is loaded again', () => {
     const ids = () => resolveBar(song([Kick909(4), Kick909(2), Bass303('A2').name('acid')]), 0).tracks.map(track => track.id)

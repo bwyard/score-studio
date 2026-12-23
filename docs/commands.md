@@ -862,8 +862,6 @@ synth('a3').wide(0.7)
 
 ### `.duck(source, amount?)`
 
-*Does nothing yet.*
-
 Get out of the way whenever another track hits.
 
 - `source`: The track to follow, or its name.
@@ -1422,8 +1420,6 @@ Making room for another part.
 
 ### `.duckWith(source, opts?)`
 
-*Does nothing yet.*
-
 Get quieter whenever another part hits, then come back.
 
 - `source`: The part to follow, or its name.
@@ -1434,8 +1430,6 @@ bass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })
 ```
 
 ### `.pumpWith(source, release?)`
-
-*Does nothing yet.*
 
 Duck by 0.8 and set only how long coming back takes.
 
@@ -1448,8 +1442,6 @@ sax('a3').pumpWith('kick', 0.4)
 
 ### `.swellWith(source)`
 
-*Does nothing yet.*
-
 The opposite of ducking: be quiet, and get louder when another part hits.
 
 - `source`: The part to follow, or its name.
@@ -1459,8 +1451,6 @@ sax('a3').swellWith('snare')
 ```
 
 ### `.sidechain(source, opts?)`
-
-*Does nothing yet.*
 
 Every setting of ducking at once.
 

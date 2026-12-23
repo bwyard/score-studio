@@ -148,9 +148,12 @@ export const runExample = code => {
   return Function(...Object.keys(SCOPE), 'check', `const made = []; { ${js}\n} return made`)(...Object.values(SCOPE), check)
 }
 
+/** The track an example follows, because ducking under a track the song does not have does nothing. */
+const followedBy = ({ _sidechain: { source } = {} }) => typeof source === 'string' ? [dsl.LIVE_INSTRUMENTS[source].make('x')] : []
+
 const songOf = made => {
   if (made?._type === 'SongDefinition') return { ...made, seed: 1 }
-  return made?._type === 'ChainablePart' ? dsl.Song({ bpm: 120, seed: 1, tracks: [made] }) : undefined
+  return made?._type === 'ChainablePart' ? dsl.Song({ bpm: 120, seed: 1, tracks: [made, ...followedBy(made)] }) : undefined
 }
 
 const songsIn = item => item.examples.flatMap(runExample).map(songOf).filter(song => song !== undefined)

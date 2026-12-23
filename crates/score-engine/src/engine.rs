@@ -1,5 +1,6 @@
 use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track};
 use crate::convert::{approximate, exact, narrow};
+use crate::duck::Ducking;
 use crate::effects::Chain;
 use crate::sound::Frame;
 use crate::voices::{Instrument, Voice};
@@ -19,6 +20,13 @@ const LEVEL_SECONDS: f32 = 0.005;
 /// can push a start that falls exactly on a sample to the one after it.
 const ROUNDING: f64 = 1e-4;
 const MASTER_LEVEL: f32 = 0.72;
+
+/// The sample being worked out.
+#[derive(Clone, Copy, Debug)]
+struct Now {
+    sample: u64,
+    sample_rate: f32,
+}
 
 /// One sounding note, and how far it has been cut off.
 #[derive(Clone, Copy, Debug)]
@@ -53,6 +61,7 @@ struct Slot {
     in_bar: bool,
     mix: Mix,
     choke_group: Option<u64>,
+    ducking: Ducking,
     gain: [f32; 2],
     notes: u32,
     voices: [Option<Sounding>; VOICES],
@@ -67,6 +76,7 @@ impl Slot {
             fade: [1.0; 2],
         },
         choke_group: None,
+        ducking: Ducking::NONE,
         gain: [0.0; 2],
         notes: 0,
         voices: [None; VOICES],
@@ -85,21 +95,22 @@ impl Slot {
                 fade: [end; 2],
                 ..self.mix
             },
+            ducking: self.ducking.leave_bar(),
             ..self
         }
     }
 
-    fn enter_bar(self, track: &Track) -> Self {
-        let kept = if self.id == track.id {
-            self
-        } else {
-            Self::EMPTY
-        };
+    fn enter_bar(self, track: &Track, now: Now) -> Self {
+        let same_track = self.id == track.id;
+        let kept = if same_track { self } else { Self::EMPTY };
         Self {
             id: track.id,
             in_bar: true,
             mix: track.mix,
             choke_group: track.choke_group,
+            ducking: kept
+                .ducking
+                .enter_bar(track.duck, same_track, now.sample, now.sample_rate),
             ..kept
         }
     }
@@ -185,7 +196,11 @@ impl Slot {
 
     /// Updated in place because copying every track for every sample costs more than the sound does.
     /// Only [`Engine::step`] calls this, on an engine it owns.
-    fn advance(&mut self, chain: &mut Chain, progress: f32, sample_rate: f32) -> Frame {
+    fn advance(&mut self, chain: &mut Chain, progress: f32, now: Now) -> Frame {
+        let Now {
+            sample,
+            sample_rate,
+        } = now;
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
         let target = self.target(progress);
         for (gain, target) in self.gain.iter_mut().zip(target) {
@@ -211,7 +226,8 @@ impl Slot {
         }
         let (frame, next) = std::mem::take(chain).step(frame, sample_rate);
         *chain = next;
-        multiply(self.gain, frame)
+        let level = self.ducking.level(sample);
+        multiply(self.gain.map(|gain| gain * level), frame)
     }
 }
 
@@ -300,15 +316,23 @@ impl Engine {
         (engine.enter_bar(), finished)
     }
 
+    fn now(&self) -> Now {
+        Now {
+            sample: self.sample,
+            sample_rate: self.sample_rate,
+        }
+    }
+
     /// Give each track of the bar a slot: the one it already has, else a silent one.
     fn enter_bar(mut self) -> Self {
+        let now = self.now();
         for slot in &mut self.slots {
             *slot = slot.leave_bar();
         }
         for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
             *place = self.slots.iter().position(|slot| slot.id == track.id);
             if let Some(place) = *place {
-                enter(&mut self.slots, &mut self.chains, place, track, true);
+                enter(&mut self.slots, &mut self.chains, place, track, true, now);
             }
         }
         for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
@@ -325,7 +349,7 @@ impl Engine {
                 .min_by_key(|(_, (slot, chain))| !slot.is_silent() || chain.is_ringing())
                 .map(|(place, _)| place);
             if let Some(place) = *place {
-                enter(&mut self.slots, &mut self.chains, place, track, false);
+                enter(&mut self.slots, &mut self.chains, place, track, false, now);
             }
         }
         self
@@ -346,6 +370,14 @@ impl Engine {
                 .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
                 .for_each(|other| *other = other.cut());
         }
+        for other in &mut self.slots {
+            if other.ducking.follows(event.track) {
+                other.ducking = other.ducking.hit(self.sample);
+            }
+        }
+        let Some(slot) = self.slots.get(place).copied() else {
+            return self;
+        };
         let idle = slot.is_silent() && !chain.is_ringing();
         let playing = slot
             .slide(event, &track.instrument, self.sample_rate)
@@ -371,6 +403,7 @@ impl Engine {
         let progress = narrow(position / engine.bar.length);
         let mut engine = engine.start_notes(position, progress);
 
+        let now = engine.now();
         let mut mixed = [0.0; 2];
         let mut waiting = engine.sounding;
         while waiting != 0 {
@@ -381,7 +414,7 @@ impl Engine {
             else {
                 continue;
             };
-            mixed = add(mixed, slot.advance(chain, progress, engine.sample_rate));
+            mixed = add(mixed, slot.advance(chain, progress, now));
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
@@ -409,9 +442,10 @@ fn enter(
     place: usize,
     track: &mut Track,
     same_track: bool,
+    now: Now,
 ) {
     if let (Some(slot), Some(chain)) = (slots.get_mut(place), chains.get_mut(place)) {
-        *slot = slot.enter_bar(track);
+        *slot = slot.enter_bar(track, now);
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
     }

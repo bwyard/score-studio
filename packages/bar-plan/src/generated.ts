@@ -46,6 +46,7 @@ export type TrackPlan = {
  */
   readonly chokeGroup?: string
   readonly fade?: Fade
+  readonly duck?: Duck
 /**
  * Instrument settings, passed through as the song wrote them.
  */
@@ -64,6 +65,31 @@ export type TrackPlan = {
 export type Fade = {
   readonly from: number
   readonly to: number
+}
+/**
+ * Makes room for other tracks: the level drops when one of them starts a note, and comes back.
+ */
+export type Duck = {
+/**
+ * Ids of the tracks to follow. A muted track is not followed.
+ */
+  readonly sources: ReadonlyArray<string>
+/**
+ * How far the level drops. 1 is silence.
+ */
+  readonly amount: number
+/**
+ * Seconds to drop.
+ */
+  readonly attack: number
+/**
+ * Seconds to come back.
+ */
+  readonly release: number
+/**
+ * The other way round: low until a note starts, and low again after it.
+ */
+  readonly rises: boolean
 }
 /**
  * One effect and its settings.
@@ -194,6 +220,9 @@ export const barPlanSchema: object = {
         "fade": {
           "$ref": "#/definitions/Fade"
         },
+        "duck": {
+          "$ref": "#/definitions/Duck"
+        },
         "params": {
           "description": "Instrument settings, passed through as the song wrote them.",
           "type": "object",
@@ -232,6 +261,48 @@ export const barPlanSchema: object = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        }
+      }
+    },
+    "Duck": {
+      "description": "Makes room for other tracks: the level drops when one of them starts a note, and comes back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "amount",
+        "attack",
+        "release",
+        "rises"
+      ],
+      "properties": {
+        "sources": {
+          "description": "Ids of the tracks to follow. A muted track is not followed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "amount": {
+          "description": "How far the level drops. 1 is silence.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "attack": {
+          "description": "Seconds to drop.",
+          "type": "number",
+          "minimum": 0
+        },
+        "release": {
+          "description": "Seconds to come back.",
+          "type": "number",
+          "minimum": 0
+        },
+        "rises": {
+          "description": "The other way round: low until a note starts, and low again after it.",
+          "type": "boolean"
         }
       }
     },

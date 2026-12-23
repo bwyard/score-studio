@@ -11,6 +11,7 @@
 
 mod bar;
 mod convert;
+mod duck;
 mod effects;
 mod engine;
 mod params;

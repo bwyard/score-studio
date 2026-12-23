@@ -133,6 +133,15 @@ fn note() -> impl Strategy<Value = Value> {
         })
 }
 
+fn duck() -> impl Strategy<Value = Value> {
+    let sources = vec(select(&["track-0", "track-1", "track-2", "gone"][..]), 0..3);
+    (sources, 0.0..=1.0, number(), number(), any::<bool>()).prop_map(
+        |(sources, amount, attack, release, rises)| {
+            json!({ "sources": sources, "amount": amount, "attack": attack, "release": release, "rises": rises })
+        },
+    )
+}
+
 fn track() -> impl Strategy<Value = Value> {
     let effect = (select(EFFECTS), settings())
         .prop_map(|(effect, params)| json!({ "effect": effect, "params": params }));
@@ -143,15 +152,21 @@ fn track() -> impl Strategy<Value = Value> {
         vec(note(), 0..6),
         (number(), -1.0..=1.0),
         (0.0..=1.0, 0.0..=1.0),
-        proptest::option::of(select(&["a", "b"][..])),
+        (
+            proptest::option::of(select(&["a", "b"][..])),
+            proptest::option::of(duck()),
+        ),
     )
-        .prop_map(|(instrument, params, effects, notes, (gain, pan), (from, to), choke)| {
+        .prop_map(|(instrument, params, effects, notes, (gain, pan), (from, to), (choke, duck))| {
             let mut track = json!({
                 "id": "", "instrument": instrument, "muted": false, "params": params, "effects": effects,
                 "notes": notes, "gain": gain, "pan": pan, "fade": { "from": from, "to": to }
             });
             if instrument == "sample" {
                 track["params"]["path"] = json!("noise.wav");
+            }
+            if let Some(duck) = duck {
+                track["duck"] = duck;
             }
             if let Some(choke) = choke {
                 track["chokeGroup"] = json!(choke);

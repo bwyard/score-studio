@@ -1,6 +1,7 @@
 import { BAR_PLAN_VERSION, checkPlan } from '@score/bar-plan'
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
+import { duckOf } from './duck.js'
 import { mixOf, mutedTracks } from './mix.js'
 import { notesInBar } from './notes.js'
 import { effectsOf, paramsOf } from './params.js'
@@ -43,6 +44,7 @@ export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
       instrument: track.part.instrumentType,
       muted: muted[index] ?? false,
       ...mixOf(track, bar),
+      ...duckOf(track, tracks),
       params: paramsOf(track),
       effects: effectsOf(track.part, song.bpm),
       notes: notesInBar(track),

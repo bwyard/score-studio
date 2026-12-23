@@ -46,10 +46,11 @@ The second group is a choice:
 - **Masks and swing follow the bar**, not the pattern, so they also work on patterns that do not fill a bar.
 - **`.stretch(n)` makes any pattern last `n` bars.** The original only slowed it down.
 - **`.wobble()`, `.tremolo()`, `.autopan()` and `.breathe()` count per bar** instead of in Hz. They are not heard yet.
+- **`.duckWith()`, `.pumpWith()`, `.swellWith()` and `.sidechain()` work.** The original ignored them. `.duck(kick)` is the short way. They follow a part, or a name: `.duck(kick)` or `.duck('kick')`. A name is compared with the names given by `.name()`, then with track ids, then with instruments. `'kick'` also finds a `Kick909` when there is no plain `Kick`. If nothing matches, `unheard(song)` says so.
 
 ## Not in the plan yet
 
-Songs can use these without an error, but the resolver ignores them: `.duckWith()`, `.pumpWith()`, `.swellWith()`, `.sidechain()`, `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
+Songs can use these without an error, but the resolver ignores them: `.send()`, `.layer()`, `.eq()`, and modulation such as `.wobble()`, `.vibrato()` and `.tremolo()`. The original engine ignored them too. `unheard(song)` names the ones a song uses, and `pnpm play` shows them.
 
 A test goes through every chain method. Each one must change the plan or be named by `unheard`, so a method cannot silently do nothing.
 
