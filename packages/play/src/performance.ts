@@ -42,6 +42,20 @@ const loadFor = async (
 }
 
 /**
+ * Read a song for the first time, and settle which seed it plays.
+ *
+ * @param load - Reads the song with a seed.
+ * @param seed - A seed, `new` for a fresh one, or nothing for the song's own.
+ * @returns The song and its seed.
+ * @throws When the song cannot be read.
+ */
+export const openSong = (load: Stage['load'], seed?: number | 'new'): Promise<Loaded & { readonly seed: number }> => {
+  const asked = seed === 'new' ? newSeed() : seed
+  const fresh = asked ?? newSeed()
+  return loadFor(load, fresh, song => asked ?? writtenSeed(song) ?? fresh)
+}
+
+/**
  * Start playing a song that can change at any time.
  *
  * A change that fails is explained, and the song goes on as it was. Each problem is said once.
@@ -52,9 +66,7 @@ const loadFor = async (
  * @throws When the song cannot be played at all.
  */
 export const perform = async (stage: Stage, seed?: number | 'new'): Promise<Performance> => {
-  const asked = seed === 'new' ? newSeed() : seed
-  const fresh = asked ?? newSeed()
-  const loaded = await loadFor(stage.load, fresh, song => asked ?? writtenSeed(song) ?? fresh)
+  const loaded = await openSong(stage.load, seed)
   const first = startLive(loaded.song, loaded.seed)
 
   // BOUNDARY: what is playing now.

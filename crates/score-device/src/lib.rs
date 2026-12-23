@@ -1,22 +1,31 @@
-//! Plays the engine through the default audio device.
+//! Plays the engine through the default audio device, or renders it to a file.
 
 #![forbid(unsafe_code)]
 
 mod conduct;
+mod preparer;
+mod render;
+mod wav;
 
-pub use conduct::{Failure, conduct};
+pub use conduct::conduct;
+pub use render::render;
+pub use wav::write_wav;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
 use score_engine::Player;
+use std::error::Error;
 use std::fmt;
-use thiserror::Error;
+use thiserror::Error as ThisError;
+
+/// Anything that stops the music.
+pub type Failure = Box<dyn Error>;
 
 /// Samples converted at a time for devices that do not take `f32`.
 const CHUNK: usize = 1_024;
 
 /// Why there is no sound.
-#[derive(Debug, Error)]
+#[derive(Debug, ThisError)]
 pub enum DeviceError {
     /// No output device is connected.
     #[error("no audio output device found")]

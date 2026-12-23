@@ -18,12 +18,12 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/dsl`, `pattern`, `math`, `musical`, `effects` | What songs import. Moved from the original repository |
 | `packages/instruments` | The list of instruments and how each one plays |
 | `packages/live` | Decides which bars to send when a song or its seed changes |
-| `packages/play` | The `pnpm play` command |
+| `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
 | `crates/score-samples` | Reads sound files |
-| `crates/score-device` | Sends the sound to the speakers |
+| `crates/score-device` | Sends the sound to the speakers or to a file |
 | `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
@@ -63,6 +63,14 @@ pnpm play song.js
 ```
 
 Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
+
+### Writing it to a file
+
+```
+pnpm render song.js song.wav 64
+```
+
+This writes 64 bars, and one more in which the last notes ring out, to a 24-bit WAV file. With the same seed it is what `pnpm play` plays, at 48 kHz. An earlier file is only replaced once the new one is whole.
 
 ### Your own sounds
 
