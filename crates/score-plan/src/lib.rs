@@ -6,10 +6,12 @@
 //!
 //! Reading a plan allocates, so it must happen before the plan reaches the audio thread.
 
-use std::fmt;
+#![forbid(unsafe_code)]
+
+use thiserror::Error;
 
 mod generated {
-    #![allow(clippy::all)]
+    #![allow(clippy::all, clippy::pedantic, reason = "generated from the schema")]
     typify::import_types!(schema = "../../schema/bar-plan.schema.json");
 }
 
@@ -19,29 +21,15 @@ pub use generated::{BarPlan, EffectPlan, Fade, NotePlan, TrackPlan};
 pub const PLAN_VERSION: u64 = 1;
 
 /// Why a plan could not be read.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum PlanError {
     /// The text does not have the shape of a plan.
-    Shape(serde_json::Error),
+    #[error("not a bar plan: {0}")]
+    Shape(#[source] serde_json::Error),
     /// The plan was written for another version of the engine.
+    #[error("bar plan version {0}, but this engine plays version {PLAN_VERSION}")]
     Version(u64),
 }
-
-impl fmt::Display for PlanError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Shape(error) => write!(f, "not a bar plan: {error}"),
-            Self::Version(found) => {
-                write!(
-                    f,
-                    "bar plan version {found}, but this engine plays version {PLAN_VERSION}"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for PlanError {}
 
 /// Read a plan written by the resolver.
 ///

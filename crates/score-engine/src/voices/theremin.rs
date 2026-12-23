@@ -1,6 +1,6 @@
-use super::{has_ended, Glide, Note};
+use super::{Glide, Note, has_ended};
 use crate::params::Params;
-use prime_osc::{adsr_step, lfo_sine, osc_step, AdsrParams, AdsrState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
 
 /// Only there so the sound starts and stops without a click.
 const EDGES: AdsrParams = AdsrParams {

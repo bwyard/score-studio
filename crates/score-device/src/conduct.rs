@@ -1,9 +1,9 @@
-use score_engine::{player, prepare, Bar, Feed, Played, Player};
-use score_plan::{read_plan, BarPlan};
+use score_engine::{Bar, Feed, Played, Player, player, prepare};
+use score_plan::{BarPlan, read_plan};
 use std::collections::HashSet;
 use std::error::Error;
 use std::io::{self, BufRead, Write};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 

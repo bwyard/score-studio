@@ -1,7 +1,8 @@
 use super::{has_ended, hit_envelope, resonance, white_noise};
+use crate::convert::approximate;
 use crate::params::Params;
-use prime_osc::{adsr_step, lfo_sine, osc_step, AdsrParams, AdsrState};
-use prime_signal::{svf_step, SvfState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
+use prime_signal::{SvfState, svf_step};
 
 const CLICK_CUTOFF: f32 = 150.0;
 
@@ -70,7 +71,7 @@ impl Kick909 {
         let settings = &self.settings;
         let dt = 1.0 / sample_rate;
         let (level, body) = adsr_step(self.body, &settings.body, true, dt);
-        let pitch = settings.pitch(self.age as f32 * dt);
+        let pitch = settings.pitch(approximate(self.age) * dt);
         let (tone, phase) = osc_step(self.phase, pitch, sample_rate, lfo_sine);
         let (click, clicked) = self.click_step(sample_rate);
         let next = Self {

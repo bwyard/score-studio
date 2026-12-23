@@ -1,4 +1,5 @@
-use crate::bar::{Bar, Event, Mix, Track, MAX_TRACKS};
+use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track};
+use crate::convert::{approximate, exact, narrow};
 use crate::effects::Chain;
 use crate::voices::{Instrument, Voice};
 
@@ -7,7 +8,8 @@ const SLOTS: usize = 2 * MAX_TRACKS;
 const _: () = assert!(SLOTS <= u128::BITS as usize);
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
 const VOICES: usize = 8;
-const MOST_SOUNDING: usize = VOICES / 2;
+const MOST_SOUNDING: u32 = 4;
+const _: () = assert!(MOST_SOUNDING as usize * 2 == VOICES);
 /// Seconds to cut a voice off without a click.
 const CUT_SECONDS: f32 = 0.003;
 /// Seconds for a track's level to move from silent to full.
@@ -132,20 +134,20 @@ impl Slot {
 
     /// Glide the held note into this one, if there is one.
     fn slide(self, event: &Event, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
-        let glided = self.voices.map(|voice| {
+        let (place, glided) = self.voices.iter().enumerate().find_map(|(place, voice)| {
             let held = voice.filter(|voice| !voice.cut)?;
             let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
-            Some(Sounding { voice, ..held })
-        });
-        let position = glided.iter().position(Option::is_some)?;
-        let voices = std::array::from_fn(|i| {
-            if i == position {
-                glided[i]
-            } else {
-                self.voices[i]
-            }
-        });
-        Some(Self { voices, ..self })
+            Some((place, Sounding { voice, ..held }))
+        })?;
+        Some(self.with_voice(place, glided))
+    }
+
+    fn with_voice(self, place: usize, voice: Sounding) -> Self {
+        let mut voices = self.voices;
+        if let Some(old) = voices.get_mut(place) {
+            *old = Some(voice);
+        }
+        Self { voices, ..self }
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
@@ -154,7 +156,7 @@ impl Slot {
         let keep = if instrument.one_note_at_a_time() {
             1
         } else {
-            MOST_SOUNDING as u32
+            MOST_SOUNDING
         };
         // A silent track takes its level at once, so the front of the note is not softened.
         let gain = if idle {
@@ -175,18 +177,10 @@ impl Slot {
             level: 1.0,
             cut: false,
         };
-        let voices = std::array::from_fn(|i| {
-            if i == place {
-                Some(new)
-            } else {
-                slot.voices[i]
-            }
-        });
         Self {
             gain,
             notes: order,
-            voices,
-            ..slot
+            ..slot.with_voice(place, new)
         }
     }
 
@@ -206,7 +200,12 @@ impl Slot {
                 *place = next;
             }
         }
-        if self.gain == [0.0; 2] && self.mix.level == [0.0; 2] {
+        if self
+            .gain
+            .iter()
+            .chain(&self.mix.level)
+            .all(|level| *level == 0.0)
+        {
             self.voices = [None; VOICES];
         }
         let (sample, next) = std::mem::take(chain).step(sample, sample_rate);
@@ -240,9 +239,10 @@ pub struct Engine {
 
 impl Engine {
     /// An engine at the first sample of `bar`. Allocates everything the engine will ever need.
+    #[must_use]
     pub fn new(bar: Box<Bar>, sample_rate: u32) -> Self {
         Self {
-            sample_rate: sample_rate as f32,
+            sample_rate: approximate(sample_rate),
             number: bar.number,
             bar,
             sample: 0,
@@ -257,11 +257,13 @@ impl Engine {
     }
 
     /// True when the bar has been played and the next one is due.
+    #[must_use]
     pub fn at_bar_line(&self) -> bool {
-        self.sample as f64 >= self.bar_start + self.bar.length
+        exact(self.sample) >= self.bar_start + self.bar.length
     }
 
     /// Number of the bar that is playing, counted from the start of the song.
+    #[must_use]
     pub fn bar_number(&self) -> u64 {
         self.number
     }
@@ -271,6 +273,7 @@ impl Engine {
     }
 
     /// Samples played so far.
+    #[must_use]
     pub fn sample(&self) -> u64 {
         self.sample
     }
@@ -304,8 +307,7 @@ impl Engine {
         for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
             *place = self.slots.iter().position(|slot| slot.id == track.id);
             if let Some(place) = *place {
-                self.slots[place] = self.slots[place].enter_bar(track);
-                enter_chain(&mut self.chains[place], track, true);
+                enter(&mut self.slots, &mut self.chains, place, track, true);
             }
         }
         for (place, track) in self.places.iter_mut().zip(&mut self.bar.tracks) {
@@ -313,35 +315,43 @@ impl Engine {
                 continue;
             }
             // There are more slots than tracks, so one is always free. It may still be ringing out.
-            *place = (0..SLOTS)
-                .filter(|&place| !self.slots[place].in_bar)
-                .min_by_key(|&place| {
-                    !self.slots[place].is_silent() || self.chains[place].is_ringing()
-                });
+            *place = self
+                .slots
+                .iter()
+                .zip(&self.chains)
+                .enumerate()
+                .filter(|(_, (slot, _))| !slot.in_bar)
+                .min_by_key(|(_, (slot, chain))| !slot.is_silent() || chain.is_ringing())
+                .map(|(place, _)| place);
             if let Some(place) = *place {
-                self.slots[place] = self.slots[place].enter_bar(track);
-                enter_chain(&mut self.chains[place], track, false);
+                enter(&mut self.slots, &mut self.chains, place, track, false);
             }
         }
         self
     }
 
     fn play(mut self, event: &Event, progress: f32) -> Self {
-        let Some(place) = self.places[event.track] else {
+        let place = self.places.get(event.track).copied().flatten();
+        let (Some(place), Some(track)) = (place, self.bar.tracks.get(event.track)) else {
             return self;
         };
-        let slot = self.slots[place];
+        let (Some(slot), Some(chain)) = (self.slots.get(place).copied(), self.chains.get(place))
+        else {
+            return self;
+        };
         if slot.choke_group.is_some() {
             self.slots
                 .iter_mut()
                 .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
                 .for_each(|other| *other = other.cut());
         }
-        let idle = slot.is_silent() && !self.chains[place].is_ringing();
-        let instrument = &self.bar.tracks[event.track].instrument;
-        self.slots[place] = slot
-            .slide(event, instrument, self.sample_rate)
-            .unwrap_or_else(|| slot.start(event, instrument, progress, idle));
+        let idle = slot.is_silent() && !chain.is_ringing();
+        let playing = slot
+            .slide(event, &track.instrument, self.sample_rate)
+            .unwrap_or_else(|| slot.start(event, &track.instrument, progress, idle));
+        if let Some(old) = self.slots.get_mut(place) {
+            *old = playing;
+        }
         self.sounding |= 1 << place;
         self
     }
@@ -356,8 +366,8 @@ impl Engine {
         } else {
             self
         };
-        let position = engine.sample as f64 - engine.bar_start;
-        let progress = (position / engine.bar.length) as f32;
+        let position = exact(engine.sample) - engine.bar_start;
+        let progress = narrow(position / engine.bar.length);
         let mut engine = engine.start_notes(position, progress);
 
         let mut mixed = [0.0; 2];
@@ -365,10 +375,14 @@ impl Engine {
         while waiting != 0 {
             let place = waiting.trailing_zeros() as usize;
             waiting &= waiting - 1;
-            let slot = &mut engine.slots[place];
-            let chain = &mut engine.chains[place];
+            let (Some(slot), Some(chain)) =
+                (engine.slots.get_mut(place), engine.chains.get_mut(place))
+            else {
+                continue;
+            };
             let [left, right] = slot.advance(chain, progress, engine.sample_rate);
-            mixed = [mixed[0] + left, mixed[1] + right];
+            let [mixed_left, mixed_right] = mixed;
+            mixed = [mixed_left + left, mixed_right + right];
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
@@ -390,9 +404,18 @@ impl Engine {
     }
 }
 
-fn enter_chain(chain: &mut Chain, track: &mut Track, same_track: bool) {
-    let wanted = std::mem::take(&mut track.effects);
-    (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
+fn enter(
+    slots: &mut [Slot],
+    chains: &mut [Chain],
+    place: usize,
+    track: &mut Track,
+    same_track: bool,
+) {
+    if let (Some(slot), Some(chain)) = (slots.get_mut(place), chains.get_mut(place)) {
+        *slot = slot.enter_bar(track);
+        let wanted = std::mem::take(&mut track.effects);
+        (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
+    }
 }
 
 /// Leaves quiet sound alone and bends loud peaks so the output never passes 1.

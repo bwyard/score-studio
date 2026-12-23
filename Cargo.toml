@@ -1,24 +1,52 @@
 [workspace]
-members = ["crates/score-device", "crates/score-engine", "crates/score-plan"]
-resolver = "2"
+resolver = "3"
+members = ["crates/*", "xtask"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.0.1"
-edition = "2021"
+edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/bwyard/score-studio"
 publish = false
 
+[workspace.dependencies]
+score-engine = { path = "crates/score-engine" }
+score-plan = { path = "crates/score-plan" }
+anyhow = "1.0"
+cpal = "0.18"
+prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
+prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
+prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
+proptest = "1.12"
+rtrb = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
+typify = "0.4"
+
 [workspace.lints.rust]
+# deny, not forbid, so one test can count allocations. Every crate root forbids it.
 unsafe_code = "deny"
+missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]
-all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+# The error enums name every failure.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 
 # Tests render minutes of audio.
 [profile.dev]
 opt-level = 2
 
 [profile.release]
-lto = true
+lto = "thin"
 codegen-units = 1
+strip = "debuginfo"

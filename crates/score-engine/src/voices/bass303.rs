@@ -1,7 +1,7 @@
-use super::{has_ended, resonance, Glide, Note};
+use super::{Glide, Note, has_ended, resonance};
 use crate::params::Params;
-use prime_osc::{adsr_step, pulse_step, saw_step, AdsrParams, AdsrState};
-use prime_signal::{svf_step, SvfState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, pulse_step, saw_step};
+use prime_signal::{SvfState, svf_step};
 
 const DEFAULT_HZ: f32 = 110.0;
 const AMP: AdsrParams = AdsrParams {

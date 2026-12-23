@@ -1,7 +1,26 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::manual_assert_eq,
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
+)]
+
 mod common;
 
-use common::{bar, everything, plan, SAMPLE_RATE};
-use score_engine::{player, QUEUED_BARS};
+use common::{SAMPLE_RATE, bar, everything, plan};
+use score_engine::{QUEUED_BARS, player};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -15,16 +34,16 @@ fn count() {
     CALLS.with(|calls| calls.set(calls.get() + 1));
 }
 
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "only way to count allocations")]
 // SAFETY: forwards every call to the system allocator unchanged.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count();
-        System.alloc(layout)
+        unsafe { System.alloc(layout) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         count();
-        System.dealloc(ptr, layout);
+        unsafe { System.dealloc(ptr, layout) };
     }
 }
 
@@ -71,12 +90,16 @@ fn fits_any_number_of_channels() {
         output
     };
     let stereo = render(2);
-    assert!(render(6)
-        .chunks(6)
-        .zip(stereo.chunks(2))
-        .all(|(six, two)| six[..2] == *two && six[2..] == [0.0; 4]));
-    assert!(render(1)
-        .iter()
-        .zip(stereo.chunks(2))
-        .all(|(mono, two)| *mono == (two[0] + two[1]) / 2.0));
+    assert!(
+        render(6)
+            .chunks(6)
+            .zip(stereo.chunks(2))
+            .all(|(six, two)| six[..2] == *two && six[2..] == [0.0; 4])
+    );
+    assert!(
+        render(1)
+            .iter()
+            .zip(stereo.chunks(2))
+            .all(|(mono, two)| *mono == f32::midpoint(two[0], two[1]))
+    );
 }

@@ -1,3 +1,4 @@
+use crate::convert::narrow;
 use prime_osc::AdsrParams;
 use serde_json::{Map, Value};
 use std::cell::RefCell;
@@ -63,7 +64,7 @@ impl<'a> Params<'a> {
     /// A number kept within `range`, or `None` when the song does not set it.
     pub fn number(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
         let value = self.get(name, Value::as_f64)?;
-        Some((value as f32).clamp(*range.start(), *range.end()))
+        Some(narrow(value).clamp(*range.start(), *range.end()))
     }
 
     pub fn flag(self, name: &str) -> bool {

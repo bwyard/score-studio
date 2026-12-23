@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
-use score_engine::{prepare, Bar, Engine};
-use serde_json::{json, Value};
+use score_engine::{Bar, Engine, prepare};
+use serde_json::{Value, json};
 
 pub const SAMPLE_RATE: u32 = 48_000;
 

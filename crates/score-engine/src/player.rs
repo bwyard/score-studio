@@ -21,27 +21,29 @@ pub struct Played {
 
 /// Connect an engine to a device. The [`Feed`] stays with the app, the [`Player`] goes to the audio
 /// thread. The first bar has revision 0.
+#[must_use]
 pub fn player(first: Box<Bar>, sample_rate: u32) -> (Feed, Player) {
     let (bars, incoming) = RingBuffer::new(QUEUED_BARS);
     // Room for every queued bar and the one playing, so the player never has to free one.
     let (finished, retired) = RingBuffer::new(QUEUED_BARS + 1);
     let (log, played) = RingBuffer::new(LOGGED_BARS);
-    let feed = Feed {
+    let studio = Feed {
         bars,
         retired,
         played,
         revision: 0,
     };
-    let player = Player {
+    let stage = Player {
         engine: Some(Engine::new(first, sample_rate)),
         incoming,
         finished,
         log,
     };
-    (feed, player)
+    (studio, stage)
 }
 
 /// The app's side: sends bars and reads back what was played.
+#[derive(Debug)]
 pub struct Feed {
     bars: Producer<Box<Bar>>,
     retired: Consumer<Box<Bar>>,
@@ -75,6 +77,7 @@ impl Feed {
 }
 
 /// The audio thread's side.
+#[derive(Debug)]
 pub struct Player {
     // Empty only while `fill` runs, because `Engine::step` takes the engine by value.
     engine: Option<Engine>,
@@ -161,7 +164,7 @@ impl Player {
 /// Stereo on the first two channels, a mix of both on a mono device, silence on the rest.
 fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
     match slot {
-        [mono] => *mono = (left + right) / 2.0,
+        [mono] => *mono = f32::midpoint(left, right),
         [first, second, rest @ ..] => {
             *first = left;
             *second = right;

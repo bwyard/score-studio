@@ -1,11 +1,19 @@
 //! Plays through a made-up device that runs faster than real time.
 
-use score_device::{conduct, Failure};
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+
+use score_device::{Failure, conduct};
 use score_engine::Player;
 use std::io::Cursor;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::thread::{sleep, spawn, JoinHandle};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{JoinHandle, sleep, spawn};
 use std::time::Duration;
 
 const RATE: u32 = 8_000;
@@ -25,6 +33,7 @@ impl Drop for Device {
 }
 
 /// Waits a moment, so every line has been read before the first bar line.
+#[expect(clippy::unnecessary_wraps, reason = "a real device can fail to start")]
 fn device(mut player: Player) -> Result<Device, Failure> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = Arc::clone(&stop);
@@ -84,9 +93,11 @@ fn keeps_playing_after_a_bar_it_cannot_read() {
         "{bar_lines}"
     );
     assert_eq!(problems.lines().count(), 2, "each problem once: {problems}");
-    assert!(problems
-        .lines()
-        .all(|line| line.starts_with("Bar not played: ")));
+    assert!(
+        problems
+            .lines()
+            .all(|line| line.starts_with("Bar not played: "))
+    );
 }
 
 #[test]
@@ -105,8 +116,10 @@ fn stops_when_there_is_nothing_to_play() {
     let (result, ..) = play(&[]);
     assert_eq!(result.unwrap_err().to_string(), "no bars to play");
     let (result, ..) = play(&["{}".to_string()]);
-    assert!(result
-        .unwrap_err()
-        .to_string()
-        .starts_with("not a bar plan"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .starts_with("not a bar plan")
+    );
 }

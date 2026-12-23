@@ -1,9 +1,9 @@
-use super::{has_ended, resonance, Note};
+use super::{Note, has_ended, resonance};
 use crate::params::Params;
 use prime_osc::{
-    adsr_step, lfo_sine, lfo_triangle, osc_step, pulse_step, saw_step, AdsrParams, AdsrState,
+    AdsrParams, AdsrState, adsr_step, lfo_sine, lfo_triangle, osc_step, pulse_step, saw_step,
 };
-use prime_signal::{svf_step, SvfState};
+use prime_signal::{SvfState, svf_step};
 
 const SYNTH: AdsrParams = AdsrParams {
     attack: 0.005,

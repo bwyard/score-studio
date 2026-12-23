@@ -10,6 +10,7 @@ mod snare;
 mod synth;
 mod theremin;
 
+use crate::convert::{approximate, whole};
 use crate::params::Params;
 use bass303::{Bass303, Bass303Settings};
 use hihat::{Hihat, HihatSettings};
@@ -169,7 +170,7 @@ impl Glide {
     fn towards(self, target: f32, seconds: f32, sample_rate: f32) -> Self {
         Self {
             target,
-            samples_left: (seconds * sample_rate) as u32,
+            samples_left: whole(f64::from(seconds * sample_rate)),
             ..self
         }
     }
@@ -181,7 +182,7 @@ impl Glide {
                 ..self
             },
             left => Self {
-                hz: self.hz + (self.target - self.hz) / left as f32,
+                hz: self.hz + (self.target - self.hz) / approximate(left),
                 samples_left: left - 1,
                 ..self
             },
@@ -193,6 +194,13 @@ impl Glide {
 fn white_noise(seed: u32) -> (f32, u32) {
     let (draw, seed) = prng_next(seed);
     (2.0 * draw - 1.0, seed)
+}
+
+fn mean<const N: usize>(samples: [f32; N]) -> f32 {
+    let (sum, count) = samples.iter().fold((0.0, 0.0), |(sum, count), sample| {
+        (sum + sample, count + 1.0)
+    });
+    sum / count
 }
 
 fn and_then<V>((sample, voice): (f32, Option<V>), wrap: fn(V) -> Voice) -> (f32, Option<Voice>) {

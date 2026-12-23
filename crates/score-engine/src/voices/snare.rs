@@ -1,8 +1,9 @@
 use super::kick::fall;
 use super::{has_ended, hit_envelope, white_noise};
+use crate::convert::approximate;
 use crate::params::Params;
-use prime_osc::{adsr_step, lfo_sine, osc_step, AdsrParams, AdsrState};
-use prime_signal::{svf_step, SvfState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
+use prime_signal::{SvfState, svf_step};
 
 const BODY: AdsrParams = AdsrParams {
     attack: 0.002,
@@ -57,7 +58,7 @@ impl Snare {
     pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let dt = 1.0 / sample_rate;
-        let pitch = fall(185.0, 100.0, 0.05, self.age as f32 * dt);
+        let pitch = fall(185.0, 100.0, 0.05, approximate(self.age) * dt);
         let (tone, phase) = osc_step(self.phase, pitch, sample_rate, lfo_sine);
         let (body_gain, body) = adsr_step(self.body, &BODY, true, dt);
         let (hiss, noise) = white_noise(self.noise);

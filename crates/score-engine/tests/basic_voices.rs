@@ -1,8 +1,27 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::manual_assert_eq,
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
+)]
+
 mod common;
 
-use common::{at, bar, frames, level, peak, plan, sound, strongest, track, SAMPLE_RATE};
-use score_engine::{prepare, Engine};
-use serde_json::{json, Value};
+use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
+use score_engine::{Engine, prepare};
+use serde_json::{Value, json};
 
 fn hit(instrument: &str, params: Value) -> Vec<f32> {
     sound(track("a", instrument, params, json!([{ "beat": 0 }])), 1.5)

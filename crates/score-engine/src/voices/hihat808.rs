@@ -1,7 +1,7 @@
-use super::{has_ended, hit_envelope, resonance};
+use super::{has_ended, hit_envelope, mean, resonance};
 use crate::params::Params;
-use prime_osc::{adsr_step, pulse_step, AdsrParams, AdsrState};
-use prime_signal::{svf_step, SvfState};
+use prime_osc::{AdsrParams, AdsrState, adsr_step, pulse_step};
+use prime_signal::{SvfState, svf_step};
 
 const SQUARES: [f32; 6] = [205.0, 285.0, 365.0, 450.0, 535.0, 620.0];
 const BAND: (f32, f32) = (8_000.0, 0.5);
@@ -26,11 +26,24 @@ impl Hihat808Settings {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Square {
+    hz: f32,
+    phase: f32,
+}
+
+impl Square {
+    fn step(self, sample_rate: f32) -> (f32, Self) {
+        let (sample, phase) = pulse_step(self.phase, self.hz, sample_rate, 0.5);
+        (sample, Self { phase, ..self })
+    }
+}
+
 /// Six square waves that do not share a key, filtered down to their top end.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hihat808 {
     settings: Hihat808Settings,
-    phases: [f32; SQUARES.len()],
+    squares: [Square; SQUARES.len()],
     band: SvfState,
     high: SvfState,
     level: AdsrState,
@@ -40,7 +53,7 @@ impl Hihat808 {
     pub fn start(settings: Hihat808Settings) -> Self {
         Self {
             settings,
-            phases: [0.0; SQUARES.len()],
+            squares: SQUARES.map(|hz| Square { hz, phase: 0.0 }),
             band: SvfState::REST,
             high: SvfState::REST,
             level: AdsrState::IDLE,
@@ -49,9 +62,8 @@ impl Hihat808 {
 
     pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
         let settings = &self.settings;
-        let steps: [(f32, f32); SQUARES.len()] =
-            std::array::from_fn(|i| pulse_step(self.phases[i], SQUARES[i], sample_rate, 0.5));
-        let metal = steps.iter().map(|(sample, _)| sample).sum::<f32>() / SQUARES.len() as f32;
+        let steps = self.squares.map(|square| square.step(sample_rate));
+        let metal = mean(steps.map(|(sample, _)| sample));
         let (band_hz, band_q) = BAND;
         let (banded, band) = svf_step(self.band, metal, band_hz, band_q, sample_rate);
         // Divided by q so the band's centre passes at its own level, as in Web Audio.
@@ -65,7 +77,7 @@ impl Hihat808 {
         let (gain, level) = adsr_step(self.level, &settings.level, true, 1.0 / sample_rate);
         let next = Self {
             settings: self.settings,
-            phases: steps.map(|(_, phase)| phase),
+            squares: steps.map(|(_, square)| square),
             band,
             high,
             level,
