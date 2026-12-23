@@ -295,3 +295,69 @@ fn what_cannot_move_is_named() {
         assert_eq!(left_out(instrument, params), [""; 0], "{instrument}");
     }
 }
+
+#[test]
+fn a_bar_that_repeats_because_the_next_is_late_does_not_jump_back() {
+    let sound = |mut tone: Value, bars: usize| {
+        // Quiet enough for the limiter, also where a note overlaps the one before it.
+        tone["gain"] = json!(0.2);
+        let engine = Engine::new(bar(&plan(0, vec![tone])), SAMPLE_RATE);
+        frames(engine, bars * BAR).0
+    };
+    let follows = |tone: Value, expected: &dyn Fn(f32) -> f32| {
+        // The note starts again with each repeat, on the same samples of the wave.
+        let still = sound(square(json!([])), 3);
+        let moved = sound(tone, 3);
+        for (n, (moved, still)) in moved.iter().zip(&still).enumerate() {
+            let time = n as f32 / BAR as f32;
+            if still[0].abs() > 0.02 {
+                let level = moved[0] / still[0];
+                assert!(
+                    (level - expected(time)).abs() < 2e-3,
+                    "{level} at {time}, not {}",
+                    expected(time)
+                );
+            }
+        }
+    };
+    let sway = moving("level", 0.0, 1.0, wave("sine", 0.0, 0.3));
+    follows(square(json!([sway])), &|time| {
+        0.5 + 0.5 * (TAU * 0.3 * time).sin()
+    });
+    let rise = moving("level", 0.0, 1.0, json!({ "points": [0.25, 0.5] }));
+    follows(square(json!([rise])), &|time| 0.25 + 0.25 * time.min(1.0));
+    let mut faded = square(json!([]));
+    faded["fade"] = json!({ "from": 0.25, "to": 0.5 });
+    follows(faded, &|time| 0.25 + 0.25 * time.min(1.0));
+}
+
+#[test]
+fn a_new_bar_does_not_go_on_with_the_movement_of_the_last_one() {
+    // At this tempo the bar line falls between two of the moments that are worked out.
+    let sound = |first: Value, second: Value| {
+        let plan = |number: u64, mut tone: Value| {
+            tone["gain"] = json!(0.2);
+            if number > 0 {
+                tone["notes"] = json!([]);
+            }
+            let mut plan = plan(number, vec![tone]);
+            plan["bpm"] = json!(123);
+            bar(&plan)
+        };
+        let engine = Engine::new(plan(0, first), SAMPLE_RATE);
+        let (_, engine) = frames(engine, 93_659);
+        assert!(engine.at_bar_line());
+        frames(engine.next_bar(Some(plan(1, second))).0, 16).0
+    };
+    let left = moving("pan", -1.0, -1.0, json!({ "points": [1, 1] }));
+    let right = moving("pan", 1.0, 1.0, json!({ "points": [1, 1] }));
+    let follows = sound(square(json!([left])), square(json!([right.clone()])));
+    let always = sound(square(json!([right.clone()])), square(json!([right])));
+    // The level takes up to 5 ms to get there, so what counts is that it goes there from the first sample.
+    let gaps: Vec<f32> = follows
+        .iter()
+        .zip(&always)
+        .map(|(one, other)| (one[1].abs() - other[1].abs()).abs())
+        .collect();
+    assert!(gaps.windows(2).all(|pair| pair[1] < pair[0]), "{gaps:?}");
+}

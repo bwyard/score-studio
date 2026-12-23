@@ -5,6 +5,8 @@ import type { LorenzState } from '@score/math'
 import { comesIn } from './mix.js'
 import { hash, roll } from './random.js'
 import { BEATS_PER_BAR } from './steps.js'
+import { rampKeys } from './starts.js'
+import type { Starts } from './starts.js'
 import type { SourceTrack } from './tracks.js'
 
 type Written = NonNullable<PartDescriptor['_modulations']>[number]
@@ -145,17 +147,18 @@ const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): 
 }
 
 /** The settings of a track that move by themselves in this bar. */
-export const movementOf = ({ part, moment }: SourceTrack, song: SongDefinition): Pick<TrackPlan, 'movement'> => {
+export const movementOf = ({ part, moment }: SourceTrack, song: SongDefinition, starts: Starts): Pick<TrackPlan, 'movement'> => {
   const written = part._modulations ?? []
   if (written.length === 0) return {}
   const { bar, bpm, track, seed } = moment
-  const since = (): number => bar - comesIn(song, part, bar)
+  const keys = rampKeys(track, part)
+  const since = (index: number) => (): number => bar - Math.max(comesIn(song, part, bar), starts[keys[index] ?? ''] ?? 0)
   // Counted for each setting and source, so another movement does not send a wandering one along another path.
   const kinds = written.map(({ param, source }) => `${param}/${source.source}`)
   return {
     movement: written.map((one, index) => {
       const kind = `${kinds[index] ?? ''}/${String(kinds.slice(0, index).filter(other => other === kinds[index]).length)}`
-      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since, seed: hash(`${String(seed)}/${track}/${kind}`) }) }
+      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since: since(index), seed: hash(`${String(seed)}/${track}/${kind}`) }) }
     }),
   }
 }

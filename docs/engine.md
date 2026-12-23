@@ -64,7 +64,9 @@ Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass reso
 
 ## Movement
 
-`bass('a2').wobble(4)` moves the filter. A bar plan says where a setting is at every moment of the bar, and the engine reads that for each sample.
+`bass('a2').wobble(4)` moves the filter. A bar plan says where a setting is at every moment of the bar, and the engine follows it. It works the movement out for every 16th sample, a third of a millisecond, and goes in a straight line in between.
+
+When the next bar is late, the last one plays again. Waves go on through that. Swells, curves and fades wait where they got to, instead of starting again.
 
 | Setting | How it moves |
 |---|---|
@@ -99,4 +101,13 @@ Sound is stereo from the instrument on. The other instruments are the same on bo
 
 ## Load
 
-`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM and every bass moving in all four ways, which is heavier than a song. On the development PC 32 tracks take 21 to 22% of real time. When every one of them moves in every way it can, that is 26%. ADR 032 allows 25%.
+`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, 32 tracks take this much of real time:
+
+| Tracks | Load |
+|---|---|
+| Kicks, hi-hats and basses, every bass moving in all four ways | 19% |
+| The same, every track moving in every way it can | 20 to 21% |
+| Only basses with distortion and delay, not moving | 25% |
+| The same basses, moving in all four ways | 27 to 28% |
+
+ADR 032 allows 25% for 32 tracks of kick, hi-hat and bass.

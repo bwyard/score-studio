@@ -1766,7 +1766,7 @@ synth('c3').drift(0.2)
 ### `.swell(bars)`
 
 Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
-start of the song, `.fromBar()`, or its section. Added while the song plays, it needs `.fromBar()` with a bar to come.
+start of the song, `.fromBar()`, or its section. Added while the song plays, it starts with the edit.
 
 - `bars`: How long it takes.
 

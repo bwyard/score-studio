@@ -862,7 +862,7 @@ export type MovementMethods<T> = {
   readonly drift:       (amount?: number) => T
   /**
    * Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
-   * start of the song, `.fromBar()`, or its section. Added while the song plays, it needs `.fromBar()` with a bar to come.
+   * start of the song, `.fromBar()`, or its section. Added while the song plays, it starts with the edit.
    *
    * @param bars - How long it takes.
    * @example `sax('a3').swell(8)`

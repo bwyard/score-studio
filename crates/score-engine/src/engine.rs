@@ -2,7 +2,7 @@ use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track, pan};
 use crate::convert::{approximate, exact, narrow};
 use crate::duck::Ducking;
 use crate::effects::Chain;
-use crate::motion::{Motion, Movement};
+use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
 use crate::voices::{Instrument, Voice};
 
@@ -65,7 +65,7 @@ struct Slot {
     choke_group: Option<u64>,
     ducking: Ducking,
     /// Stays as it was when the track leaves the bar.
-    motion: Motion,
+    motion: Moving,
     gain: [f32; 2],
     notes: u32,
     voices: [Option<Sounding>; VOICES],
@@ -83,7 +83,7 @@ impl Slot {
         },
         choke_group: None,
         ducking: Ducking::NONE,
-        motion: Motion::STILL,
+        motion: Moving::STILL,
         gain: [0.0; 2],
         notes: 0,
         voices: [None; VOICES],
@@ -114,6 +114,7 @@ impl Slot {
             id: track.id,
             track: Some(place),
             mix: track.mix,
+            motion: kept.motion.renewed(),
             choke_group: track.choke_group,
             ducking: kept
                 .ducking
@@ -122,15 +123,16 @@ impl Slot {
         }
     }
 
-    fn target(&self, progress: f32) -> [f32; 2] {
+    fn target(&self, moment: Moment) -> [f32; 2] {
         let [from, to] = self.mix.fade;
-        let fade = from + (to - from) * progress;
-        let level = if self.motion.pan == 0.0 {
+        let fade = from + (to - from) * moment.once();
+        let motion = self.motion.now;
+        let level = if motion.pan == 0.0 {
             self.mix.level
         } else {
-            pan(self.mix.pan + self.motion.pan).map(|side| self.mix.gain * side)
+            pan(self.mix.pan + motion.pan).map(|side| self.mix.gain * side)
         };
-        level.map(|level| level * fade * self.motion.level)
+        level.map(|level| level * fade * motion.level)
     }
 
     fn cut(self) -> Self {
@@ -173,7 +175,7 @@ impl Slot {
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
-    fn start(self, event: &Event, instrument: &Instrument, progress: f32, idle: bool) -> Self {
+    fn start(self, event: &Event, instrument: &Instrument, moment: Moment, idle: bool) -> Self {
         let order = self.notes.wrapping_add(1);
         let keep = if instrument.one_note_at_a_time() {
             1
@@ -181,11 +183,7 @@ impl Slot {
             MOST_SOUNDING
         };
         // A silent track takes its level at once, so the front of the note is not softened.
-        let gain = if idle {
-            self.target(progress)
-        } else {
-            self.gain
-        };
+        let gain = if idle { self.target(moment) } else { self.gain };
         let slot = self.cut_from(order.saturating_sub(keep));
         let place = slot
             .voices
@@ -212,7 +210,7 @@ impl Slot {
         &mut self,
         chain: &mut Chain,
         movements: &[Movement],
-        progress: f32,
+        moment: Moment,
         now: Now,
     ) -> Frame {
         let Now {
@@ -221,10 +219,10 @@ impl Slot {
         } = now;
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
         if self.track.is_some() {
-            self.motion = Motion::at(movements, progress);
+            self.motion = self.motion.step(movements, moment);
         }
-        let motion = self.motion;
-        let target = self.target(progress);
+        let motion = self.motion.now;
+        let target = self.target(moment);
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
         }
@@ -263,6 +261,8 @@ pub struct Engine {
     bar: Box<Bar>,
     /// Bar of the song that is due now. Differs from the bar's own number when a bar repeats.
     number: u64,
+    /// How often the bar has been played before, because the next one was late.
+    repeats: u32,
     sample: u64,
     /// Exact start of the bar in samples, which is rarely a whole number.
     bar_start: f64,
@@ -284,6 +284,7 @@ impl Engine {
             sample_rate: approximate(sample_rate),
             number: bar.number,
             bar,
+            repeats: 0,
             sample: 0,
             bar_start: 0.0,
             next_event: 0,
@@ -324,13 +325,14 @@ impl Engine {
     #[must_use]
     pub fn next_bar(self, next: Option<Box<Bar>>) -> (Self, Option<Box<Bar>>) {
         let bar_start = self.bar_start + self.bar.length;
-        let (bar, finished) = match next {
-            Some(next) => (next, Some(self.bar)),
-            None => (self.bar, None),
+        let (bar, repeats, finished) = match next {
+            Some(next) => (next, 0, Some(self.bar)),
+            None => (self.bar, self.repeats.saturating_add(1), None),
         };
         let engine = Self {
             bar,
             number: self.number + 1,
+            repeats,
             bar_start,
             next_event: 0,
             ..self
@@ -393,7 +395,7 @@ impl Engine {
         self
     }
 
-    fn play(mut self, event: &Event, progress: f32) -> Self {
+    fn play(mut self, event: &Event, moment: Moment) -> Self {
         let place = self.places.get(event.track).copied().flatten();
         let (Some(place), Some(track)) = (place, self.bar.tracks.get(event.track)) else {
             return self;
@@ -417,13 +419,13 @@ impl Engine {
             return self;
         };
         let slot = Slot {
-            motion: Motion::at(&track.movements, progress),
+            motion: Moving::starting(&track.movements, moment),
             ..slot
         };
         let idle = slot.is_silent() && !chain.is_ringing();
         let playing = slot
             .slide(event, &track.instrument, self.sample_rate)
-            .unwrap_or_else(|| slot.start(event, &track.instrument, progress, idle));
+            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, idle));
         if let Some(old) = self.slots.get_mut(place) {
             *old = playing;
         }
@@ -442,8 +444,12 @@ impl Engine {
             self
         };
         let position = exact(engine.sample) - engine.bar_start;
-        let progress = narrow(position / engine.bar.length);
-        let mut engine = engine.start_notes(position, progress);
+        let moment = Moment {
+            progress: narrow(position / engine.bar.length),
+            repeats: engine.repeats,
+            sample: narrow(1.0 / engine.bar.length),
+        };
+        let mut engine = engine.start_notes(position, moment);
 
         let now = engine.now();
         let mut mixed = [0.0; 2];
@@ -458,7 +464,7 @@ impl Engine {
             };
             let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
             let movements = track.map_or(&[][..], |track| &track.movements);
-            mixed = add(mixed, slot.advance(chain, movements, progress, now));
+            mixed = add(mixed, slot.advance(chain, movements, moment, now));
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
@@ -467,14 +473,14 @@ impl Engine {
         (mixed.map(|sample| limit(sample * MASTER_LEVEL)), engine)
     }
 
-    fn start_notes(self, position: f64, progress: f32) -> Self {
+    fn start_notes(self, position: f64, moment: Moment) -> Self {
         let mut engine = self;
         while let Some(event) = engine.bar.events.get(engine.next_event).copied() {
             if event.at > position + ROUNDING {
                 break;
             }
             engine.next_event += 1;
-            engine = engine.play(&event, progress);
+            engine = engine.play(&event, moment);
         }
         engine
     }

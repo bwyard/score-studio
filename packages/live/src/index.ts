@@ -1,6 +1,7 @@
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
-import { resolveBar } from '@score/resolver'
+import { resolveBar, startsAfter } from '@score/resolver'
+import type { Starts } from '@score/resolver'
 
 /** Bars kept ready after the one playing. */
 export const BARS_AHEAD = 2
@@ -11,6 +12,8 @@ export type LiveSession = {
   readonly song: SongDefinition
   /** The seed written in the song, if there is one. */
   readonly writtenSeed: number | undefined
+  /** Where the swells and fade-ins count from that were added while it played. */
+  readonly starts: Starts
   /** The bar playing now. */
   readonly bar: number
   /** The first bar that has not been sent to the engine. */
@@ -27,7 +30,7 @@ type Playing = Omit<LiveSession, 'nextUnsent'>
 
 const sendFrom = (playing: Playing, first: number): LiveUpdate => {
   const end = playing.bar + BARS_AHEAD + 1
-  const plans = Array.from({ length: Math.max(0, end - first) }, (_, i) => resolveBar(playing.song, first + i))
+  const plans = Array.from({ length: Math.max(0, end - first) }, (_, i) => resolveBar(playing.song, first + i, playing.starts))
   return { session: { ...playing, nextUnsent: Math.max(first, end) }, plans }
 }
 
@@ -54,7 +57,7 @@ export const writtenSeed = ({ seed, autoSeed }: SongDefinition): number | undefi
  * ```
  */
 export const startLive = (song: SongDefinition, seed: number = song.seed): LiveUpdate =>
-  sendFrom({ song: { ...song, seed }, writtenSeed: writtenSeed(song), bar: 0 }, 0)
+  sendFrom({ song: { ...song, seed }, writtenSeed: writtenSeed(song), starts: {}, bar: 0 }, 0)
 
 /**
  * Tell the session that the engine has started a bar.
@@ -88,7 +91,7 @@ export const seedAfterEdit = (session: LiveSession, edit: SongDefinition): numbe
  * Change the song. The edit is heard from the next bar line.
  *
  * The seed stays as it is, so an edit does not change the parts that use chance. Only writing a
- * different seed in the song changes it.
+ * different seed in the song changes it. A swell or fade-in that is new starts where the edit does.
  *
  * @param session - The session so far.
  * @param edit    - The new version of the song.
@@ -106,7 +109,9 @@ export const songEdited = (
   edit: SongDefinition,
   seed: number = seedAfterEdit(session, edit),
 ): LiveUpdate =>
-  sendFrom({ song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: session.bar }, session.bar + 1)
+  sendFrom({
+    song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: session.bar, starts: startsAfter(session, edit, session.bar + 1),
+  }, session.bar + 1)
 
 /**
  * Play the same song with other chances, from the next bar line.

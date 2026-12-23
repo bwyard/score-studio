@@ -7,10 +7,13 @@ import { movementOf } from './movement.js'
 import { notesInBar } from './notes.js'
 import { effectsOf, paramsOf } from './params.js'
 import { BEATS_PER_BAR } from './steps.js'
+import type { Starts } from './starts.js'
 import { sourceTracks } from './tracks.js'
 
 export { chanceFrom } from './random.js'
 export type { Chance } from './random.js'
+export { startsAfter } from './starts.js'
+export type { Starts } from './starts.js'
 export { unheard } from './unheard.js'
 
 /**
@@ -21,6 +24,7 @@ export { unheard } from './unheard.js'
  *
  * @param song - The song to play.
  * @param bar  - Bar number, counted from 0.
+ * @param starts - The bar where swells, ramps and fade-ins were added, for those that were added while the song played.
  * @returns The plan for that bar.
  * @throws `ScoreError` when a track is not an instrument, names one that does not exist, or has a
  * setting the engine could not play.
@@ -31,7 +35,7 @@ export { unheard } from './unheard.js'
  * resolveBar(song, 0).tracks[0]?.notes // → [{ beat: 0 }, { beat: 1 }, { beat: 2 }, { beat: 3 }]
  * ```
  */
-export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
+export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {}): BarPlan => {
   const tracks = sourceTracks(song, bar)
   const muted = mutedTracks(song, tracks, bar)
   return checkPlan({
@@ -44,9 +48,9 @@ export const resolveBar = (song: SongDefinition, bar: number): BarPlan => {
       id: track.id,
       instrument: track.part.instrumentType,
       muted: muted[index] ?? false,
-      ...mixOf(track, bar),
+      ...mixOf(track, bar, starts),
       ...duckOf(track, tracks),
-      ...movementOf(track, song),
+      ...movementOf(track, song, starts),
       params: paramsOf(track),
       effects: effectsOf(track.part, song.bpm),
       notes: notesInBar(track),
