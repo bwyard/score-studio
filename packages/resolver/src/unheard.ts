@@ -2,6 +2,7 @@ import type { PartDescriptor, SongDefinition } from '@score/dsl'
 import { missingRoutes } from './buses.js'
 import { duckSources } from './duck.js'
 import { followed } from './names.js'
+import { withEveryChange } from './steps.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
@@ -33,8 +34,8 @@ const missingSource = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): 
  * ```
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
-  // Every `.every()` changes bar 0, so what only some bars ask for is there too.
-  const tracks = sourceTracks(song, 0)
+  // Also what only some bars ask for.
+  const tracks = sourceTracks(song, 0).map(track => ({ ...track, part: withEveryChange(track.written) }))
   return [
     ...tracks.flatMap(track => [
       ...missingSource(track, tracks),
@@ -42,5 +43,6 @@ export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
       ...unheardIn(track.part).map(what => `${what} does nothing yet`),
     ].map(message => `${track.id}: ${message}`)),
     ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),
+    ...(song.missing ?? []).map(name => `there is no track called ${name}`),
   ]
 }

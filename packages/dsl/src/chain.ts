@@ -55,7 +55,7 @@ export type {
   ChainablePart,
 } from './chain.types.js'
 
-import type { PartDescriptor, ChainablePart, ChainMethods } from './chain.types.js'
+import type { Bars, PartDescriptor, ChainablePart, ChainMethods } from './chain.types.js'
 
 // ── Simple effect chain methods — data-driven ─────────────────────────────────
 //
@@ -200,6 +200,9 @@ export const createPart = (
   const cp = (next: Partial<PartDescriptor> & { readonly instrumentType: string }): ChainablePart =>
     buildExtensions(createPart(next, buildExtensions))
 
+  const inBars = (method: string, bars: Bars, change: unknown): ChainablePart =>
+    cp({ ...desc, _every: [...(desc._every ?? []), { bars, change: variation(change, buildExtensions(part), { rebuild: cp, method }) }] })
+
   const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
 
   // New notes replace those written in the text, and keep its rhythm.
@@ -281,10 +284,11 @@ export const createPart = (
     degrade:    (p) => cp({ ...desc, _degrade:   validateDegrade(p) }),
     humanize:   (amt) => cp({ ...desc, _humanize: validateHumanize(amt) }),
     swing:      (amount) => cp({ ...desc, _swing:   validateSwing(amount) }),
-    every: (n, change) => cp({ ...desc, _every: [
-      ...(desc._every ?? []),
-      { n: validateEvery(n), change: variation(change, buildExtensions(part), cp) },
-    ] }),
+    every:      (n, change) => inBars('every', { n: validateEvery(n) }, change),
+    fill:       (n, change) => inBars('fill', { n: validateEvery(n, 'fill'), last: true }, change),
+    often:      change => inBars('often', { chance: 0.75 }, change),
+    sometimes:  change => inBars('sometimes', { chance: 0.5 }, change),
+    rarely:     change => inBars('rarely', { chance: 0.25 }, change),
     apply:      (fn) => cp({ ...desc, _applyFn: fn }),
     hits: (...args) => {
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))

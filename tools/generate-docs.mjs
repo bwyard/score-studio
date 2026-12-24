@@ -239,10 +239,12 @@ const instrumentTable = () => ['| Name | What it is |', '|---|---|', ...Object.e
 const NOTATION = [
   ['x ~ x ~', 'a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-`'],
   ['a2 c#3 eb3', 'notes, each a third of the bar'],
+  ['am f c g', 'chords, moving to the next by small steps. `c` is major, `cm` minor, and `cmaj7`, `cm7`, `cdom7`, `csus4`, `cdim` and more work too. A bass or a horn plays the root'],
+  ['0 2 4 7', 'steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits'],
   ['x*4', 'four in the time of one'],
   ['a2 [c3 e3]', 'two in the time of one'],
   ['<a2 c3>', 'one in each bar, in turn'],
-  ['[a2,c3,e3]', 'all at once: a chord'],
+  ['[a2,c3,e3]', 'all at once'],
   ['a2 _ _ c3', 'hold the note. `a2@3 c3` is the same'],
   ['a2!3 c3', 'the same step three times'],
   ['x(3,8)', 'three hits spread over eight steps'],
@@ -278,6 +280,8 @@ Text fills one bar, however many steps it has.
 
 ${notationTable()}
 
+\`key('a minor')\` sets the key for notes written as numbers. Any scale works, such as \`key('f# dorian')\`, and without one it is C major. \`.scale('minor', 'e')\` gives one track another.
+
 For drums a number also works: \`kick(4)\` spreads four hits over the bar.
 
 ### Names
@@ -290,6 +294,26 @@ dark = cut(400).res(5)
 bass('a2*8').use(dark)
 synth('a3 ~').use(dark)
 \`\`\`
+
+### Playing live
+
+Write one of these on a line of its own and take it away again:
+
+| Line | What it does |
+|---|---|
+| \`mute('kick hat')\` | silences those tracks |
+| \`solo('lead')\` | silences all others |
+| \`hush()\` | silences everything |
+
+### Changing now and then
+
+\`\`\`js
+kick('x*4').every(4, fast(2))
+snare('- x - x').fill(8, stutter(2))
+hat('x*8').sometimes(rev)
+\`\`\`
+
+\`.every(4)\` is the first of four bars and \`.fill(4)\` the last. \`.often()\`, \`.sometimes()\` and \`.rarely()\` pick bars by chance, the same ones each time with the same seed.
 
 ### Moving settings
 

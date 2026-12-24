@@ -241,3 +241,39 @@ describe('readSongFile', () => {
     expect(importSong).not.toHaveBeenCalled()
   })
 })
+
+describe('the key', () => {
+  it('is set with brackets or =, on any line', () => {
+    const notes = (code: string) => resolveBar(readLiveSong(code), 0).tracks[0]?.notes.map(({ frequency }) => Math.round(frequency ?? 0))
+    expect(notes("synth('0 2 4')\nkey('a minor')")).toEqual([220, 262, 330])
+    expect(notes("key = 'a minor'\nsynth('0 2 4')")).toEqual([220, 262, 330])
+  })
+  it.each([["key('h')", /^line 1: .*is not a key/], ['key(3)', /^line 1: key needs a note and a scale/]])('%s is a mistake', (code, message) => {
+    expect(() => readLiveSong(code)).toThrow(message)
+  })
+})
+
+describe('mute, solo and hush', () => {
+  const band = "kick('x*4')\nhat('x*8')\nlead = synth('a4')\n"
+  const playing = (code: string) => resolveBar(readLiveSong(band + code), 0).tracks.filter(({ muted }) => !muted).map(({ id }) => id)
+
+  it.each([
+    ["mute('kick')",               ['hat-1', 'lead-1']],
+    ["mute('kick hat')",           ['lead-1']],
+    ["mute(kick, 'hat')",          ['lead-1']],
+    ['mute(lead)',                 ['kick-1', 'hat-1']],
+    ["solo('lead')",               ['lead-1']],
+    ["solo('lead')\nsolo('kick')", ['kick-1', 'lead-1']],
+    ["solo('kick')\nmute('kick')", []],
+    ['hush()',                     []],
+    ["mute('kick')\nkick('x')",    ['hat-1', 'lead-1']],
+  ])('%s', (code, expected) => { expect(playing(code)).toEqual(expected) })
+
+  it('still work as commands', () => {
+    expect(playing("hat('x').every(1, mute)")).toEqual(['kick-1', 'hat-1', 'lead-1'])
+  })
+  it('hold in a section', () => { expect(playing("mute('kick')\ndrop(4, 'kick hat')")).toEqual(['hat-1']) })
+  it('say when there is no such track', () => {
+    expect(unheard(readLiveSong("kick('x')\nmute('hat')"))).toEqual(['there is no track called hat'])
+  })
+})

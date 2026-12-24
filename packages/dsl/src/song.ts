@@ -1,14 +1,17 @@
 import { ScoreError } from '@score/core'
 import type { SongProps, SongDefinition, TrackComponent, InstrumentDescriptor } from './types.js'
 import type { ChainablePart } from './chain.js'
+import { readKey } from './theory.js'
 
 /** Track types accepted by the `Song()` shorthand positional form. */
 type ShorthandTrack = TrackComponent | InstrumentDescriptor | ChainablePart
 
 const OPTIONAL_FIELDS = ['key', 'genre', 'backend', 'xdj', 'theme', 'palette'] as const
 
-const optionalFields = (props: SongProps): Partial<SongDefinition> =>
-  Object.fromEntries(OPTIONAL_FIELDS.flatMap(field => props[field] === undefined ? [] : [[field, props[field]]]))
+const optionalFields = (props: SongProps): Partial<SongDefinition> => {
+  if (props.key !== undefined) readKey(props.key)
+  return Object.fromEntries(OPTIONAL_FIELDS.flatMap(field => props[field] === undefined ? [] : [[field, props[field]]]))
+}
 
 const isSeed = (seed: number): boolean => Number.isSafeInteger(seed) && seed >= 0
 
@@ -36,6 +39,7 @@ export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
  * @returns A validated {@link SongDefinition}.
  * @throws `ScoreError` if `bpm` is missing or non-positive.
  * @throws `ScoreError` if `tracks` is empty.
+ * @throws `ScoreError` if `key` is not a key.
  * @throws `ScoreError` if `seed` is not a whole number of 0 or more.
  *
  * @example

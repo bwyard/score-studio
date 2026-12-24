@@ -195,8 +195,8 @@ export const validateNudge = (ms: unknown, method: string): number =>
   parse(schemaNudge, ms, method, `Use milliseconds from 0 to 100 e.g. .${method}(20).`)
 
 /** `.every(n, fn)` — n: positive integer. */
-export const validateEvery = (n: unknown): number =>
-  parse(schemaEveryN, n, 'every', 'Use a positive integer e.g. .every(4, p => p.fast(2)).')
+export const validateEvery = (n: unknown, method = 'every'): number =>
+  parse(schemaEveryN, n, method, `Use a positive integer e.g. .${method}(4, p => p.fast(2)).`)
 
 /** `.repeat(n)` — positive integer. */
 export const validateRepeat = (n: unknown): number =>

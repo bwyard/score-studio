@@ -250,6 +250,31 @@ chord('A3', 'minor7')    // → ['A3', 'C4', 'E4', 'G4']
 chord('F#4', 'dominant9') // → ['F#4', 'A#4', 'C#5', 'E5', 'G#5']
 ```
 
+### `readChord(text)`
+
+Read the name of a chord: its root without an octave, then its kind.
+
+- `text`: `'c'` and `'cmaj'` are major, `'cm'` is minor. Also `dim`, `aug`, `sus2`, `sus4`, `maj7`, `m7`, `dom7`, `m7b5`, `dim7`, `mmaj7`, `maj9`, `m9`, `dom9`, `add9`, `m11` and `maj13`.
+
+Returns: The chord, or `undefined` when it is not one. `'c7'` is a note.
+
+```js
+readChord('am') // → { root: 9, intervals: [0, 3, 7] }
+readChord('a2') // → undefined
+```
+
+### `readKey(text)`
+
+Read a key: a root, then its scale.
+
+- `text`: Such as `'a minor'`, `'f# dorian'` or `'eb'`, which is major. `'am'` is short for `'a minor'`.
+
+Returns: The scale and its root.
+
+```js
+readKey('a minor') // → { name: 'minor', root: 'a' }
+```
+
 ### `scale(name, root, opts?)`
 
 Build a scale from a name and root note.
@@ -397,7 +422,8 @@ isPhrase([1, 0, 0, 0])      // → false
 
 Read a pattern written as text. It fills one bar, however many steps it has.
 
-`x` is a hit, `a2` a note, and `~`, `-`, `.` or `r` a rest. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+`x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
+unless there are only `0` and `1`, which are a rest and a hit. `[a2 c3]` fits two into one step, `<a2 c3>` plays
 one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
 gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
 and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.

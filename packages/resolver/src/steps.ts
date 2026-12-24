@@ -1,8 +1,8 @@
 import { isPhrase, shiftedPhrase, withSteps } from '@score/dsl'
-import type { PartDescriptor, Phrase } from '@score/dsl'
+import type { PartDescriptor, Phrase, Variation } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
-import { roll, withChance } from './random.js'
+import { chanceFrom, roll, withChance } from './random.js'
 
 export const BEATS_PER_BAR = 4
 const STEPS_PER_BEAT = 4
@@ -20,6 +20,8 @@ export type Moment = {
   readonly bar: number
   readonly bpm: number
   readonly seed: number
+  /** The key of the song, if it has one. */
+  readonly key?: string
   /** How many milliseconds after the beat an unmoved note plays, so that others can come before it. */
   readonly lead: number
 }
@@ -72,10 +74,21 @@ const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar
   return transforms.reduce<Pattern>((pattern, transform) => transform(pattern), written)
 }
 
+/** Whether a change is for a bar. `index` gives every change of a part chances of its own. */
+const isFor = ({ bars }: Variation, index: number, moment: Moment): boolean => {
+  if ('chance' in bars) return chanceFrom(`${chanceKey(moment)}/change-${String(index)}`).random() < bars.chance
+  const { n, last = false } = bars
+  return moment.bar % n === (last ? n - 1 : 0)
+}
+
 /** The part as it plays in one bar, with every `.every()` that changes this bar applied in the order written. */
 export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor =>
   withChance(`${chanceKey(moment)}/every`, () =>
-    (part._every ?? []).reduce((current, { n, change }) => moment.bar % n === 0 ? change(current) : current, part))
+    (part._every ?? []).reduce((current, variation, index) => isFor(variation, index, moment) ? variation.change(current) : current, part))
+
+/** A part with every change at once: whatever a song asks of it in any bar. */
+export const withEveryChange = (part: PartDescriptor): PartDescriptor =>
+  withChance('variants', () => (part._every ?? []).reduce((current, { change }) => change(current), part))
 
 /** A part as it is written, and as each `.every()` makes it: whatever some bar may ask for. */
 export const variantsOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> =>

@@ -10,6 +10,7 @@ import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
+import { readChord } from './theory.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
@@ -53,7 +54,7 @@ const waveCalled = (name: string): string => {
  */
 export const Synth = (waveOrNotes: string | SynthDSLProps = 'sawtooth', notes?: string): ChainablePart => {
   if (typeof waveOrNotes === 'object') return createPart({ instrumentType: 'synth', ...fromProps(waveOrNotes) })
-  const isPlayed = notes === undefined && (isPitch(waveOrNotes) || /[^a-z]/i.test(waveOrNotes))
+  const isPlayed = notes === undefined && (isPitch(waveOrNotes) || readChord(waveOrNotes) !== undefined || /[^a-z]/i.test(waveOrNotes))
   return createPart({
     instrumentType: 'synth',
     props: { wave: isPlayed ? 'sawtooth' : waveCalled(waveOrNotes) },

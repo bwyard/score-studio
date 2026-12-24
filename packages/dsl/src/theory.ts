@@ -66,6 +66,13 @@ const CHORD_INTERVALS: Record<string, readonly number[]> = {
   'major13':    [0, 4, 7, 11, 14, 21],
 }
 
+/** How chords are written after their root. `a7` is a note, so the chord is `adom7`. */
+const CHORD_ENDINGS: Readonly<Record<string, string>> = {
+  '': 'major', 'maj': 'major', 'm': 'minor', 'min': 'minor', 'dim': 'diminished', 'aug': 'augmented', 'sus2': 'sus2', 'sus4': 'sus4',
+  'maj7': 'major7', 'm7': 'minor7', 'min7': 'minor7', 'dom7': 'dominant7', 'm7b5': 'halfDim7', 'dim7': 'dim7', 'mmaj7': 'minMaj7',
+  'maj9': 'major9', 'm9': 'minor9', 'min9': 'minor9', 'dom9': 'dominant9', 'add9': 'add9', 'm11': 'minor11', 'maj13': 'major13',
+}
+
 // ── Scale interval maps ──────────────────────────────────────────────────────
 
 const SCALE_INTERVALS: Record<string, readonly number[]> = {
@@ -185,6 +192,56 @@ export const chord = (root: string, type: string): string[] => {
   const { note, octave } = splitRoot(root)
   const rootSemitone     = noteToSemitone(note)
   return buildNotes(rootSemitone, intervals, octave)
+}
+
+/** A chord as it is written, such as `am7`. */
+export type ChordName = {
+  /** Its root as a pitch class, from 0 for C to 11 for B. */
+  readonly root: number
+  /** Its notes in semitones above the root. */
+  readonly intervals: ReadonlyArray<number>
+}
+
+/**
+ * Read the name of a chord: its root without an octave, then its kind.
+ *
+ * @param text - `'c'` and `'cmaj'` are major, `'cm'` is minor. Also `dim`, `aug`, `sus2`, `sus4`, `maj7`, `m7`, `dom7`, `m7b5`, `dim7`, `mmaj7`, `maj9`, `m9`, `dom9`, `add9`, `m11` and `maj13`.
+ * @returns The chord, or `undefined` when it is not one. `'c7'` is a note.
+ *
+ * @example
+ * ```ts
+ * readChord('am') // → { root: 9, intervals: [0, 3, 7] }
+ * readChord('a2') // → undefined
+ * ```
+ */
+export const readChord = (text: string): ChordName | undefined => {
+  const [, root = '', ending = ''] = /^([A-Ga-g][#b]?)([a-z][a-z\d]*)?$/.exec(text) ?? []
+  const type = Object.hasOwn(CHORD_ENDINGS, ending) ? CHORD_ENDINGS[ending] : undefined
+  const intervals = type === undefined ? undefined : CHORD_INTERVALS[type]
+  return root === '' || intervals === undefined ? undefined : { root: noteToSemitone(root), intervals }
+}
+
+/**
+ * Read a key: a root, then its scale.
+ *
+ * @param text - Such as `'a minor'`, `'f# dorian'` or `'eb'`, which is major. `'am'` is short for `'a minor'`.
+ * @returns The scale and its root.
+ * @throws `ScoreError` when the root or the scale is unknown.
+ *
+ * @example
+ * ```ts
+ * readKey('a minor') // → { name: 'minor', root: 'a' }
+ * ```
+ */
+export const readKey = (text: string): { readonly name: string; readonly root: string } => {
+  const [, root = '', isMinor, name] = /^([A-Ga-g][#b]?)(?:(m)|\s+(\S.*?))?$/.exec(text.trim()) ?? []
+  if (root === '') {
+    const fix = "Write a note, then a scale, e.g. key('a minor') or key('f# dorian')."
+    throw ScoreError(`key() — "${text}" is not a key. ${fix}`, { received: text, fix, docs: '' })
+  }
+  const key = { name: name ?? (isMinor === undefined ? 'major' : 'minor'), root }
+  pitchClasses(key.name, key.root)
+  return key
 }
 
 /**

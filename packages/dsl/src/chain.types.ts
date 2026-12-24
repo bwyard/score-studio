@@ -39,11 +39,19 @@ export type SidechainDescriptor = {
   readonly mode:    'duck' | 'reverse'
 }
 
-/** A change that only some bars play: bar 0 and every `n`th one after it. */
+/** Which bars a change is for: the first or the last of every `n`, or any bar with some chance. */
+export type Bars =
+  | { readonly n: number; readonly last?: boolean }
+  | { readonly chance: number }
+
+/** A change that only some bars play. */
 export type Variation = {
-  readonly n: number
+  readonly bars: Bars
   readonly change: (part: PartDescriptor) => PartDescriptor
 }
+
+/** A change for `.every()` and the like: a function of the part, or of its steps. */
+export type Change<T> = (it: T & number[]) => PartDescriptor | PatternInput
 
 // ── PartDescriptor — pure data shape carrying all chain state ─────────────────
 
@@ -419,7 +427,36 @@ export type RhythmMethods<T> = {
    * @example `bass('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))`
    * @example `hat(8).every(4, rev)`
    */
-  readonly every:       (n: number, change: (it: T & number[]) => PartDescriptor | PatternInput) => T
+  readonly every:       (n: number, change: Change<T>) => T
+  /**
+   * Change the part in the last bar of every `n`, to lead into the next ones. Otherwise the same as `.every()`.
+   *
+   * @param n - Bars from one fill to the next.
+   * @param change - What to do with the part in those bars.
+   * @example `snare('- x - x').fill(4, p => p.fast(2))`
+   */
+  readonly fill:        (n: number, change: Change<T>) => T
+  /**
+   * Change the part in about three of four bars, picked at random. The seed decides which.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `hat('x*8').often(p => p.fast(2))`
+   */
+  readonly often:       (change: Change<T>) => T
+  /**
+   * Change the part in about half of the bars.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `synth('a4 c5 e5').sometimes(rev)`
+   */
+  readonly sometimes:   (change: Change<T>) => T
+  /**
+   * Change the part in about one of four bars.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `kick('x*4').rarely(p => p.stutter(2))`
+   */
+  readonly rarely:      (change: Change<T>) => T
   /**
    * Change the list of steps with your own function. It runs in every bar.
    *

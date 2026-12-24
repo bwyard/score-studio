@@ -11,7 +11,7 @@ type ChangeSteps = (steps: Step[]) => PatternInput<Step>
 
 const STEPS_PER_BAR = 16
 
-const FIX = 'Pass a function that changes the part or its steps, e.g. .every(4, p => p.fast(2)) or .every(4, rev).'
+const FIX = 'Pass a function that changes the part or its steps, e.g. .every(4, p => p.fast(2)) or .often(rev).'
 
 /** Whether something is an instrument with commands. */
 export const isPart = (value: unknown): value is PartDescriptor =>
@@ -48,10 +48,10 @@ const onSteps = (change: ChangeSteps, rebuild: Rebuild): Rebuild => part =>
     ...(isMelody(part) ? { _notes: [] } : {}),
   })
 
-const onPart = (change: (part: PartDescriptor) => unknown): Rebuild => part => {
+const onPart = (method: string, change: (part: PartDescriptor) => unknown): Rebuild => part => {
   const result = change(part)
   if (isPart(result)) return result
-  throw ScoreError(`every() — its function did not return a part. ${FIX}`, { received: result, fix: FIX, docs: '' })
+  throw ScoreError(`${method}() — its function did not return a part. ${FIX}`, { received: result, fix: FIX, docs: '' })
 }
 
 const USE_FIX = 'Pass commands to add, e.g. .use(it => it.cut(400).res(5)).'
@@ -80,8 +80,10 @@ const attempt = (run: () => unknown): Attempt => {
   }
 }
 
+type Asked = { readonly rebuild: Rebuild; readonly method: string }
+
 /**
- * Turn the function given to `.every()` into a change of the whole part.
+ * Turn the function given to `.every()`, `.often()` and the like into a change of the whole part.
  *
  * It may work on steps, like `rev` and `steps => [...steps].reverse()`, or on the part, like
  * `p => p.fast(2)`. Trying it now tells the two apart, and finds a mistake while the song is being
@@ -89,18 +91,18 @@ const attempt = (run: () => unknown): Attempt => {
  *
  * @param change  - The function from the song.
  * @param part    - The part it is used on.
- * @param rebuild - Makes a full part from changed fields.
+ * @param asked   - The command, for error messages, and what makes a full part from changed fields.
  * @returns The change, ready to be applied to the part in the bars that play it.
  * @throws `ScoreError` when the function fails, or returns neither steps nor a part.
  */
-export const variation = (change: unknown, part: ChainablePart, rebuild: Rebuild): Variation['change'] => {
-  if (typeof change !== 'function') throw ScoreError(`every() — that is not a function. ${FIX}`, { received: change, fix: FIX, docs: '' })
+export const variation = (change: unknown, part: ChainablePart, { rebuild, method }: Asked): Variation['change'] => {
+  if (typeof change !== 'function') throw ScoreError(`${method}() — that is not a function. ${FIX}`, { received: change, fix: FIX, docs: '' })
   const run = change as (input: unknown) => unknown
   const steps = resolvePattern(patternOf(part), STEPS_PER_BAR)
   if (isPattern(attempt(() => run([...steps])).value)) return onSteps(run as ChangeSteps, rebuild)
 
   const { value, error } = attempt(() => run(part))
-  if (isPart(value)) return onPart(run)
+  if (isPart(value)) return onPart(method, run)
   const problem = error ?? 'it returned neither a part nor steps'
-  throw ScoreError(`every() — its function does not work: ${problem}. ${FIX}`, { received: value, fix: FIX, docs: '' })
+  throw ScoreError(`${method}() — its function does not work: ${problem}. ${FIX}`, { received: value, fix: FIX, docs: '' })
 }

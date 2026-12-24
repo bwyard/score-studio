@@ -335,6 +335,7 @@ export type InstrumentDescriptor = {
  */
 export type SongProps = {
   readonly bpm: number
+  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'Am'`. C major without it. */
   readonly key?: string
   readonly genre?: string
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
@@ -373,6 +374,8 @@ export type SongProps = {
 export type SongDefinition = {
   readonly _type: 'SongDefinition'
   readonly bpm: number
+  /** Names that `mute()` or `solo()` of a live song ask for and no track has. */
+  readonly missing?: ReadonlyArray<string>
   readonly key?: string
   readonly genre?: string
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>

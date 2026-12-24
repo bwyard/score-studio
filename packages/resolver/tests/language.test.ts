@@ -454,3 +454,93 @@ describe('playing early', () => {
     expect(late(1)).toEqual([0.1, 0.1])
   })
 })
+
+describe('chords by name', () => {
+  const names = (part: Built, bar = 0) => pitches(part, bar)
+  const notes = (...written: ReadonlyArray<string>) => written.map(hz)
+
+  it('plays all notes of a chord at once, close to the chord before it', () => {
+    const chords = Synth('<am f c g>')
+    expect(names(chords, 0)).toEqual(notes('A3', 'C4', 'E4'))
+    expect(names(chords, 1)).toEqual(notes('F3', 'A3', 'C4'))
+    expect(names(chords, 2)).toEqual(notes('G3', 'C4', 'E4'))
+    expect(names(chords, 3)).toEqual(notes('G3', 'B3', 'D4'))
+    expect(new Set(trackIn(chords, 0).notes.map(({ beat }) => beat)).size).toBe(1)
+  })
+  it('keeps a ninth on top', () => {
+    expect(names(Synth('cm9'))).toEqual(notes('G3', 'A#3', 'C4', 'D#4', 'D5'))
+  })
+  it.each([
+    ['a bass', Bass303('<am f>'), 'A2'],
+    ['a theremin', Theremin('<am f>'), 'A3'],
+  ])('%s plays the root', (_name, part, root) => {
+    expect(names(part)).toEqual(notes(root))
+  })
+  it('moves with .oct() and .pitch()', () => {
+    expect(names(Synth('am').octave(1))).toEqual(notes('A4', 'C5', 'E5'))
+    expect(names(Synth('am').pitch(2))).toEqual(notes('B3', 'D4', 'F#4'))
+  })
+  it('is played note by note by an arpeggio', () => {
+    expect(names(Arp('am').play('x*4'))).toEqual(notes('A3', 'C4', 'E4', 'A3'))
+  })
+  it('keeps the chords when the part gets another rhythm', () => {
+    expect(names(Synth('am f').play('x x'))).toEqual(notes('A3', 'C4', 'E4', 'F3', 'A3', 'C4'))
+  })
+})
+
+describe('steps of a scale', () => {
+  const inKey = (part: Built, key?: string) =>
+    resolveBar(Song({ bpm: 120, seed: 7, ...(key === undefined ? {} : { key }), tracks: [part] as unknown as SongProps['tracks'] }), 0)
+      .tracks[0]?.notes.map(({ frequency }) => frequency)
+  const notes = (...written: ReadonlyArray<string>) => written.map(hz)
+
+  it('counts from 0, up and down, in the key of the song', () => {
+    expect(inKey(Synth('0 2 4 7 -1'), 'a minor')).toEqual(notes('A3', 'C4', 'E4', 'A4', 'G3'))
+    expect(inKey(Synth('0 2 4 7 -1'), 'Am')).toEqual(notes('A3', 'C4', 'E4', 'A4', 'G3'))
+  })
+  it('is C major without a key', () => {
+    expect(inKey(Synth('0 1 2'))).toEqual(notes('C3', 'D3', 'E3'))
+  })
+  it('follows the scale of the track before that of the song', () => {
+    expect(inKey(Synth('0 1 2').scale('phrygian', 'e'), 'a minor')).toEqual(notes('E3', 'F3', 'G3'))
+  })
+  it('counts through scales of any length', () => {
+    expect(inKey(Synth('0 5 -5'), 'a minor pentatonic')).toEqual(notes('A3', 'A4', 'A2'))
+  })
+  it('starts an octave lower on a bass', () => {
+    expect(inKey(Bass303('0 4'), 'a minor')).toEqual(notes('A2', 'E3'))
+  })
+  it('leaves note names alone', () => {
+    expect(inKey(Synth('c#4 2'), 'a minor')).toEqual(notes('C#4', 'C4'))
+  })
+  it('is rests and hits with only 0 and 1', () => {
+    expect(inKey(Synth('0 1 0 1'), 'a minor')).toHaveLength(2)
+  })
+})
+
+describe('changes in some bars', () => {
+  const twice = (part: ChainablePart) => part.fast(2)
+  const bars = Array.from({ length: 400 }, (_, bar) => bar)
+  const changed = (part: Built): ReadonlyArray<number> => bars.filter(bar => trackIn(part, bar).notes.length === 8)
+
+  it('fill() is for the last bar of every n', () => {
+    expect(changed(Kick(4).fill(4, twice)).slice(0, 3)).toEqual([3, 7, 11])
+  })
+  it.each([
+    ['often', Kick(4).often(twice), 0.75],
+    ['sometimes', Kick(4).sometimes(twice), 0.5],
+    ['rarely', Kick(4).rarely(twice), 0.25],
+  ])('%s() is for its share of the bars, the same ones every time', (_name, part, share) => {
+    const found = changed(part)
+    expect(Math.abs(found.length / bars.length - share)).toBeLessThan(0.08)
+    expect(changed(part)).toEqual(found)
+  })
+  it('gives two changes of one part their own chances', () => {
+    const both = Kick(4).sometimes(twice).sometimes(part => part.volume(0.5))
+    const quiet = bars.filter(bar => trackIn(both, bar).gain === 0.5)
+    expect(quiet).not.toEqual(changed(both))
+  })
+  it('names the command when its function is wrong', () => {
+    expect(() => Kick(4).often(3 as never)).toThrow(/^often\(\) — that is not a function/)
+  })
+})

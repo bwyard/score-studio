@@ -38,6 +38,9 @@ The second group is a choice:
 - **Text fills one bar.** `'x*4'` is four hits and `'a2 c3'` two half notes. A list is still a row of 16ths. Notes in text last as long as they are written, unless `.dur()` says otherwise.
 - **`.vol()`, `.vel()`, `.cut()`, `.pan()` and `.pitch()` take text.** Each note takes the value of the place where it is written, before swing, and keeps it while it rings. `~` leaves the setting as it is. All but `.vel()` also take a movement: `.cut(lfo(1))` is `.modulate('filter', lfo(1))`. On a bus, text for a setting does nothing, and `unheard(song)` says so.
 - **`.filter()` keeps the resonance** when it gets only a frequency, as `.cut()` does.
+- **Chords have names.** `'<am f c g>'` plays a chord in each bar. Its notes go into the octave from F3, so chords move by small steps, and a ninth or higher stays on top. An instrument with one voice plays the root. `a7` is a note, so the chord is `adom7`.
+- **Numbers are steps of the scale**, counted from 0, in the octave from C3, or C2 on a bass. The scale is that of `.scale()`, else the `key` of the song, else C major. The original had a `key` and ignored it.
+- **`.fill()`, `.often()`, `.sometimes()` and `.rarely()`** choose bars as `.every()` does. Chance follows the seed, the track and the bar.
 - **Text swings in the notes it has.** A row of 8ths swings in 8ths. Anything faster, and every list, swings in 16ths.
 - **`.push()` makes the others wait.** A note cannot start before its bar, so the earliest track plays on the bar line and all others follow it by that many milliseconds.
 - **`.accent()`, `.slide()`, `.stepProb()` and `.shift()` count 16ths** in text.

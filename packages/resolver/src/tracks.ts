@@ -64,7 +64,7 @@ export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<S
   const resolved = (written: PartDescriptor, before: ReadonlyArray<PartDescriptor>, mix: TrackProps): SourceTrack => {
     const label = labelOf(written)
     const id = `${label}-${String(before.filter(part => labelOf(part) === label).length + 1)}`
-    const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead }
+    const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead, ...(song.key === undefined ? {} : { key: song.key }) }
     const part = partInBar(written, moment)
     return { id, part, written, moment, instrument: instrumentOf(part), mix }
   }

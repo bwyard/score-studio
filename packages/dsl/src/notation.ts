@@ -1,12 +1,13 @@
 import { ScoreError } from '@score/core'
 import { euclidean } from '@score/pattern'
 import { noteName } from './notes.js'
+import { readChord } from './theory.js'
 
 /** Something that sounds in a {@link Phrase}. Times are in 16ths from the start of the phrase. */
 export type PhraseEvent = {
   readonly at: number
   readonly length: number
-  /** `1` for a hit, or a note name. */
+  /** `1` for a hit, or text: a note name, a chord such as `'Am'`, or a step of the scale such as `'4'`. */
   readonly value: number | string
   /** How often it plays, from 0 to 1. Always without it. */
   readonly chance?: number
@@ -115,8 +116,18 @@ const addMarks = (reading: Reading, marks: string): Reading => {
 const addWord = (reading: Reading, word: string): Reading => {
   if (MARKS.test(word)) return addMarks(reading, word)
   if (/^r$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
-  return append(reading, { piece: sound(noteName(word) ?? refuse(`"${word}" is not a step`, word)), weight: 1 })
+  return append(reading, { piece: sound(noteName(word) ?? chordName(word) ?? refuse(`"${word}" is not a step`, word)), weight: 1 })
 }
+
+const chordName = (word: string): string | undefined =>
+  readChord(word) === undefined ? undefined : word.charAt(0).toUpperCase() + word.slice(1)
+
+const WHOLE = /^-?\d+$/
+/** Numbers are steps of the scale once one of them is neither 0 nor 1. Before that they are rests and hits. */
+const hasSteps = (text: string): boolean => (text.match(TOKEN) ?? []).some(word => WHOLE.test(word) && /[2-9]/.test(word))
+
+const addStep = (reading: Reading, word: string): Reading =>
+  WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word))), weight: 1 }) : addWord(reading, word)
 
 /** Finish what is between two commas. */
 const layerOf = ({ open, items }: Frame): Piece => {
@@ -203,7 +214,8 @@ const readText = (text: string, readWord: Read): Phrase => {
 /**
  * Read a pattern written as text. It fills one bar, however many steps it has.
  *
- * `x` is a hit, `a2` a note, and `~`, `-`, `.` or `r` a rest. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+ * `x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
+ * unless there are only `0` and `1`, which are a rest and a hit. `[a2 c3]` fits two into one step, `<a2 c3>` plays
  * one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
  * gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
  * and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
@@ -218,7 +230,7 @@ const readText = (text: string, readWord: Read): Phrase => {
  * readPhrase('<a2 c3 e3>').bars   // → 3
  * ```
  */
-export const readPhrase = (text: string): Phrase => readText(text, addWord)
+export const readPhrase = (text: string): Phrase => readText(text, hasSteps(text) ? addStep : addWord)
 
 const addNumber = (reading: Reading, word: string): Reading => {
   if (word === '_') return longer(reading, word, weight => weight + 1)
@@ -306,7 +318,7 @@ export const inverted = ({ bars, events }: Phrase): Phrase => {
   return phraseOf(bars, range(bars * SIXTEENTHS).filter(at => !taken.has(at)).map(at => ({ at, length: 1, value: 1 })))
 }
 
-/** The note names in a phrase, in order. */
+/** The notes, chords and steps in a phrase, in order. */
 export const namesIn = ({ events }: Phrase): ReadonlyArray<string> =>
   events.flatMap(({ value }) => typeof value === 'string' ? [value] : [])
 
