@@ -95,7 +95,7 @@ All of these work in the order the song lists them. A track's volume comes after
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
-- **Edits do not click.** The step an edit would cause is spread over 5 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 
@@ -119,7 +119,9 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 
 - **A sample takes no time to get through.** The engine works out every track first and then the buses, in the order of the bar plan. A bus must come after everything that plays into it, which the resolver takes care of. One that does not is named, and the sound goes to the output.
 - **A send is taken after the level and ducking of the track.** A track has at most four.
-- **A removed bus rings out**, and a track that rings out stays in its bus.
+- **A removed bus rings out**, and a track that rings out stays in its bus, also when both go at once.
+- **Changes of route do not click.** The way a sound no longer goes fades out while the new one fades in.
+- **A quiet bus costs nothing.** Its effects wait until something comes in.
 - **A bus can do what a track can**: duck, move, fade, and send to other buses.
 
 ## Load

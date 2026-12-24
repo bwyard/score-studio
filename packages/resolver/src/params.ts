@@ -1,7 +1,7 @@
 import type { EffectPlan, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
 import { onlyGetsSends } from './buses.js'
-import { withChance } from './random.js'
+import { variantsOf } from './steps.js'
 import type { SourceTrack } from './tracks.js'
 
 /** Props the resolver has already turned into notes. */
@@ -21,8 +21,7 @@ const OWN_FILTER: ReadonlySet<string> = new Set(['synth', 'sax', 'bass-303'])
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
 /** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
-const everMovesFilter = (written: PartDescriptor): boolean => withChance('filter', () =>
-  [written, ...(written._every ?? []).map(({ change }) => change(written))].some(movesFilter))
+const everMovesFilter = (written: PartDescriptor): boolean => variantsOf(written).some(movesFilter)
 
 const filterParams = ({ part, written }: SourceTrack): Params => {
   const { instrumentType, props, _filter } = part

@@ -1,10 +1,14 @@
 import type { TrackPlan } from '@score/bar-plan'
 import { Bus } from '@score/dsl'
-import type { ChainablePart, PartDescriptor, SongDefinition } from '@score/dsl'
-import { followed } from './names.js'
+import type { ChainablePart, PartDescriptor } from '@score/dsl'
+import { EXACTLY, followed } from './names.js'
+import { variantsOf } from './steps.js'
 import type { SourceTrack } from './tracks.js'
 
-const isBusPart = ({ instrumentType }: PartDescriptor): boolean => instrumentType === 'bus'
+/** Whether a part is a bus, which plays nothing of its own. */
+export const isBusPart = ({ instrumentType }: PartDescriptor): boolean => instrumentType === 'bus'
+
+const busesIn = (tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => tracks.filter(({ part }) => isBusPart(part))
 
 /** Buses that need no line of their own. A song that writes one with the same name gets its own. */
 const READY: Readonly<Record<string, () => ChainablePart>> = {
@@ -17,13 +21,12 @@ const targetsOf = ({ _out: out, _sends: sends = [] }: PartDescriptor): ReadonlyA
   [...(out === undefined ? [] : [out]), ...sends.map(({ bus }) => bus)]
 
 /** The ready-made buses that a song plays into without writing them. */
-export const readyBuses = (parts: ReadonlyArray<PartDescriptor>): ReadonlyArray<PartDescriptor> => {
-  const written = new Set(parts.filter(isBusPart).map(({ _name: name }) => name))
-  const wanted = new Set(parts.flatMap(part => [part, ...(part._every ?? []).map(({ change }) => change(part))]).flatMap(targetsOf))
+export const readyBuses = (tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<PartDescriptor> => {
+  const written = new Set(busesIn(tracks).map(({ part }) => part._name))
+  // Also those that only other bars use, so that their echoes go on.
+  const wanted = new Set(tracks.flatMap(track => [track.part, ...variantsOf(track.written)]).flatMap(targetsOf))
   return Object.entries(READY).filter(([name]) => wanted.has(name) && !written.has(name)).map(([, make]) => make())
 }
-
-const busesIn = (tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => tracks.filter(({ part }) => isBusPart(part))
 
 const without = ({ id }: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> =>
   tracks.filter(other => other.id !== id)
@@ -34,15 +37,25 @@ const holds = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>) => (bus: 
 /** Where a track goes instead of the output: where `.to()` says, else the first bus that takes it in. */
 const outOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): string | undefined => {
   const buses = busesIn(tracks)
-  return track.part._out === undefined ? buses.find(holds(track, tracks))?.id : followed(track.part._out, buses)[0]
+  return track.part._out === undefined ? buses.find(holds(track, tracks))?.id : followed(track.part._out, buses, EXACTLY)[0]
 }
 
 /** The buses a track plays into and sends to. */
 export const routesOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): Pick<TrackPlan, 'out' | 'sends'> => {
   const out = outOf(track, tracks)
   const buses = busesIn(tracks)
-  const sends = (track.part._sends ?? []).flatMap(({ bus, amount }) => followed(bus, buses).slice(0, 1).map(to => ({ to, amount })))
+  const sends = (track.part._sends ?? []).flatMap(({ bus, amount }) => followed(bus, buses, EXACTLY).slice(0, 1).map(to => ({ to, amount })))
   return { ...(out === undefined ? {} : { out }), ...(sends.length === 0 ? {} : { sends }) }
+}
+
+/** The buses that a track goes through completely, one after another. */
+export const groupsOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => {
+  const visit = (found: ReadonlyArray<SourceTrack>, from: SourceTrack): ReadonlyArray<SourceTrack> => {
+    const out = outOf(from, tracks)
+    const bus = tracks.find(({ id }) => id === out)
+    return bus === undefined || found.includes(bus) ? found : visit([...found, bus], bus)
+  }
+  return visit([], track)
 }
 
 /** Every bus the sound of a track gets to, also through another bus. */
@@ -55,15 +68,23 @@ export const busesAfter = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack
   return visit([], track)
 }
 
-/** What each `.to()` and `.send()` of a track names that is not there, and each track that a bus should take in. */
+/** Tracks that a bus names, but that go somewhere else. */
+const takenElsewhere = (bus: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> =>
+  tracks.filter(track => isBusPart(bus.part) && track !== bus && holds(track, tracks)(bus)).flatMap(track => {
+    const out = outOf(track, tracks)
+    return out === undefined || out === bus.id ? [] : [`${track.id} already goes to ${out}, so it does not come here`]
+  })
+
+/** What the routes of a track name that is not there, and what a bus names but does not get. */
 export const missingRoutes = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
   const { part } = track
   const buses = busesIn(tracks)
-  const missing = (names: ReadonlyArray<string | PartDescriptor>, among: ReadonlyArray<SourceTrack>) =>
-    names.filter(name => followed(name, among).length === 0).map(name => typeof name === 'string' ? name : name._name ?? name.instrumentType)
+  const missing = (names: ReadonlyArray<string | PartDescriptor>, among: ReadonlyArray<SourceTrack>, ways?: typeof EXACTLY) =>
+    names.filter(name => followed(name, among, ways).length === 0).map(name => typeof name === 'string' ? name : name._name ?? name.instrumentType)
   return [
-    ...missing(targetsOf(part), buses).map(name => `there is no bus called '${name}'`),
+    ...missing(targetsOf(part), buses, EXACTLY).map(name => `there is no bus called '${name}'`),
     ...missing(part._members ?? [], without(track, tracks)).map(name => `there is no '${name}' track to take in`),
+    ...takenElsewhere(track, tracks),
   ]
 }
 
@@ -80,12 +101,7 @@ export const inOrder = (tracks: ReadonlyArray<TrackPlan>): ReadonlyArray<TrackPl
   return [...tracks.filter(({ instrument }) => instrument !== 'bus'), ...buses.reduceRight((placed, bus) => place(placed, bus), [] as ReadonlyArray<TrackPlan>)]
 }
 
-/** True for a bus that nothing goes through completely, so what comes in is heard on its own as well. */
+/** True for a bus that nothing ever goes through completely, so what comes in is heard on its own as well. */
 export const onlyGetsSends = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): boolean =>
-  isBusPart(track.part) && !tracks.some(other => outOf(other, tracks) === track.id)
-
-/** The song with its ready-made buses. */
-export const withReadyBuses = (song: SongDefinition, parts: ReadonlyArray<PartDescriptor>): SongDefinition => ({
-  ...song,
-  tracks: [...song.tracks, ...readyBuses(parts) as unknown as SongDefinition['tracks']],
-})
+  isBusPart(track.part) && !tracks.some(other =>
+    [other.part, ...variantsOf(other.written)].some(part => outOf({ ...other, part }, tracks) === track.id))

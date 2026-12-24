@@ -19,7 +19,9 @@ describe('a bus', () => {
   it.each<[string, ChainablePart]>([
     ['names in one text',   Bus('kick, hat')],
     ['names in a list',     Bus(['kick', 'hat'])],
-    ['the parts',           Bus([kick, hat])],
+    ['the parts in a list', Bus([kick, hat])],
+    ['the parts',           Bus(kick, hat)],
+    ['some of each',        Bus('kick', [hat])],
   ])('takes in its tracks, given as %s', (_name, drums) => {
     const plan = planOf(drums.name('drums'), kick, snare, hat)
     expect(plan.map(({ id, out }) => [id, out])).toEqual([['kick', 'drums'], ['snare', undefined], ['hat', 'drums'], ['drums', undefined]])
@@ -64,6 +66,45 @@ describe('a bus', () => {
   })
 })
 
+describe('sections with a bus', () => {
+  const section = (bars: number, ...tracks: ReadonlyArray<ChainablePart>) => ({ _type: 'SectionDefinition', sectionType: 'drop', bars, tracks })
+  const arranged = (tracks: ReadonlyArray<ChainablePart>, arrangement: ReadonlyArray<object>) =>
+    Song({ bpm: 120, tracks, arrangement } as unknown as SongProps)
+
+  it('play everything that goes through a bus they name, but not what only sends to it', () => {
+    const [drums, all] = [Bus('kick').name('drums').to('all'), Bus().name('all')]
+    const song = arranged([kick, hat.send('all'), snare, drums, all], [section(1, drums), section(1, all), section(1, snare)])
+    const playing = (bar: number) => resolveBar(song, bar).tracks.filter(({ muted, instrument }) => !muted && instrument !== 'bus').map(({ id }) => id)
+    expect([0, 1, 2].map(playing)).toEqual([['kick-1'], ['kick-1'], ['snare-1']])
+  })
+
+  it('let a swell on a bus go on, and start one on a track where its bus comes in', () => {
+    const levels = (tracks: ReadonlyArray<ChainablePart>, sections: ReadonlyArray<object>) => [0, 1, 2, 3].map(bar => {
+      const source = resolveBar(arranged(tracks, sections), bar).tracks.flatMap(({ movement = [] }) => movement)[0]?.source
+      return source !== undefined && 'points' in source ? source.points[0] : undefined
+    })
+    const drums = Bus('kick').name('drums')
+    expect(levels([kick, snare, drums.swell(4)], [section(2, kick), section(2, snare)])).toEqual([0, 0.25, 0.5, 0.75])
+    expect(levels([kick.swell(4), snare, drums], [section(1, snare), section(3, drums)])).toEqual([0, 0, 0.25, 0.5])
+  })
+})
+
+describe('ducking under a bus', () => {
+  const sources = (...tracks: ReadonlyArray<ChainablePart>) => track('pad', ...tracks)?.duck?.sources
+  const pad = Synth('a3').name('pad')
+
+  it('follows the tracks that go through it, without the track itself', () => {
+    const drums = Bus('kick snare').name('drums')
+    expect(sources(kick, snare, hat, drums, pad.duck('drums'))).toEqual(['kick', 'snare'])
+    expect(sources(kick, snare, hat, drums.to('all'), Bus('pad').name('all'), pad.duck('all'))).toEqual(['kick', 'snare'])
+    expect(sources(kick, pad.duck('kick'))).toEqual(['kick'])
+  })
+
+  it('says so when nothing goes through it', () => {
+    expect(unheard(songOf(kick.send('x'), Bus().name('x'), pad.duck('x')))).toEqual(["pad-1: no other track goes through 'x', so it does not duck"])
+  })
+})
+
 describe('sends', () => {
   it('go to a bus, by name or as it is', () => {
     const space = Bus().name('space').hall()
@@ -88,6 +129,24 @@ describe('sends', () => {
     expect(sends.filter(sent => sent !== undefined)).toEqual([[{ to: 'room-1', amount: 0.5 }]])
   })
 
+  it('find a ready bus that chance picks, the same way every time', () => {
+    const song = songOf(kick.every(1, part => part.send(Math.random() < 0.5 ? 'room' : 'hall')))
+    const bars = Array.from({ length: 12 }, (_, bar) => resolveBar(song, bar))
+    const sent = bars.map(({ tracks }) => tracks[0]?.sends?.[0]?.to)
+    expect(new Set(sent)).toEqual(new Set(['room-1', 'hall-1']))
+    expect(bars.every(({ tracks }, bar) => tracks.some(({ id }) => id === sent[bar]))).toBe(true)
+    expect(bars.map((_, bar) => resolveBar(song, bar))).toEqual(bars)
+  })
+
+  it('find a bus only by its own name', () => {
+    expect(unheard(songOf(kick.send('b').to('bus'), Bus().name('space')))).toEqual(["kick-1: there is no bus called 'bus'", "kick-1: there is no bus called 'b'"])
+  })
+
+  it('keep the mix of a bus the same in bars that send to it and bars that do not', () => {
+    const song = songOf(kick.every(2, part => part.to('x')), snare.send('x'), Bus().name('x').hall())
+    expect([0, 1].map(bar => resolveBar(song, bar).tracks.at(-1)?.effects?.[0]?.params?.['mix'])).toEqual([undefined, undefined])
+  })
+
   it('hear all of the room, but a group hears itself too', () => {
     const mix = (...tracks: ReadonlyArray<ChainablePart>) => track('x', ...tracks)?.effects?.[0]?.params?.['mix']
     expect(mix(kick.send('x'), Bus().name('x').hall())).toBe(1)
@@ -99,6 +158,7 @@ describe('sends', () => {
     expect(unheard(songOf(kick.send('verb').to('drums')))).toEqual(["kick-1: there is no bus called 'drums'", "kick-1: there is no bus called 'verb'"])
     expect(unheard(songOf(kick, snare.send('kick')))).toEqual(["snare-1: there is no bus called 'kick'"])
     expect(unheard(songOf(kick, Bus('kick snair').name('drums')))).toEqual(["drums-1: there is no 'snair' track to take in"])
+    expect(unheard(songOf(kick, Bus('kick').name('a'), Bus('kick').name('b')))).toEqual(['b-1: kick-1 already goes to a-1, so it does not come here'])
   })
 })
 
@@ -132,6 +192,10 @@ describe('words for a sound', () => {
 
   it.each(['warm', 'thin', 'bright'] as const)('.%s(0) leaves the sound as it is', word => {
     expect(effects(kick[word](0)).every(({ gain }) => Math.abs(gain as number) === 0)).toBe(true)
+  })
+
+  it.each(['punch', 'smooth', 'soft'] as const)('.%s(0) leaves the sound as it is', word => {
+    expect(effects(kick[word](0))[0]).toMatchObject({ ratio: 1, makeup: 0 })
   })
 
   it('warm and bright pull the highs in opposite directions', () => {

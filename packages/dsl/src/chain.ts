@@ -26,7 +26,7 @@ import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
-  validateBend,         validateMovement,
+  validateBend,         validateBus,         validateMovement,
   validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
@@ -89,15 +89,15 @@ const STEPS_PER_BAR = 16
 /** Where the filter of `.res()` is when no cutoff was set, in Hz. */
 const OPEN_ENOUGH = 1000
 
-/** In a live song `kick` is the instrument itself, and following it means the track with its name. */
+/** In a live song `kick` is the instrument itself, and `room` a command. Here they mean the track with that name. */
 const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
   if (typeof source !== 'function') return source
-  const { trackName } = source as { readonly trackName?: string }
-  return trackName ?? ''
+  const { trackName, word } = source as { readonly trackName?: string; readonly word?: string }
+  return trackName ?? word ?? ''
 }
 
 const busOf = (bus: Parameters<ChainMethods<ChainablePart>['to']>[0], method: string): string | ChainablePart =>
-  validateSource(trackOf(bus), method)
+  validateBus(trackOf(bus), method)
 
 /** A quarter of a turn further on, a wave starts at its highest. */
 const FROM_THE_TOP = 0.25
@@ -138,13 +138,13 @@ const compressor = (share: number, props: { readonly threshold: number; readonly
 
 /** Lets the front of each hit through, then holds the rest down. */
 const punchy = (amount: number): EffectDescriptor =>
-  compressor(0.5, { threshold: -10 - 8 * amount, ratio: 2 + 2 * amount, attack: 0.01, release: 0.12 })
+  compressor(0.5, { threshold: -10 - 8 * amount, ratio: 1 + 3 * amount, attack: 0.01, release: 0.12 })
 /** Quick and even. */
 const smoothed = (amount: number): EffectDescriptor =>
-  compressor(0.85, { threshold: -10 - 10 * amount, ratio: 2 + 2 * amount, attack: 0.0001, release: 0.25 })
+  compressor(0.85, { threshold: -10 - 10 * amount, ratio: 1 + 3 * amount, attack: 0.0001, release: 0.25 })
 /** So gentle that only the peaks go. */
 const softened = (amount: number): EffectDescriptor =>
-  compressor(0.7, { threshold: -8 - 8 * amount, ratio: 1.5 + amount, knee: 12, attack: 0.0001, release: 0.15 })
+  compressor(0.7, { threshold: -8 - 8 * amount, ratio: 1 + 1.5 * amount, knee: 12, attack: 0.0001, release: 0.15 })
 
 /** Without an amount the resolver decides: all of it on a bus that tracks send to, else 0.3. */
 const wetness = (amount: number | undefined, method: string): number | undefined =>

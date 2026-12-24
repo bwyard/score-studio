@@ -119,9 +119,8 @@ export type DistortionProps = {
 /**
  * Configuration props for {@link createLimiter}.
  *
- * A true look-ahead limiter prevents any signal from exceeding the ceiling
- * level via gain reduction — no waveform clipping or distortion.
- * Essential on master buses to prevent intersample peaks during playback.
+ * Turns the sound down at once when it would pass the ceiling, and lets it come
+ * back slowly, so the wave is not clipped. It does not look ahead.
  */
 export type LimiterProps = {
   /** Output ceiling in dBFS. Default `-0.3` (leaves -0.3dB headroom for inter-sample peaks). */
@@ -146,7 +145,7 @@ export type StereoWidenerProps = {
  *
  * A noise gate silences the signal when it falls below the threshold —
  * letting through loud hits while cutting background noise in the gaps.
- * Implemented via extreme-ratio compression as a gate approximation.
+ * It opens and closes gradually, so that it does not click.
  */
 export type GateProps = {
   /** Gate threshold in dBFS. Sound below this level is turned down. Default `-40`. */
@@ -166,8 +165,7 @@ export type GateProps = {
  * The result ranges from subtle widening to lush ensemble character.
  *
  * @remarks
- * This implementation uses static delay offsets per voice.
- * Phase 8b will upgrade to true LFO-modulated chorus.
+ * The delay of each voice moves with a slow sine, each at its own point of the turn.
  */
 export type ChorusProps = {
   /** How often it goes back and forth, in Hz. Default `0.8`. */
@@ -187,8 +185,7 @@ export type ChorusProps = {
  * creating comb-filter sweeps with a metallic, jet-plane character.
  *
  * @remarks
- * This implementation uses a fixed delay time.
- * Phase 8b will introduce LFO modulation for the classic time-varying sweep.
+ * The delay moves with a slow triangle, which gives the sweep.
  */
 export type FlangerProps = {
   /** How often it goes back and forth, in Hz. Default `0.25`. */
@@ -208,8 +205,7 @@ export type FlangerProps = {
  * creating sweeping comb-filter notches. Classic on synths, guitars, and pads.
  *
  * @remarks
- * This implementation uses fixed logarithmically-spaced filter frequencies.
- * Phase 8b will introduce true LFO modulation for the classic swooping sweep.
+ * The frequencies of its filters move with a slow sine, which gives the sweep.
  */
 export type PhaserProps = {
   /** How often it goes back and forth, in Hz. Default `1`. */
@@ -230,8 +226,7 @@ export type PhaserProps = {
  * Lower bit values = more aggressive degradation.
  *
  * @remarks
- * True sample-rate reduction requires an AudioWorklet (Phase 12g).
- * This implementation performs bit-depth reduction via gain-scaling quantization.
+ * It rounds the level of every sample. The sample rate stays as it is.
  */
 export type BitCrusherProps = {
   /** Bit depth `1–16`. `8` = classic 8-bit, `4` = extreme lo-fi crunch. Default `8`. */

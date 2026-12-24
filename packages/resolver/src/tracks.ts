@@ -2,9 +2,8 @@ import { ScoreError } from '@score/core'
 import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
-import { withReadyBuses } from './buses.js'
-import { withChance } from './random.js'
-import { partInBar } from './steps.js'
+import { readyBuses } from './buses.js'
+import { partInBar, variantsOf } from './steps.js'
 import type { Moment } from './steps.js'
 
 /** One track of a song, with its part, its instrument and any settings from `Track()`. */
@@ -49,23 +48,26 @@ const instrumentOf = (part: PartDescriptor): InstrumentEntry => {
 }
 
 /** How many milliseconds early a part ever plays, counting what `.every()` does to it. */
-const earliest = (part: PartDescriptor): number => withChance('lead', () =>
-  Math.max(...[part, ...(part._every ?? []).map(({ change }) => change(part))].map(({ _nudge: ms = 0 }) => -ms)))
+const earliest = (part: PartDescriptor): number =>
+  Math.max(...variantsOf(part).map(({ _nudge: ms = 0 }) => -ms))
+
+const labelOf = (part: PartDescriptor): string => part._name ?? part.instrumentType
 
 /**
  * List a song's tracks with ids that survive a reload: the track's name or instrument,
  * plus its position among tracks that share it.
  */
-export const sourceTracks = (written: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
-  const song = withReadyBuses(written, written.tracks.map(partOf))
+export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
   const parts = song.tracks.map(partOf)
-  const labels = parts.map(part => part._name ?? part.instrumentType)
   // A note cannot play before its bar, so all others wait for the earliest track.
   const lead = Math.max(0, ...parts.map(earliest))
-  return parts.map((written, index) => {
-    const id = `${labels[index] ?? ''}-${String(labels.slice(0, index + 1).filter(label => label === labels[index]).length)}`
+  const resolved = (written: PartDescriptor, before: ReadonlyArray<PartDescriptor>, mix: TrackProps): SourceTrack => {
+    const label = labelOf(written)
+    const id = `${label}-${String(before.filter(part => labelOf(part) === label).length + 1)}`
     const moment = { track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead }
     const part = partInBar(written, moment)
-    return { id, part, written, moment, instrument: instrumentOf(part), mix: unwrap(song.tracks[index] as SongTrack).mix }
-  })
+    return { id, part, written, moment, instrument: instrumentOf(part), mix }
+  }
+  const own = parts.map((part, index) => resolved(part, parts.slice(0, index), unwrap(song.tracks[index] as SongTrack).mix))
+  return [...own, ...readyBuses(own).map(bus => resolved(bus, parts, {}))]
 }

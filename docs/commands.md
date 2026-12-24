@@ -304,14 +304,14 @@ const kickTrack = Track(kick, { volume: 0.9, pan: -0.1 })
 export default Song({ bpm: 128, tracks: [kickTrack] })
 ```
 
-### `Bus(tracks?)`
+### `Bus(...tracks)`
 
 *Does nothing yet.*
 
 One place for several tracks to go through, with its own level and effects. It takes in the tracks you name.
 Others can go there with `.to()`, or send some of their sound with `.send()`.
 
-- `tracks`: The tracks that play into it, by name. None without it.
+- `tracks`: The tracks that play into it, or their names. None without it.
 
 Returns: A part that plays no notes of its own.
 

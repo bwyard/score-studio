@@ -3,8 +3,8 @@ import { createPart } from './chain.js'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { isPart } from './every.js'
 
-/** What a bus takes in: names in one text, or the tracks themselves. */
-type Members = string | ReadonlyArray<string | PartDescriptor>
+/** What a bus takes in: names in one text, a track itself, or in a live song the instrument it was made with. */
+type Member = string | PartDescriptor | ((...args: never[]) => unknown)
 
 const nameOf = (member: unknown): ReadonlyArray<string | PartDescriptor> => {
   if (typeof member === 'string') return member.split(/[\s,]+/).filter(name => name !== '')
@@ -13,7 +13,7 @@ const nameOf = (member: unknown): ReadonlyArray<string | PartDescriptor> => {
   if (typeof name === 'string') return [name]
   throw ScoreError('A bus takes tracks, or their names', {
     received: member,
-    fix: "Write the names as text, e.g. bus('kick hat').",
+    fix: "Name them, e.g. bus('kick hat') or bus(kick, hat).",
     docs: 'https://score.dev/docs/dsl/bus',
   })
 }
@@ -22,7 +22,7 @@ const nameOf = (member: unknown): ReadonlyArray<string | PartDescriptor> => {
  * One place for several tracks to go through, with its own level and effects. It takes in the tracks you name.
  * Others can go there with `.to()`, or send some of their sound with `.send()`.
  *
- * @param tracks - The tracks that play into it, by name. None without it.
+ * @param tracks - The tracks that play into it, or their names. None without it.
  * @returns A part that plays no notes of its own.
  *
  * @example
@@ -34,5 +34,5 @@ const nameOf = (member: unknown): ReadonlyArray<string | PartDescriptor> => {
  * export default Song(128, [kick, hat, drums])
  * ```
  */
-export const Bus = (tracks: Members = []): ChainablePart =>
-  createPart({ instrumentType: 'bus', _members: (typeof tracks === 'string' ? [tracks] : tracks).flatMap(nameOf) })
+export const Bus = (...tracks: ReadonlyArray<Member | ReadonlyArray<Member>>): ChainablePart =>
+  createPart({ instrumentType: 'bus', _members: tracks.flat().flatMap(nameOf) })

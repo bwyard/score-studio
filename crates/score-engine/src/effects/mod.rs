@@ -373,48 +373,53 @@ impl Chain {
     ///
     /// With `same_track`, echoes that are still sounding carry on.
     pub fn enter_bar(self, wanted: Wanted, same_track: bool) -> (Self, Wanted) {
-        let Wanted { settings, spare } = wanted;
-        let same_length = self.effects.len() == settings.len();
-        let every = |test: fn(&Effect, &Settings) -> bool| {
-            same_length && self.effects.iter().zip(&settings).all(|(a, b)| test(a, b))
-        };
-        if same_track && every(|effect, settings| effect.settings == *settings) {
+        let Wanted {
+            settings,
+            mut spare,
+        } = wanted;
+        let is_same = self.effects.len() == settings.len()
+            && self
+                .effects
+                .iter()
+                .zip(&settings)
+                .all(|(effect, settings)| effect.settings == *settings);
+        if same_track && is_same {
             return (self, Wanted { settings, spare });
         }
-        let patience = settings.iter().map(Settings::longest_gap).sum();
-        if same_track && every(Effect::can_become) {
-            let mut effects = self.effects;
-            for (effect, settings) in effects.iter_mut().zip(&settings) {
-                effect.settings = *settings;
+        let mut before = self.effects;
+        if same_track {
+            // One that stays keeps its memory, whatever comes or goes around it.
+            let mut used = 0;
+            for (place, settings) in spare.iter_mut().zip(&settings) {
+                let mut left = before.iter_mut().enumerate().skip(used);
+                if let Some((n, known)) = left.find(|(_, effect)| effect.can_become(settings)) {
+                    std::mem::swap(place, known);
+                    place.settings = *settings;
+                    used = n + 1;
+                }
             }
-            let chain = Self {
-                effects,
-                changed: true,
-                patience,
-                ..self
-            };
-            return (chain, Wanted { settings, spare });
         }
-        let chain = if same_track {
-            Self {
-                effects: spare,
-                changed: true,
-                patience,
-                ..self
-            }
-        } else {
-            Self {
-                effects: spare,
-                patience,
-                ..Self::default()
+        let chain = Self {
+            effects: spare,
+            patience: settings.iter().map(Settings::longest_gap).sum(),
+            ..if same_track {
+                Self {
+                    changed: true,
+                    effects: Box::default(),
+                    ..self
+                }
+            } else {
+                Self::default()
             }
         };
         // The bar keeps its settings, because it may have to play again.
-        let wanted = Wanted {
-            settings,
-            spare: self.effects,
-        };
-        (chain, wanted)
+        (
+            chain,
+            Wanted {
+                settings,
+                spare: before,
+            },
+        )
     }
 
     /// True while there may be echoes to come.
@@ -424,6 +429,10 @@ impl Chain {
 
     /// The next frame, and the effects after it.
     pub fn step(self, input: Frame, moment: Moment) -> (Frame, Self) {
+        // A bus with nothing to do costs nothing, and numbers too small for the processor to be quick with never build up.
+        if self.waiting == 0 && input.iter().all(|x| *x == 0.0) {
+            return (input, self);
+        }
         let sample_rate = moment.time.sample_rate;
         let mut effects = self.effects;
         let bent = effects
@@ -536,6 +545,26 @@ mod tests {
                 assert_close(f64::from(*heard), expected, &format!("{settings:?}"));
             }
         }
+    }
+
+    #[test]
+    fn an_effect_keeps_every_sample_it_may_look_back_to() {
+        assert_eq!(
+            [0.0, 0.01, 0.0101].map(|seconds| reach(seconds, RATE)),
+            [1, 11, 12]
+        );
+    }
+
+    #[test]
+    fn a_quiet_chain_stays_as_it_is_until_something_comes_in() {
+        let (_, played) = listen(chain(&[delay(3)]), &[0.5]);
+        let (_, quiet) = listen(played, &[0.0; 200]);
+        assert!(!quiet.is_ringing());
+        let before = format!("{quiet:?}");
+        let (heard, quiet) = listen(quiet, &[0.0; 5]);
+        assert_eq!((heard, format!("{quiet:?}")), (vec![0.0; 5], before));
+        let (heard, _) = listen(quiet, &[1.0, 0.0, 0.0, 0.0]);
+        assert_close(f64::from(heard[3]), 1.0, "the echo");
     }
 
     #[test]

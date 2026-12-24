@@ -288,11 +288,20 @@ export const validatePan = (v: unknown): number =>
 export const validateWiden = (amt: unknown): number =>
   parse(schemaWiden, amt, 'widen', 'Use a number 0–1 e.g. .widen(0.5).')
 
+const isNameOrPart = (value: unknown): boolean => typeof value === 'string'
+  ? value !== ''
+  : typeof value === 'object' && value !== null && (value as { _type?: unknown })._type === 'ChainablePart'
+
+/** The bus that `.to()` and `.send()` go to, or its name. */
+export const validateBus = <T>(bus: T, method: string): T => {
+  if (isNameOrPart(bus)) return bus
+  const fix = `Pass a bus, or its name, e.g. .${method}('room'). A bus of your own has to be defined above this line.`
+  throw ScoreError(`${method}() — there is no bus to go to. ${fix}`, { received: bus, fix, docs: '' })
+}
+
 /** The part `.duckWith()` and its relatives listen to: another part, or its name. */
 export const validateSource = <T>(source: T, method: string): T => {
-  const isNamed = typeof source === 'string' && source !== ''
-  const isPart = typeof source === 'object' && source !== null && (source as { _type?: unknown })._type === 'ChainablePart'
-  if (isNamed || isPart) return source
+  if (isNameOrPart(source)) return source
   const fix = `Pass another part, or its name, e.g. .${method}(kick). The part has to be defined above this line.`
   throw ScoreError(`${method}() — there is no part to follow. ${fix}`, { received: source, fix, docs: '' })
 }

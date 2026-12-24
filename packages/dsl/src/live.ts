@@ -16,7 +16,8 @@ type Played = string | number | PatternInput<string | number> | (string | number
 const playing = (make: () => ChainablePart) => (what?: Played): ChainablePart =>
   what === undefined ? make() : make().play(what)
 
-const instrument = (about: string, make: (...args: never[]) => ChainablePart) => ({ about, make })
+/** `most` is how many things fit between its brackets. */
+const instrument = (about: string, make: (...args: never[]) => ChainablePart, most = make.length) => ({ about, make, most })
 
 /** Sources of movement for `.modulate()`. `sine` is an instrument here, and `lfo` is a sine already. */
 const SOURCES = { lfo, ramp, lorenz, ou, logistic }
@@ -45,7 +46,7 @@ export const LIVE_INSTRUMENTS = {
   keys:     instrument('an electric piano', playing(() => Rhodes())),
   sax:      instrument('a saxophone', playing(() => Sax())),
   theremin: instrument('one voice that glides from note to note', playing(() => Theremin())),
-  bus:      instrument('plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()`', (tracks?: string) => Bus(tracks)),
+  bus:      instrument('plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()`', Bus, Infinity),
   arp:      instrument('plays the notes you give it one after another', (notes: string | (string | number)[], what?: Played) => playing(() => Arp(notes))(what)),
 } as const
 
@@ -179,9 +180,9 @@ export const createStage = (): Stage => {
   const state: { bpm: number; seed?: number; tracks: ReadonlyArray<Track>; sections: ReadonlyArray<Section> } =
     { bpm: 120, tracks: [], sections: [] }
 
-  const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make }]) => [trackName, Object.assign(
-    (...args: ReadonlyArray<unknown>) => args.length > make.length
-      ? refuse(`${trackName} takes ${String(make.length)} thing${make.length === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2".')
+  const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make, most }]) => [trackName, Object.assign(
+    (...args: ReadonlyArray<unknown>) => args.length > most
+      ? refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2".')
       : (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
     { _type: 'Instrument', trackName },
   )] as const)

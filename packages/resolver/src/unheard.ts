@@ -1,5 +1,6 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
 import { missingRoutes } from './buses.js'
+import { duckSources } from './duck.js'
 import { followed } from './names.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
@@ -8,11 +9,13 @@ const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
   ...(part._layers === undefined ? [] : ['.layer()']),
 ]
 
-const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
-  const source = part._sidechain?.source
-  if (source === undefined || followed(source, tracks).length > 0) return []
+const missingSource = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
+  const source = track.part._sidechain?.source
+  if (source === undefined || duckSources(track, tracks).length > 0) return []
   const name = typeof source === 'string' ? source : source._name ?? source.instrumentType
-  return [`there is no '${name}' track to follow, so it does not duck`]
+  return [followed(source, tracks).length === 0
+    ? `there is no '${name}' track to follow, so it does not duck`
+    : `no other track goes through '${name}', so it does not duck`]
 }
 
 /**

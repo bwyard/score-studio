@@ -220,3 +220,162 @@ fn names_the_buses_it_cannot_play_into() {
     let expected = ["a", "x", "late", "b5"].map(|name| format!("a: cannot play into '{name}'"));
     assert_eq!(skipped, expected);
 }
+
+/// A quiet tone that is held over the bar line.
+fn tone(id: &str, routes: Value) -> Value {
+    let params =
+        json!({ "wave": "sine", "envelope": { "attack": 0.05, "sustain": 1, "release": 0.05 } });
+    let notes = json!([{ "beat": 0, "frequency": 117.3, "seconds": 3.8 }]);
+    with(track(id, "synth", params, notes), routes)
+}
+
+/// The tone going on from the bar before.
+fn held(routes: Value) -> Value {
+    with(track("a", "synth", json!({}), json!([])), routes)
+}
+
+/// The largest step from one sample to the next around the bar line, and well before or after it.
+fn steps(heard: &[f32]) -> [f32; 2] {
+    let largest = |from: f32, to: f32| {
+        let part = &heard[at(from)..at(to)];
+        part.windows(2)
+            .map(|pair| (pair[1] - pair[0]).abs())
+            .fold(0.0, f32::max)
+    };
+    [
+        largest(1.99, 2.02),
+        largest(1.5, 1.9).max(largest(2.1, 2.5)),
+    ]
+}
+
+#[test]
+fn no_change_of_route_clicks() {
+    let quiet = || bus("b", json!({ "gain": 0.2 }));
+    let send = |to: &str| json!({ "sends": [{ "to": to, "amount": 1 }] });
+    let late = json!([{ "effect": "delay", "params": { "time": 1.0, "feedback": 0, "mix": 1 } }]);
+    let echoing = |routes| with(held(routes), json!({ "effects": late }));
+    let short = |routes| {
+        let mut short = with(tone("a", routes), json!({ "effects": late }));
+        short["notes"][0]["seconds"] = json!(1.7);
+        short
+    };
+    let edits = [
+        (
+            "a bus goes",
+            vec![tone("a", json!({ "out": "b" })), quiet()],
+            vec![held(json!({}))],
+        ),
+        (
+            "a bus comes",
+            vec![tone("a", json!({}))],
+            vec![held(json!({ "out": "b" })), quiet()],
+        ),
+        (
+            "to another bus",
+            vec![
+                tone("a", json!({ "out": "b" })),
+                quiet(),
+                bus("c", json!({})),
+            ],
+            vec![held(json!({ "out": "c" })), quiet(), bus("c", json!({}))],
+        ),
+        (
+            "a send goes",
+            vec![tone("a", send("b")), quiet()],
+            vec![held(json!({})), quiet()],
+        ),
+        (
+            "a send comes",
+            vec![tone("a", json!({})), quiet()],
+            vec![held(send("b")), quiet()],
+        ),
+        (
+            "a bus starts to send",
+            vec![
+                tone("a", json!({ "out": "b" })),
+                quiet(),
+                bus("c", json!({})),
+            ],
+            vec![
+                held(json!({ "out": "b" })),
+                with(quiet(), send("c")),
+                bus("c", json!({})),
+            ],
+        ),
+        (
+            "an echo starts to send",
+            vec![short(json!({})), quiet()],
+            vec![echoing(send("b")), quiet()],
+        ),
+        (
+            "track and bus go",
+            vec![tone("a", json!({ "out": "b" })), quiet()],
+            vec![],
+        ),
+        (
+            "a bus in a bus goes",
+            vec![
+                tone("a", json!({ "out": "b" })),
+                with(quiet(), json!({ "out": "c" })),
+                bus("c", json!({})),
+            ],
+            vec![held(json!({ "out": "c" })), bus("c", json!({}))],
+        ),
+    ];
+    for (edit, before, after) in edits {
+        let [across, usual] = steps(&song(vec![before, after]));
+        assert!(
+            across < 2.0 * usual + 0.001,
+            "{edit}: {across}, and {usual} before"
+        );
+    }
+}
+
+#[test]
+fn what_is_removed_with_its_buses_rings_out_through_them() {
+    let through = |gain: f32| {
+        let inner = bus("b", json!({ "gain": gain, "out": "c" }));
+        let outer = bus("c", json!({ "gain": gain }));
+        song(vec![
+            vec![tone("a", json!({ "out": "b" })), inner, outer],
+            vec![],
+        ])
+    };
+    let quarter: Vec<f32> = through(1.0).iter().map(|x| x * 0.25).collect();
+    assert!(peak(&quarter[at(2.5)..at(3.0)]) > 0.01);
+    assert_same(&through(0.5), &quarter);
+}
+
+#[test]
+fn a_removed_bus_plays_into_one_that_stays_without_getting_late() {
+    let outer = || bus("c", json!({}));
+    let inner = || bus("b", json!({ "out": "c" }));
+    let kept = song(vec![
+        vec![tone("a", json!({ "out": "b" })), inner(), outer()],
+        vec![inner(), outer()],
+    ]);
+    let gone = song(vec![
+        vec![tone("a", json!({ "out": "b" })), inner(), outer()],
+        vec![outer()],
+    ]);
+    assert_same(&gone, &kept);
+}
+
+#[test]
+fn an_effect_added_or_taken_away_leaves_the_others_sounding() {
+    let hall = json!({ "effect": "reverb", "params": { "mix": 1, "decay": 4 } });
+    let clean = json!({ "effect": "eq", "params": {} });
+    let sending = || blip("a", json!({ "sends": [{ "to": "hall", "amount": 1 }] }));
+    let tail = |before: Value, after: Value| {
+        let heard = song(vec![
+            vec![sending(), bus("hall", json!({ "effects": before }))],
+            vec![bus("hall", json!({ "effects": after }))],
+        ]);
+        heard[at(2.05)..at(2.5)].to_vec()
+    };
+    let kept = tail(json!([hall]), json!([hall]));
+    assert!(peak(&kept) > 0.001);
+    assert_same(&tail(json!([hall]), json!([clean, hall])), &kept);
+    assert_same(&tail(json!([hall]), json!([hall, clean])), &kept);
+    assert_same(&tail(json!([clean, hall]), json!([hall])), &kept);
+}

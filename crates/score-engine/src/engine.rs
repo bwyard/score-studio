@@ -62,13 +62,20 @@ struct Bus {
     place: usize,
 }
 
+/// One way out of a track.
 #[derive(Clone, Copy, Debug)]
-struct Sending {
-    bus: Bus,
+struct Route {
+    /// The output without one.
+    to: Option<Bus>,
+    /// Everything goes here, rather than a share for an effect.
+    is_main: bool,
     amount: f32,
     /// On its way to `amount`, so an edit does not click.
     level: f32,
 }
+
+/// The ways out of a track in this bar, and as many from before that are fading.
+const ROUTES: usize = 2 * (MAX_SENDS + 1);
 
 /// What one track is playing. Outlives the bar it came from.
 #[derive(Clone, Copy, Debug)]
@@ -83,18 +90,40 @@ struct Slot {
     motion: Moving,
     gain: [f32; 2],
     is_bus: bool,
-    /// The bus it plays into, instead of the output.
-    out: Option<Bus>,
-    sends: [Option<Sending>; MAX_SENDS],
+    /// The first `routed` are in use.
+    routes: [Route; ROUTES],
+    routed: usize,
     notes: u32,
     voices: [Option<Sounding>; VOICES],
 }
 
+impl Route {
+    const NONE: Self = Self {
+        to: None,
+        is_main: false,
+        amount: 0.0,
+        level: 0.0,
+    };
+
+    fn is_like(&self, other: &Self) -> bool {
+        let id = |route: &Self| route.to.map(|bus| bus.id);
+        self.is_main == other.is_main && id(self) == id(other)
+    }
+
+    /// The same route to where its bus is now, unless that is gone.
+    fn found(self, slots: &[Slot]) -> Option<Self> {
+        let to = match self.to {
+            Some(bus) => Some(Bus::find(bus.id, slots)?),
+            None => None,
+        };
+        Some(Self { to, ..self })
+    }
+}
+
 impl Bus {
+    /// Also one that only rings out.
     fn find(id: u64, slots: &[Slot]) -> Option<Self> {
-        let place = slots
-            .iter()
-            .position(|slot| slot.id == id && slot.is_bus && slot.track.is_some())?;
+        let place = slots.iter().position(|slot| slot.id == id && slot.is_bus)?;
         Some(Self { id, place })
     }
 }
@@ -114,8 +143,8 @@ impl Slot {
         motion: Moving::STILL,
         gain: [0.0; 2],
         is_bus: false,
-        out: None,
-        sends: [None; MAX_SENDS],
+        routes: [Route::NONE; ROUTES],
+        routed: 0,
         notes: 0,
         voices: [None; VOICES],
     };
@@ -161,34 +190,59 @@ impl Slot {
         }
     }
 
-    /// Point it at the buses its track plays into. Without a track, its last sound still goes where it went, as long as
-    /// that is there.
-    fn connect(self, track: Option<&Track>, slots: &[Self]) -> Self {
+    fn routes(&self) -> impl Iterator<Item = &Route> + Clone {
+        self.routes.iter().take(self.routed)
+    }
+
+    /// Point it at the buses its track plays into. The ways it no longer goes fade out, and new ones fade in unless the
+    /// track is `idle`. Without a track, its last sound still goes where it went, as long as that is there.
+    fn connect(self, track: Option<&Track>, idle: bool, slots: &[Self]) -> Self {
+        let before = self.routes().filter_map(|route| route.found(slots));
         let Some(track) = track else {
-            return Self {
-                out: self.out.and_then(|bus| Bus::find(bus.id, slots)),
-                sends: self.sends.map(|sending| {
-                    let sending = sending?;
-                    let bus = Bus::find(sending.bus.id, slots)?;
-                    Some(Sending { bus, ..sending })
-                }),
-                ..self
-            };
+            return self.with_routes(before);
         };
-        let mut wanted = track.sends.iter();
+        let main = Route {
+            to: track.out.and_then(|id| Bus::find(id, slots)),
+            is_main: true,
+            amount: 1.0,
+            level: 0.0,
+        };
+        let sends = track.sends.iter().filter_map(|Send { to, amount }| {
+            Some(Route {
+                to: Some(Bus::find(*to, slots)?),
+                amount: *amount,
+                ..Route::NONE
+            })
+        });
+        let wanted = std::iter::once(main).chain(sends);
+        let old = before
+            .clone()
+            .filter(|route| route.level > 0.0 && !wanted.clone().any(|other| other.is_like(route)))
+            .map(|route| Route {
+                amount: 0.0,
+                ..route
+            });
+        let new = wanted.clone().map(|route| Route {
+            level: match self.routes().find(|known| known.is_like(&route)) {
+                Some(known) if !idle => known.level,
+                _ if idle => route.amount,
+                _ => 0.0,
+            },
+            ..route
+        });
+        self.with_routes(new.chain(old))
+    }
+
+    fn with_routes(self, wanted: impl Iterator<Item = Route>) -> Self {
+        let mut routes = [Route::NONE; ROUTES];
+        let mut count = 0;
+        for (place, route) in routes.iter_mut().zip(wanted) {
+            *place = route;
+            count += 1;
+        }
         Self {
-            out: track.out.and_then(|id| Bus::find(id, slots)),
-            sends: [(); MAX_SENDS].map(|()| {
-                let Send { to, amount } = *wanted.next()?;
-                let bus = Bus::find(to, slots)?;
-                let before = self.sends.iter().flatten().find(|sent| sent.bus.id == to);
-                let start = if self.is_silent() { amount } else { 0.0 };
-                Some(Sending {
-                    bus,
-                    amount,
-                    level: before.map_or(start, |sent| sent.level),
-                })
-            }),
+            routes,
+            routed: count,
             ..self
         }
     }
@@ -300,8 +354,8 @@ impl Slot {
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
         }
-        for sending in self.sends.iter_mut().flatten() {
-            sending.level += (sending.amount - sending.level).clamp(-most, most);
+        for route in self.routes.iter_mut().take(self.routed) {
+            route.level += (route.amount - route.level).clamp(-most, most);
         }
         let mut frame = input;
         for place in &mut self.voices {
@@ -493,28 +547,60 @@ impl Engine {
 
     /// Find the slots of the buses, and point every track at the ones it plays into.
     fn connect(mut self) -> Self {
-        let playing = self.places.iter().copied().flatten();
-        let ringing = (0..SLOTS).filter(|place| {
-            let slot = self.slots.get(*place);
-            slot.is_some_and(|slot| slot.track.is_none())
-        });
-        let is_bus = |place: &usize| self.slots.get(*place).is_some_and(|slot| slot.is_bus);
-        let mut buses = playing.chain(ringing).filter(is_bus);
-        for place in &mut self.buses {
-            *place = buses.next();
-        }
-        drop(buses);
         for place in 0..SLOTS {
-            let Some(slot) = self.slots.get(place).copied() else {
+            let (Some(slot), Some(chain)) =
+                (self.slots.get(place).copied(), self.chains.get(place))
+            else {
                 continue;
             };
+            let is_quiet = slot.is_silent() && !chain.is_ringing();
+            let idle = slot.routed == 0 || (is_quiet && !slot.is_bus);
             let track = slot.track.and_then(|track| self.bar.tracks.get(track));
-            let connected = slot.connect(track, &self.slots);
+            let connected = slot.connect(track, idle, &self.slots);
             if let Some(slot) = self.slots.get_mut(place) {
                 *slot = connected;
             }
+            // One that was a bus before may still echo.
+            if !slot.is_bus && !is_quiet {
+                self.sounding |= 1 << place;
+            }
+        }
+        // Those that ring out come first, in the order they had, because they may play into one that stays.
+        let mut before = [None; SLOTS];
+        for (place, bus) in before.iter_mut().zip(&self.buses) {
+            *place = *bus;
+        }
+        let playing = self.places.iter().copied().flatten();
+        let mut buses = before
+            .iter()
+            .copied()
+            .flatten()
+            .filter(|place| self.rings_out(*place))
+            .chain(playing)
+            .filter(|place| self.slots.get(*place).is_some_and(|slot| slot.is_bus));
+        let order = [(); SLOTS].map(|()| buses.next());
+        for (place, bus) in self.buses.iter_mut().zip(order) {
+            *place = bus;
         }
         self
+    }
+
+    /// True for a slot without a track that still has something to say, or is still played into.
+    fn rings_out(&self, place: usize) -> bool {
+        let has_no_track = self
+            .slots
+            .get(place)
+            .is_some_and(|slot| slot.track.is_none());
+        let rings = |place: usize| self.chains.get(place).is_some_and(Chain::is_ringing);
+        let is_fed = || {
+            self.slots.iter().enumerate().any(|(from, slot)| {
+                (slot.is_bus || self.sounding & (1 << from) != 0)
+                    && slot
+                        .routes()
+                        .any(|route| route.to.is_some_and(|bus| bus.place == place))
+            })
+        };
+        has_no_track && (rings(place) || is_fed())
     }
 
     fn play(mut self, event: &Event, moment: Moment) -> Self {
@@ -643,18 +729,18 @@ fn enter(
 
 /// Hand the sound of a track to its buses, and return what goes straight to the output.
 fn give(inputs: &mut [Frame], slot: &Slot, sound: Frame) -> Frame {
-    for Sending { bus, level, .. } in slot.sends.iter().flatten() {
-        if let Some(input) = inputs.get_mut(bus.place) {
-            *input = add(*input, sound.map(|x| x * level));
+    slot.routes().fold([0.0; 2], |output, route| {
+        let share = sound.map(|x| x * route.level);
+        match route.to {
+            None => add(output, share),
+            Some(bus) => {
+                if let Some(input) = inputs.get_mut(bus.place) {
+                    *input = add(*input, share);
+                }
+                output
+            }
         }
-    }
-    match slot.out.and_then(|bus| inputs.get_mut(bus.place)) {
-        Some(input) => {
-            *input = add(*input, sound);
-            [0.0; 2]
-        }
-        None => sound,
-    }
+    })
 }
 
 fn add([a, b]: Frame, [c, d]: Frame) -> Frame {

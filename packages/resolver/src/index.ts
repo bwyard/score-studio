@@ -51,7 +51,7 @@ export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {
       muted: muted[index] ?? false,
       ...mixOf(track, bar, starts),
       ...duckOf(track, tracks),
-      ...movementOf(track, song, starts),
+      ...movementOf(track, tracks, song, starts),
       ...routesOf(track, tracks),
       params: paramsOf(track),
       effects: effectsOf(track, tracks),
