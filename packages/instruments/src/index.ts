@@ -24,7 +24,7 @@ const SAX = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] as const
 const EVERY_STEP = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] as const
 
 const VOICE = { attack: 0.01, decay: 0.1, release: 0.3 } as const
-const BRASS = { attack: 0.04, decay: 0.15, release: 0.12 } as const
+const brass = (attack: number) => ({ attack, decay: 0.15, release: 0.12 })
 const OSCILLATOR = { attack: 0.005, decay: 0.08, release: 0.05 } as const
 
 /** Every instrument the engine plays, by the name songs use for it. */
@@ -48,7 +48,7 @@ export const INSTRUMENTS = {
   'supersaw':      { kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'wobble':        { kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'pad':           { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
-  'rhodes':        { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.005, decay: 0.9, release: 0.5 } },
+  'rhodes':        { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
   'bass-303':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 } },
   'sax':           { kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 } },
   'pluck':         { kind: 'plucked', pattern: MELODY },
@@ -58,14 +58,14 @@ export const INSTRUMENTS = {
   'bass-guitar':   { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.4, release: 0.08 } },
   'clavinet':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.2, release: 0.03 } },
   'stab':          { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.25, release: 0.08 } },
-  'wurlitzer':     { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.6, release: 0.15 } },
+  'wurlitzer':     { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.2, release: 0.15 } },
   'hammond':       { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'dx7-lead':      { kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'dx7-lead':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.004, decay: 0.2, release: 0.15 } },
   'wavetable':     { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'trumpet':       { kind: 'pitched', pattern: SAX, envelope: BRASS },
-  'trombone':      { kind: 'pitched', pattern: SAX, envelope: BRASS },
-  'french-horn':   { kind: 'pitched', pattern: SAX, envelope: BRASS },
-  'flugelhorn':    { kind: 'pitched', pattern: SAX, envelope: BRASS },
+  'trumpet':       { kind: 'pitched', pattern: SAX, envelope: brass(0.025) },
+  'trombone':      { kind: 'pitched', pattern: SAX, envelope: brass(0.045) },
+  'french-horn':   { kind: 'pitched', pattern: SAX, envelope: brass(0.06) },
+  'flugelhorn':    { kind: 'pitched', pattern: SAX, envelope: brass(0.04) },
   'arp':           { kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
   'theremin':      { kind: 'drone' },
   'bus':           { kind: 'drum', pattern: [0] },

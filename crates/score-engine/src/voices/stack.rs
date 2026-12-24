@@ -17,6 +17,11 @@ const MOST: usize = 8;
 const CENTS: f32 = 1_200.0;
 /// Oscillators below the note are this much closer than those above, so that the pairs do not beat together.
 const UNEVEN: f32 = 0.977;
+/// Where each oscillator starts, in turns. With any number of them, the first six overtones are about as loud together
+/// as the sum of their power, so a short note never loses its low end. Found with a numerical search.
+const STARTS: [f32; MOST] = [0.0, 0.94, 0.63, 0.15, 0.91, 0.16, 0.62, 0.06];
+/// How much that differs from note to note, in turns.
+const LOOSE: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackSettings {
@@ -146,10 +151,14 @@ impl StackSettings {
         let usual = recipe(name)?;
         Some(Self {
             level: params.group("envelope").envelope(usual.level),
-            detune: params.number("detune", 0.0..=CENTS).unwrap_or(usual.detune),
+            // One oscillator has nothing to be out of tune with.
+            detune: (usual.count > 1)
+                .then(|| params.number("detune", 0.0..=CENTS))
+                .flatten()
+                .unwrap_or(usual.detune),
             filter: moved_filter(params, usual.filter),
             // A filter in Hz stays there.
-            follows: usual.follows && !params.has("filter"),
+            follows: usual.follows && !params.group("filter").has("frequency"),
             ..usual
         })
     }
@@ -157,10 +166,9 @@ impl StackSettings {
     /// `unison` counts pairs, and the filter opens by a number of Hz.
     pub fn subsynth(params: Params) -> Self {
         let filter = params.group("filter");
-        let place = if params.has("filter") {
-            Filter::read(filter)
-        } else {
-            low(800.0, resonance(1.0))
+        let place = Filter {
+            hz: filter.number("frequency", 1.0..=20_000.0).unwrap_or(800.0),
+            ..Filter::read(filter)
         };
         let depth = filter.number("envDepth", 0.0..=20_000.0).unwrap_or(800.0);
         let pairs = params.number("unison", 1.0..=4.0).unwrap_or(1.0);
@@ -226,6 +234,8 @@ pub struct Stack {
     settings: StackSettings,
     hz: f32,
     age: u32,
+    /// Where in its way a morphing wave is when the note starts, in seconds.
+    began: f32,
     oscillators: [Oscillator; MOST],
     sub: f32,
     filters: [SvfState; 2],
@@ -243,17 +253,20 @@ impl Stack {
         // As loud together as one alone.
         let share = approximate(u32::from(settings.count)).sqrt().recip();
         let mut seed = note.seed;
+        let places = settings.places();
         Self {
             settings,
             hz: note.frequency.unwrap_or(settings.hz),
             age: 0,
-            oscillators: settings.places().map(|(ratio, side)| {
-                // Starting together would sound like a click and a sweep.
-                let (phase, next) = prng_next(seed);
+            began: Wave::place(note.time),
+            oscillators: std::array::from_fn(|n| {
+                let (ratio, side) = places.get(n).copied().unwrap_or_default();
+                let start = STARTS.get(n).copied().unwrap_or_default();
+                let (draw, next) = prng_next(seed);
                 seed = next;
                 Oscillator {
                     ratio,
-                    phase,
+                    phase: (start + LOOSE * draw).fract(),
                     sides: [share * (1.0 - side), share * (1.0 + side)],
                 }
             }),
@@ -291,7 +304,9 @@ impl Stack {
             self.opening
         };
         Self {
-            wave: settings.wave.at(approximate(self.age) / sample_rate),
+            wave: settings
+                .wave
+                .at(self.began + approximate(self.age) / sample_rate),
             gain: self.gain.towards(gain),
             opening: before.towards(opening(open)),
             level,
@@ -387,6 +402,18 @@ mod tests {
     fn a_filter_from_the_song_no_longer_goes_up_with_the_note() {
         assert!(read("trumpet", &json!({})).follows);
         assert!(!read("trumpet", &json!({ "filter": { "frequency": 900 } })).follows);
+        assert!(read("trumpet", &json!({ "filter": { "Q": 5 } })).follows);
+    }
+
+    #[test]
+    fn a_setting_of_the_filter_leaves_the_others_alone() {
+        let filter = |params: Value| {
+            StackSettings::subsynth(Params::new(params.as_object().expect("settings"))).filter
+        };
+        let usual = filter(json!({}));
+        assert_eq!(filter(json!({ "filter": { "envDepth": 800 } })), usual);
+        assert_eq!(filter(json!({ "filter": { "Q": 5 } })).hz, usual.hz);
+        assert_eq!(filter(json!({ "filter": { "frequency": 300 } })).q, usual.q);
     }
 
     #[test]

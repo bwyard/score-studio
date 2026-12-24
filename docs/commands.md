@@ -41,7 +41,7 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `supersaw` | a wide stack of saws |
 | `pad` | slow, soft chords |
 | `pluck` | a plucked string |
-| `wobble` | a bass whose filter goes up and down, twice a beat |
+| `wub` | a bass whose filter goes up and down, twice a beat |
 | `stab` | a short, bright chord sound |
 | `morph` | a wave that slowly turns into others |
 | `lead` | a hard digital lead |
@@ -426,7 +426,7 @@ HihatOpen808('--x- --x- --x- --x-').volume(0.3)
 
 ### `Snare909(hits?)`
 
-Roland TR-909 snare drum — two triangle oscillators (tone) mixed with filtered white noise.
+Roland TR-909 snare drum — two sines (tone) mixed with filtered white noise.
 Sugar for `Snare(hits).model('909')`.
 
 - `hits`: A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
@@ -447,7 +447,7 @@ const clap = Clap909().volume(0.8)
 
 ### `Cowbell808(hits?)`
 
-Roland TR-808-style cowbell — two detuned square oscillators (562 Hz + 839 Hz)
+Roland TR-808-style cowbell — two square oscillators (540 Hz and 800 Hz)
 through a bandpass filter, shaped by a short metallic envelope. Ubiquitous in
 house, electro, and 808-influenced genres.
 
@@ -459,7 +459,7 @@ const cowbell = Cowbell808(2).decay(0.4).volume(0.5)
 
 ### `KickHardstyle(hits?)`
 
-Hardstyle kick — sine body with reverse-bass pitch envelope (sweeps UP then falls)
+Hardstyle kick — a sine that falls from 420 to 52 Hz
 through a tanh waveshaper for the characteristic hard, warm distortion.
 
 - `hits`: A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`. Omit for the engine default (4-on-the-floor).
@@ -471,7 +471,7 @@ const kick = KickHardstyle().volume(0.95)
 ### `KickHardcore(hits?)`
 
 Hardcore/gabber kick — short punchy sine body hard-clipped to near square wave.
-Short decay (0.25 s default) built for 160–200 BPM gabber tempos.
+Short decay (0.32 s default) built for 160–200 BPM gabber tempos.
 
 - `hits`: A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`. Omit for the engine default (4-on-the-floor).
 
@@ -681,14 +681,13 @@ SuperSaw('C4').notes(['C4','E4','G4']).reverb(0.4).volume(0.6)
 
 ### `WobbleBass(pitch?)`
 
-Wobble bass — resonant sawtooth with an internal LFO sweeping the filter cutoff.
-Canonical dubstep/brostep voice. Sync `lfoRateHz` to BPM: `bpm / 60 * noteValue`.
+Wobble bass — four saws and a sine an octave below, with a filter that goes up and down twice a beat.
+`.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place. `wub()` in a song file.
 
 - `pitch`: A pitch, e.g. `'A1'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
 ```js
-// 140 BPM quarter-note wobble (2.33 Hz LFO)
-WobbleBass('A1').notes(['A1','C2','D2']).volume(0.8)
+WobbleBass('a1 - c2 d2').wobble(4).volume(0.8)
 ```
 
 ### `KarplusSynth(pitch?)`
@@ -703,7 +702,7 @@ KarplusSynth('a3 - c4 -')
 
 ### `Guitar(pitch?)`
 
-Electric guitar — Karplus-Strong with pick model.
+Electric guitar — a string plucked near its end, so it is thin and bright.
 
 - `pitch`: A pitch, e.g. `'E2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -713,7 +712,7 @@ Guitar('e3 - g3 -')
 
 ### `AcousticGuitar(pitch?)`
 
-Acoustic guitar — Karplus with body resonance.
+Acoustic guitar — softer than the electric one, and it rings shorter.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -723,7 +722,7 @@ AcousticGuitar('e3 - g3 -')
 
 ### `BassGuitar(pitch?)`
 
-Bass guitar — Karplus with low-frequency body.
+Bass guitar — a low string that stops when the note ends.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -733,7 +732,7 @@ BassGuitar('e2 - - e2')
 
 ### `Trumpet(pitch?)`
 
-Trumpet — bright brass with mute options.
+Trumpet — bright brass that gets brighter as it gets louder.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 

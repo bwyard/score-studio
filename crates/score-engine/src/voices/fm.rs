@@ -131,6 +131,8 @@ struct Bending {
     depth: AdsrState,
     /// In turns.
     bend: Line,
+    /// How much it bends itself, in turns.
+    itself: Line,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,6 +154,7 @@ impl Fm {
             last: 0.0,
             depth: AdsrState::IDLE,
             bend: Line::at(0.0),
+            itself: Line::at(0.0),
         };
         Self {
             settings,
@@ -172,7 +175,10 @@ impl Fm {
         let mut bending = self.bending;
         for (state, pair) in bending.iter_mut().zip(&self.settings.pairs) {
             let (depth, next) = adsr_curve_step(state.depth, &pair.bends, CURVED, held, dt);
-            let bend = most_index(hz, pair.ratio, sample_rate).min(pair.index * depth);
+            let most = most_index(hz, pair.ratio, sample_rate);
+            let bend = most.min(pair.index * depth);
+            let itself = most_feedback(bend, most).min(self.settings.feedback);
+            state.itself = state.itself.towards(itself / TAU);
             state.depth = next;
             state.bend = state.bend.towards(bend / TAU);
         }
@@ -204,13 +210,13 @@ impl Fm {
             .zip(&settings.pairs)
             .filter(|(_, pair)| pair.level > 0.0)
             .map(|(state, pair)| {
-                let itself = settings.feedback * state.last / TAU;
-                let sine = lfo_sine(turned(state.phase + itself));
+                let sine = lfo_sine(turned(state.phase + state.itself.now() * state.last));
                 let bend = state.bend.now();
                 *state = Bending {
                     phase: (state.phase + turn * pair.ratio).fract(),
                     last: sine,
                     bend: state.bend.next(),
+                    itself: state.itself.next(),
                     ..*state
                 };
                 pair.level * lfo_sine(turned(phase + sine * bend))
@@ -238,6 +244,16 @@ fn most_index(hz: f32, ratio: f32, sample_rate: f32) -> f32 {
     ((HIGHEST * sample_rate / hz - 1.0) / ratio.max(1e-3) - 1.0).max(0.0)
 }
 
+/// A sine that bends itself is steeper by up to `1 / (1 - feedback)`, and spreads what it bends as much further.
+/// Squared, because its overtones fade slowly past that.
+fn most_feedback(index: f32, most: f32) -> f32 {
+    if most > 0.0 {
+        (1.0 - index / most).powi(2)
+    } else {
+        0.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +264,8 @@ mod tests {
         let index = most_index(4_000.0, 1.4, 48_000.0);
         assert!((4_000.0 * (1.0 + 1.4 * (index + 1.0)) - 21_600.0).abs() < 1.0);
         assert_eq!(most_index(20_000.0, 14.0, 48_000.0), 0.0);
+        assert_eq!(most_feedback(0.0, 10.0), 1.0);
+        assert_eq!(most_feedback(5.0, 10.0), 0.25);
+        assert_eq!(most_feedback(0.0, 0.0), 0.0);
     }
 }

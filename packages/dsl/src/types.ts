@@ -165,7 +165,7 @@ export type HihatOpen808DSLProps = {
 export type Snare909DSLProps = {
   readonly pattern?: number[]
   readonly volume?: number
-  /** Triangle oscillator decay in seconds. Default `0.18`. */
+  /** Decay of the tone in seconds. Default `0.18`. */
   readonly toneDecay?: number
   /** Noise component decay in seconds. Default `0.28`. */
   readonly noiseDecay?: number

@@ -341,6 +341,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
                 accent: note.accent.unwrap_or(false),
                 slide: note.slide.unwrap_or(false),
                 seed: lower_half(hash(bar, &position.to_le_bytes())),
+                time: (exact(time.number) * time.length + time.start(note.beat)) / time.sample_rate,
             },
         }
     });

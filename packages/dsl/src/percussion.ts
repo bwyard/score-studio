@@ -155,7 +155,7 @@ export const Hihat808 = (hits?: number | string | Hihat808DSLProps): ChainablePa
 export const HihatOpen808 = (hits?: number | string | HihatOpen808DSLProps): ChainablePart => HiHat(hits).model('808').open()
 
 /**
- * Roland TR-909 snare drum — two triangle oscillators (tone) mixed with filtered white noise.
+ * Roland TR-909 snare drum — two sines (tone) mixed with filtered white noise.
  * Sugar for `Snare(hits).model('909')`.
  *
  * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
@@ -190,7 +190,7 @@ export const Clap909 = (hits?: number | string | KickProps): ChainablePart =>
 // ── Cowbell808 ────────────────────────────────────────────────────────────────
 
 /**
- * Roland TR-808-style cowbell — two detuned square oscillators (562 Hz + 839 Hz)
+ * Roland TR-808-style cowbell — two square oscillators (540 Hz and 800 Hz)
  * through a bandpass filter, shaped by a short metallic envelope. Ubiquitous in
  * house, electro, and 808-influenced genres.
  *
@@ -209,7 +209,7 @@ export const Cowbell808 = (hits?: number | string | KickProps): ChainablePart =>
 // ── KickHardstyle ─────────────────────────────────────────────────────────────
 
 /**
- * Hardstyle kick — sine body with reverse-bass pitch envelope (sweeps UP then falls)
+ * Hardstyle kick — a sine that falls from 420 to 52 Hz
  * through a tanh waveshaper for the characteristic hard, warm distortion.
  *
  * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
@@ -228,7 +228,7 @@ export const KickHardstyle = (hits?: number | string | KickProps): ChainablePart
 
 /**
  * Hardcore/gabber kick — short punchy sine body hard-clipped to near square wave.
- * Short decay (0.25 s default) built for 160–200 BPM gabber tempos.
+ * Short decay (0.32 s default) built for 160–200 BPM gabber tempos.
  *
  * @param hits - A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`.
  *   Omit for the engine default (4-on-the-floor).

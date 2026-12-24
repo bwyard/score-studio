@@ -22,7 +22,6 @@ pub struct Snare909Settings {
 
 impl Snare909Settings {
     pub fn read(params: Params) -> Self {
-        let decay = params.seconds("decay");
         let fade = |seconds| Strike {
             attack: 0.0005,
             hold: 0.05,
@@ -33,7 +32,12 @@ impl Snare909Settings {
             skin: fade(params.seconds("toneDecay").unwrap_or(0.18)),
             rattle: Strike {
                 bend: 3.0,
-                ..fade(params.seconds("noiseDecay").or(decay).unwrap_or(0.28))
+                ..fade(
+                    params
+                        .seconds("noiseDecay")
+                        .or_else(|| params.seconds("decay"))
+                        .unwrap_or(0.28),
+                )
             },
             balance: params.number("toneNoiseRatio", 0.0..=1.0).unwrap_or(0.5),
             tone: params.number("tone", 20.0..=20_000.0).unwrap_or(HISS.0),

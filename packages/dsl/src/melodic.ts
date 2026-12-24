@@ -472,16 +472,15 @@ export const SuperSaw = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'supersaw', ...pitched(pitch) })
 
 /**
- * Wobble bass — resonant sawtooth with an internal LFO sweeping the filter cutoff.
- * Canonical dubstep/brostep voice. Sync `lfoRateHz` to BPM: `bpm / 60 * noteValue`.
+ * Wobble bass — four saws and a sine an octave below, with a filter that goes up and down twice a beat.
+ * `.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place. `wub()` in a song file.
  *
  * @param pitch - A pitch, e.g. `'A1'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'wobble'`.
  *
  * @example
  * ```ts
- * // 140 BPM quarter-note wobble (2.33 Hz LFO)
- * WobbleBass('A1').notes(['A1','C2','D2']).volume(0.8)
+ * WobbleBass('a1 - c2 d2').wobble(4).volume(0.8)
  * ```
  */
 export const WobbleBass = (pitch?: string): ChainablePart =>
@@ -498,7 +497,7 @@ export const KarplusSynth = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'karplus', ...pitched(pitch) })
 
 /**
- * Electric guitar — Karplus-Strong with pick model.
+ * Electric guitar — a string plucked near its end, so it is thin and bright.
  * @param pitch - A pitch, e.g. `'E2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'guitar'`.
  *
@@ -508,7 +507,7 @@ export const Guitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'guitar', ...pitched(pitch) })
 
 /**
- * Acoustic guitar — Karplus with body resonance.
+ * Acoustic guitar — softer than the electric one, and it rings shorter.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -518,7 +517,7 @@ export const AcousticGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'acoustic-guitar', ...pitched(pitch) })
 
 /**
- * Bass guitar — Karplus with low-frequency body.
+ * Bass guitar — a low string that stops when the note ends.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -528,7 +527,7 @@ export const BassGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'bass-guitar', ...pitched(pitch) })
 
 /**
- * Trumpet — bright brass with mute options.
+ * Trumpet — bright brass that gets brighter as it gets louder.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *

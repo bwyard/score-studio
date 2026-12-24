@@ -42,8 +42,8 @@ pub struct StringSettings {
     pub length: f32,
     /// How much faster the highs go.
     damping: f32,
-    /// Seconds a note takes to stop when it is let go. A plucked string without it rings out.
-    release: Option<f32>,
+    /// Seconds a note takes to stop when it is let go.
+    release: f32,
     /// Strings plucked near the end are thinner, so they need more.
     pub volume: f32,
 }
@@ -56,12 +56,12 @@ const TO_SILENCE: f32 = 6.908;
 impl StringSettings {
     pub fn read(name: &str, params: Params) -> Option<Self> {
         let (pluck, length, damping, release, volume) = match name {
-            "pluck" => (0.2, 1.2, 0.05, None, 0.27),
-            "karplus" => (0.45, 2.0, 0.02, None, 0.25),
-            "guitar" => (0.13, 3.5, 0.012, None, 0.25),
-            "acoustic-guitar" => (0.22, 2.5, 0.03, None, 0.25),
-            "bass-guitar" => (0.25, 2.5, 0.04, Some(0.08), 0.3),
-            "clavinet" => (0.07, 1.5, 0.006, Some(0.03), 0.28),
+            "pluck" => (0.2, 1.2, 0.05, 0.08, 0.27),
+            "karplus" => (0.45, 2.0, 0.02, 0.08, 0.25),
+            "guitar" => (0.13, 3.5, 0.012, 0.08, 0.25),
+            "acoustic-guitar" => (0.22, 2.5, 0.03, 0.08, 0.25),
+            "bass-guitar" => (0.25, 2.5, 0.04, 0.08, 0.3),
+            "clavinet" => (0.07, 1.5, 0.006, 0.03, 0.28),
             _ => return None,
         };
         let envelope = params.group("envelope");
@@ -69,7 +69,8 @@ impl StringSettings {
             pluck,
             length: envelope.seconds("decay").unwrap_or(length).max(0.01),
             damping,
-            release: envelope.seconds("release").or(release),
+            // Any faster is a click.
+            release: envelope.seconds("release").unwrap_or(release).max(0.004),
             volume,
         })
     }
@@ -105,13 +106,8 @@ impl Plucked {
         let hz = moved(self.hz, motion.pitch);
         let age = approximate(self.age) / sample_rate;
         let [slow, extra] = self.fading;
-        let let_go = match self.settings.release {
-            Some(release) if self.age > self.gate => {
-                let since = approximate(self.age - self.gate) / sample_rate;
-                (-TO_SILENCE * since / release.max(1e-3)).exp()
-            }
-            _ => 1.0,
-        };
+        let since = approximate(self.age.saturating_sub(self.gate)) / sample_rate;
+        let let_go = (-TO_SILENCE * since / self.settings.release).exp();
         let level = (-slow * age).exp() * let_go;
         // Overtone n fades by another q^(n²).
         let q = (-extra * age).exp();

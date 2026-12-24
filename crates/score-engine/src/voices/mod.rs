@@ -55,6 +55,8 @@ pub struct Note {
     pub accent: bool,
     pub slide: bool,
     pub seed: u32,
+    /// Seconds since the song began, at the tempo of its bar.
+    pub time: f64,
 }
 
 /// Why an instrument cannot be played.
@@ -153,8 +155,8 @@ impl Instrument {
             }
             Self::Stack(settings) => settings.level.attack + settings.level.decay,
             Self::Fm(settings) => settings.level.attack + settings.level.decay,
-            // A plucked string rings out.
-            Self::Plucked(settings) => settings.length,
+            // A plucked string rings out, the lowest ones a few times longer.
+            Self::Plucked(settings) => 4.0 * settings.length,
             Self::Organ => 0.25,
             _ => 0.0,
         }

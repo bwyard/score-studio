@@ -86,9 +86,6 @@ const maskIn = (phrase: Phrase): PatternInput => {
 
 const STEPS_PER_BAR = 16
 
-/** Where the filter of `.res()` is when no cutoff was set, in Hz. */
-const OPEN_ENOUGH = 1000
-
 /** In a live song `kick` is the instrument itself, and `room` a command. Here they mean the track with that name. */
 const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
   if (typeof source !== 'function') return source
@@ -226,7 +223,7 @@ export const createPart = (
     play:   what => typeof what === 'number' ? part.euclidean(what) : part.pattern(what),
     vol:    level => part.volume(level),
     cut:    hz => cp({ ...desc, _filter: { ...desc._filter, frequency: validateCut(hz) } }),
-    res:    amount => cp({ ...desc, _filter: { frequency: desc._filter?.frequency ?? OPEN_ENOUGH, Q: validateRes(amount) } }),
+    res:    amount => cp({ ...desc, _filter: { ...desc._filter, Q: validateRes(amount) } }),
     oct:    octaves => part.octave(octaves),
     echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
     crunch: amount => part.distortion(amount),

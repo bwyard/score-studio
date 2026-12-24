@@ -1,5 +1,6 @@
 use super::strike::CURVED;
 use super::{Note, has_ended, moved, resonance};
+use crate::convert::narrow;
 use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{
@@ -44,7 +45,12 @@ pub struct MixedWave {
 const MORPH_SECONDS: f32 = 6.0;
 
 impl Wave {
-    /// The wave at some age of the note.
+    /// Where a morphing wave is at a time of the song, in seconds. It goes on from note to note.
+    pub fn place(time: f64) -> f32 {
+        narrow(time.rem_euclid(f64::from(MORPH_SECONDS)))
+    }
+
+    /// The wave at some place on its way, in seconds.
     pub fn at(self, age: f32) -> Self {
         if self != Self::Morph {
             return self;
