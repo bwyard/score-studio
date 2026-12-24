@@ -305,7 +305,8 @@ describe('feel', () => {
     expect(notes(HiHat('x*2').pan('-1 1')).map(({ pan }) => pan)).toEqual([-1, 1])
     expect(notes(Synth('a4*2').pitch('0 12')).map(({ frequency }) => frequency)).toEqual([440, 880])
     expect(notes(Synth('a4*2').vol(0.3).vol('~ 1')).map(({ level = 1 }) => level)).toEqual([0.3, 1])
-    expect(trackIn(Synth('a4*2').vol(0.3).vol('~ 1'), 0).gain).toBeUndefined()
+    // Each note has all of its volume, so the track adds nothing.
+    expect(trackIn(Synth('a4*2').vol(0.3).vol('~ 1'), 0).gain).toBe(1)
   })
 
   it('has the filter at the first value, and moves it from there in octaves', () => {

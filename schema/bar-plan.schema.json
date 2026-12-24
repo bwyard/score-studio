@@ -12,7 +12,7 @@
     "bpm": { "type": "number", "minimum": 10, "maximum": 1000 },
     "beatsPerBar": { "type": "integer", "minimum": 1 },
     "seed": { "description": "Song seed. All noise and variation in the engine derives from it.", "type": "integer" },
-    "tracks": { "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/TrackPlan" } }
+    "tracks": { "type": "array", "maxItems": 128, "items": { "$ref": "#/definitions/TrackPlan" } }
   },
   "definitions": {
     "TrackPlan": {
@@ -44,7 +44,7 @@
       "required": ["to", "amount"],
       "properties": {
         "to": { "description": "Id of the bus.", "type": "string", "minLength": 1 },
-        "amount": { "description": "1 is as loud as the track itself.", "type": "number", "minimum": 0, "maximum": 1 }
+        "amount": { "description": "1 is as loud as the track itself.", "type": "number", "minimum": 0, "maximum": 16 }
       }
     },
     "Fade": {

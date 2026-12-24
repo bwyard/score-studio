@@ -5,10 +5,10 @@ import { logisticSequence, lorenzStep } from '@score/math'
 import type { LorenzState } from '@score/math'
 import { comesIn } from './mix.js'
 import { hash, roll } from './random.js'
-import { BEATS_PER_BAR, chancesOf } from './steps.js'
-import { rampKeys } from './starts.js'
-import type { Starts } from './starts.js'
-import type { SourceTrack } from './tracks.js'
+import { BEATS_PER_BAR } from './steps.js'
+import { originsOf, rampKind } from './starts.js'
+import type { Origin, Starts } from './starts.js'
+import type { Line, SourceTrack } from './tracks.js'
 
 type Written = NonNullable<PartDescriptor['_modulations']>[number]
 type Setting = Written['param']
@@ -161,15 +161,19 @@ export const movementOf = (
   const written = movementsOf(part)
   if (written.length === 0) return {}
   const { bar, bpm, seed } = moment
-  const track = chancesOf(moment)
-  const keys = rampKeys(track, part)
-  const since = (index: number) => (): number => bar - Math.max(comesIn(song, source, tracks, bar), starts[keys[index] ?? ''] ?? 0)
+  const look = ({ at }: Line): PartDescriptor => at(bar)
+  const ramps = originsOf(source, look, rampKind)
   // Counted for each setting and source, so another movement does not send a wandering one along another path.
-  const kinds = written.map(({ param, source }) => `${param}/${source.source}`)
+  const kinds = originsOf(source, look, ({ param, source }) => `${param}/${source.source}`)
+  /** The track that a movement counts its bars with. */
+  const ownerOf = ({ line }: Origin): SourceTrack =>
+    line === source ? source : tracks.find(({ id }) => id === `${line.id}/all`) ?? source
+  const since = (origin: Origin | undefined) => (): number =>
+    bar - (origin === undefined ? 0 : Math.max(comesIn(song, ownerOf(origin), tracks, bar), starts[origin.key] ?? 0))
   return {
     movement: written.map((one, index) => {
-      const kind = `${kinds[index] ?? ''}/${String(kinds.slice(0, index).filter(other => other === kinds[index]).length)}`
-      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since: since(index), seed: hash(`${String(seed)}/${track}/${kind}`) }) }
+      const { key = '', line } = kinds[index] ?? {}
+      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since: since(ramps[index]), seed: hash(`${String(line?.moment.seed ?? seed)}/${key}`) }) }
     }),
   }
 }

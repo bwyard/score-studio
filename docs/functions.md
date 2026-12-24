@@ -435,7 +435,7 @@ onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
 Read a pattern written as text. It fills one bar, however many steps it has.
 
 `x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
-unless there are only `0` and `1`, which are a rest and a hit. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+unless there are only `0` and `1`, which are a rest and a hit. `-1` is the step below. `[a2 c3]` fits two into one step, `<a2 c3>` plays
 one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
 gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
 and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
@@ -452,7 +452,7 @@ readPhrase('<a2 c3 e3>').bars   // → 3
 ### `readValues(text)`
 
 Read values written as text, for a setting that changes from note to note. The same as `readPhrase`, with
-numbers for steps. `~` leaves the setting as it is.
+numbers for steps and without `?`. `~` leaves the setting as it is.
 
 - `text`: The values, e.g. `'400 900'` or `'<1 .5>'`.
 

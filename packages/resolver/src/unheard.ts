@@ -3,13 +3,14 @@ import { missingRoutes } from './buses.js'
 import { duckSources } from './duck.js'
 import { followed } from './names.js'
 import { withChance } from './random.js'
+import { withAddedChanges } from './steps.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
 /** What a chunk can change, besides its notes. */
 const OF_NOTES: ReadonlySet<string> = new Set([
   '_as', '_pattern', '_speed', '_degrade', '_humanize', '_swing', '_stutter', '_mask', '_nudge', '_stepProb', '_applyFn', '_mapNotesFn', '_stretch',
-  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_chunks', '_every', '_visual', '_name', 'id', 'type',
+  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_every', '_visual', 'id', 'type',
 ])
 
 /** Settings of the 303 that are about notes. */
@@ -21,7 +22,7 @@ const sameProps = ({ props }: PartDescriptor, { props: others }: PartDescriptor)
 /** The commands behind the fields that a chunk cannot change. */
 const COMMANDS: Readonly<Record<string, string>> = {
   props: 'a setting of the instrument', instrumentType: 'another instrument', _fadeInBars: '.fadeIn()', _fadeOutBars: '.fadeOut()',
-  _effects: 'an effect', _sends: '.send()', _out: '.to()', _sidechain: '.duck()', _modulations: 'a movement', _layers: '.layer()', _adsr: 'an envelope',
+  _effects: 'an effect', _sends: '.send()', _out: '.to()', _sidechain: '.duck()', _modulations: 'a movement', _layers: '.layer()', _chunks: '.chunk()', _adsr: 'an envelope',
 }
 
 const changedIn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray<string> =>
@@ -31,13 +32,10 @@ const changedIn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray
 
 /** What a chunk asks for that a piece of a bar cannot have. */
 const unheardInChunks = (part: PartDescriptor): ReadonlyArray<string> => withChance('variants', () => (part._chunks ?? []).flatMap(({ change }) => {
-  const changed = change(part)
-  const lacks = (setting: 'volume' | 'filter', before: unknown, after: unknown): boolean =>
-    before === undefined && after !== undefined && (setting === 'filter' || changed._values?.volume === undefined)
+  const changed = withAddedChanges(part, change(part))
   return [
     ...changedIn(part, changed).map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
-    ...(lacks('volume', part._volume ?? part._values?.volume, changed._volume) ? ['.vol() in .chunk() needs a .vol() on the part as well, or use .vel()'] : []),
-    ...(lacks('filter', part._filter?.frequency, changed._filter?.frequency) ? ['.cut() in .chunk() needs a .cut() on the part as well'] : []),
+    ...(part._filter?.frequency === undefined && changed._filter?.frequency !== undefined ? ['.cut() in .chunk() needs a .cut() on the part as well'] : []),
   ]
 }))
 
@@ -77,7 +75,7 @@ export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
       ...(track.whole === undefined ? [] : unheardInChunks(track.whole())),
       ...unheardIn(track.part).map(what => `${what} does nothing yet`),
     ].map(message => `${track.moment.track}: ${message}`)),
-    ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),
-    ...(song.missing ?? []).map(name => `there is no track called ${name}`),
+    ...song.arrangement.flatMap(({ sectionType, missing = [] }) => [...new Set(missing)].map(name => `${sectionType}: there is no track called ${name}`)),
+    ...[...new Set(song.missing)].map(name => `there is no track called ${name}`),
   ]
 }

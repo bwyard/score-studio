@@ -1,14 +1,13 @@
 import type { NotePlan } from '@score/bar-plan'
 import type { PartDescriptor, Phrase } from '@score/dsl'
+import { findInstrument } from '@score/instruments'
 import type { Piece } from './steps.js'
-
-const SIXTEENTHS_IN_BAR = 16
-const NEARLY = 1e-6
+import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 
 type Setting = keyof NonNullable<PartDescriptor['_values']>
 
 const valueAt = ({ bars, events }: Phrase, place: number): number | undefined => {
-  const at = place % (bars * SIXTEENTHS_IN_BAR)
+  const at = place % (bars * STEPS_PER_BAR)
   const [value] = events.flatMap(event => at >= event.at - NEARLY && at < event.at + event.length - NEARLY ? [event.value] : [])
   return typeof value === 'number' ? value : undefined
 }
@@ -18,13 +17,20 @@ const valueOf = ({ _values: values }: PartDescriptor, setting: Setting, place: n
   return phrase === undefined ? undefined : valueAt(phrase, place)
 }
 
-/** Logarithms differ in their last digit between machines. Rounding there makes a plan the same everywhere. */
-const settle = (value: number): number => Number(value.toPrecision(12))
-
 type Touch = Pick<NotePlan, 'level' | 'pan' | 'filter'>
 
+/** The level an instrument has when the song gives none. */
+export const usualOf = ({ instrumentType, props }: PartDescriptor): number =>
+  typeof props['gain'] === 'number' ? props['gain'] : findInstrument(instrumentType)?.gain ?? 1
+
+/** The level of a track. Written as text, every note has one of its own instead. */
+export const volumeOf = (part: PartDescriptor): number => part._values?.volume === undefined ? part._volume ?? usualOf(part) : 1
+
+/** The place of a track. Written as text, every note has one of its own instead. */
+export const panOf = ({ _pan: pan = 0, _values: values }: PartDescriptor): number => values?.pan === undefined ? pan : 0
+
 const levelAt = (part: PartDescriptor, place: number): number => {
-  const volume = part._values?.volume === undefined ? 1 : valueOf(part, 'volume', place) ?? part._volume ?? 1
+  const volume = part._values?.volume === undefined ? 1 : valueOf(part, 'volume', place) ?? part._volume ?? usualOf(part)
   return settle(volume * (valueOf(part, 'velocity', place) ?? 1))
 }
 
@@ -63,8 +69,6 @@ export const touchAt = ({ part, shift }: Pick<Piece, 'part' | 'shift'>, main: Pa
   return Object.fromEntries(Object.entries(touch).filter(([name, value]) => value !== USUAL[name as keyof Touch]))
 }
 
-/** The part with its notes moved as far as the text of `.pitch()` says for this place. */
-export const bentAt = (part: PartDescriptor, place: number): PartDescriptor => {
-  const semitones = valueOf(part, 'pitch', place)
-  return semitones === undefined ? part : { ...part, _pitchOffset: semitones }
-}
+/** How many semitones `.pitch()` moves a note. Text replaces a number, and `~` goes back to it. */
+export const pitchAt = (part: PartDescriptor, place: number): number =>
+  valueOf(part, 'pitch', place) ?? part._pitchOffset ?? 0

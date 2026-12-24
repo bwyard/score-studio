@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Bass303, Kick909, Song } from '@score/dsl'
+import { Bass303, Clap909, Kick909, Song } from '@score/dsl'
 import type { ChainablePart, SongDefinition } from '@score/dsl'
 import { resolveBar } from '@score/resolver'
 import { barStarted, BARS_AHEAD, seedChanged, songEdited, startLive } from '../src/index.js'
@@ -29,6 +29,13 @@ describe('a live song', () => {
 
   it('catches up after missing some bar lines', () => {
     expect(bars(barStarted(startLive(song(4, 1)).session, 5).plans)).toEqual([5, 6, 7])
+  })
+
+  it('goes on when an edit has more tracks than fit', () => {
+    const { session } = startLive(song(4, 1))
+    const crowded = songOf(Kick909(4).every(8, kick => kick.layer(...Array.from({ length: 130 }, () => Clap909(1)))), 1)
+    expect(() => songEdited(session, crowded)).toThrow(/132 tracks, and the engine plays at most 128/)
+    expect(barStarted(session, 1).plans).toEqual([resolveBar(song(4, 1), 3)])
   })
 
   it('sends the bars still to come again after an edit', () => {

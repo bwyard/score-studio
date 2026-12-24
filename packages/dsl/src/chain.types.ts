@@ -146,6 +146,8 @@ export type PartDescriptor = {
   readonly _chokeGroup?:    string
   /** Set on a copy that `.layer()` made: it has what it plays, also when that is what its instrument plays by itself. */
   readonly _isCopy?:        boolean
+  /** On a layer that only some bars have: which change adds it. */
+  readonly _origin?:        string
   /** Parts that play along, as one instrument with this one. */
   readonly _layers?:        ReadonlyArray<PartDescriptor>
   // ── Modulations ────────────────────────────────────────────────────────────
@@ -472,8 +474,8 @@ export type RhythmMethods<T> = {
   /**
    * Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
    *
-   * It changes the notes, their level, their place and their filter. `.vol()` and `.cut()` in it need one on the part
-   * itself as well. `.vel()` does not. Effects belong to the whole bar, so they do nothing here.
+   * It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
+   * well. Effects belong to the whole bar, so they do nothing here.
    *
    * @param pieces - How many pieces the bar has.
    * @param change - What to do with the part in that piece.
@@ -754,7 +756,8 @@ export type LevelMethods<T> = {
    */
   readonly release:     (seconds: number) => T
   /**
-   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat.
+   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat. On a part with layers it is
+   * about its own sound only, so give it to the layers as well.
    *
    * @param name - Any name. Parts with the same one cut each other off.
    * @example `ohat().hits(14).chokeGroup('hats')`
@@ -942,7 +945,7 @@ export type SoundMethods<T> = {
    *
    * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
    * the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
-   * copy of the part as it is so far.
+   * copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
    *
    * @param layers - Other parts, or functions that change a copy of this one.
    * @example `supersaw('a3 c4 e4 c4').layer(sub().octave(-1))`

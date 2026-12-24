@@ -3,10 +3,11 @@ import type { PartDescriptor, Phrase, Variation } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import { chanceFrom, roll, withChance } from './random.js'
+import { STEPS_PER_BAR } from './time.js'
+import { panOf, volumeOf } from './values.js'
 
 export const BEATS_PER_BAR = 4
 const STEPS_PER_BEAT = 4
-const STEPS_PER_BAR = BEATS_PER_BAR * STEPS_PER_BEAT
 
 /** What a pattern holds at one step: a hit, a rest, a pitch in Hz or a note name. */
 export type StepValue = number | string
@@ -80,27 +81,66 @@ const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar
 }
 
 /** Whether a change is for a bar. `index` gives every change of a part chances of its own. */
-const isFor = ({ bars }: Variation, index: number, moment: Moment): boolean => {
-  if ('chance' in bars) return chanceFrom(`${chanceKey(moment)}/change-${String(index)}`).random() < bars.chance
+const isFor = ({ bars }: Variation, index: string, moment: Moment): boolean => {
+  if ('chance' in bars) return chanceFrom(`${chanceKey(moment)}/change-${index}`).random() < bars.chance
   const { n, last = false } = bars
   return moment.bar % n === (last ? n - 1 : 0)
 }
 
+/** A function that uses itself in its own change would never end. */
+const DEEPEST = 8
+
+const added = <T>(before: ReadonlyArray<T> = [], after: ReadonlyArray<T> = []): ReadonlyArray<T> => after.slice(before.length)
+
+/** One change of a part. The layers it adds remember it, so they keep their track in every bar. */
+const changedBy = ({ change }: Pick<Variation, 'change'>, part: PartDescriptor, path: string): PartDescriptor => {
+  const next = change(part)
+  const { _layers: layers } = next
+  const known = part._layers?.length ?? 0
+  if (layers === undefined || layers.length <= known) return next
+  const marked = layers.map((layer, i) => i < known ? layer : layer._as?.({ _origin: path }) ?? { ...layer, _origin: path })
+  return next._as?.({ _layers: marked }) ?? { ...next, _layers: marked }
+}
+
+/** Put changes on a part, and then those that they bring with them. `path` tells every change from the others. */
+const withChanges = (
+  part: PartDescriptor, variations: ReadonlyArray<Variation>, isWanted: (variation: Variation, path: string) => boolean, path: ReadonlyArray<number> = [],
+): PartDescriptor =>
+  path.length >= DEEPEST ? part : variations.reduce((current, variation, i) => {
+    const here = [...path, i]
+    if (!isWanted(variation, here.join('.'))) return current
+    const next = changedBy(variation, current, here.join('.'))
+    return withChanges(next, added(current._every, next._every), isWanted, here)
+  }, part)
+
 /** The part as it plays in one bar, with every `.every()` that changes this bar applied in the order written. */
 export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor =>
-  withChance(`${chanceKey(moment)}/every`, () =>
-    (part._every ?? []).reduce((current, variation, index) => isFor(variation, index, moment) ? variation.change(current) : current, part))
+  withChance(`${chanceKey(moment)}/every`, () => withChanges(part, part._every ?? [], (variation, path) => isFor(variation, path, moment)))
 
 /** A part with every change at once: whatever a song asks of it in any bar. */
 export const withEveryChange = (part: PartDescriptor): PartDescriptor =>
-  withChance('variants', () => (part._every ?? []).reduce((current, { change }) => change(current), part))
+  withChance('variants', () => withChanges(part, part._every ?? [], () => true))
+
+/** What a change made of a part, with every change that it added. */
+export const withAddedChanges = (before: PartDescriptor, after: PartDescriptor): PartDescriptor =>
+  withChanges(after, added(before._every, after._every), () => true)
+
+const variantsFrom = (part: PartDescriptor, variations: ReadonlyArray<Variation>, path: ReadonlyArray<number> = []): ReadonlyArray<PartDescriptor> =>
+  path.length >= DEEPEST ? [] : variations.flatMap((variation, i) => {
+    const here = [...path, i]
+    const next = changedBy(variation, part, here.join('.'))
+    return [next, ...variantsFrom(next, added(part._every, next._every), here)]
+  })
 
 /** A part as it is written, and as each `.every()` makes it: whatever some bar may ask for. */
 export const variantsOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> =>
-  withChance('variants', () => [part, ...(part._every ?? []).map(({ change }) => change(part))])
+  withChance('variants', () => [part, ...variantsFrom(part, part._every ?? [])])
 
 /** How the notes of a piece differ from what the track has: their level is multiplied, their place added. */
 export type Shift = { readonly level: number; readonly pan: number }
+
+/** What the track has while the notes make the difference, where that is not what its part says. */
+type Held = { readonly volume?: number; readonly pan?: number }
 
 /** A piece of a bar, in 16ths from the bar line, and the part as it plays there. */
 export type Piece = {
@@ -111,34 +151,57 @@ export type Piece = {
   readonly silent: boolean
   /** For a note that is written at a place, in 16ths from the start of the song. */
   readonly shift: (place: number) => Shift
+  /** How many semitones higher the track it is a layer of plays there. */
+  readonly bend: (place: number) => number
+  /** The same for every piece of a bar. */
+  readonly held: Held
 }
 
 const NO_SHIFT = (): Shift => ({ level: 1, pan: 0 })
+export const NO_BEND = (): number => 0
 
-/** Without one, a track has the level of its instrument. Text counts from there. */
-const levelOf = ({ _volume: volume, _values: values }: PartDescriptor): number | undefined => values?.volume === undefined ? volume : 1
-const placeOf = ({ _pan: pan = 0, _values: values }: PartDescriptor): number => values?.pan === undefined ? pan : 0
+/** The engine lets a note be this many times as loud as its track. */
+const MOST_ABOVE = 16
+
+/** The level the track has while its pieces have some of their own: its usual one, if every piece can be reached from there. */
+const levelFor = (main: number, levels: ReadonlyArray<number>): number => {
+  const loudest = Math.max(...levels)
+  return loudest > main * MOST_ABOVE ? loudest : main
+}
 
 /** The track has one level and one place for the whole bar, so the notes make the difference. */
-const shiftFrom = (main: PartDescriptor, part: PartDescriptor): Shift => {
-  const usual = levelOf(main) ?? 0
-  return { level: usual === 0 ? 1 : (levelOf(part) ?? usual) / usual, pan: placeOf(part) - placeOf(main) }
+const carried = (main: PartDescriptor, parts: ReadonlyArray<PartDescriptor>): { readonly held: Held; readonly shiftOf: (part: PartDescriptor) => Shift } => {
+  const levels = parts.map(volumeOf)
+  const usual = volumeOf(main)
+  const isLevelled = levels.some(level => level !== usual)
+  const isPlaced = parts.some(part => panOf(part) !== panOf(main))
+  const volume = levelFor(usual, levels)
+  return {
+    held: { ...(isLevelled ? { volume } : {}), ...(isPlaced ? { pan: 0 } : {}) },
+    shiftOf: part => ({ level: isLevelled ? volumeOf(part) / volume : 1, pan: isPlaced ? panOf(part) : 0 }),
+  }
 }
 
 /** The pieces that `.chunk()` cuts a bar into, with its changes where they are in this bar. */
 export const piecesOf = (part: PartDescriptor, moment: Moment): ReadonlyArray<Piece> => {
   const { _chunks: chunks = [] } = part
-  if (chunks.length === 0) return [{ from: 0, to: STEPS_PER_BAR, part, silent: false, shift: NO_SHIFT }]
-  const windows = chunks.map(({ n, change }) => {
+  if (chunks.length === 0) return [{ from: 0, to: STEPS_PER_BAR, part, silent: false, shift: NO_SHIFT, bend: NO_BEND, held: {} }]
+  const windows = chunks.map(({ n, change }, index) => {
     const edge = (piece: number): number => tidy(piece * STEPS_PER_BAR / n)
-    return { from: edge(moment.bar % n), to: edge(moment.bar % n + 1), change }
+    return { from: edge(moment.bar % n), to: edge(moment.bar % n + 1), change, path: `chunk-${String(index)}` }
   })
   const edges = [...new Set([0, STEPS_PER_BAR, ...windows.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b)
-  return withChance(`${chanceKey(moment)}/chunk`, () => edges.slice(0, -1).map((from, i) => {
-    const changed = windows.filter(window => window.from <= from && from < window.to).reduce((current, { change }) => change(current), part)
-    const shift = shiftFrom(part, changed)
-    return { from, to: edges[i + 1] ?? STEPS_PER_BAR, part: changed, silent: changed._mute === true && part._mute !== true, shift: () => shift }
-  }))
+  return withChance(`${chanceKey(moment)}/chunk`, () => {
+    const parts = edges.slice(0, -1).map(from => windows.filter(window => window.from <= from && from < window.to).reduce((current, { change, path }) => {
+      const next = change(current)
+      return withChanges(next, added(current._every, next._every), (variation, inside) => isFor(variation, `${path}.${inside}`, moment))
+    }, part))
+    const { held, shiftOf } = carried(part, parts)
+    return parts.map((changed, i) => {
+      const shift = shiftOf(changed)
+      return { from: edges[i] ?? 0, to: edges[i + 1] ?? STEPS_PER_BAR, part: changed, silent: changed._mute === true && part._mute !== true, shift: () => shift, bend: NO_BEND, held }
+    })
+  })
 }
 
 // ── Where the pattern is ──────────────────────────────────────────────────────
@@ -288,6 +351,28 @@ const findHits = (part: PartDescriptor, source: Source, moment: Moment): Readonl
     const { value, step, order, tick, length } = candidate
     return { value, step, order, place: moment.bar * STEPS_PER_BAR + tick, beats: startTimes(part, candidate, pace, moment), ...(length === undefined ? {} : { length }) }
   })
+}
+
+/** Whether a pattern has the same hits each time it comes round, so that nobody has to go through the bars to count them. */
+const isRegular = (part: PartDescriptor, source: Source): boolean =>
+  [part._degrade, part._stepProb, part._mask, part._applyFn].every(chance => chance === undefined)
+  && (isPhrase(source) ? source.events.every(({ chance }) => chance === undefined) : Array.isArray(source))
+
+/** How many hits a part has before a bar. `undefined` when only playing every bar can tell. */
+export const hitsUntil = (part: PartDescriptor, source: Source, moment: Moment): number | undefined => {
+  if (!isRegular(part, source)) return undefined
+  if (isPhrase(source)) {
+    const { bars, events } = phraseFor(part, source, moment)
+    const total = bars * STEPS_PER_BAR
+    const until = moment.bar * STEPS_PER_BAR * speedOf(part, total) - TINY
+    const rounds = Math.floor(until / total)
+    return rounds * events.length + events.filter(({ at }) => at < until - rounds * total).length
+  }
+  const hits = patternFor(part, source, moment, 0).map(isHit)
+  if (hits.length === 0) return 0
+  const steps = firstAt(moment.bar, speedOf(part, hits.length))
+  const count = (some: ReadonlyArray<boolean>): number => some.filter(Boolean).length
+  return Math.floor(steps / hits.length) * count(hits) + count(hits.slice(0, steps % hits.length))
 }
 
 /**

@@ -171,15 +171,17 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 
 `cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, this much of real time:
 
-| Tracks | 32, one core | 32, all cores | 60, one core | 60, all cores |
-|---|---|---|---|---|
-| Kicks, hi-hats and basses, every bass moving in all four ways | 22% | 7% | 41% | 9% |
-| The same in two groups with a compressor and an EQ, all sent to one hall | 23% | 8% | 42% | 12% |
-| The first, every track moving in every way it can | 23% | 7% | 44% | 9% |
-| The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% |
-| Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% |
-| Nothing but chords of four notes, a new one on every beat | 88% | 16% | 170% | 26% |
-| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% |
+| Tracks | 32, one core | 32, all cores | 60, one core | 60, all cores | 120, all cores |
+|---|---|---|---|---|---|
+| Kicks, hi-hats and basses, every bass moving in all four ways | 22% | 7% | 41% | 9% | 15% |
+| The same in two groups with a compressor and an EQ, all sent to one hall | 23% | 8% | 42% | 12% | 19% |
+| The first, every track moving in every way it can | 23% | 7% | 44% | 9% | |
+| The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% | 21% |
+| Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% | |
+| Nothing but chords of four notes, a new one on every beat | 77% | 14% | 147% | 21% | 37% |
+| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% | 28% |
+
+A bar holds at most 128 tracks. The engine has twice as many places, so tracks that an edit takes out ring out beside the new ones.
 
 `pnpm play` and `pnpm render` use all cores. With only a few tracks the work stays on one, because waking the others costs more than it saves.
 

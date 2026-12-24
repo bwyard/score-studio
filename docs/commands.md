@@ -1224,8 +1224,8 @@ kick('x*4').rarely(p => p.stutter(2))
 
 Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
 
-It changes the notes, their level, their place and their filter. `.vol()` and `.cut()` in it need one on the part
-itself as well. `.vel()` does not. Effects belong to the whole bar, so they do nothing here.
+It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
+well. Effects belong to the whole bar, so they do nothing here.
 
 - `pieces`: How many pieces the bar has.
 - `change`: What to do with the part in that piece.
@@ -1612,7 +1612,8 @@ sax('a3').release(2)
 
 ### `.chokeGroup(name)`
 
-Cut off the other parts of a group with every hit, like an open and a closed hi-hat.
+Cut off the other parts of a group with every hit, like an open and a closed hi-hat. On a part with layers it is
+about its own sound only, so give it to the layers as well.
 
 - `name`: Any name. Parts with the same one cut each other off.
 
@@ -1869,7 +1870,7 @@ then work on all of them together, wherever they are written.
 
 A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
 the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
-copy of the part as it is so far.
+copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
 - `layers`: Other parts, or functions that change a copy of this one.
 

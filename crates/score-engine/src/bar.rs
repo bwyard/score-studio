@@ -12,12 +12,14 @@ use std::fmt;
 use thiserror::Error;
 
 /// The most tracks one bar can hold.
-pub const MAX_TRACKS: usize = 64;
+pub const MAX_TRACKS: usize = 128;
 /// The most buses one track can send to.
 pub(crate) const MAX_SENDS: usize = 4;
 
 const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
 const MOST_SECONDS: f64 = 600.0;
+/// The group of a part with layers can need this to bring a quiet instrument up to a loud volume.
+const MOST_GAIN: f32 = 16.0;
 /// How long a held note outlasts the start of the note it glides into.
 const SLIDE_OVERLAP: f64 = 0.01;
 
@@ -49,7 +51,7 @@ impl Touch {
     fn read(note: &NotePlan) -> Self {
         let level = note
             .level
-            .map_or(1.0, |level| narrow(level).clamp(0.0, 4.0));
+            .map_or(1.0, |level| narrow(level).clamp(0.0, MOST_GAIN));
         let place = note.pan.map_or(0.0, narrow);
         Self {
             level: pan(place).map(|side| side * level),
@@ -450,7 +452,7 @@ fn sends<'a>(track: &'a TrackPlan, buses: &'a [&str]) -> impl Iterator<Item = (u
         .take(MAX_SENDS)
         .map(|(place, send)| {
             let to = hash(0, send.to.as_bytes());
-            let amount = narrow(send.amount).clamp(0.0, 1.0);
+            let amount = narrow(send.amount).clamp(0.0, MOST_GAIN);
             (place, Send { to, amount })
         })
 }
@@ -477,7 +479,7 @@ fn read_track(
 ) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
-        Some(gain) => narrow(gain).clamp(0.0, 4.0),
+        Some(gain) => narrow(gain).clamp(0.0, MOST_GAIN),
         None => params
             .number("gain", 0.0..=4.0)
             .unwrap_or(instrument.default_gain()),

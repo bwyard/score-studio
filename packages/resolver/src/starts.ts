@@ -1,6 +1,7 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
-import { chancesOf } from './steps.js'
+import { sharedMovements } from './layers.js'
 import { sourceTracks } from './tracks.js'
+import type { Line } from './tracks.js'
 
 /**
  * The bar in which each rise of a song was added while the song was playing. A rise is a swell, a ramp or a fade-in.
@@ -11,19 +12,48 @@ export type Starts = Readonly<Record<string, number>>
 /** What `starts` calls the fade-in of a track. */
 export const fadeInKey = (track: string): string => `${track}/fadeIn`
 
-/** What `starts` calls the ramps of a track, one for each of its movements. Others have no key. */
-export const rampKeys = (track: string, { _modulations: movements = [] }: PartDescriptor): ReadonlyArray<string | undefined> => {
-  const kinds = movements.map(({ param, source }) => source.source === 'ramp' && !source.params.loop ? param : undefined)
-  return kinds.map((kind, i) => kind === undefined
-    ? undefined
-    : `${track}/${kind}/${String(kinds.slice(0, i).filter(other => other === kind).length)}`)
+type Movement = NonNullable<PartDescriptor['_modulations']>[number]
+
+/** Where a movement comes from: the track that has it first, and its name there. */
+export type Origin = { readonly key: string; readonly line: Line }
+
+/** How to look at a track: as it is written, or as it plays in a bar. */
+type Look = (line: Line) => PartDescriptor
+
+const isOfWhole = ({ param }: Movement): boolean => param === 'volume' || param === 'pan'
+
+/** For each movement of a layer, its place among those of the whole. -1 for one of its own. */
+const placesIn = (movements: ReadonlyArray<Movement>, { outer, follows }: Line, look: Look): ReadonlyArray<number> => {
+  if (outer === undefined) return movements.map(() => -1)
+  const around = look(outer)
+  const shared = follows === true ? sharedMovements(around) : []
+  return movements.map((movement, i) => (isOfWhole(movement) ? undefined : shared[i]) ?? (around._modulations ?? []).indexOf(movement))
 }
 
-const risesIn = (song: SongDefinition): ReadonlyArray<string> =>
-  sourceTracks(song, 0).flatMap(({ moment, written }) => [
-    ...(written._fadeInBars === undefined ? [] : [fadeInKey(chancesOf(moment))]),
-    ...rampKeys(chancesOf(moment), written).filter(key => key !== undefined),
-  ])
+/**
+ * Name the movements of a track, each after its kind and its number among those. One that a layer has from its whole
+ * keeps the name it has there, so both move as one. Those without a kind have no name.
+ */
+export const originsOf = (line: Line, look: Look, kindOf: (movement: Movement) => string | undefined): ReadonlyArray<Origin | undefined> => {
+  const { _modulations: movements = [] } = look(line)
+  const places = placesIn(movements, line, look)
+  const theirs = line.outer === undefined ? [] : originsOf(line.outer, look, kindOf)
+  const kinds = movements.map(kindOf)
+  return kinds.map((kind, i) => {
+    if (kind === undefined) return undefined
+    const number = kinds.slice(0, i).filter((other, j) => other === kind && places[j] === -1).length
+    return theirs[places[i] ?? -1] ?? { key: `${line.moment.track}/${kind}/${String(number)}`, line }
+  })
+}
+
+/** The kind of a ramp that rises once. Others have none. */
+export const rampKind = ({ param, source }: Movement): string | undefined =>
+  source.source === 'ramp' && !source.params.loop ? param : undefined
+
+const risesIn = (song: SongDefinition): ReadonlyArray<string> => [...new Set(sourceTracks(song, 0).flatMap(track => [
+  ...(track.written._fadeInBars === undefined ? [] : [fadeInKey(track.moment.track)]),
+  ...originsOf(track, ({ written }) => written, rampKind).flatMap(origin => origin === undefined ? [] : [origin.key]),
+]))]
 
 /**
  * Work out from which bar every rise counts after an edit. New ones count from the edit. The others go on, also when

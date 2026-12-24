@@ -24,6 +24,9 @@ export const generateTypes = async () => {
     .replace(/^(\w+\??: |\[k: string\])/gm, '  readonly $1')
     .trimEnd()}
 
+/** The most tracks one bar can hold. */
+export const MOST_TRACKS = ${schema.properties.tracks.maxItems}
+
 /** The schema itself, to check plans against. */
 export const barPlanSchema: object = ${JSON.stringify(schema, null, 2)}\n`
 }

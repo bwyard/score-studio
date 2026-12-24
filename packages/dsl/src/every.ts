@@ -1,4 +1,5 @@
 import { ScoreError } from '@score/core'
+import { STEPS_PER_BAR } from '@score/instruments'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart, PartDescriptor, Variation } from './chain.types.js'
@@ -8,8 +9,6 @@ import { isMelody, ownPattern } from './shape.js'
 type Step = string | number
 type Rebuild = (part: PartDescriptor) => PartDescriptor
 type ChangeSteps = (steps: Step[]) => PatternInput<Step>
-
-const STEPS_PER_BAR = 16
 
 const FIX = 'Pass a function that changes the part or its steps, e.g. .every(4, p => p.fast(2)) or .often(rev).'
 
@@ -80,6 +79,8 @@ const attempt = (run: () => unknown): Attempt => {
   }
 }
 
+const BROKEN = 'its function does not work'
+
 type Asked = { readonly rebuild: Rebuild; readonly method: string }
 
 /**
@@ -104,5 +105,7 @@ export const variation = (change: unknown, part: ChainablePart, { rebuild, metho
   const { value, error } = attempt(() => run(part))
   if (isPart(value)) return onPart(method, run)
   const problem = error ?? 'it returned neither a part nor steps'
-  throw ScoreError(`${method}() — its function does not work: ${problem}. ${FIX}`, { received: value, fix: FIX, docs: '' })
+  // A change inside a change has explained it already.
+  const message = problem.includes(BROKEN) ? problem : `${method}() — ${BROKEN}: ${problem}. ${FIX}`
+  throw ScoreError(message, { received: value, fix: FIX, docs: '' })
 }

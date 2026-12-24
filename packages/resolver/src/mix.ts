@@ -1,11 +1,13 @@
-import type { Fade, TrackPlan } from '@score/bar-plan'
+import type { TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
-import { busesAfter, groupsOf, isBusPart } from './buses.js'
+import { busesAfter, groupsOf, isBusPart, withOuter } from './buses.js'
 import { fadeInKey } from './starts.js'
 import type { Starts } from './starts.js'
-import { chancesOf } from './steps.js'
+import type { Piece } from './steps.js'
+import { settle } from './time.js'
 import { partOf } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
+import { volumeOf } from './values.js'
 
 const isSoloed = ({ part, mix }: SourceTrack): boolean => mix.solo ?? part._solo ?? false
 const isMuted = ({ part, mix }: SourceTrack): boolean => mix.mute ?? part._mute ?? false
@@ -26,9 +28,13 @@ const partsInSection = ({ arrangement }: SongDefinition, bar: number): ReadonlyS
 const partsBehind = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlySet<string> =>
   new Set([track, ...groupsOf(track, tracks)].map(({ part }) => part.id))
 
+/** The first bar of a track. A layer cannot be there before what it is in. */
+const firstBar = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): number =>
+  Math.max(...withOuter(track, tracks).map(({ part }) => part._fromBar ?? 0))
+
 /** The bar where a track last came in: where it starts, or its section does. A bus is there in every section. */
 export const comesIn = ({ arrangement }: SongDefinition, track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, bar: number): number => {
-  const { _fromBar: from = 0 } = track.part
+  const from = firstBar(track, tracks)
   if (track.called === 'bus') return from
   const names = partsBehind(track, tracks)
   const total = arrangement.reduce((sum, { bars }) => sum + bars, 0)
@@ -53,42 +59,73 @@ export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTr
     // What plays into a bus decides when it sounds, not the bus.
     const isBus = isBusPart(track.part)
     const isInSection = section === undefined || [...partsBehind(track, tracks)].some(id => section.has(id))
-    return isMuted(track)
+    // A layer is muted by itself as well, so that nothing gets out by a send, and nothing ducks under it.
+    return withOuter(track, tracks).some(one => isMuted(one) || !inBarRange(one.part, bar))
       || (!isBus && anySolo && !isHeardAlone(track))
-      || !inBarRange(track.part, bar)
       || (!isBus && !isInSection)
   })
 }
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value))
 
-const fadeLevel = (part: PartDescriptor, bar: number, added: number): number => {
-  const { _fromBar: from = 0, _untilBar: until, _fadeInBars: fadeIn = 0, _fadeOutBars: fadeOut = 0 } = part
-  const rising = fadeIn > 0 ? clamp((bar - Math.max(from, added)) / fadeIn) : 1
-  const falling = fadeOut > 0 && until !== undefined ? clamp((until - bar) / fadeOut) : 1
+/** The bars that a fade counts from and to. */
+type Bounds = { readonly from: number; readonly until: number }
+
+const boundsOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: Starts): Bounds => ({
+  from: Math.max(firstBar(track, tracks), starts[fadeInKey(track.moment.track)] ?? 0),
+  until: Math.min(...withOuter(track, tracks).map(({ part }) => part._untilBar ?? Infinity)),
+})
+
+const fadeLevel = ({ _fadeInBars: fadeIn = 0, _fadeOutBars: fadeOut = 0 }: PartDescriptor, bar: number, { from, until }: Bounds): number => {
+  const rising = fadeIn > 0 ? clamp((bar - from) / fadeIn) : 1
+  const falling = fadeOut > 0 ? clamp((until - bar) / fadeOut) : 1
   return Math.min(rising, falling)
 }
 
-const fadeIn = (part: PartDescriptor, bar: number, added: number): { readonly fade?: Fade } => {
-  const fade = { from: fadeLevel(part, bar, added), to: fadeLevel(part, bar + 1, added) }
+const fadeOf = ({ part }: SourceTrack, bar: number, bounds: Bounds): Pick<TrackPlan, 'fade'> => {
+  const fade = { from: fadeLevel(part, bar, bounds), to: fadeLevel(part, bar + 1, bounds) }
   return fade.from === 1 && fade.to === 1 ? {} : { fade }
 }
 
-const gainOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'gain'> => {
-  // Written as text, every note has a volume of its own.
-  const volume = part._values?.volume === undefined ? part._volume : undefined
-  return volume === undefined && mix.volume === undefined ? {} : { gain: (volume ?? 1) * (mix.volume ?? 1) }
+const heldIn = ({ bits }: SourceTrack): Piece['held'] => bits[0]?.held ?? {}
+
+const volumeIn = (track: SourceTrack): number | undefined => {
+  const { part } = track
+  const isAsked = part._volume !== undefined || part._values?.volume !== undefined
+  return heldIn(track).volume ?? (isAsked ? volumeOf(part) : undefined)
 }
 
-const panOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'pan'> => {
-  const pan = mix.pan ?? (part._values?.pan === undefined ? part._pan : undefined)
+const gainOf = (track: SourceTrack): Pick<TrackPlan, 'gain'> => {
+  const { mix, usual, isLevelled } = track
+  const volume = volumeIn(track)
+  if (isLevelled === true || (volume === undefined && mix.volume === undefined)) return {}
+  const level = (volume ?? 1) * (mix.volume ?? 1)
+  return { gain: usual === undefined ? level : settle(level / usual) }
+}
+
+const placeOf = (track: SourceTrack): Pick<TrackPlan, 'pan'> => {
+  const { part, mix } = track
+  const pan = mix.pan ?? heldIn(track).pan ?? (part._values?.pan === undefined ? part._pan : undefined)
   return pan === undefined ? {} : { pan }
 }
 
-/** Level, position, fade and choke group of a track in one bar. */
-export const mixOf = (track: SourceTrack, bar: number, starts: Starts): Pick<TrackPlan, 'gain' | 'pan' | 'fade' | 'chokeGroup'> => ({
+/** Where, how loud and with whom a track plays. */
+type Mix = Pick<TrackPlan, 'gain' | 'pan' | 'fade' | 'chokeGroup'>
+
+/** Level, position, fade and choke group of a track in the bar it is resolved for. */
+export const mixOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: Starts): Mix => ({
   ...gainOf(track),
-  ...panOf(track),
-  ...fadeIn(track.part, bar, starts[fadeInKey(chancesOf(track.moment))] ?? 0),
+  ...placeOf(track),
+  ...fadeOf(track, track.moment.bar, boundsOf(track, tracks, starts)),
   ...(track.part._chokeGroup === undefined ? {} : { chokeGroup: track.part._chokeGroup }),
 })
+
+/**
+ * How loud everything around a layer is. Its sends leave before they get there, so they are turned down by as much. A
+ * fade counts with its middle, one step for each bar.
+ */
+export const levelAround = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: Starts): number =>
+  withOuter(track, tracks).slice(1).reduce((level, one) => {
+    const { gain = 1, fade = { from: 1, to: 1 } } = mixOf(one, tracks, starts)
+    return level * gain * (fade.from + fade.to) / 2
+  }, 1)

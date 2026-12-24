@@ -22,7 +22,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, track};
-use score_engine::{Engine, Sounds, prepare};
+use score_engine::{Engine, MAX_TRACKS, Sounds, prepare};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -160,11 +160,11 @@ fn a_new_track_starts_clean_even_when_every_other_place_still_echoes() {
                 effects.clone(),
             )
         };
-        (0..64).map(track).collect::<Vec<_>>()
+        (0..MAX_TRACKS).map(track).collect::<Vec<_>>()
     };
     let once = json!([{ "beat": 0, "frequency": 440, "seconds": 0.1 }]);
     let echo = json!([delay(0.7, 0.9, 0.5)]);
-    // The last 64 tracks take the places of the first 64, which do or do not echo.
+    // The last tracks take the places of the first ones, which do or do not echo.
     let last_bar = |first: Value| {
         let heard = song(vec![
             full("a", first, echo.clone()),

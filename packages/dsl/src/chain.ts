@@ -16,11 +16,12 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
+import { STEPS_PER_BAR }                          from '@score/instruments'
 import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
 import { applied, variation }                     from './every.js'
-import { copyOf, layerFrom }                      from './layers.js'
+import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
@@ -84,8 +85,6 @@ const maskIn = (phrase: Phrase): PatternInput => {
   const open = stepsWithin(phrase)
   return (step, bar) => open[(bar * STEPS_PER_BAR + step) % open.length] ?? 0
 }
-
-const STEPS_PER_BAR = 16
 
 /** In a live song `kick` is the instrument itself, and `room` a command. Here they mean the track with that name. */
 const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
@@ -231,9 +230,9 @@ export const createPart = (
     cut:    hz => {
       const fixed = (frequency: number): Partial<PartDescriptor> => ({ _filter: { ...desc._filter, frequency } })
       const changed = setTo(desc, hz, { setting: 'filter', check: validateCut, fixed })
-      // The first value is where the filter is for notes without one.
+      // Notes without a value have the filter where it was, else at the first one.
       const first = typeof hz === 'string' ? changed._values?.filter?.events[0]?.value : undefined
-      return cp({ ...desc, ...changed, ...(typeof first === 'number' ? fixed(first) : {}) })
+      return cp({ ...desc, ...changed, ...(typeof first === 'number' && desc._filter?.frequency === undefined ? fixed(first) : {}) })
     },
     vel:    level => {
       const check = (value: unknown): number => validateVolume(value, 'vel')
@@ -308,7 +307,7 @@ export const createPart = (
       const total = opts?.of ?? 16
       return cp({ ...desc, ...keptNotes(desc), _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
     },
-    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat) }),
+    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat, desc.instrumentType) }),
     stepProb:   (probs)  => cp({ ...desc, _stepProb: validateStepProb(probs) }),
     stretch:    (bars)   => cp({ ...desc, _stretch:  validateStretch(bars) }),
     phase:      (amount) => cp({ ...desc, _phase:    validatePhase(amount) }),
@@ -379,7 +378,7 @@ export const createPart = (
     mute:       () => cp({ ...desc, _mute:       true }),
     solo:       () => cp({ ...desc, _solo:       true }),
     chokeGroup: (name)       => cp({ ...desc, _chokeGroup: validateChokeGroup(name) }),
-    layer:      (...layers) => cp({ ...desc, _layers: [...(desc._layers ?? []), ...layers.map(one => layerFrom(one, () => cp(copyOf(desc))))] }),
+    layer:      (...layers) => cp({ ...desc, _layers: [...(desc._layers ?? []), ...layersFrom(desc, layers, () => cp(copyOf(desc)))] }),
 
     // ── Modulation ────────────────────────────────────────────────────────────
     tremolo: (rate, depth = 0.8) => cp({ ...desc, ...moving(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'), FROM_THE_TOP)) }),

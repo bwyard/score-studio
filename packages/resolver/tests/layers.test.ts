@@ -56,20 +56,16 @@ describe('a part with layers', () => {
     const after = planOf([mixed(lead().layer(SubSynth()))], 1)
     expect(after).toEqual(planOf([mixed(lead()).layer(SubSynth())], 1))
     const whole = after.find(({ id }) => id === 'supersaw-1/all')
-    expect(whole).toMatchObject({ gain: 0.5, pan: 0.2, fade: { from: 0.25, to: 0.5 }, sends: [{ to: 'room-1', amount: 0.4 }] })
+    expect(whole).toMatchObject({ gain: 2, pan: 0.2, fade: { from: 0.25, to: 0.5 }, sends: [{ to: 'room-1', amount: 0.4 }] })
     expect([whole?.effects.length, whole?.movement?.length]).toEqual([1, 1])
     after.filter(({ out }) => out === 'supersaw-1/all').forEach(({ effects, movement, sends, fade, pan }) => {
       expect([effects, movement, sends, fade, pan]).toEqual([[], undefined, undefined, undefined, undefined])
     })
   })
 
-  it('is as loud as before, and turns its layers down with it', () => {
-    const quiet = [lead().volume(0.3).layer(SubSynth(), Synth().volume(0.8))]
-    expect(trackIn(quiet, LEAD).gain).toBe(1)
-    expect(trackIn(quiet, SUB).gain).toBeUndefined()
-    expect(trackIn(quiet, 'supersaw-1/synth-1').gain).toBe(0.8)
-    // Without a volume, the instrument keeps its own.
-    expect(trackIn([lead().layer(SubSynth())], LEAD).gain).toBeUndefined()
+  it('has its level on the bus, on top of the one that every sound has', () => {
+    const quiet = [lead().volume(0.5).layer(SubSynth(), Synth().volume(0.8))]
+    expect([LEAD, SUB, 'supersaw-1/synth-1', 'supersaw-1/all'].map(id => trackIn(quiet, id).gain)).toEqual([undefined, undefined, 0.8, 2])
   })
 
   it('keeps what is about its own sound', () => {
@@ -80,8 +76,8 @@ describe('a part with layers', () => {
 
   it('works with Track()', () => {
     const wrapped = [Track(lead().layer(SubSynth()), { volume: 0.5, mute: true })]
-    expect(trackIn(wrapped, 'supersaw-1/all')).toMatchObject({ gain: 0.5, muted: true })
-    expect(trackIn(wrapped, SUB)).toMatchObject({ muted: false })
+    expect(trackIn(wrapped, 'supersaw-1/all')).toMatchObject({ gain: 2, muted: true })
+    expect(trackIn(wrapped, SUB)).toMatchObject({ muted: true })
   })
 })
 
@@ -148,7 +144,7 @@ describe('a layer without a pattern', () => {
   it('takes the filter and what moves it, unless it has its own', () => {
     const part = lead().cut(700).res(4).modulate('cut', lfo(1))
     expect(trackIn([part.layer(SubSynth())], SUB)).toMatchObject({ params: { filter: { frequency: 700, Q: 4 } }, movement: [{ setting: 'filter' }] })
-    expect(trackIn([part.layer(SubSynth().cut(200))], SUB).params['filter']).toEqual({ frequency: 200 })
+    expect(trackIn([part.layer(SubSynth().cut(200))], SUB).params['filter']).toEqual({ frequency: 200, Q: 4 })
     const text = trackIn([lead('a3*2').cut('500 1000').layer(SubSynth(), Synth().cut(300))], SUB)
     expect(text.notes.map(({ filter = 0 }) => filter)).toEqual([0, 1])
     expect(trackIn([lead('a3*2').cut('500 1000').layer(Synth().cut(300))], 'supersaw-1/synth-1').notes.every(({ filter }) => filter === undefined)).toBe(true)
@@ -195,7 +191,8 @@ describe('a copy', () => {
   it('is the part so far, changed by a function', () => {
     const part = lead('a3 c4').volume(0.5).reverb(0.3).layer(copy => copy.octave(1).pan(0.4))
     expect(pitches(part, 'supersaw-1/supersaw-2')).toEqual([hz('A4'), hz('C5')])
-    expect(trackIn([part], 'supersaw-1/supersaw-2')).toMatchObject({ pan: 0.4, gain: 1, effects: [] })
+    expect(trackIn([part], 'supersaw-1/supersaw-2')).toMatchObject({ pan: 0.4, effects: [] })
+    expect(trackIn([part], 'supersaw-1/supersaw-2').gain).toBeUndefined()
   })
 
   it('keeps the pattern an instrument has by itself', () => {
@@ -208,7 +205,7 @@ describe('a copy', () => {
     const copy = trackIn([part], 'supersaw-1/supersaw-2')
     expect([copy.gain, copy.effects]).toEqual([undefined, []])
     expect(copy.notes.map(({ beat, frequency = 0 }) => [beat, frequency / 2])).toEqual(trackIn([part], LEAD).notes.map(({ beat, frequency }) => [beat, frequency]))
-    expect(trackIn([part], 'supersaw-1/all')).toMatchObject({ gain: 0.5 })
+    expect(trackIn([part], 'supersaw-1/all')).toMatchObject({ gain: 2 })
   })
 })
 

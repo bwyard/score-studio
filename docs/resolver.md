@@ -36,10 +36,10 @@ The first group fixes faults in the original:
 The second group is a choice:
 
 - **Text fills one bar.** `'x*4'` is four hits and `'a2 c3'` two half notes. A list is still a row of 16ths. Notes in text last as long as they are written, unless `.dur()` says otherwise.
-- **`.vol()`, `.vel()`, `.cut()`, `.pan()` and `.pitch()` take text.** Each note takes the value of the place where it is written, before swing, and keeps it while it rings. `~` leaves the setting as it is. All but `.vel()` also take a movement: `.cut(lfo(1))` is `.modulate('filter', lfo(1))`. On a bus, text for a setting does nothing, and `unheard(song)` says so.
+- **`.vol()`, `.vel()`, `.cut()`, `.pan()` and `.pitch()` take text.** Each note takes the value of the place where it is written, before swing, and keeps it while it rings. `~` leaves the setting as it is, and `?` has no meaning there. All but `.vel()` also take a movement: `.cut(lfo(1))` is `.modulate('filter', lfo(1))`. On a bus, text for a setting does nothing, and `unheard(song)` says so.
 - **`.filter()` keeps the resonance** when it gets only a frequency, as `.cut()` does.
 - **Chords have names.** `'<am f c g>'` plays a chord in each bar. Its notes go into the octave from F3, so chords move by small steps, and a ninth or higher stays on top. An instrument with one voice plays the root. `a7` is a note, so the chord is `adom7`.
-- **Numbers are steps of the scale**, counted from 0, in the octave from C3, or C2 on a bass. The scale is that of `.scale()`, else the `key` of the song, else C major. The original had a `key` and ignored it.
+- **Numbers are steps of the scale**, counted from 0, in the octave from C3, or C2 on a bass. The scale is that of `.scale()`, else the `key` of the song, else C major. The original had a `key` and ignored it. A drum has no scale, so `kick('4')` is refused instead of playing one hit.
 - **`.fill()`, `.often()`, `.sometimes()` and `.rarely()`** choose bars as `.every()` does. Chance follows the seed, the track and the bar.
 - **Text swings in the notes it has.** A row of 8ths swings in 8ths. Anything faster, and every list, swings in 16ths.
 - **`.push()` makes the others wait.** A note cannot start before its bar, so the earliest track plays on the bar line and all others follow it by that many milliseconds.
@@ -61,9 +61,13 @@ The second group is a choice:
 - **`.widen()` only widens.** In the original, `.widen(0.5)` asked for half the width. What it did was pan the same sound to both sides.
 
 - **`.layer()` makes one instrument of several sounds.** The original ignored it. In the plan the part keeps its track, `lead-1`, and every layer gets one, such as `lead-1/subsynth-1`. They all play into the bus `lead-1/all`, which has the level, place, effects, ducking and bars of the part. So a command works on the whole wherever it is written, except those for the notes and the timbre.
-- **A layer without a pattern plays the same notes** in every bar, with the same chances and the same filter. Its octave and pitch count from there, its speed multiplies, and `.push()` and `.lay()` add up. On a drum, or with `.note()`, it plays the rhythm, with one hit for a chord. A layer with a pattern goes its own way.
+- **A layer without a pattern plays the same notes** in every bar, with the same chances and the same filter. Its octave and pitch count from there, its speed multiplies, and `.push()` and `.lay()` add up. A sweep of the filter moves both as one. On a drum, or with `.note()`, it plays the rhythm, with one hit for a chord. A layer with a pattern goes its own way.
+- **Volume moves all layers by as much**, so they stay as loud next to each other as they were. The bus has the volume of the part divided by the level its instrument has by itself, which `fixtures/gains.json` lists for the resolver and the engine. Text for `.vol()`, `.vel()` and `.pan()` reaches every layer.
+- **A layer can send to a bus by itself.** Its send is as loud as the part lets it be: silent with `.mute()` and outside its bars, and turned down with its volume and fades, one step for each bar. A tremolo, ducking or effects of the whole do not reach the send.
+- **A copy, `.layer(p => …)`, makes the same random choices** as the part. Other layers with a pattern make their own.
+- **A song has at most 128 tracks.** A part with layers takes one for each sound and one for all of them. One more is refused while the song is being read, and what was playing goes on.
 - **A layer that only some bars have** keeps its track and is given no notes in the others, so it rings out.
-- **`.chunk(n, …)`** changes one of `n` equal pieces of the bar, and the next one in the next bar. A track has one level, place and filter for the whole bar, so the notes in the piece carry the difference. A volume or cutoff needs one on the part to differ from. What a piece cannot have, such as an effect, is named by `unheard(song)`.
+- **`.chunk(n, …)`** changes one of `n` equal pieces of the bar, and the next one in the next bar. A track has one level, place and filter for the whole bar, so the notes carry the difference. A cutoff needs one on the part to differ from. Changes can be inside each other, such as `.every()` in `.chunk()`, but a chunk has no chunks. What a piece cannot have, such as an effect, is named by `unheard(song)`.
 
 ## What is not heard
 

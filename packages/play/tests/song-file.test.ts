@@ -301,7 +301,7 @@ describe('layers', () => {
     expect(tracks(`${song}top.vol(.2)\ntop.oct(1)`)[1]?.notes[0]?.frequency).toBe(440)
     expect(tracks(`${song}mute('top')`).map(({ muted }) => muted)).toEqual([false, true, false])
     expect(unheard(readLiveSong(`${song}mute('top')`))).toEqual([])
-    expect(tracks(`${song}lead.vol(.5)`)[2]).toMatchObject({ gain: 0.5 })
+    expect(tracks(`${song}lead.vol(.5)`)[2]).toMatchObject({ gain: 2 })
   })
 
   it('can have layers that are lines too', () => {
@@ -310,8 +310,15 @@ describe('layers', () => {
     expect(ids(song).filter(id => !id.startsWith('lead-1'))).toEqual([])
   })
 
-  it('end when they go round', () => {
-    expect(() => ids("a = kick('x')\nb = hat('x').layer(a)\na.layer(b)")).not.toThrow()
+  it('cannot go round, but a track can play along with itself', () => {
+    expect(() => ids("a = kick('x')\nb = hat('x').layer(a)\na.layer(b)")).toThrow(/layer of its own layer/)
+    expect(ids("lead = supersaw('a3')\nlead.layer(lead)")).toEqual(['lead-1', 'lead-1/lead-1', 'lead-1/all'])
+  })
+
+  it('that only some bars have do not play by themselves as well, and follow later lines', () => {
+    const song = "snap = clap('x')\nkick('x*4').every(2, k => k.layer(snap))\n"
+    expect(ids(song)).toEqual(['kick-1', 'kick-1/snap-1', 'kick-1/all'])
+    expect(tracks(`${song}snap.vol(.1)`)[1]).toMatchObject({ gain: 0.1 })
   })
 })
 

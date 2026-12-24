@@ -509,30 +509,14 @@ mod tests {
 
     #[test]
     fn every_instrument_has_its_own_volume() {
-        let volumes = [
-            ("kick", 0.85),
-            ("kick909", 0.9),
-            ("snare", 0.5),
-            ("hihat", 0.25),
-            ("hihat808", 0.7),
-            ("hihatopen808", 0.7),
-            ("synth", 0.25),
-            ("bass-303", 0.7),
-            ("sax", 0.4),
-            ("theremin", 0.4),
-            ("kick808", 0.9),
-            ("snare909", 0.5),
-            ("clap909", 0.5),
-            ("cowbell808", 0.7),
-            ("supersaw", 0.25),
-            ("rhodes", 0.25),
-            ("hammond", 0.22),
-            ("guitar", 0.25),
-            ("clavinet", 0.28),
-        ];
+        // The resolver has the same numbers, and a test there reads the same file.
+        let volumes: std::collections::BTreeMap<String, f32> =
+            serde_json::from_str(include_str!("../../../../fixtures/gains.json"))
+                .expect("a volume for each name");
+        assert!(volumes.len() > 30);
         for (name, volume) in volumes {
             assert_eq!(
-                instrument(name, &json!({})).default_gain(),
+                instrument(&name, &json!({})).default_gain(),
                 volume,
                 "{name}"
             );

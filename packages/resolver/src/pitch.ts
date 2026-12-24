@@ -2,6 +2,7 @@ import { pitchClasses, readChord, readKey, resolveFreq } from '@score/dsl'
 import type { PartDescriptor } from '@score/dsl'
 import type { InstrumentEntry } from '@score/instruments'
 import type { StepValue } from './steps.js'
+import { settle } from './time.js'
 
 const A4 = 69
 const OCTAVE = 12
@@ -23,8 +24,7 @@ const snapToScale = (frequency: number, { name, root }: { readonly name: string;
     .reduce((best, note) => Math.abs(note - frequency) < Math.abs(best - frequency) ? note : best)
 }
 
-/** Powers differ in their last digit between machines. Rounding there makes a plan the same everywhere. */
-const settle = (frequency: number): number => Number(frequency.toPrecision(14))
+const DIGITS = 14
 
 /** What decides which pitches a part plays: the part, its instrument, and the key of the song. */
 export type Voice = {
@@ -67,10 +67,10 @@ export const spelled = (note: StepValue, voice: Voice): ReadonlyArray<number> =>
   return chordAt(note, voice.instrument)?.map(frequencyOf) ?? [resolveFreq(note)]
 }
 
-/** The pitches of a step in Hz, after `.octave()`, `.pitch()` and `.scale()`. */
-export const pitchesOf = (note: StepValue, voice: Voice): ReadonlyArray<number> => {
-  const { _pitchOffset: offset = 0, _octave: octave = 0, _scale: scale } = voice.part
+/** The pitches of a step in Hz, after `.octave()`, a move in semitones, and `.scale()`. */
+export const pitchesOf = (note: StepValue, voice: Voice, offset: number): ReadonlyArray<number> => {
+  const { _octave: octave = 0, _scale: scale } = voice.part
   return spelled(note, voice)
     .map(hz => hz * 2 ** ((offset + octave * OCTAVE) / OCTAVE))
-    .map(hz => settle(scale === undefined ? hz : snapToScale(hz, scale)))
+    .map(hz => settle(scale === undefined ? hz : snapToScale(hz, scale), DIGITS))
 }

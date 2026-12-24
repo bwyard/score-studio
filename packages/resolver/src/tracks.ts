@@ -3,11 +3,12 @@ import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
 import { readyBuses } from './buses.js'
-import { behaviourOf, followsArpeggio, isThere, itself, layerOf, layersOf, sharesChances, together } from './layers.js'
+import { behaviourOf, followsArpeggio, isFollowing, isThere, itself, layerOf, layersOf, sharesChances, together } from './layers.js'
 import type { Behaviour } from './layers.js'
 import { withChance } from './random.js'
-import { variantsOf } from './steps.js'
-import type { Moment } from './steps.js'
+import { chancesOf, variantsOf } from './steps.js'
+import type { Moment, Piece } from './steps.js'
+import { usualOf } from './values.js'
 
 /** One track of a song, with its part, its instrument and any settings from `Track()`. */
 export type SourceTrack = Behaviour & {
@@ -28,6 +29,18 @@ export type SourceTrack = Behaviour & {
   readonly moment: Moment
   readonly instrument: InstrumentEntry
   readonly mix: TrackProps
+  /** The pieces of this bar. */
+  readonly bits: ReadonlyArray<Piece>
+  /** The part of the song it comes from. */
+  readonly root: PartDescriptor
+  /** For a layer: the track it is in, before that was taken apart. */
+  readonly outer?: Line
+  /** For a layer: whether it has the movements of its track, before its own. */
+  readonly follows?: boolean
+  /** For the bus of a part with layers: the level that the sound of the part itself has already. */
+  readonly usual?: number
+  /** For the sound of a part with layers: its level is on the bus. */
+  readonly isLevelled?: boolean
 }
 
 type SongTrack = SongDefinition['tracks'][number]
@@ -68,43 +81,48 @@ const looksOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> => {
 /** How many milliseconds early a part or one of its layers ever plays. */
 const earliest = (part: PartDescriptor): number =>
   Math.max(...looksOf(part).flatMap(({ _nudge: ms = 0, _layers: layers = [] }) =>
-    [-ms, ...layers.map(layer => earliest(layer) - (sharesChances(layer) ? ms : 0))]))
+    [-ms, ...layers.map(layer => earliest(layer) - (isFollowing(layer) ? ms : 0))]))
 
 const labelOf = (part: PartDescriptor): string => part._name ?? part.instrumentType
 
 /** What a track is, before it is known how it plays in its bar. */
-type Line = Omit<SourceTrack, 'part' | 'instrument'>
+export type Line = Omit<SourceTrack, 'part' | 'instrument' | 'bits'>
 
 const inItsBar = (line: Line): SourceTrack => {
   const part = line.at(line.moment.bar)
-  return { ...line, part, instrument: instrumentOf(part) }
+  return { ...line, part, instrument: instrumentOf(part), bits: line.pieces(line.moment.bar) }
 }
 
 /** A part with layers becomes one track for each sound, and a bus with its name and its mix for all of them. */
 const apart = (line: Line): ReadonlyArray<SourceTrack> => {
   const layers = layersOf(line)
-  if (Object.keys(layers).length === 0) return [inItsBar(line)]
-  const { id, moment, written } = line
-  const first = written.instrumentType
+  if (layers.length === 0) return [inItsBar(line)]
+  const { id, moment, written, root } = line
   const all = `${id}/all`
   const voice = (own: string, behaviour: Behaviour): Line =>
-    ({ id: own, into: all, called: behaviour.written.instrumentType, moment, mix: {}, ...withId(behaviour, own) })
-  const layered = Object.entries(layers).flatMap(([name, fallback]) => {
-    const seed = fallback._seed ?? moment.seed
-    const momentAt = (bar: number): Moment => ({ ...moment, track: `${id}/${name}`, bar, seed })
-    const layer = layerOf(line, { name, first, fallback, momentAt })
+    ({ id: own, into: all, called: behaviour.written.instrumentType, moment, mix: {}, root, ...withId(behaviour, own) })
+  const layered = layers.flatMap(({ name, key, layer: fallback }) => {
+    const chances = sharesChances(fallback) ? { chances: chancesOf(moment) } : {}
+    const { chances: _, ...unshared } = moment
+    const momentAt = (bar: number): Moment => ({ ...unshared, track: `${id}/${name}`, bar, seed: fallback._seed ?? moment.seed })
+    // A copy has the changes of the whole, and makes them in the same bars.
+    const changesAt = (bar: number): Moment => ({ ...momentAt(bar), ...(fallback._isCopy === true ? chances : {}) })
+    const layer = layerOf(line, { key, layer: fallback, momentAt: changesAt })
     return apart({
       ...voice(`${id}/${name}`, layer),
-      moment: { ...momentAt(moment.bar), ...(sharesChances(fallback) ? { chances: moment.chances ?? moment.track } : {}) },
+      moment: { ...momentAt(moment.bar), ...chances },
       whole: layer.everything,
-      isSilent: line.isSilent === true || !isThere(line, { name, first }, moment.bar),
-      inTurn: followsArpeggio(fallback, written),
+      isSilent: line.isSilent === true || !isThere(line, key, moment.bar),
+      inTurn: followsArpeggio(fallback, written) || (line.inTurn === true && isFollowing(fallback)),
+      outer: line,
+      follows: isFollowing(fallback),
     })
   })
+  const kept = line.outer === undefined ? {} : { outer: line.outer, follows: line.follows === true }
   return [
-    inItsBar({ ...line, ...together(line), id: all, whole: line.everything }),
+    inItsBar({ ...line, ...together(line), id: all, whole: line.everything, usual: usualOf(written) }),
     // It keeps its id, so that a layer added while it plays does not change how it sounds.
-    inItsBar({ ...voice(id, itself(line)), isSilent: line.isSilent }),
+    inItsBar({ ...voice(id, itself(line)), ...kept, isSilent: line.isSilent, inTurn: line.inTurn === true, isLevelled: true }),
     ...layered,
   ]
 }
@@ -113,9 +131,9 @@ const apart = (line: Line): ReadonlyArray<SourceTrack> => {
 const withId = (behaviour: Behaviour, id: string): Behaviour => {
   const renamed = (part: PartDescriptor): PartDescriptor => ({ ...part, id })
   return {
+    ...behaviour,
     written: renamed(behaviour.written),
     at: bar => renamed(behaviour.at(bar)),
-    pieces: behaviour.pieces,
     variants: () => behaviour.variants().map(renamed),
     everything: () => renamed(behaviour.everything()),
   }
@@ -135,7 +153,7 @@ export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<S
     const momentAt = (bar: number): Moment =>
       ({ track: id, bar, bpm: song.bpm, seed: written._seed ?? song.seed, lead, ...(song.key === undefined ? {} : { key: song.key }) })
     const behaviour = behaviourOf(written, momentAt)
-    return apart({ id, called: written.instrumentType, moment: momentAt(bar), mix, whole: behaviour.everything, ...behaviour })
+    return apart({ id, called: written.instrumentType, moment: momentAt(bar), mix, root: written, whole: behaviour.everything, ...behaviour })
   }
   const own = parts.flatMap((part, index) => resolved(part, parts.slice(0, index), unwrap(song.tracks[index] as SongTrack).mix))
   return [...own, ...readyBuses(own).flatMap(bus => resolved(bus, parts, {}))]

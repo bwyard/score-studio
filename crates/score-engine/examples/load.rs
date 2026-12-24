@@ -136,7 +136,7 @@ fn main() {
         .filter(|load| is_wanted(format!("{load:?}")))
     {
         println!("{load:?}");
-        let sizes = [3, 8, 20, 32, 60];
+        let sizes = [3, 8, 20, 32, 60, 120];
         let one_size = sizes
             .iter()
             .any(|tracks| wanted.contains(&tracks.to_string()));

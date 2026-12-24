@@ -22,7 +22,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, bar, frames, peak, plan, play_bar, sound, track};
-use score_engine::{Engine, PrepareError, Sounds, prepare};
+use score_engine::{Engine, MAX_TRACKS, PrepareError, Sounds, prepare};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -239,11 +239,11 @@ fn refuses_plans_that_make_no_sense() {
     ));
     assert!(matches!(
         refused(|plan| {
-            plan["tracks"] = (0..65)
+            plan["tracks"] = (0..=MAX_TRACKS)
                 .map(|n| kick(json!({ "id": n.to_string() })))
                 .collect();
         }),
-        PrepareError::TooManyTracks(65)
+        PrepareError::TooManyTracks(129)
     ));
 }
 

@@ -49,8 +49,8 @@ describe('chunk', () => {
   it('changes level, place and filter of the notes, not of the track', () => {
     const part = SuperSaw('A3').pattern('x*4').volume(0.8).pan(0.5).cut(1000)
     const track = trackIn(part.chunk(4, piece => piece.volume(0.4).pan(-0.5).cut(500)))
-    expect(track).toMatchObject({ gain: 0.8, pan: 0.5, params: { filter: { frequency: 1000 } } })
-    expect(track.notes.map(({ level, pan, filter }) => [level, pan, filter])).toEqual([[0.5, -1, -1], ...Array.from({ length: 3 }, () => [undefined, undefined, undefined])])
+    expect(track).toMatchObject({ gain: 0.8, pan: 0, params: { filter: { frequency: 1000 } } })
+    expect(track.notes.map(({ level, pan, filter }) => [level, pan, filter])).toEqual([[0.5, -0.5, -1], ...Array.from({ length: 3 }, () => [undefined, 0.5, undefined])])
   })
 
   it('takes text for them', () => {
@@ -93,7 +93,7 @@ describe('what a piece cannot have', () => {
     ['movement',           hats.chunk(4, piece => piece.pan(lfo(1))),               [`a movement ${whole}`]],
     ['layers',             hats.chunk(4, piece => piece.layer(Kick909(4))),         [`.layer() ${whole}`]],
     ['glide',              Synth('a3').chunk(4, piece => piece.glide(0.1)),         [`.glide() ${whole}`]],
-    ['a level from nowhere', hats.chunk(4, piece => piece.volume(0.3)),             ['.vol() in .chunk() needs a .vol() on the part as well, or use .vel()']],
+    ['a level of its own', hats.chunk(4, piece => piece.volume(0.3)),               []],
     ['a cut from nowhere', hats.chunk(4, piece => piece.cut(900)),                  ['.cut() in .chunk() needs a .cut() on the part as well']],
     ['with layers too',    hats.layer(Kick909(4)).chunk(4, piece => piece.room()),  [`an effect ${whole}`]],
     ['nothing',            hats.volume(0.5).cut(4000).chunk(4, piece => piece.volume(0.3).cut(900).rev().pan(1).pitch(2)), []],

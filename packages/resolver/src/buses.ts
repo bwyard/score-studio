@@ -58,6 +58,12 @@ export const groupsOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>)
   return visit([], track)
 }
 
+/** A track and, for a layer, everything it is in, from the inside out. */
+export const withOuter = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => {
+  const around = track.into === undefined ? undefined : tracks.find(({ id }) => id === track.into)
+  return around === undefined ? [track] : [track, ...withOuter(around, tracks)]
+}
+
 /** Every bus the sound of a track gets to, also through another bus. */
 export const busesAfter = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => {
   const visit = (found: ReadonlyArray<SourceTrack>, from: SourceTrack): ReadonlyArray<SourceTrack> => {
