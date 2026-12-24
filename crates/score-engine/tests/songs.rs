@@ -100,9 +100,9 @@ fn render(bars: &[Value]) -> Vec<Vec<[f32; 2]>> {
             Some(engine) => engine.next_bar(Some(ready(plan))).0,
         };
         while !playing.at_bar_line() {
-            let (frame, next) = playing.step();
-            heard.push(frame);
-            playing = next;
+            let mut block = vec![[0.0; 2]; playing.until_bar_line(4_800)];
+            playing = playing.render(&mut block);
+            heard.append(&mut block);
         }
         engine = Some(playing);
         song.push(heard);

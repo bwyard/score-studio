@@ -102,6 +102,17 @@ fn an_unmuted_track_starts_at_full_level() {
     assert!(change(&muted, &open)[BAR..] == fresh[..]);
 }
 
+/// Play up to the next bar line.
+fn play_bar(engine: &mut Engine) -> Vec<[f32; 2]> {
+    let mut heard = Vec::new();
+    while heard.is_empty() || !engine.at_bar_line() {
+        let mut block = vec![[0.0; 2]; engine.until_bar_line(4_800)];
+        *engine = engine.clone().render(&mut block);
+        heard.append(&mut block);
+    }
+    heard
+}
+
 #[test]
 fn a_song_keeps_time_when_a_bar_is_not_a_whole_number_of_samples() {
     let mut odd = plan(
@@ -112,18 +123,10 @@ fn a_song_keeps_time_when_a_bar_is_not_a_whole_number_of_samples() {
     let engine = Engine::new(bar(&odd), SAMPLE_RATE);
     let bars = 200;
     let expected = (f64::from(bars) * 4.0 * 60.0 / 133.7 * f64::from(SAMPLE_RATE)).ceil() as usize;
-    let mut starts = 1;
     let mut engine = engine;
     let mut samples = 0;
-    while starts <= bars {
-        if engine.at_bar_line() {
-            starts += 1;
-            if starts > bars {
-                break;
-            }
-        }
-        engine = engine.step().1;
-        samples += 1;
+    for _ in 0..bars {
+        samples += play_bar(&mut engine).len();
     }
     assert_eq!(samples, expected);
 }
@@ -332,14 +335,7 @@ fn an_hour_later_every_hit_is_on_its_sample_and_sounds_the_same() {
         // Worked out in whole numbers, so this side cannot round.
         let due = (number * 80_000 * 240).div_ceil(1_287);
         assert_eq!(engine.sample(), due, "bar {number}");
-        loop {
-            let (frame, next) = engine.step();
-            engine = next;
-            hit.push(frame);
-            if engine.at_bar_line() {
-                break;
-            }
-        }
+        hit.append(&mut play_bar(&mut engine));
         if first_hit.is_empty() {
             first_hit.clone_from(&hit);
         }

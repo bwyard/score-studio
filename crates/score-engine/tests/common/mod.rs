@@ -142,14 +142,9 @@ pub fn everything(number: u64) -> Value {
 }
 
 pub fn frames(engine: Engine, count: usize) -> (Vec<[f32; 2]>, Engine) {
-    (0..count).fold(
-        (Vec::with_capacity(count), engine),
-        |(mut frames, engine), _| {
-            let (frame, next) = engine.step();
-            frames.push(frame);
-            (frames, next)
-        },
-    )
+    let mut frames = vec![[0.0; 2]; count];
+    let engine = engine.render(&mut frames);
+    (frames, engine)
 }
 
 /// Left channel of one bar, before the overall level and limiting.
