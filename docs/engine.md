@@ -73,6 +73,7 @@ What differs from the original:
 - **A slide takes the accent of the note it leads to.** In the first version of this engine it kept the old one.
 - **`Kick` volume is applied once.** The original applied it twice, so 0.5 came out as 0.25.
 - **A `Synth` note is one release longer.** Its release starts when the note ends. In the original it finished there.
+- **A sax and a theremin are as loud as the other lead sounds.** At the original level of 0.4 the theremin was 7 dB louder and the sax 7 dB quieter. A song that sets their level is not affected.
 - **A theremin glides between notes** in 50 ms, or in its `glide` time. New vibrato settings are heard from the next bar.
 
 ## Where the drum sounds come from

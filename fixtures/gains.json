@@ -20,7 +20,7 @@
   "pad": 0.25,
   "rhodes": 0.25,
   "bass-303": 0.7,
-  "sax": 0.4,
+  "sax": 0.8,
   "pluck": 0.27,
   "karplus": 0.25,
   "guitar": 0.25,
@@ -37,6 +37,6 @@
   "french-horn": 0.25,
   "flugelhorn": 0.25,
   "arp": 0.25,
-  "theremin": 0.4,
+  "theremin": 0.17,
   "bus": 1
 }

@@ -83,7 +83,7 @@ export type ThereminDSLProps = {
   readonly vibratoRate?: number
   /** Vibrato depth in Hz. Default: 8. */
   readonly vibratoDepth?: number
-  /** Output gain 0–1. Default: 0.4. */
+  /** Output gain 0–1. Default: 0.17. */
   readonly gain?: number
   /** Volume of the track 0–2, on top of `gain`. */
   readonly volume?: number
@@ -95,7 +95,7 @@ export type ThereminDSLProps = {
 export type SaxDSLProps = {
   /** Initial note name (e.g. `'A4'`). Default: `'A4'`. */
   readonly note?: string
-  /** Peak output gain 0–1. Default: 0.4. */
+  /** Peak output gain 0–1. Default: 0.8. */
   readonly gain?: number
   /** Volume of the track 0–2, on top of `gain`. */
   readonly volume?: number

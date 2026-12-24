@@ -61,7 +61,7 @@ export const INSTRUMENTS = {
   'pad':           { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
   'rhodes':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
   'bass-303':      { gain: 0.7, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 }, octave: 2, single: true },
-  'sax':           { gain: 0.4, kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 }, single: true },
+  'sax':           { gain: 0.8, kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 }, single: true },
   'pluck':         { gain: 0.27, kind: 'plucked', pattern: MELODY },
   'karplus':       { gain: 0.25, kind: 'plucked', pattern: MELODY },
   'guitar':        { gain: 0.25, kind: 'plucked', pattern: MELODY },
@@ -78,7 +78,7 @@ export const INSTRUMENTS = {
   'french-horn':   { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.06), single: true },
   'flugelhorn':    { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.04), single: true },
   'arp':           { gain: 0.25, kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
-  'theremin':      { gain: 0.4, kind: 'drone', single: true },
+  'theremin':      { gain: 0.17, kind: 'drone', single: true },
   'bus':           { gain: 1, kind: 'drum', pattern: [0] },
 } as const satisfies Readonly<Record<string, InstrumentEntry>>
 

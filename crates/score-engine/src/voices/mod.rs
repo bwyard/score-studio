@@ -155,7 +155,8 @@ impl Instrument {
             Self::Organ => 0.22,
             Self::Hihat808(_) | Self::Bass303(_) | Self::Cowbell808(_) => 0.7,
             Self::Plucked(settings) => settings.volume,
-            Self::Sax(_) | Self::Theremin(_) => 0.4,
+            Self::Sax(_) => 0.8,
+            Self::Theremin(_) => 0.17,
             Self::Sample(_) | Self::Bus => 1.0,
         }
     }
