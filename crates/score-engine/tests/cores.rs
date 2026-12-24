@@ -16,7 +16,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, bar, everything};
-use score_engine::{Engine, Frame};
+use score_engine::{Engine, Frame, player};
 
 const BARS: u64 = 4;
 
@@ -57,6 +57,33 @@ fn it_is_the_same_in_blocks_of_any_size_and_on_any_number_of_cores() {
     );
     let shared = heard(&[441, 512], Engine::render_on_all_cores);
     assert_same(&shared, &one_by_one, "all cores");
+}
+
+#[test]
+fn a_player_on_all_cores_stops_at_the_bar_line() {
+    let start = || player(bar(&everything(0)), SAMPLE_RATE).1;
+    let mut expected = vec![0.0; 2 * 192_000];
+    start().fill(&mut expected, 2);
+
+    let mut player = start();
+    let mut heard = Vec::new();
+    let counts = [(); 6].map(|()| {
+        let mut block = vec![9.0; 2 * 40_000];
+        let count = player.fill_to_bar_line_on_all_cores(&mut block, 2);
+        heard.extend_from_slice(&block[..2 * count]);
+        assert!(block[2 * count..].iter().all(|sample| *sample == 9.0));
+        count
+    });
+    assert_eq!(counts, [40_000, 40_000, 16_000, 40_000, 40_000, 16_000]);
+    assert_same(heard.as_chunks().0, expected.as_chunks().0, "two bars");
+}
+
+#[test]
+fn says_how_far_the_bar_line_is() {
+    let engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+    assert_eq!(engine.until_bar_line(500), 500);
+    let engine = engine.render(&mut vec![[0.0; 2]; 95_900]);
+    assert_eq!(engine.until_bar_line(500), 100);
 }
 
 #[test]

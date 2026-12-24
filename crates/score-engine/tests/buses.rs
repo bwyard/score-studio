@@ -337,6 +337,25 @@ fn no_change_of_route_clicks() {
 }
 
 #[test]
+fn buses_that_trade_places_go_on_as_they_were() {
+    let quiet = || bus("b", json!({ "gain": 0.2 }));
+    let first = || {
+        let tone = tone("a", json!({ "out": "b" }));
+        vec![
+            tone,
+            with(quiet(), json!({ "out": "c" })),
+            bus("c", json!({})),
+        ]
+    };
+    let held = || held(json!({ "out": "b" }));
+    let stays = song(vec![first(), vec![held(), quiet(), bus("c", json!({}))]]);
+    // While the way from b to c fades out, b still has to come first.
+    let trades = song(vec![first(), vec![held(), bus("c", json!({})), quiet()]]);
+    assert!(peak(&stays[at(2.0)..at(2.1)]) > 0.01);
+    assert_same(&trades, &stays);
+}
+
+#[test]
 fn a_track_that_is_removed_after_a_fade_rings_out_as_quietly_as_it_was() {
     let fading = |to: f32| {
         let fade = json!({ "fade": { "from": 1, "to": to } });

@@ -92,16 +92,17 @@ impl Player {
     ///
     /// Never allocates, frees, locks or waits, so a device can call it.
     pub fn fill(&mut self, output: &mut [f32], channels: usize) {
-        self.fill_with(output, channels, Engine::render);
+        let channels = channels.max(1);
+        let mut rest = output;
+        while !rest.is_empty() {
+            let count = self.fill_part(rest, channels, Engine::render);
+            let written = (count * channels).min(rest.len());
+            rest = rest.split_at_mut(written).1;
+        }
     }
 
-    /// The same as [`Player::fill`], with the tracks shared between all cores. Waits for them, so it belongs on a thread
-    /// that works ahead of the device.
-    pub fn fill_on_all_cores(&mut self, output: &mut [f32], channels: usize) {
-        self.fill_with(output, channels, Engine::render_on_all_cores);
-    }
-
-    /// The same as [`Player::fill_on_all_cores`], but stops at the next bar line. Returns how many frames it wrote.
+    /// The same as [`Player::fill`], with the tracks shared between all cores, up to the next bar line. Returns how many
+    /// frames it wrote. Waits for the other cores, so it belongs on a thread that works ahead of the device.
     pub fn fill_to_bar_line_on_all_cores(&mut self, output: &mut [f32], channels: usize) -> usize {
         let mut written = 0;
         while let Some(rest) = output.get_mut(written * channels.max(1)..)
@@ -126,21 +127,6 @@ impl Player {
             let (front, back) = chunk.as_slices();
             !front.iter().chain(back).any(|bar| bar.number == number)
         })
-    }
-
-    fn fill_with(
-        &mut self,
-        output: &mut [f32],
-        channels: usize,
-        render: impl Fn(Engine, &mut [Frame]) -> Engine + Copy,
-    ) {
-        let channels = channels.max(1);
-        let mut rest = output;
-        while !rest.is_empty() {
-            let count = self.fill_part(rest, channels, render);
-            let written = (count * channels).min(rest.len());
-            rest = rest.split_at_mut(written).1;
-        }
     }
 
     /// Fill the start of `output`, at most to the next bar line. Returns how many frames.
