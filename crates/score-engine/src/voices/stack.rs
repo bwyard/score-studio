@@ -1,5 +1,5 @@
-//! Several oscillators a little out of tune with each other, through one filter. Pads, supersaws, basses, stabs and
-//! brass are all this, with other settings.
+//! Several oscillators a little out of tune with each other, through one filter. Pads, supersaws, basses and
+//! stabs are all this, with other settings.
 
 use super::line::{EVERY, Line};
 use super::strike::CURVED;
@@ -36,8 +36,6 @@ pub struct StackSettings {
     /// Level of a sine one octave down.
     sub: f32,
     filter: Filter,
-    /// The filter goes up with the note.
-    follows: bool,
     /// Octaves the filter opens, and when.
     opening: f32,
     opens: AdsrParams,
@@ -69,7 +67,6 @@ const PLAIN: StackSettings = StackSettings {
     spread: 0.0,
     sub: 0.0,
     filter: low(2_000.0, 0.8),
-    follows: false,
     opening: 0.0,
     opens: envelope(0.01, 0.3, 0.3, 0.3),
 };
@@ -109,31 +106,13 @@ const STAB: StackSettings = StackSettings {
     opens: envelope(0.001, 0.15, 0.0, 0.1),
     ..PLAIN
 };
-/// A brass instrument gets brighter as it gets louder, which is what the ear knows it by.
-const BRASS: StackSettings = StackSettings {
-    level: envelope(0.04, 0.15, 0.8, 0.12),
-    follows: true,
-    opens: envelope(0.07, 0.2, 0.7, 0.12),
-    ..PLAIN
-};
-
 /// A recipe, by the name of its instrument.
 fn recipe(name: &str) -> Option<StackSettings> {
-    let brass = |times, opening, attack| StackSettings {
-        level: envelope(attack, 0.15, 0.8, 0.12),
-        filter: low(times, 0.9),
-        opening,
-        ..BRASS
-    };
     Some(match name {
         "supersaw" => SUPERSAW,
         "pad" => PAD,
         "wobble" => WOBBLE,
         "stab" => STAB,
-        "trumpet" => brass(2.0, 2.5, 0.025),
-        "trombone" => brass(1.8, 2.0, 0.045),
-        "french-horn" => brass(1.4, 1.3, 0.06),
-        "flugelhorn" => brass(1.5, 1.7, 0.04),
         "wavetable" => StackSettings {
             wave: Wave::Morph,
             count: 3,
@@ -157,8 +136,6 @@ impl StackSettings {
                 .flatten()
                 .unwrap_or(usual.detune),
             filter: moved_filter(params, usual.filter),
-            // A filter in Hz stays there.
-            follows: usual.follows && !params.group("filter").has("frequency"),
             ..usual
         })
     }
@@ -288,14 +265,9 @@ impl Stack {
         let held = self.gate > 0;
         let (open, opened) = adsr_curve_step(self.open, &settings.opens, CURVED, held, dt);
         let (gain, level) = adsr_curve_step(self.level, &settings.level, CURVED, held, dt);
-        let hz = if settings.follows {
-            moved(self.hz, motion.pitch)
-        } else {
-            1.0
-        };
         let opening = |open: f32| {
             let octaves = (settings.opening * open).exp2();
-            let hz = moved(settings.filter.hz * hz, motion.filter * octaves);
+            let hz = moved(settings.filter.hz, motion.filter * octaves);
             Filter::opening(hz, sample_rate)
         };
         let before = if self.age == 0 {
@@ -396,13 +368,6 @@ mod tests {
         assert!(sides.abs() < 1.7, "{sides}");
         assert!(places.iter().take(7).any(|(_, side)| *side < -0.5));
         assert!(places.iter().take(7).any(|(_, side)| *side > 0.5));
-    }
-
-    #[test]
-    fn a_filter_from_the_song_no_longer_goes_up_with_the_note() {
-        assert!(read("trumpet", &json!({})).follows);
-        assert!(!read("trumpet", &json!({ "filter": { "frequency": 900 } })).follows);
-        assert!(read("trumpet", &json!({ "filter": { "Q": 5 } })).follows);
     }
 
     #[test]

@@ -397,7 +397,7 @@ export const Stab = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'stab', ...pitched(pitch) })
 
 /**
- * Fender Rhodes electric piano — FM voice with tine character.
+ * Fender Rhodes electric piano: soft like a bell, and it growls on low and loud notes.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'rhodes'`.
  *

@@ -610,7 +610,7 @@ Stab('a3').hits(2, 10)
 
 ### `Rhodes(pitch?)`
 
-Fender Rhodes electric piano — FM voice with tine character.
+Fender Rhodes electric piano: soft like a bell, and it growls on low and loud notes.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 

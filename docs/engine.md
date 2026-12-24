@@ -28,13 +28,32 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Curves of our own | `kick`, `snare`, `hihat` |
 | One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
 | Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable` |
-| One wave, with a filter that opens as the note gets louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
-| A sine that bends the phase of another | `fmsynth`, `rhodes`, `wurlitzer`, `dx7-lead` |
+| 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
+| A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
+| A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
 | A sound file | `sample` |
 
-Only the machines were compared with recordings. The brass, strings and keys are simple sketches of the real thing. `tests/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
+The brass and electric pianos are formulas with numbers fitted to recordings:
+
+- **Brass** follows the curve of Fletcher and Tarnopolsky, ["Blowing pressure, power, and spectrum in trumpet playing"](https://www.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf) (1999): overtones get louder up to a pitch that belongs to the instrument, 1.4 to 1.6 kHz on a trumpet, and quieter above it. The numbers come from the [University of Iowa recordings](https://theremin.music.uiowa.edu/MIS.html). The flugelhorn had no recordings and is a guess between trumpet and horn.
+- **Electric pianos** use the field of a small magnet. Six other formulas were tried, some with more settings, and none was clearly better on keys it had not been fitted to. The numbers come from [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman and the [Wurlitzer EP200](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, both CC BY. No sound of theirs is in this repository.
+- **The clavinet** has the missing overtones its pickup causes, after [a study of the instrument](https://aaltodoc.aalto.fi/items/55f52afb-f5f2-43d4-8c18-617bef3e9eba). The acoustic guitar fades as slowly as the Iowa recordings. The other strings, the organ and the synths follow no recording.
+
+The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
+
+| | Earlier | Now | Two recordings |
+|---|---|---|---|
+| Trumpet, 4 notes | 4.7 dB | 1.6 dB | 1.0 dB |
+| Trombone, 4 notes | 5.4 dB | 2.9 dB | |
+| French horn, 5 notes | 6.6 dB | 3.3 dB | |
+| Rhodes, 5 notes | 9.8 dB | 7.5 dB | 5.8 dB |
+| Wurlitzer, 4 notes | 12.9 dB | 6.7 dB | 5.7 dB |
+
+One of the 22 got worse, the G below middle C on the Rhodes: on the recorded piano that bar sits differently from its neighbours. This compares held notes and how they fade, not the first milliseconds.
+
+`tests/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
 
 What differs from the original:
 
@@ -155,7 +174,7 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 | The first, with a reverb of its own on every track instead of the bass effects | 28% |
 | Only basses with distortion and delay, moving in all four ways | 30% |
 
-A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 21%. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
+A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25%. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
 
 So share a room with `.send('room')` rather than giving every track its own.
 

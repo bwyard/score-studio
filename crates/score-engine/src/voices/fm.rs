@@ -1,4 +1,4 @@
-//! One sine that bends the phase of another. Bells, electric pianos and hard digital leads.
+//! One sine that bends the phase of another. Bells and hard digital leads.
 
 use super::line::{EVERY, Line};
 use super::strike::CURVED;
@@ -71,24 +71,6 @@ fn recipe(name: &str) -> Option<FmSettings> {
     };
     Some(match name {
         "fmsynth" => PLAIN,
-        // A soft body, and the ping of the metal bar at the front.
-        "rhodes" => FmSettings {
-            level: envelope(0.002, 1.8, 0.0, 0.3),
-            pairs: [
-                pair(1.0, 0.9, 0.8, 0.15, 0.8),
-                pair(14.0, 0.5, 0.15, 0.0, 0.2),
-            ],
-            ..PLAIN
-        },
-        // Bending at twice the pitch leaves the odd overtones, as a reed does.
-        "wurlitzer" => FmSettings {
-            level: envelope(0.002, 1.2, 0.0, 0.15),
-            pairs: [
-                pair(2.0, 1.4, 0.5, 0.35, 0.9),
-                pair(7.0, 0.6, 0.06, 0.0, 0.1),
-            ],
-            ..PLAIN
-        },
         "dx7-lead" => FmSettings {
             level: envelope(0.004, 0.2, 0.8, 0.15),
             feedback: 0.4,

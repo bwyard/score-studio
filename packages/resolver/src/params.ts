@@ -17,7 +17,7 @@ const HALF_OPEN = 1000
 
 /** Instruments with a filter in every note. For the others it comes first of the effects. */
 const OWN_FILTER: ReadonlySet<string> = new Set([
-  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable', 'trumpet', 'trombone', 'french-horn', 'flugelhorn',
+  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable',
 ])
 
 /** Of those, the ones that have it only when the song says so. */
