@@ -172,6 +172,27 @@ fn a_note_opens_a_filter_after_the_instrument() {
 }
 
 #[test]
+fn a_filter_closes_as_fast_as_it_opens() {
+    let tone = |first: f64| {
+        let notes = json!([
+            { "beat": 0, "frequency": 110, "seconds": 0.55, "filter": first },
+            { "beat": 1, "frequency": 110, "seconds": HELD }
+        ]);
+        let mut tone = saw(json!({}), notes);
+        tone["effects"] = json!([
+            { "effect": "filter", "params": { "frequency": 200, "moves": true } }
+        ]);
+        brightness(&sound(tone, 1.0), 0.57)
+    };
+    // The first note still rings when the second starts, so the filter moves.
+    let (closing, shut) = (tone(5.0), tone(0.0));
+    assert!(
+        (closing / shut - 1.0).abs() < 0.02,
+        "{closing} against {shut}"
+    );
+}
+
+#[test]
 fn a_slide_reaches_the_level_of_its_next_note_without_a_click() {
     let slid = |level: f64| {
         let notes = json!([

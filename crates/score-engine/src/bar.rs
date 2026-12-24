@@ -20,6 +20,8 @@ const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
 const MOST_SECONDS: f64 = 600.0;
 /// The group of a part with layers can need this to bring a quiet instrument up to a loud volume.
 const MOST_GAIN: f32 = 16.0;
+/// From 20 Hz to 20 kHz.
+const HEARD_OCTAVES: f32 = 10.0;
 /// How long a held note outlasts the start of the note it glides into.
 const SLIDE_OVERLAP: f64 = 0.01;
 
@@ -59,14 +61,19 @@ impl Touch {
         }
     }
 
-    /// One sample closer to another touch. `most` is the furthest it goes, as a share of all the way.
+    /// One sample closer to another touch. `most` is the furthest it goes, as a share of all the way: from silent to
+    /// full, or through everything that can be heard.
     pub fn towards(self, other: Self, most: f32) -> Self {
-        let step = |now: f32, to: f32, most: f32| now + (to - now).clamp(-most, most);
+        let step = |now: f32, to: f32| now + (to - now).clamp(-most, most);
+        let furthest = ratio(most * HEARD_OCTAVES);
         let [left, right] = self.level;
         let [to_left, to_right] = other.level;
         Self {
-            level: [step(left, to_left, most), step(right, to_right, most)],
-            filter: step(self.filter, other.filter, most * other.filter),
+            level: [step(left, to_left), step(right, to_right)],
+            // By as many octaves up as down, or closing would take much longer than opening.
+            filter: other
+                .filter
+                .clamp(self.filter / furthest, self.filter * furthest),
         }
     }
 }
