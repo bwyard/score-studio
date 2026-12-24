@@ -249,6 +249,30 @@ mod tests {
     }
 
     #[test]
+    fn a_peak_is_as_narrow_as_its_q() {
+        // The curve of the "Audio EQ Cookbook" (Bristow-Johnson), an octave below the peak.
+        let peak = |q: u8, gain: i8| [band(json!({ "type": "peaking", "gain": gain, "Q": q }))];
+        for (q, decibels) in [(1, 3.96), (2, 1.47)] {
+            assert_gains(&peak(q, 12), &[(1_000.0, 12.0), (500.0, decibels)]);
+            assert_gains(&peak(q, -12), &[(1_000.0, -12.0), (500.0, -decibels)]);
+        }
+    }
+
+    #[test]
+    fn an_allpass_keeps_every_pitch_as_loud_whatever_its_q() {
+        let narrow = band(json!({ "type": "allpass", "Q": 4 }));
+        assert_gains(&[narrow], &[(500.0, 0.0), (1_000.0, 0.0), (1_300.0, 0.0)]);
+    }
+
+    #[test]
+    fn a_shelf_has_no_q() {
+        for kind in ["lowshelf", "highshelf"] {
+            let shelf = |q: u8| band(json!({ "type": kind, "gain": 6, "Q": q }));
+            assert_eq!(shelf(1), shelf(9));
+        }
+    }
+
+    #[test]
     fn resonance_lifts_the_cutoff_by_its_decibels() {
         assert_gains(&[band(json!({ "Q": 12 }))], &[(1_000.0, 12.0)]);
     }

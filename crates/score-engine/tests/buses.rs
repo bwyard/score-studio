@@ -280,6 +280,11 @@ fn no_change_of_route_clicks() {
             vec![held(json!({ "out": "c" })), quiet(), bus("c", json!({}))],
         ),
         (
+            "a bus gets louder",
+            vec![tone("a", json!({ "out": "b" })), quiet()],
+            vec![held(json!({ "out": "b" })), bus("b", json!({}))],
+        ),
+        (
             "a send goes",
             vec![tone("a", send("b")), quiet()],
             vec![held(json!({})), quiet()],
@@ -329,6 +334,116 @@ fn no_change_of_route_clicks() {
             "{edit}: {across}, and {usual} before"
         );
     }
+}
+
+#[test]
+fn a_track_that_is_removed_after_a_fade_rings_out_as_quietly_as_it_was() {
+    let fading = |to: f32| {
+        let fade = json!({ "fade": { "from": 1, "to": to } });
+        song(vec![vec![tone("a", fade)], vec![]])
+    };
+    let (full, faded) = (fading(1.0), fading(0.25));
+    let ringing = at(2.1)..at(2.5);
+    assert!(peak(&full[ringing.clone()]) > 0.05);
+    let quarter: Vec<f32> = full[ringing.clone()].iter().map(|x| x * 0.25).collect();
+    assert_same(&faded[ringing], &quarter);
+}
+
+#[test]
+fn a_send_that_is_taken_away_ends() {
+    let direct = song(vec![vec![tone("a", json!({}))], vec![held(json!({}))]]);
+    let send = json!({ "sends": [{ "to": "b", "amount": 1 }] });
+    let heard = song(vec![
+        vec![tone("a", send), bus("b", json!({}))],
+        vec![held(json!({})), bus("b", json!({}))],
+    ]);
+    assert!(peak(&heard[at(1.0)..at(1.5)]) > 1.9 * peak(&direct[at(1.0)..at(1.5)]));
+    assert_same(&heard[at(2.1)..], &direct[at(2.1)..]);
+}
+
+#[test]
+fn every_way_out_of_a_track_can_change_at_once() {
+    let names = |set: &str| (0..5).map(|n| format!("{set}{n}")).collect::<Vec<_>>();
+    let into = |set: &str| {
+        let names = names(set);
+        let sends: Vec<_> = names[1..]
+            .iter()
+            .map(|to| json!({ "to": to, "amount": 1 }))
+            .collect();
+        json!({ "out": names[0], "sends": sends })
+    };
+    let with_buses = |track: Value| {
+        let quiet = |id: &String| bus(id, json!({ "gain": 0.2 }));
+        let buses = [names("b"), names("c")]
+            .concat()
+            .iter()
+            .map(quiet)
+            .collect();
+        [vec![track], buses].concat()
+    };
+    let first = || with_buses(tone("a", into("b")));
+    let stays = song(vec![first(), with_buses(held(into("b")))]);
+    // What fades out is always made up for by what fades in.
+    let moves = song(vec![first(), with_buses(held(into("c")))]);
+    assert!(peak(&stays[at(2.5)..at(3.0)]) > 0.05);
+    assert_same(&moves, &stays);
+}
+
+#[test]
+fn a_silent_track_starts_at_the_new_level_of_its_send() {
+    let sending = |amount: u8| {
+        let sends = json!({ "sends": [{ "to": "b", "amount": amount }] });
+        vec![blip("a", sends), bus("b", json!({}))]
+    };
+    let edited = song(vec![sending(0), sending(1)]);
+    assert_same(&edited[BAR..], &song(vec![sending(1)]));
+}
+
+#[test]
+fn a_new_bus_starts_where_its_fade_does() {
+    let through = |settings: Value| {
+        song(vec![vec![
+            blip("a", json!({ "out": "b" })),
+            bus("b", settings),
+        ]])
+    };
+    let faded = through(json!({ "fade": { "from": 0.5, "to": 0.5 } }));
+    assert_same(&faded, &through(json!({ "gain": 0.5 })));
+}
+
+#[test]
+fn a_bus_that_becomes_a_track_keeps_its_echoes() {
+    let first = || {
+        vec![
+            tone("other", json!({})),
+            blip("a", json!({ "out": "b" })),
+            bus("b", json!({ "effects": delay(1.7) })),
+        ]
+    };
+    let kept = song(vec![
+        first(),
+        vec![bus("b", json!({ "effects": delay(1.7) }))],
+    ]);
+    let track = with(
+        track("b", "synth", json!({}), json!([])),
+        json!({ "gain": 1, "effects": delay(1.7) }),
+    );
+    assert!(peak(&kept[at(3.0)..at(3.2)]) > 0.01);
+    assert_same(&song(vec![first(), vec![track]]), &kept);
+}
+
+#[test]
+fn an_echo_that_comes_after_the_song_still_goes_through_its_bus() {
+    let play = |routes: Value, gain: f32| {
+        let silent = with(blip("silent", json!({})), json!({ "notes": [] }));
+        let echoing = with(blip("a", routes), json!({ "effects": delay(1.7) }));
+        let first = vec![silent, echoing, bus("b", json!({ "gain": gain }))];
+        song(vec![first, vec![]])
+    };
+    let direct = play(json!({}), 1.0);
+    let half: Vec<f32> = direct.iter().map(|x| x * 0.5).collect();
+    assert!(peak(&half[at(2.7)..at(2.75)]) > 0.05);
+    assert_same(&play(json!({ "out": "b" }), 0.5), &half);
 }
 
 #[test]

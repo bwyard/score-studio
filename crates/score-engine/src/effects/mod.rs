@@ -531,6 +531,33 @@ mod tests {
     }
 
     #[test]
+    fn two_of_the_same_effect_each_keep_their_own_past() {
+        let (_, played) = listen(
+            chain(&[delay(5), delay(7)]),
+            &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        );
+        // The click has left the first and is on its way through the second, which now takes 6.
+        let (heard, _) = listen(edit(played, &[delay(5), delay(6)]), &[0.0; 6]);
+        assert_eq!(heard, [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_wide_sound_has_its_copy_13_milliseconds_later() {
+        let params = serde_json::json!({ "width": 2 });
+        let params = Params::new(params.as_object().expect("settings"));
+        let wide = Settings::read("stereo-widener", params, RATE).expect("an effect");
+        let (copies, _) = (0..20).fold((Vec::new(), chain(&[wide])), |(copies, chain), n| {
+            let ([left, right], next) = chain.step([if n == 0 { 1.0 } else { 0.0 }; 2], NOW);
+            let is_copy = left > 0.1 && right < -0.1;
+            (
+                [copies, is_copy.then_some(n).into_iter().collect()].concat(),
+                next,
+            )
+        });
+        assert_eq!(copies, [13]);
+    }
+
+    #[test]
     fn an_edit_carries_on_from_the_last_sample_and_fades_into_the_new_sound() {
         let edits = [vec![clip(1.0)], vec![], vec![delay(4)]];
         for settings in edits {

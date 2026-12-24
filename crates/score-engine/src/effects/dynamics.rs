@@ -194,9 +194,24 @@ mod tests {
     fn a_knee_bends_the_curve_without_a_step() {
         let params = json!({ "threshold": -20, "ratio": 2, "knee": 10 });
         let compressor = read(params, Compressor::read);
-        for (level, taken) in [(-25.0, 0.0), (-20.0, 0.625), (-15.0, 2.5), (-10.0, 5.0)] {
+        for (level, taken) in [
+            (-27.0, 0.0),
+            (-25.0, 0.0),
+            (-20.0, 0.625),
+            (-17.5, 1.406),
+            (-15.0, 2.5),
+            (-13.0, 3.5),
+            (-10.0, 5.0),
+        ] {
             assert_near(compressor.taken(level), taken);
         }
+    }
+
+    #[test]
+    fn a_compressor_without_settings_starts_at_24_decibels_below_full() {
+        let compressor = read(json!({}), Compressor::read);
+        assert_near(compressor.taken(-28.0), 0.0);
+        assert_near(compressor.taken(-12.0), 9.0);
     }
 
     #[test]
@@ -233,6 +248,39 @@ mod tests {
     }
 
     #[test]
+    fn a_limiter_stops_just_below_full_level_unless_told_otherwise() {
+        let limiter = read(json!({}), Limiter::read);
+        assert_near(decibels(limiter.step(0.0, [2.0, 0.0]).0[0]), -0.3);
+    }
+
+    #[test]
+    fn a_gate_lets_through_what_is_above_40_decibels_below_full_unless_told_otherwise() {
+        let gate = read(json!({}), Gate::read);
+        let settled = |decibels: f32| {
+            let input = [ratio(decibels); 2];
+            (0..2_000)
+                .fold(Opening::default(), |state, _| gate.step(state, input).1)
+                .open
+        };
+        assert_near(settled(-39.0), 1.0);
+        assert_near(decibels(settled(-42.0)), -18.0);
+    }
+
+    #[test]
+    fn a_half_open_gate_halves_the_sound() {
+        let gate = read(json!({ "attack": 5.0, "release": 5.0 }), Gate::read);
+        let half = Opening {
+            peak: 0.0,
+            open: 0.5,
+        };
+        let (heard, _) = gate.step(half, [0.4, -0.2]);
+        assert!(
+            (heard[0] - 0.2).abs() < 0.001 && (heard[1] + 0.1).abs() < 0.001,
+            "{heard:?}"
+        );
+    }
+
+    #[test]
     fn a_gate_opens_for_loud_sound_and_closes_after_it() {
         let params = json!({ "threshold": -20, "ratio": 10, "attack": 0.001, "release": 0.01 });
         let gate = read(params, Gate::read);
@@ -241,6 +289,8 @@ mod tests {
         };
         let open = run(Opening::default(), 0.5, 20);
         assert_near(open.open, 1.0);
+        assert_near(gate.step(open, [0.5, -0.25]).0[0], 0.5);
+        assert_near(gate.step(open, [0.5, -0.25]).0[1], -0.25);
         // It holds through the quiet moments within a wave.
         assert!(run(open, 0.0, 10).open > 0.99);
         // 2 dB below the threshold becomes 20 below it. Far below, it is closed.

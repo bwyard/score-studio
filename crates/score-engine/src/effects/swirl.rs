@@ -161,17 +161,11 @@ impl Phaser {
 }
 
 /// Moves the whole sound from side to side.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AutoPan {
     rate: f32,
     depth: f32,
     triangle: bool,
-}
-
-impl PartialEq for AutoPan {
-    fn eq(&self, other: &Self) -> bool {
-        (self.rate, self.depth, self.triangle) == (other.rate, other.depth, other.triangle)
-    }
 }
 
 impl AutoPan {
@@ -243,6 +237,12 @@ mod tests {
     }
 
     #[test]
+    fn a_chorus_looks_back_as_far_as_it_says() {
+        // The voices of the least number, each when it is latest: 12 and 3 milliseconds.
+        assert!((Chorus::REACH - 0.015).abs() < 1e-6);
+    }
+
+    #[test]
     fn a_chorus_without_depth_stands_still() {
         let still = read(json!({ "depth": 0 }), Chorus::read);
         let past = ages();
@@ -257,6 +257,12 @@ mod tests {
         let (least, most) = all.fold((f32::MAX, 0.0_f32), |(a, b), x| (a.min(x), b.max(x)));
         assert!((least - 0.000_3 * RATE).abs() < 0.1, "{least}");
         assert!((most - 0.007_3 * RATE).abs() < 0.1, "{most}");
+        assert!((most - Flanger::REACH * RATE).abs() < 0.1, "{most}");
+
+        let half = read(json!({ "depth": 0.5, "rate": 1 }), Flanger::read);
+        let all = (0..48).map(|n| half.at(&past, time(n * 1_000))[0]);
+        let most = all.fold(0.0_f32, f32::max);
+        assert!((most - 0.003_8 * RATE).abs() < 0.1, "{most}");
     }
 
     #[test]
@@ -276,6 +282,41 @@ mod tests {
         assert_eq!(used.count(), 4);
     }
 
+    /// Each stage turns the phase by a quarter at the phaser's place. Two of them cancel the dry sound there.
+    #[test]
+    fn a_phaser_leaves_its_notch_where_its_depth_puts_it() {
+        // At the start of a turn it is half way up its 4 octaves above 200 Hz, times the depth.
+        for (depth, hz) in [(1.0, 800.0), (0.5, 400.0)] {
+            let params = json!({ "feedback": 0, "rate": 0, "stages": 2, "depth": depth });
+            let phaser = read(params, Phaser::read);
+            let left = |hz: f32| {
+                let start = (0.0_f32, Stages::default());
+                let (most, _) = (0_u16..20_000).fold(start, |(most, state), n| {
+                    let x = (std::f32::consts::TAU * (hz * f32::from(n) / RATE).fract()).sin();
+                    let ([wet, _], state) = phaser.step(state, [x, -x], time(0));
+                    let heard = (x + wet).abs() / 2.0;
+                    (if n > 10_000 { most.max(heard) } else { most }, state)
+                });
+                most
+            };
+            assert!(left(hz) < 0.01, "{} at {hz} Hz", left(hz));
+            assert!(left(hz * 4.0) > 0.5 && left(hz / 4.0) > 0.5);
+        }
+    }
+
+    #[test]
+    fn a_phaser_feeds_its_sound_back_on_both_sides() {
+        let params = json!({ "feedback": 0.5, "rate": 0, "depth": 1 });
+        let phaser = read(params, Phaser::read);
+        // A steady level passes every stage as it is, so what is fed back adds up to 1 / (1 - 0.5).
+        let heard = (0..20_000).fold(([0.0; 2], Stages::default()), |(_, state), _| {
+            phaser.step(state, [0.1, -0.2], time(0))
+        });
+        let [left, right] = heard.0;
+        assert!((left - 0.2).abs() < 1e-3, "{left}");
+        assert!((right + 0.4).abs() < 1e-3, "{right}");
+    }
+
     #[test]
     fn autopan_goes_from_side_to_side_with_the_time() {
         let pan = read(json!({ "depth": 1, "rate": 1 }), AutoPan::read);
@@ -292,6 +333,10 @@ mod tests {
                 "{heard:?} at {sample}"
             );
         }
+        // Twice as fast, it is there in half the time.
+        let fast = read(json!({ "depth": 1, "rate": 2 }), AutoPan::read);
+        let [left, right] = fast.at([1.0, 1.0], time(6_000));
+        assert!(left.abs() < 1e-3 && (right - loud).abs() < 1e-3);
         let triangle = read(json!({ "depth": 1, "shape": "triangle" }), AutoPan::read);
         assert_ne!(triangle, pan);
         assert_ne!(

@@ -265,6 +265,74 @@ mod tests {
     }
 
     #[test]
+    fn a_larger_room_rings_for_longer_unless_the_song_gives_a_time() {
+        let decay =
+            |params: Value| Reverb::read(Params::new(params.as_object().expect("settings"))).decay;
+        for (size, seconds) in [(0.0, 0.4), (0.5, 2.0), (1.0, 3.6)] {
+            assert!((decay(json!({ "size": size })) - seconds).abs() < 1e-5);
+        }
+        assert!((decay(json!({ "size": 1, "decay": 1.5 })) - 1.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn it_knows_how_long_it_can_be_silent() {
+        // The wait, the longest delay in a room of this size, and the longest of each smear.
+        for (size, wait, seconds) in [
+            (1.0, 0.5, 0.5 + 0.090_7 + 0.004_77 + 0.012_73),
+            (0.5, 0.0, 0.65 * 0.090_7 + 0.004_77 + 0.012_73),
+        ] {
+            let params = json!({ "size": size, "preDelay": wait });
+            let reverb = Reverb::read(Params::new(params.as_object().expect("settings")));
+            assert!(reverb.longest_gap(RATE).abs_diff(samples(seconds, RATE)) <= 1);
+        }
+    }
+
+    /// An all-pass filter gives back all the energy that enters it.
+    #[test]
+    fn smearing_neither_adds_nor_takes_energy() {
+        let settings = Reverb::read(Params::new(json!({}).as_object().expect("settings")));
+        let mut room = Room::new(settings, RATE);
+        let heard: Vec<Frame> = (0..samples(0.5, RATE))
+            .map(|n| room.enter(if n == 0 { [1.0, -0.5] } else { [0.0; 2] }))
+            .collect();
+        let side = |side: usize| heard.iter().map(|frame| frame[side].powi(2)).sum::<f32>();
+        assert!((side(0) - 1.0).abs() < 1e-3, "{}", side(0));
+        assert!((side(1) - 0.25).abs() < 1e-3, "{}", side(1));
+    }
+
+    #[test]
+    fn the_room_is_as_loud_as_its_loops_say() {
+        for (decay, seconds) in [(0.5_f32, 1.0), (2.0, 3.0)] {
+            // On the way round, about 42 ms in a room of this size, a click loses this much of its energy.
+            let lost = 1.0 - 10.0_f32.powf(-6.0 * 0.65 * 0.064_5 / decay);
+            // Each side hears its four lines at half their level: a quarter of the energy.
+            // Echoes that fall together make it a little more or less.
+            let expected = 2.0 * 0.25 * (1.0 - lost) / lost;
+            let heard = energy(&answer(json!({ "decay": decay, "damp": 0 }), seconds));
+            assert!(
+                (0.67..1.5).contains(&(heard / expected)),
+                "{heard}, not {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_of_settings_is_heard_at_once() {
+        let read = |params: Value| Reverb::read(Params::new(params.as_object().expect("settings")));
+        let (long, short) = (read(json!({ "decay": 10 })), read(json!({ "decay": 0.1 })));
+        let mut room = Room::new(long, RATE);
+        let mut left_over = |settings: Reverb| {
+            (0..samples(0.3, RATE))
+                .map(|n| room.step(settings, if n == 0 { [1.0; 2] } else { [0.0; 2] }, RATE))
+                .collect::<Vec<_>>()
+        };
+        left_over(long);
+        let heard = left_over(short);
+        let end = &heard[samples(0.25, RATE)..];
+        assert!(energy(end) < 1e-6, "{}", energy(end));
+    }
+
+    #[test]
     fn highs_go_first() {
         let bright = |damp: u8| {
             let heard = answer(json!({ "damp": damp }), 1.0);

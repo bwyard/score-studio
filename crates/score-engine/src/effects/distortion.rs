@@ -126,6 +126,16 @@ mod tests {
     }
 
     #[test]
+    fn warmth_makes_quiet_sounds_up_to_five_times_as_loud() {
+        for (drive, times) in [(0.0, 1.0_f64), (0.5, 3.0), (1.0, 5.0)] {
+            let warm = Curve::warm(drive);
+            assert_close(warm.bend(1.0), 1.0, "a loud sound");
+            // A loud sound stays as it is, which adds a little to the quiet ones.
+            assert_close(warm.bend(1e-6) * 1e6 * times.tanh(), times, "a quiet one");
+        }
+    }
+
+    #[test]
     fn curves_bend_as_described() {
         let cases = [
             (Curve::Clean, 0.7, 0.7),
