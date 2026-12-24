@@ -8,7 +8,7 @@
     reason = "exact comparisons on purpose, and a failure here is a failed test"
 )]
 
-use score_device::{AHEAD, Ahead, ahead, delay_from};
+use score_device::{AHEAD, Ahead, Watch, ahead, delay_from};
 use score_engine::{Bar, Feed, Player, Sounds, player, prepare};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -89,6 +89,13 @@ fn wait_until(mut is_so: impl FnMut() -> bool) -> bool {
     true
 }
 
+/// What is said about gaps. A computer with many cores may also say that it has no room for so many threads.
+fn gaps(watch: &mut Watch) -> Vec<String> {
+    let mut problems = watch.check().unwrap();
+    problems.retain(|problem| problem.contains("gap"));
+    problems
+}
+
 #[test]
 fn the_first_buffer_is_silent_and_takes_nothing() {
     let (_feed, stage) = playing();
@@ -126,17 +133,17 @@ fn a_device_that_is_too_fast_gets_silence_and_a_word_about_it() {
     let (_feed, stage) = playing();
     let (early, mut watch) = ahead(stage, RATE, AHEAD).unwrap();
     let mut early = begun(early);
-    assert_eq!(watch.check().unwrap(), Vec::<String>::new());
+    assert_eq!(gaps(&mut watch), Vec::<String>::new());
     // Small pieces, so it is the computer that is too slow.
     let mut block = [9.0_f32; 2 * 64];
     while watch.missing() == 0 {
         early.fill(&mut block, 2);
     }
     assert_eq!(block.last(), Some(&0.0));
-    let problems = watch.check().unwrap();
+    let problems = gaps(&mut watch);
     assert_eq!(problems.len(), 1);
     assert!(problems[0].contains("could not keep up"), "{problems:?}");
-    assert_eq!(watch.check().unwrap(), Vec::<String>::new(), "once");
+    assert_eq!(gaps(&mut watch), Vec::<String>::new(), "once");
 }
 
 #[test]
@@ -147,9 +154,21 @@ fn a_device_that_takes_more_than_there_is_room_for_is_named() {
     let mut early = begun(early);
     early.fill(&mut [0.0_f32; 2 * 1_024], 2);
     // Twice what it takes and a block of 256: 2304 frames.
-    let problems = watch.check().unwrap();
+    let problems = gaps(&mut watch);
     assert!(problems[0].contains("--ahead 48 or more"), "{problems:?}");
-    drop(early);
+}
+
+#[test]
+fn it_never_recommends_more_than_can_be_chosen() {
+    let (_feed, stage) = playing();
+    let (early, mut watch) = ahead(stage, RATE, AHEAD).unwrap();
+    let mut early = begun(early);
+    early.fill(&mut vec![0.0_f32; 2 * 24_000], 2);
+    let problems = gaps(&mut watch);
+    assert!(
+        problems[0].contains("than --ahead 1000 can"),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -199,6 +218,25 @@ fn it_repeats_a_bar_when_the_next_one_does_not_come() {
     assert!(wait_until(|| feed
         .next_played()
         .is_some_and(|played| played.repeated)));
+}
+
+#[test]
+fn it_waits_less_for_a_late_bar_when_the_device_takes_a_lot_at_once() {
+    let (mut feed, stage) = player(bar_at(0, 600), RATE);
+    let (early, watch) = ahead(stage, RATE, Duration::from_secs(1)).unwrap();
+    let mut early = begun(early);
+    let mut block = vec![0.0_f32; 2 * 4_096];
+    early.fill(&mut block, 2);
+    early.fill(&mut block, 2);
+    // More than twice as much is left, so there is still time.
+    sleep(Duration::from_millis(50));
+    assert!(feed.next_played().is_none());
+    // 6912 frames are left, far more than 40 ms.
+    early.fill(&mut block, 2);
+    assert!(wait_until(|| feed
+        .next_played()
+        .is_some_and(|played| played.repeated)));
+    assert_eq!(watch.missing(), 0);
 }
 
 #[test]

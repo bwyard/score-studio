@@ -62,6 +62,8 @@ pub struct Playing {
     delay: Duration,
     watch: Watch,
     errors: Receiver<cpal::Error>,
+    /// The last thing the device complained about.
+    complaint: Option<String>,
 }
 
 impl Playing {
@@ -73,10 +75,29 @@ impl Playing {
 
 /// Whether a device that said this plays no more.
 fn is_final(error: &cpal::Error) -> bool {
-    matches!(
-        error.kind(),
-        ErrorKind::DeviceNotAvailable | ErrorKind::HostUnavailable | ErrorKind::StreamInvalidated
-    )
+    match error.kind() {
+        ErrorKind::DeviceNotAvailable | ErrorKind::HostUnavailable => true,
+        // On Windows it only means that another device is the default now, and the old one plays on.
+        ErrorKind::StreamInvalidated => !cfg!(windows),
+        _ => false,
+    }
+}
+
+/// What to tell somebody about an error that does not stop the sound.
+fn explain(error: &cpal::Error) -> String {
+    if error.kind() == ErrorKind::StreamInvalidated {
+        "audio: another device is the default now. The sound stays on the old one until you start again".into()
+    } else {
+        format!("audio: {error}")
+    }
+}
+
+/// Why no more sound is worked out. A device that gives up looks the same as a mistake in the engine, so what it
+/// complained about comes first.
+fn stopped(failure: Failure, complaint: Option<&str>) -> Failure {
+    complaint.map_or(failure, |complaint| {
+        format!("the sound stopped. The last problem was: {complaint}").into()
+    })
 }
 
 impl Output for Playing {
@@ -85,8 +106,11 @@ impl Output for Playing {
         if let Some(error) = gone.first() {
             return Err(format!("the audio device is gone ({error}). Start again to play on the one that is there now").into());
         }
-        let problems = passing.iter().map(|error| format!("audio: {error}"));
-        Ok(problems.chain(self.watch.check()?).collect())
+        let mut problems: Vec<_> = passing.iter().map(explain).collect();
+        self.complaint = problems.last().cloned().or(self.complaint.take());
+        let watched = self.watch.check();
+        problems.extend(watched.map_err(|failure| stopped(failure, self.complaint.as_deref()))?);
+        Ok(problems)
     }
 }
 
@@ -132,6 +156,7 @@ impl Speakers {
             delay,
             watch,
             errors,
+            complaint: None,
         })
     }
 
@@ -153,5 +178,35 @@ impl Speakers {
         )?;
         stream.play()?;
         Ok(stream)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_device_that_is_gone_ends_the_music() {
+        let ends = |kind: ErrorKind| is_final(&kind.into());
+        assert!(ends(ErrorKind::DeviceNotAvailable));
+        assert!(ends(ErrorKind::HostUnavailable));
+        assert!(!ends(ErrorKind::DeviceChanged));
+        assert!(!ends(ErrorKind::Xrun));
+        assert_eq!(ends(ErrorKind::StreamInvalidated), !cfg!(windows));
+    }
+
+    #[test]
+    fn another_default_device_is_explained() {
+        let said = explain(&ErrorKind::StreamInvalidated.into());
+        assert!(said.contains("stays on the old one"), "{said}");
+        let said = explain(&ErrorKind::Xrun.into());
+        assert!(!said.contains("stays on the old one"), "{said}");
+    }
+
+    #[test]
+    fn the_engine_is_not_blamed_for_a_device_that_complained() {
+        let why = |complaint| stopped("a mistake".into(), complaint).to_string();
+        assert_eq!(why(None), "a mistake");
+        assert!(why(Some("audio: broken")).ends_with("audio: broken"));
     }
 }

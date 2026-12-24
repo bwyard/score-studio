@@ -168,7 +168,10 @@ impl Output for Unplugged {
 }
 
 #[test]
-fn stops_when_the_device_is_gone_even_with_a_full_queue() {
+fn stops_when_the_device_is_gone_and_passes_on_every_problem_even_with_a_full_queue() {
+    // More than there are bars, so it goes on after the queue is full.
+    const PROBLEMS: u32 = 250;
+    let expected: Vec<String> = (0..PROBLEMS).rev().map(|n| format!("{n} left")).collect();
     for count in [1, 200] {
         let lines: Vec<String> = (0..count).map(|number| plan(number, "{}")).collect();
         let mut problems = Vec::new();
@@ -181,7 +184,7 @@ fn stops_when_the_device_is_gone_even_with_a_full_queue() {
             |player| {
                 Ok(Unplugged {
                     _player: player,
-                    left: 2,
+                    left: PROBLEMS,
                 })
             },
         );
@@ -189,6 +192,11 @@ fn stops_when_the_device_is_gone_even_with_a_full_queue() {
             result.map(drop).unwrap_err().to_string(),
             "the audio device is gone"
         );
-        assert!(String::from_utf8(problems).unwrap().starts_with("1 left\n"));
+        let problems = String::from_utf8(problems).unwrap();
+        let passed_on: Vec<&str> = problems
+            .lines()
+            .filter(|line| line.ends_with("left"))
+            .collect();
+        assert_eq!(passed_on, expected, "{count} bars");
     }
 }

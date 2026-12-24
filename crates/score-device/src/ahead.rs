@@ -12,7 +12,7 @@ use score_engine::{Frame, Player, write_frame};
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
-use std::thread::{sleep, spawn};
+use std::thread::{available_parallelism, sleep, spawn};
 use std::time::{Duration, Instant};
 
 /// How far ahead the sound is worked out, unless somebody chooses otherwise. An edit has to arrive this long before the
@@ -23,8 +23,10 @@ const CHOICE: RangeInclusive<u64> = 20..=1_000;
 /// The most frames worked out at a time.
 const BLOCK: u16 = 256;
 const REST: Duration = Duration::from_millis(2);
-/// A bar that is late is waited for until this much sound is left, or half of the time ahead when that is less.
+/// A bar that is late is waited for until this much sound is left, see [`last_call`].
 const LAST_CALL: Duration = Duration::from_millis(40);
+/// Windows puts no more than 32 threads of a program before those of others, and the audio thread has to be one of them.
+const MOST_WORKERS: usize = 24;
 /// Gaps are not worth more than one line each second.
 const QUIET: Duration = Duration::from_secs(1);
 
@@ -73,7 +75,7 @@ pub struct Watch {
     /// Frames there is room for.
     room: usize,
     sample_rate: u32,
-    /// Threads that could not be put before those of other programs.
+    /// Threads that could not be put before those of other programs. None on Linux, where nothing asks for it.
     refused: usize,
     known: u64,
     when: Option<Instant>,
@@ -91,14 +93,16 @@ pub fn ahead(
     sample_rate: u32,
     delay: Duration,
 ) -> Result<(Ahead, Watch), ThreadPoolBuildError> {
-    let frames_in = |time: Duration| time.as_millis() as usize * sample_rate as usize / 1_000;
+    let frames_in = move |time: Duration| time.as_millis() as usize * sample_rate as usize / 1_000;
     let room = frames_in(delay).max(2 * usize::from(BLOCK));
-    let last_call = frames_in(LAST_CALL).min(room / 2);
     let (mut frames, ready) = RingBuffer::new(room);
     let signs = Arc::new(Signs::default());
     let working = Arc::new(());
     let mut player = player;
-    let workers = ThreadPoolBuilder::new().build()?;
+    let cores = available_parallelism().map_or(1, usize::from);
+    let workers = ThreadPoolBuilder::new()
+        .num_threads(cores.min(MOST_WORKERS))
+        .build()?;
     let raised = workers
         .broadcast(|_| promote_current_thread_to_real_time(BLOCK.into(), sample_rate).is_ok());
 
@@ -113,9 +117,11 @@ pub fn ahead(
     };
     // The device starts with sound, not with a gap. A bar that is not there yet can still come.
     workers.install(|| while !player.needs_bar() && work(&mut player, &mut frames) {});
+    let asked = Arc::clone(&signs);
     let keep_ahead = move || {
         while !frames.is_abandoned() {
-            let can_wait = room - frames.slots() > last_call;
+            let asked = asked.asked.load(Ordering::Relaxed);
+            let can_wait = room - frames.slots() > last_call(frames_in(LAST_CALL), asked, room);
             let is_waiting = can_wait && player.needs_bar();
             if is_waiting || !work(&mut player, &mut frames) {
                 sleep(REST);
@@ -130,6 +136,12 @@ pub fn ahead(
         begun: false,
     };
     Ok((ahead, watch))
+}
+
+/// Frames that are left when a late bar is no longer waited for. Twice what the device takes at once, so that it never
+/// takes the last of them while the engine still waits. At most half of the time ahead, or no bar could be late.
+fn last_call(least: usize, asked: usize, room: usize) -> usize {
+    least.max(2 * asked).min(room / 2)
 }
 
 /// Work out one more block, up to the next bar line, if there is room for it.
@@ -225,13 +237,18 @@ impl Watch {
         self.known = missing;
         self.when = Some(Instant::now());
         let needed = 2 * self.signs.asked.load(Ordering::Relaxed) + usize::from(BLOCK);
-        Some(if needed > self.room {
-            let milliseconds = (needed * 1_000).div_ceil(self.sample_rate.max(1) as usize);
+        let milliseconds = (needed * 1_000).div_ceil(self.sample_rate.max(1) as usize);
+        let most = *CHOICE.end();
+        Some(if needed <= self.room {
+            "the computer could not keep up, so there was a gap in the sound".to_string()
+        } else if milliseconds as u64 <= most {
             format!(
                 "there was a gap in the sound, because this device takes a lot at a time. Use --ahead {milliseconds} or more"
             )
         } else {
-            "the computer could not keep up, so there was a gap in the sound".to_string()
+            format!(
+                "there was a gap in the sound, because this device takes more at a time than --ahead {most} can make up for"
+            )
         })
     }
 }

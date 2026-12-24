@@ -49,13 +49,11 @@ pub fn conduct<P: Output>(
 
     loop {
         report(&mut feed, bar_lines)?;
-        for problem in playing.check()? {
-            bars.say(&problem);
-        }
+        tell(&mut playing, &mut bars)?;
         match lines.recv_timeout(POLL) {
             Ok(line) => match bars.read(&line?) {
                 Ok((plan, bar)) => {
-                    send(&mut feed, bar, bar_lines, &mut playing)?;
+                    send(&mut feed, bar, bar_lines, || tell(&mut playing, &mut bars))?;
                     last = plan;
                 }
                 Err(problem) => bars.say_once(format!("Bar not played: {problem}")),
@@ -67,14 +65,26 @@ pub fn conduct<P: Output>(
 
     // An empty bar lets the last notes ring out. The bar after it is the first repeat.
     last = silence_after(&last);
-    send(&mut feed, bars.prepare(&last)?, bar_lines, &mut playing)?;
+    let silence = bars.prepare(&last)?;
+    send(&mut feed, silence, bar_lines, || {
+        tell(&mut playing, &mut bars)
+    })?;
     while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
-        for problem in playing.check()? {
-            bars.say(&problem);
-        }
+        tell(&mut playing, &mut bars)?;
         sleep(POLL);
     }
     Ok(playing)
+}
+
+/// Pass on what went wrong with the sound.
+fn tell<L: FnMut(&str, u32) -> Result<Sound, String>, W: Write>(
+    playing: &mut impl Output,
+    bars: &mut Preparer<L, W>,
+) -> Result<(), Failure> {
+    for problem in playing.check()? {
+        bars.say(&problem);
+    }
+    Ok(())
 }
 
 /// Reading waits for input, so it gets a thread of its own.
@@ -94,13 +104,13 @@ fn send(
     feed: &mut Feed,
     bar: Box<Bar>,
     bar_lines: &mut impl Write,
-    playing: &mut impl Output,
+    mut check: impl FnMut() -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     let mut waiting = feed.send(bar);
     while let Err(bar) = waiting {
         report(feed, bar_lines)?;
-        // Without a device the queue would stay full. Small problems were worth saying a moment ago.
-        playing.check()?;
+        // Without a device the queue would stay full.
+        check()?;
         sleep(POLL);
         waiting = feed.send(bar);
     }

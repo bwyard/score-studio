@@ -17,9 +17,9 @@ app thread                    all cores        audio thread, may not allocate or
 - A removed track rings out. A muted one goes quiet in 5 ms.
 - **Tracks share the work between all cores**, 256 samples at a time, and are then added up in the same order as on one core. So the sound is the same bit for bit, whatever the number of cores.
 - **The audio thread only copies.** `score-device` works 80 ms ahead, or as far as `pnpm play song.js --ahead 40` says. On Windows and macOS its threads go before those of other programs, on Windows through its service for sound. On Linux they do not, because that needs D-Bus. When the computer cannot keep up there is a gap, and `pnpm play` says so.
-- **A late bar is waited for** until 40 ms of sound are left, or half of the time ahead when that is less. Then the last bar plays again.
+- **A late bar is waited for** until 40 ms of sound are left, or twice what the device takes at once when that is more, but never more than half of the time ahead. Then the last bar plays again.
 - **The first buffer of a device is silent.** It can be longer than the time ahead, which would leave a gap in the first moment of the sound.
-- **When the device is gone, playing stops** and says so. It does not move to another device.
+- **When the device is gone, playing stops** and says so. When only the default device changes, Windows plays on through the old one and says so. macOS and PipeWire move to the new one.
 - `Feed::next_played` reports every bar line, when it is worked out. That log and the bars that were sent reproduce a live set sample for sample.
 
 ## Instruments
