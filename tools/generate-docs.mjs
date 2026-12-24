@@ -290,6 +290,23 @@ bass('a2*8').use(dark)
 synth('a3 ~').use(dark)
 \`\`\`
 
+### Moving settings
+
+\`bass('a2*8').wobble(1)\` sweeps the filter once a bar. The [commands that move a setting](#movement) cover most of it, and \`.modulate()\` takes any of these:
+
+| Source | What it does |
+|---|---|
+| \`lfo(2, .5)\` | a wave, twice a second, half as deep. A third value is its shape: \`'triangle'\`, \`'square'\` or \`'sawtooth'\` |
+| \`ramp(8)\` | rises over 8 bars to where the setting is, then stays |
+| \`lorenz()\` | chaos that never repeats |
+| \`ou()\` | wanders at random around the middle |
+| \`logistic()\` | a chaotic new value on every 16th |
+
+\`\`\`js
+bass('a2*8').modulate('cut', ramp(16))
+hat('x*16').modulate('pan', ou())
+\`\`\`
+
 ### Sections
 
 Without sections every track loops. With them the song goes through each one, then starts again:

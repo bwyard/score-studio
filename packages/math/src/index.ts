@@ -15,7 +15,7 @@ export { just, pythagorean, meantone, edo19, edo31 } from './harmony/tuning.js'
 export { rk4 } from './rk4.js'
 export type { DerivFn, AddFn, ScaleFn } from './rk4.js'
 // chaos
-export { createLorenz } from './chaos/lorenz.js'
+export { createLorenz, lorenzStep } from './chaos/lorenz.js'
 export type { LorenzState, LorenzParams } from './chaos/lorenz.js'
 export { logisticMap, logisticSequence } from './chaos/logistic.js'
 export { lyapunovExponent } from './chaos/lyapunov.js'

@@ -1,127 +1,130 @@
-// DSL-level modulation source descriptor factories.
-// Pure data — no AudioContext. The engine wires these up at play time.
-//
-// Musical names are the primary API:
-//   .tremolo(4)         → LFO on volume
-//   .vibrato(5, 8)      → sine on pitch
-//   .wobble(0.5)        → LFO on filter cutoff
-//
-// .modulate(param, source) is the power escape hatch for everything else.
+// Sources of movement. Each one is plain data that names a function of the time in the song.
+// The resolver works out what it does in a bar (packages/resolver/src/movement.ts).
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+import { validateAxis, validateShape, validateWithin } from './validators.js'
 
-/**
- * Pure data descriptor for a modulation source.
- * Produced by `lfo()`, `sine()`, `ramp()`, `lorenz()`, `ou()`, `logistic()`.
- * The engine reads this at play time and connects the source to the target param.
- */
-export type ModulationDescriptor = {
+/** A source of movement, made by `lfo()`, `sine()`, `ramp()`, `lorenz()`, `ou()` or `logistic()`. */
+export type ModulationDescriptor =
+  | Moving<'lfo', { readonly rate: number; readonly depth: number; readonly shape: 'sine' | 'triangle' | 'square' | 'sawtooth'; readonly phase?: number; readonly per?: 'bar' }>
+  | Moving<'sine', { readonly rate: number; readonly depth: number; readonly phaseOffset: number }>
+  | Moving<'ramp', { readonly bars: number; readonly loop: boolean }>
+  | Moving<'lorenz', { readonly r: number; readonly sigma: number; readonly b: number; readonly speed: number; readonly axis: 'x' | 'y' | 'z' }>
+  | Moving<'ou', { readonly theta: number; readonly sigma: number }>
+  | Moving<'logistic', { readonly r: number; readonly seed: number }>
+
+type Moving<Source extends string, Params> = {
   readonly _type: 'ModulationDescriptor'
-  /** Source algorithm identifier. */
-  readonly source: 'lfo' | 'sine' | 'ramp' | 'lorenz' | 'ou' | 'logistic'
-  /** Source-specific parameters. */
-  readonly params: Record<string, unknown>
+  /** Which function it is. */
+  readonly source: Source
+  /** The settings of the function. */
+  readonly params: Params
 }
 
-// ── Factories ─────────────────────────────────────────────────────────────────
+const mod = <Source extends string, Params>(source: Source, params: Params): Moving<Source, Params> =>
+  ({ _type: 'ModulationDescriptor', source, params })
 
-const mod = (source: ModulationDescriptor['source'], params: Record<string, unknown>): ModulationDescriptor => ({
-  _type: 'ModulationDescriptor',
-  source,
-  params,
-})
+const RATE = [0.01, 50] as const
+const DEPTH = [0, 24] as const
 
 /**
- * Low-frequency oscillator modulation source.
- * Produces a periodic wave (default: sine) at the given rate.
+ * A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
+ * starts high, and a sawtooth rises from low.
  *
- * @param rate - Oscillation frequency in Hz. Default `1`.
- * @param depth - Modulation depth 0–1. Default `1`.
- * @param shape - Wave shape. Default `'sine'`.
+ * @param rate - Times a second. 1 without it.
+ * @param depth - How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
+ * @param shape - `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
  *
  * @example
  * ```ts
- * Bass303('C2').modulate('filter', lfo(0.25))   // slow filter sweep
- * Pad('A3').modulate('pan', lfo(0.5, 0.8))      // stereo movement
+ * Bass303('C2').modulate('filter', lfo(0.25))
+ * Synth('saw', 'A3').modulate('pan', lfo(0.5, 0.8, 'triangle'))
  * ```
  */
 export const lfo = (
   rate = 1,
   depth = 1,
   shape: 'sine' | 'triangle' | 'square' | 'sawtooth' = 'sine',
-): ModulationDescriptor => mod('lfo', { rate, depth, shape })
+): ModulationDescriptor => mod('lfo', {
+  rate: validateWithin('lfo', rate, RATE), depth: validateWithin('lfo', depth, DEPTH), shape: validateShape(shape),
+})
 
 /**
- * Sine wave modulation source — sugar for `lfo(rate, depth, 'sine')`.
+ * The same as `lfo()` with a sine, and a place to start.
  *
- * @param rate - Hz. @param depth - 0–1. @param phaseOffset - radians. Default `0`.
+ * @param rate - Times a second. 1 without it.
+ * @param depth - How far it goes, as in `lfo()`. 1 without it.
+ * @param phaseOffset - Where it starts, in radians. 0 without it, which is the middle.
  *
  * @example
  * ```ts
- * Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))  // slow vibrato ±12 Hz
+ * Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))
  * ```
  */
-export const sine = (rate = 1, depth = 1, phaseOffset = 0): ModulationDescriptor =>
-  mod('sine', { rate, depth, phaseOffset })
+export const sine = (rate = 1, depth = 1, phaseOffset = 0): ModulationDescriptor => mod('sine', {
+  rate: validateWithin('sine', rate, RATE), depth: validateWithin('sine', depth, DEPTH),
+  phaseOffset: validateWithin('sine', phaseOffset, [-1000, 1000]),
+})
 
 /**
- * Linear ramp modulation source — rises from 0 to 1 over `bars` bars.
- * Useful for swell buildups, fade-ins, and automation over time.
+ * Rise over a number of bars, then stay. Volume rises from silence, the filter from four octaves down, and pitch from
+ * one octave down, all to where they were set. Pan goes from left to right.
  *
- * @param bars - Duration of the full ramp in bars. Default `8`.
- * @param loop - When true, resets after `bars`. Default `false`.
+ * @param bars - How long it takes, counted from the bar where the part comes in. 8 without it.
+ * @param loop - `true` starts again each time, counted from the start of the song.
  *
  * @example
  * ```ts
- * Kick(4).modulate('volume', ramp(16))   // volume swells over 16 bars
+ * Bass303('a2').modulate('filter', ramp(16))
  * ```
  */
 export const ramp = (bars = 8, loop = false): ModulationDescriptor =>
-  mod('ramp', { bars, loop })
+  mod('ramp', { bars: validateWithin('ramp', bars, loop ? [0.01, 10_000] : [0, 10_000]), loop })
 
 /**
- * Lorenz attractor modulation source — deterministic chaos, never repeats.
+ * Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
  * `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
  *
- * @param opts - Options: `r` = Rayleigh number / chaos intensity (default `28`),
- *   `sigma` (default `10`), `b` (default `2.667`), `speed` = traversal speed (default `0.01`).
+ * @param opts - `speed`: how fast, where the 0.01 it has without it is about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`.
+ *   `r`, `sigma` and `b`: the constants of the attractor, 28, 10 and 2.667 without them.
  *
  * @example
  * ```ts
- * Bass303('C2').modulate('filter', lorenz({ r: 28 }))
- * Pad('a3').modulate('volume', lorenz({ r: 28, axis: 'y' }))
+ * Bass303('C2').modulate('filter', lorenz({ speed: 0.02 }))
+ * Synth('saw', 'a3').modulate('volume', lorenz({ axis: 'y' }))
  * ```
  */
-export const lorenz = (opts?: { r?: number; sigma?: number; b?: number; speed?: number; axis?: 'x' | 'y' | 'z' }): ModulationDescriptor =>
-  mod('lorenz', { r: 28, sigma: 10, b: 2.667, speed: 0.01, axis: 'x', ...opts })
+export const lorenz = (opts: { r?: number; sigma?: number; b?: number; speed?: number; axis?: 'x' | 'y' | 'z' } = {}): ModulationDescriptor => {
+  const { r = 28, sigma = 10, b = 2.667, speed = 0.01, axis = 'x' } = opts
+  return mod('lorenz', {
+    r: validateWithin('lorenz', r, [0, 100]), sigma: validateWithin('lorenz', sigma, [0, 50]), b: validateWithin('lorenz', b, [0, 10]),
+    speed: validateWithin('lorenz', speed, [0, 0.1]), axis: validateAxis(axis),
+  })
+}
 
 /**
- * Ornstein-Uhlenbeck process — stochastic mean-reverting drift.
- * Produces smooth brownian motion that always gravitates back to center.
- * Same process as `drift()` but as a generic modulation source.
+ * Wander at random, but always back towards the middle: an Ornstein-Uhlenbeck process. It follows the song's seed.
  *
- * @param theta - Mean reversion speed. `0.1` = slow, `1.0` = fast snap. Default `0.3`.
- * @param sigma - Volatility / spread. Default `1`.
+ * @param theta - How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. 0.3 without it.
+ * @param sigma - The furthest it goes, as the depth of `lfo()`. 1 without it.
  *
  * @example
  * ```ts
- * Synth('saw', 'C3').modulate('pan', ou(0.3))  // brownian pan wander
+ * Synth('saw', 'C3').modulate('pan', ou(0.3))
  * ```
  */
 export const ou = (theta = 0.3, sigma = 1): ModulationDescriptor =>
-  mod('ou', { theta, sigma })
+  mod('ou', { theta: validateWithin('ou', theta, [0.01, 10]), sigma: validateWithin('ou', sigma, DEPTH) })
 
 /**
- * Logistic map modulation source — edge-of-chaos sequence via `x → r·x·(1-x)`.
- * At `r` near 4, produces unpredictable but bounded values.
+ * A new value on every 16th note from the logistic map, `x → r·x·(1-x)`, with straight lines in between.
  *
- * @param r - Bifurcation parameter. `3.57` = onset of chaos, `4.0` = fully chaotic. Default `3.9`.
- * @param seed - Initial value (0–1). Default `0.5`.
+ * @param r - From 0 to 3.99. Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
+ * @param seed - The first value, from 0.01 to 0.99. 0.5 without it.
  *
  * @example
  * ```ts
- * Kick(4).modulate('volume', logistic(3.9))  // chaotic velocity
+ * Kick(4).modulate('volume', logistic(3.9))
  * ```
  */
 export const logistic = (r = 3.9, seed = 0.5): ModulationDescriptor =>
-  mod('logistic', { r, seed })
+  mod('logistic', { r: validateWithin('logistic', r, [0, 3.99]), seed: validateWithin('logistic', seed, [0.01, 0.99]) })

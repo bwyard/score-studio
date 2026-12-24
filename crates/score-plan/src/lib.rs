@@ -20,7 +20,10 @@ mod generated {
     typify::import_types!(schema = "../../schema/bar-plan.schema.json");
 }
 
-pub use generated::{BarPlan, Duck as DuckPlan, EffectPlan, Fade, NotePlan, TrackPlan};
+pub use generated::{
+    BarPlan, Curve, Duck as DuckPlan, EffectPlan, Fade, Movement as MovementPlan, MovementSetting,
+    MovementSource, NotePlan, TrackPlan, Wave, WaveShape,
+};
 
 /// The format version this engine plays.
 pub const PLAN_VERSION: u64 = 1;

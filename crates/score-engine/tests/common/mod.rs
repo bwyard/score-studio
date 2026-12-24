@@ -54,6 +54,12 @@ pub fn everything(number: u64) -> Value {
         json!({ "filter": { "Q": 6 } }),
         bass.clone(),
     );
+    synth["movement"] = json!([
+        { "setting": "level", "low": 0.2, "high": 1, "source": { "shape": "triangle", "phase": 0.3, "turns": 1.5 + number as f64 } },
+        { "setting": "pan", "low": -1, "high": 1, "source": { "shape": "sine", "phase": 0, "turns": 0.5 } },
+        { "setting": "pitch", "low": -1, "high": 1, "source": { "points": vec![0.5; 2 + number as usize % 5] } },
+        { "setting": "filter", "low": -2, "high": 2, "source": { "shape": "square", "phase": 0, "turns": 4 } }
+    ]);
     // Settings that change from bar to bar, some needing more memory.
     synth["effects"] = json!([
         { "effect": "distortion", "params": { "amount": 0.2 } },

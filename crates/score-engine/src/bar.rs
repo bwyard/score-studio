@@ -1,10 +1,11 @@
 use crate::convert::{approximate, exact, lower_half, narrow, whole};
 use crate::duck::Duck;
 use crate::effects::{Settings, Wanted};
+use crate::motion::Movement;
 use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
 use crate::voices::{Instrument, Missing, Note};
-use score_plan::{BarPlan, EffectPlan, NotePlan, TrackPlan};
+use score_plan::{BarPlan, EffectPlan, MovementSetting, NotePlan, TrackPlan};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
@@ -27,9 +28,11 @@ pub(crate) struct Event {
     pub note: Note,
 }
 
-/// Level of a track: left and right, and a straight-line fade across the bar.
+/// Level of a track: its gain, its place, both of them as left and right, and a straight-line fade across the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Mix {
+    pub gain: f32,
+    pub pan: f32,
     pub level: [f32; 2],
     pub fade: [f32; 2],
 }
@@ -41,6 +44,7 @@ pub(crate) struct Track {
     pub mix: Mix,
     pub choke_group: Option<u64>,
     pub duck: Option<Duck>,
+    pub movements: Box<[Movement]>,
     pub effects: Wanted,
 }
 
@@ -99,6 +103,13 @@ pub enum Skipped {
         /// The setting.
         name: String,
     },
+    /// A setting that cannot move on its instrument.
+    Movement {
+        /// The track that asked for it.
+        track: String,
+        /// The setting.
+        name: String,
+    },
 }
 
 impl fmt::Display for Skipped {
@@ -120,6 +131,9 @@ impl fmt::Display for Skipped {
                     f,
                     "{track}: '{name}' does nothing on the '{effect}' effect yet"
                 );
+            }
+            Self::Movement { track, name } => {
+                return write!(f, "{track}: this instrument has no {name} to move yet");
             }
             Self::Setting { track, name } => {
                 return write!(f, "{track}: '{name}' does nothing on this instrument yet");
@@ -353,12 +367,14 @@ fn read_track(
             .unwrap_or(instrument.default_gain()),
     };
     let gain = if track.muted { 0.0 } else { gain };
-    let [left, right] = pan(narrow(track.pan.unwrap_or(0.0)));
+    let place = narrow(track.pan.unwrap_or(0.0));
     Track {
         id: hash(0, track.id.as_bytes()),
         instrument,
         mix: Mix {
-            level: [gain * left, gain * right],
+            gain,
+            pan: place,
+            level: pan(place).map(|side| gain * side),
             fade: track.fade.as_ref().map_or([1.0, 1.0], |fade| {
                 [fade.from, fade.to].map(|level| narrow(level).clamp(0.0, 1.0))
             }),
@@ -368,6 +384,12 @@ fn read_track(
             .as_ref()
             .map(|group| hash(0, group.as_bytes())),
         duck,
+        movements: track
+            .movement
+            .iter()
+            .filter(|movement| can_move(movement.setting, instrument))
+            .map(Movement::read)
+            .collect(),
         effects: Wanted::new(
             track
                 .effects
@@ -381,7 +403,7 @@ fn read_track(
 }
 
 /// Equal power, so a sound keeps its loudness as it moves. The centre leaves the level unchanged.
-fn pan(position: f32) -> [f32; 2] {
+pub(crate) fn pan(position: f32) -> [f32; 2] {
     if position == 0.0 {
         return [1.0, 1.0];
     }
@@ -394,7 +416,7 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
     let id = track.id.to_string();
     let asked = Asked::default();
     let params = Params::noting(&track.params, &asked);
-    match Instrument::read(&name, params, |params| find(params, sounds)) {
+    let instrument = match Instrument::read(&name, params, |params| find(params, sounds)) {
         Err(Missing::Instrument) => return vec![Skipped::Instrument { track: id, name }],
         Err(Missing::Sound { path, reason }) => {
             return vec![Skipped::Sound {
@@ -403,8 +425,8 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
                 reason,
             }];
         }
-        Ok(_) => {}
-    }
+        Ok(instrument) => instrument,
+    };
     // `read_track` uses this one.
     let _ = params.number("gain", 0.0..=4.0);
     let asked = asked.into_inner();
@@ -420,7 +442,23 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
         .effects
         .iter()
         .flat_map(|effect| skipped_in_effect(&id, effect));
-    settings.chain(effects).collect()
+    let movements = track
+        .movement
+        .iter()
+        .filter(|movement| !can_move(movement.setting, instrument))
+        .map(|movement| Skipped::Movement {
+            track: id.clone(),
+            name: movement.setting.to_string(),
+        });
+    settings.chain(effects).chain(movements).collect()
+}
+
+fn can_move(setting: MovementSetting, instrument: Instrument) -> bool {
+    match setting {
+        MovementSetting::Level | MovementSetting::Pan => true,
+        MovementSetting::Pitch => instrument.can_bend(),
+        MovementSetting::Filter => instrument.has_filter(),
+    }
 }
 
 fn skipped_in_effect(track: &str, effect: &EffectPlan) -> Vec<Skipped> {

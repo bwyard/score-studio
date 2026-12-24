@@ -1,3 +1,4 @@
+import { lfo, logistic, lorenz, ou, ramp } from './modulation.js'
 import { ScoreError } from '@score/core'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart } from './chain.types.js'
@@ -15,6 +16,9 @@ const playing = (make: () => ChainablePart) => (what?: Played): ChainablePart =>
   what === undefined ? make() : make().play(what)
 
 const instrument = (about: string, make: (...args: never[]) => ChainablePart) => ({ about, make })
+
+/** Sources of movement for `.modulate()`. `sine` is an instrument here, and `lfo` is a sine already. */
+const SOURCES = { lfo, ramp, lorenz, ou, logistic }
 
 /** The instruments of a live song, by the name you type. */
 export const LIVE_INSTRUMENTS = {
@@ -155,9 +159,10 @@ const withTrack = (tracks: ReadonlyArray<Track>, track: Track): ReadonlyArray<Tr
     : [...tracks, track]
 
 const explainStray = (value: unknown): void => {
-  const { trackName, word: name } = (value ?? {}) as { readonly trackName?: string; readonly word?: string }
+  const { _type: type, trackName, word: name } = (value ?? {}) as { readonly _type?: unknown; readonly trackName?: string; readonly word?: string }
   if (isMarked(value, 'Word')) refuse(`${name ?? ''} needs brackets`, 'docs/commands.md shows how to write it.')
   if (isMarked(value, 'Instrument')) refuse(`${trackName ?? ''} needs brackets`, `Write what it plays, e.g. ${trackName ?? 'kick'}('x*4').`)
+  if (type === 'ModulationDescriptor') refuse('A movement needs a track', "Give it one, e.g. bass('a2*8').modulate('cut', lfo(2)).")
   if (isMarked(value, 'Sound')) refuse('A command needs a track', "Put it after an instrument, e.g. bass('a2*8').cut(400), or give it a name: dark = cut(400).")
 }
 
@@ -212,6 +217,7 @@ export const createStage = (): Stage => {
       ...Object.fromEntries([...instruments, ...sections]),
       ...settings,
       chord,
+      ...SOURCES,
     },
 
     add,

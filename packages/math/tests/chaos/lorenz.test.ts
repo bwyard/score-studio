@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createLorenz } from '../../src/chaos/lorenz.js'
+import { createLorenz, lorenzStep } from '../../src/chaos/lorenz.js'
 
 describe('createLorenz', () => {
   it('creates an instance with default params', () => {
@@ -79,5 +79,20 @@ describe('createLorenz', () => {
     const s = lorenz.next()
     s.x = 999
     expect(lorenz.state.x).not.toBe(999)
+  })
+})
+
+describe('lorenzStep', () => {
+  it('stays on the two points where the attractor is at rest', () => {
+    const wing = Math.sqrt(8 / 3 * 27)
+    const next = lorenzStep({ x: wing, y: wing, z: 27 }, 0.01)
+    expect([next.x, next.y, next.z]).toEqual([expect.closeTo(wing, 9), expect.closeTo(wing, 9), expect.closeTo(27, 9)])
+  })
+
+  it('comes to nearly the same place in one step as in two half ones', () => {
+    const start = { x: 1, y: 2, z: 20 }
+    const once = lorenzStep(start, 0.01)
+    const twice = lorenzStep(lorenzStep(start, 0.005), 0.005)
+    expect(Math.hypot(once.x - twice.x, once.y - twice.y, once.z - twice.z)).toBeLessThan(1e-5)
   })
 })

@@ -155,7 +155,7 @@ const songFrom = (code: string, path: string): SongDefinition => {
   const place = { line: 1 }
   const given = { ...scope, $add: add, $change: change, $line: (line: number) => { place.line = line } }
   const js = withEdits(code.replace(/^#!.*/, comment => ' '.repeat(comment.length)), body.flatMap(numbered({ code, variables })))
-  const run = compile(`"use strict";${missing.length === 0 ? '' : `let ${missing.join(', ')};`}${js}`, Object.keys(given), path)
+  const run = compile(`"use strict";${missing.length === 0 ? '' : `let ${missing.join(', ')};`}{${js}\n}`, Object.keys(given), path)
   try {
     run(...Object.values(given))
   } catch (error) {

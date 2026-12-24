@@ -101,6 +101,13 @@ describe('lines that go on with a track', () => {
   })
 })
 
+describe('movement', () => {
+  it('takes every source by its name', () => {
+    const code = ['lfo(2)', 'ramp(4)', 'lorenz()', 'ou()', 'logistic()'].map(source => `bass('a2').modulate('cut', ${source})`).join('\n')
+    expect(planOf(code).tracks.map(({ movement }) => movement?.length)).toEqual([1, 1, 1, 1, 1])
+  })
+})
+
 describe('ducking', () => {
   const sources = (code: string) => planOf(code).tracks.map(({ duck }) => duck?.sources).filter(found => found !== undefined)
 
@@ -129,6 +136,7 @@ describe('where a track can be written', () => {
     ['const in a loop',     "for (const n of ['a2', 'c3']) { const lead = synth(n) }",            ['synth-1', 'synth-2']],
     ['const like an instrument', "const hat = hat808('x')\nhat.vol(.5)",                           ['hat-1']],
     ['an instrument, then its name', "kick('x')\nkick = kick('~ x')",                             ['kick-1', 'kick-2']],
+    ['a name taken from an object', "const { ou, kick: boom } = { ou: 'a2', kick }\nboom('x')\nbass(ou)", ['kick-1', 'bass-1']],
     ['a file that can run by itself', "#!/usr/bin/env score\nkick('x')",                         ['kick-1']],
   ])('%s', (_name, code, expected) => { expect(ids(code)).toEqual(expected) })
 
@@ -173,6 +181,8 @@ describe('mistakes', () => {
     ['a bare command',        "kick('x')\ncut",                    /^line 2: cut needs brackets/],
     ['a mistake in a loop',   "for (const n of [1]) {\n  kick('x')\n  kik('x')\n}", /^line 3: kik/],
     ['waiting',               "kick('x')\nawait 1",                /^line 2: /],
+    ['a movement alone',      "lfo(2)",                           /^line 1: A movement needs a track/],
+    ['the instrument sine as a source', "kick('x')\nbass('a2').modulate('cut', sine(2))", /^line 2: .*Use lfo, ramp/],
     ['a hit in an arp',       "arp('x*4')",                        /^line 1: .*no notes/],
     ['a list of commands',    "kick('x').use(3)",                 /^line 1: use\(\)/],
   ])('%s is explained with its line', (_name, code, message) => { expect(() => readLiveSong(code)).toThrow(message) })

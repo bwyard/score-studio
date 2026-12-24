@@ -17,6 +17,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
 | A file that is not what plays live | `render.rs` compares them sample for sample |
+| Movement that jumps at a bar line or when a bar is late, clicks, or goes the wrong way | `movement.rs` measures level, pan, pitch and filter against the formula. `movement.test.ts` checks that every source joins up from bar to bar, and `live.test.ts` that a swell added while playing starts with the edit |
 | Ducking that is late, clicks, or follows the wrong track | `ducking.rs` measures the level against the formula, sample for sample |
 | A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders 64 bars of every example and measures them |
 | A set that drifts: late after an hour, or slowly louder, quieter or duller | `bars.rs` plays an hour. `songs.rs` compares every repeated bar with the first time it played |

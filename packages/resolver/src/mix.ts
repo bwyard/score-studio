@@ -1,5 +1,7 @@
 import type { Fade, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { fadeInKey } from './starts.js'
+import type { Starts } from './starts.js'
 import { partOf } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
@@ -18,6 +20,20 @@ const partsInSection = ({ arrangement }: SongDefinition, bar: number): ReadonlyS
   return new Set(section?.tracks.map(track => partOf(track).id))
 }
 
+/** The bar where a part last came in: where it starts, or its section does. */
+export const comesIn = ({ arrangement }: SongDefinition, { id, _fromBar: from = 0 }: PartDescriptor, bar: number): number => {
+  const total = arrangement.reduce((sum, { bars }) => sum + bars, 0)
+  if (total === 0) return from
+  const starts = arrangement.map((_, i) => arrangement.slice(0, i).reduce((sum, { bars }) => sum + bars, 0))
+  const now = starts.filter(start => start <= bar % total).length - 1
+  // The sections before this one, the nearest first, as the song goes round.
+  const before = [...arrangement.slice(0, now).reverse(), ...arrangement.slice(now).reverse()]
+  const away = before.findIndex(({ tracks }) => !tracks.some(track => partOf(track).id === id))
+  if (away === -1) return from
+  const here = bar - bar % total + (starts[now] ?? 0)
+  return Math.max(from, here - before.slice(0, away).reduce((sum, { bars }) => sum + bars, 0))
+}
+
 /** Decide which tracks are silent in a bar. */
 export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTrack>, bar: number): ReadonlyArray<boolean> => {
   const anySolo = tracks.some(isSoloed)
@@ -31,15 +47,15 @@ export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTr
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value))
 
-const fadeLevel = (part: PartDescriptor, bar: number): number => {
+const fadeLevel = (part: PartDescriptor, bar: number, added: number): number => {
   const { _fromBar: from = 0, _untilBar: until, _fadeInBars: fadeIn = 0, _fadeOutBars: fadeOut = 0 } = part
-  const rising = fadeIn > 0 ? clamp((bar - from) / fadeIn) : 1
+  const rising = fadeIn > 0 ? clamp((bar - Math.max(from, added)) / fadeIn) : 1
   const falling = fadeOut > 0 && until !== undefined ? clamp((until - bar) / fadeOut) : 1
   return Math.min(rising, falling)
 }
 
-const fadeIn = (part: PartDescriptor, bar: number): { readonly fade?: Fade } => {
-  const fade = { from: fadeLevel(part, bar), to: fadeLevel(part, bar + 1) }
+const fadeIn = (part: PartDescriptor, bar: number, added: number): { readonly fade?: Fade } => {
+  const fade = { from: fadeLevel(part, bar, added), to: fadeLevel(part, bar + 1, added) }
   return fade.from === 1 && fade.to === 1 ? {} : { fade }
 }
 
@@ -52,9 +68,9 @@ const panOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'pan'> => {
 }
 
 /** Level, position, fade and choke group of a track in one bar. */
-export const mixOf = (track: SourceTrack, bar: number): Pick<TrackPlan, 'gain' | 'pan' | 'fade' | 'chokeGroup'> => ({
+export const mixOf = (track: SourceTrack, bar: number, starts: Starts): Pick<TrackPlan, 'gain' | 'pan' | 'fade' | 'chokeGroup'> => ({
   ...gainOf(track),
   ...panOf(track),
-  ...fadeIn(track.part, bar),
+  ...fadeIn(track.part, bar, starts[fadeInKey(track.id)] ?? 0),
   ...(track.part._chokeGroup === undefined ? {} : { chokeGroup: track.part._chokeGroup }),
 })

@@ -1,0 +1,292 @@
+//! Settings that move by themselves: each one is a function of the time in the bar.
+
+use crate::convert::{exact, narrow, whole};
+use prime_osc::{lfo_sawtooth, lfo_sine, lfo_square, lfo_triangle};
+use score_plan::{MovementPlan, MovementSetting, MovementSource, WaveShape};
+
+/// The furthest a pitch or filter moves, in octaves.
+const MOST_OCTAVES: f32 = 20.0;
+/// Beyond this many turns in a bar an `f32` cannot tell one from the next.
+const MOST_TURNS: f32 = 100_000.0;
+
+/// Samples between the moments where movement is worked out. In between it goes in a straight line, which nobody can
+/// hear in a third of a millisecond, and costs far less.
+const STRIDE: u8 = 16;
+
+/// A moment in a bar.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment {
+    /// How much of the bar has passed, from 0 to 1.
+    pub progress: f32,
+    /// How often the bar was played before this time, because the next one was late.
+    pub repeats: u32,
+    /// How much of the bar one sample is.
+    pub sample: f32,
+}
+
+impl Moment {
+    /// What goes up or down over the bar stays where it got to when the bar repeats.
+    pub fn once(self) -> f32 {
+        if self.repeats > 0 { 1.0 } else { self.progress }
+    }
+
+    fn after(self, samples: u8) -> Self {
+        Self {
+            progress: self.progress + self.sample * f32::from(samples),
+            ..self
+        }
+    }
+}
+
+/// Where the moving settings of a track are at one moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Motion {
+    /// Multiplies the level.
+    pub level: f32,
+    /// Added to the place between left and right.
+    pub pan: f32,
+    /// Multiplies the frequency of notes.
+    pub pitch: f32,
+    /// Multiplies the frequency of the filter.
+    pub filter: f32,
+}
+
+impl Motion {
+    pub const STILL: Self = Self {
+        level: 1.0,
+        pan: 0.0,
+        pitch: 1.0,
+        filter: 1.0,
+    };
+
+    pub fn at(movements: &[Movement], moment: Moment) -> Self {
+        movements.iter().fold(Self::STILL, |motion, movement| {
+            let value = movement.at(moment);
+            match movement.setting {
+                MovementSetting::Level => Self {
+                    level: motion.level * value,
+                    ..motion
+                },
+                MovementSetting::Pan => Self {
+                    pan: motion.pan + value,
+                    ..motion
+                },
+                MovementSetting::Pitch => Self {
+                    pitch: motion.pitch * ratio(value / 12.0),
+                    ..motion
+                },
+                MovementSetting::Filter => Self {
+                    filter: motion.filter * ratio(value),
+                    ..motion
+                },
+            }
+        })
+    }
+}
+
+/// The movement of a track, worked out now and then.
+#[derive(Clone, Copy, Debug)]
+pub struct Moving {
+    pub now: Motion,
+    step: Motion,
+    samples_left: u8,
+}
+
+impl Moving {
+    pub const STILL: Self = Self {
+        now: Motion::STILL,
+        step: Motion {
+            level: 0.0,
+            pan: 0.0,
+            pitch: 0.0,
+            filter: 0.0,
+        },
+        samples_left: 0,
+    };
+
+    /// Exactly where it is at a moment, whatever came before.
+    pub fn starting(movements: &[Movement], moment: Moment) -> Self {
+        if movements.is_empty() {
+            return Self::STILL;
+        }
+        let now = Motion::at(movements, moment);
+        let next = Motion::at(movements, moment.after(STRIDE));
+        let part = |now: f32, next: f32| (next - now) / f32::from(STRIDE);
+        Self {
+            now,
+            step: Motion {
+                level: part(now.level, next.level),
+                pan: part(now.pan, next.pan),
+                pitch: part(now.pitch, next.pitch),
+                filter: part(now.filter, next.filter),
+            },
+            samples_left: STRIDE,
+        }
+    }
+
+    /// Work it out afresh at the next sample, because the movements are other ones.
+    pub fn renewed(self) -> Self {
+        Self {
+            samples_left: 0,
+            ..self
+        }
+    }
+
+    pub fn step(self, movements: &[Movement], moment: Moment) -> Self {
+        if movements.is_empty() || self.samples_left <= 1 {
+            return Self::starting(movements, moment);
+        }
+        let Self { now, step, .. } = self;
+        Self {
+            now: Motion {
+                level: now.level + step.level,
+                pan: now.pan + step.pan,
+                pitch: now.pitch + step.pitch,
+                filter: now.filter + step.filter,
+            },
+            samples_left: self.samples_left - 1,
+            ..self
+        }
+    }
+}
+
+fn ratio(octaves: f32) -> f32 {
+    octaves.clamp(-MOST_OCTAVES, MOST_OCTAVES).exp2()
+}
+
+/// One setting that moves, for one bar.
+#[derive(Clone, Debug)]
+pub struct Movement {
+    setting: MovementSetting,
+    low: f32,
+    high: f32,
+    source: Source,
+}
+
+#[derive(Clone, Debug)]
+enum Source {
+    Wave {
+        shape: fn(f32) -> f32,
+        phase: f32,
+        turns: f32,
+    },
+    Curve(Box<[f32]>),
+}
+
+impl Movement {
+    pub fn read(plan: &MovementPlan) -> Self {
+        let range = match plan.setting {
+            // A level below 0 would turn the sound upside down.
+            MovementSetting::Level => 0.0..=4.0,
+            MovementSetting::Pan => -2.0..=2.0,
+            MovementSetting::Pitch => -240.0..=240.0,
+            MovementSetting::Filter => -20.0..=20.0,
+        };
+        let within = |value: f64| narrow(value).clamp(*range.start(), *range.end());
+        Self {
+            setting: plan.setting,
+            low: within(plan.low),
+            high: within(plan.high),
+            source: match &plan.source {
+                MovementSource::Wave(wave) => Source::Wave {
+                    shape: match wave.shape {
+                        WaveShape::Sine => lfo_sine,
+                        WaveShape::Triangle => lfo_triangle,
+                        WaveShape::Square => |phase| lfo_square(phase, 0.5),
+                        WaveShape::Sawtooth => lfo_sawtooth,
+                    },
+                    phase: narrow(wave.phase),
+                    turns: narrow(wave.turns).clamp(0.0, MOST_TURNS),
+                },
+                MovementSource::Curve(curve) => {
+                    Source::Curve(curve.points.iter().map(|point| narrow(*point)).collect())
+                }
+            },
+        }
+    }
+
+    fn at(&self, moment: Moment) -> f32 {
+        let height = match &self.source {
+            Source::Wave {
+                shape,
+                phase,
+                turns,
+            } => {
+                let bars = f64::from(moment.repeats) + f64::from(moment.progress);
+                let turn = f64::from(*phase) + f64::from(*turns) * bars;
+                f32::midpoint(shape(narrow(turn.fract())), 1.0)
+            }
+            Source::Curve(points) => between(points, moment.once()),
+        };
+        self.low + (self.high - self.low) * height
+    }
+}
+
+/// The height of a curve on the straight line between two of its points.
+fn between(points: &[f32], progress: f32) -> f32 {
+    let lines = points.len().saturating_sub(1);
+    let place = f64::from(progress.clamp(0.0, 1.0)) * exact(lines as u64);
+    let first = (whole(place) as usize).min(lines.saturating_sub(1));
+    let part = narrow(place - exact(first as u64));
+    let point = |place: usize| points.get(place).copied().unwrap_or_default();
+    point(first) + (point(first + 1) - point(first)) * part
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BAR: u16 = 1_000;
+
+    fn moment(sample: u16) -> Moment {
+        Moment {
+            progress: f32::from(sample) / f32::from(BAR),
+            repeats: 0,
+            sample: 1.0 / f32::from(BAR),
+        }
+    }
+
+    fn rising(low: f32, high: f32) -> [Movement; 4] {
+        [
+            MovementSetting::Level,
+            MovementSetting::Pan,
+            MovementSetting::Pitch,
+            MovementSetting::Filter,
+        ]
+        .map(|setting| Movement {
+            setting,
+            low,
+            high,
+            source: Source::Curve([0.0, 1.0].into()),
+        })
+    }
+
+    fn assert_near(motion: Motion, expected: Motion) {
+        let values = |motion: Motion| [motion.level, motion.pan, motion.pitch, motion.filter];
+        for (value, expected) in values(motion).into_iter().zip(values(expected)) {
+            assert!(
+                (value - expected).abs() < 1e-3,
+                "{motion:?}, not {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_setting_follows_its_movement_between_the_moments_that_are_worked_out() {
+        let movements = rising(0.0, 1.0);
+        let start = Moving::starting(&movements, moment(0));
+        (1..BAR - u16::from(STRIDE)).fold(start, |moving, sample| {
+            let moving = moving.step(&movements, moment(sample));
+            assert_near(moving.now, Motion::at(&movements, moment(sample)));
+            moving
+        });
+    }
+
+    #[test]
+    fn a_new_bar_is_followed_from_its_first_sample() {
+        let old = Moving::starting(&rising(0.0, 1.0), moment(0));
+        let next = rising(0.5, 0.7);
+        let moving = old.renewed().step(&next, moment(0));
+        assert_near(moving.now, Motion::at(&next, moment(0)));
+    }
+}

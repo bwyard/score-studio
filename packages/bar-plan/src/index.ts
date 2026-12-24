@@ -1,4 +1,4 @@
-export type { BarPlan, Duck, EffectPlan, Fade, NotePlan, TrackPlan } from './generated.js'
+export type { BarPlan, Curve, Duck, EffectPlan, Fade, Movement, NotePlan, TrackPlan, Wave } from './generated.js'
 export { checkPlan } from './check.js'
 
 /** The `BarPlan` format version this code writes. */

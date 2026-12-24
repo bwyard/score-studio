@@ -1,4 +1,5 @@
 use super::{Glide, Note, has_ended};
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{AdsrParams, AdsrState, adsr_step, lfo_sine, osc_step};
 
@@ -69,11 +70,11 @@ impl Theremin {
         })
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let pitch = self.pitch.step();
         let (sway, vibrato) = osc_step(self.vibrato, settings.rate, sample_rate, lfo_sine);
-        let hz = (pitch.now + sway * settings.depth).clamp(0.0, sample_rate / 2.0);
+        let hz = ((pitch.now + sway * settings.depth) * motion.pitch).clamp(0.0, sample_rate / 2.0);
         let (tone, phase) = osc_step(self.phase, hz, sample_rate, lfo_sine);
         let (gain, level) = adsr_step(self.level, &EDGES, self.gate > 0, 1.0 / sample_rate);
         let next = Self {
@@ -108,7 +109,12 @@ mod tests {
             vibrato: turn,
             ..Theremin::start(settings, note)
         };
-        voice.step(8_000.0).1.expect("a held note").phase * 8_000.0
+        voice
+            .step(8_000.0, Motion::STILL)
+            .1
+            .expect("a held note")
+            .phase
+            * 8_000.0
     }
 
     #[test]
@@ -169,7 +175,7 @@ mod tests {
         };
         let mut voice = Some(Theremin::start(settings, high));
         let sound: Vec<f32> = std::iter::from_fn(|| {
-            let (sample, next) = voice?.step(10_000.0);
+            let (sample, next) = voice?.step(10_000.0, Motion::STILL);
             voice = next;
             Some(sample.abs())
         })

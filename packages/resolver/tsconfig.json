@@ -21,6 +21,9 @@
       "path": "../instruments"
     },
     {
+      "path": "../math"
+    },
+    {
       "path": "../pattern"
     }
   ]

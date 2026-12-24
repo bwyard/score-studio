@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Kick909, Song } from '@score/dsl'
+import { Bass303, Kick909, Song } from '@score/dsl'
 import type { ChainablePart, SongDefinition } from '@score/dsl'
 import { resolveBar } from '@score/resolver'
 import { barStarted, BARS_AHEAD, seedChanged, songEdited, startLive } from '../src/index.js'
@@ -82,5 +82,49 @@ describe('the seed', () => {
     const rolled = seedChanged(startLive(chancy(7)).session, 8).session
     expect(songEdited(rolled, chancy(9)).session.song.seed).toBe(9)
     expect(songEdited(startLive(autoSeeded(1)).session, chancy(9)).session.song.seed).toBe(9)
+  })
+})
+
+describe('a swell or fade-in added while the song plays', () => {
+  const bass = (): ChainablePart => Bass303('a2')
+  const at40 = barStarted(startLive(songOf(Kick909(4), 1)).session, 40).session
+  const rises = (plans: ReturnType<typeof songEdited>['plans']) => plans.map(({ bar, tracks }) => {
+    const [first] = tracks
+    const source = first?.movement?.[0]?.source
+    return [bar, first?.fade ?? (source !== undefined && 'points' in source ? source.points : undefined)]
+  })
+
+  it('starts with the edit', () => {
+    expect(rises(songEdited(at40, songOf(bass().swell(4), 1)).plans)).toEqual([[41, [0, 0.25]], [42, [0.25, 0.5]]])
+    expect(rises(songEdited(at40, songOf(bass().fadeIn(4), 1)).plans))
+      .toEqual([[41, { from: 0, to: 0.25 }], [42, { from: 0.25, to: 0.5 }]])
+  })
+
+  it('goes on through other edits, a new length and a new seed', () => {
+    const { session } = barStarted(songEdited(at40, songOf(bass().swell(4), 1)).session, 42)
+    expect(rises(songEdited(session, songOf(bass().swell(4).volume(0.5), 1)).plans)).toEqual([[43, [0.5, 0.75]], [44, [0.75, 1]]])
+    expect(rises(songEdited(session, songOf(bass().swell(8), 1)).plans)).toEqual([[43, [0.25, 0.375]], [44, [0.375, 0.5]]])
+    expect(rises(seedChanged(session, 5).plans)).toEqual([[43, [0.5, 0.75]], [44, [0.75, 1]]])
+  })
+
+  it('starts again when it is taken out and put back', () => {
+    const { session } = songEdited(at40, songOf(bass().swell(4), 1))
+    const without = barStarted(songEdited(session, songOf(bass(), 1)).session, 50).session
+    expect(rises(songEdited(without, songOf(bass().swell(4), 1)).plans)).toEqual([[51, [0, 0.25]], [52, [0.25, 0.5]]])
+  })
+
+  it('leaves one alone that was there from the start', () => {
+    const { session } = barStarted(startLive(songOf(bass().swell(4), 1)).session, 2)
+    expect(rises(songEdited(session, songOf(bass().swell(4).volume(0.5), 1)).plans)).toEqual([[3, [0.75, 1]], [4, [1, 1]]])
+  })
+
+  it('still waits for a bar to come', () => {
+    expect(rises(songEdited(at40, songOf(bass().fromBar(42).swell(4), 1)).plans)).toEqual([[41, [0, 0]], [42, [0, 0.25]]])
+  })
+
+  it('counts each movement of a track apart', () => {
+    const { session } = barStarted(songEdited(at40, songOf(bass().swell(4), 1)).session, 42)
+    const { plans } = songEdited(session, songOf(bass().swell(4).swell(2), 1))
+    expect(plans[0]?.tracks[0]?.movement?.map(({ source }) => source)).toEqual([{ points: [0.5, 0.75] }, { points: [0, 0.5] }])
   })
 })

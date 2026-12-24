@@ -544,89 +544,74 @@ const arp = Synth({ pattern: chordNotes('Am', 3) })
 
 ### `lfo(rate?, depth?, shape?)`
 
-*Does nothing yet.*
+A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
+starts high, and a sawtooth rises from low.
 
-Low-frequency oscillator modulation source.
-Produces a periodic wave (default: sine) at the given rate.
-
-- `rate`: Oscillation frequency in Hz. Default `1`.
-- `depth`: Modulation depth 0–1. Default `1`.
-- `shape`: Wave shape. Default `'sine'`.
+- `rate`: Times a second. 1 without it.
+- `depth`: How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
+- `shape`: `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
 
 ```js
-Bass303('C2').modulate('filter', lfo(0.25))   // slow filter sweep
-Pad('A3').modulate('pan', lfo(0.5, 0.8))      // stereo movement
+Bass303('C2').modulate('filter', lfo(0.25))
+Synth('saw', 'A3').modulate('pan', lfo(0.5, 0.8, 'triangle'))
 ```
 
 ### `sine(rate?, depth?, phaseOffset?)`
 
-*Does nothing yet.*
+The same as `lfo()` with a sine, and a place to start.
 
-Sine wave modulation source — sugar for `lfo(rate, depth, 'sine')`.
-
-- `rate`: Hz.
-- `depth`: 0–1.
-- `phaseOffset`: radians. Default `0`.
+- `rate`: Times a second. 1 without it.
+- `depth`: How far it goes, as in `lfo()`. 1 without it.
+- `phaseOffset`: Where it starts, in radians. 0 without it, which is the middle.
 
 ```js
-Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))  // slow vibrato ±12 Hz
+Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))
 ```
 
 ### `ramp(bars?, loop?)`
 
-*Does nothing yet.*
+Rise over a number of bars, then stay. Volume rises from silence, the filter from four octaves down, and pitch from
+one octave down, all to where they were set. Pan goes from left to right.
 
-Linear ramp modulation source — rises from 0 to 1 over `bars` bars.
-Useful for swell buildups, fade-ins, and automation over time.
-
-- `bars`: Duration of the full ramp in bars. Default `8`.
-- `loop`: When true, resets after `bars`. Default `false`.
+- `bars`: How long it takes, counted from the bar where the part comes in. 8 without it.
+- `loop`: `true` starts again each time, counted from the start of the song.
 
 ```js
-Kick(4).modulate('volume', ramp(16))   // volume swells over 16 bars
+Bass303('a2').modulate('filter', ramp(16))
 ```
 
 ### `lorenz(opts?)`
 
-*Does nothing yet.*
-
-Lorenz attractor modulation source — deterministic chaos, never repeats.
+Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
 `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
 
-- `opts`: Options: `r` = Rayleigh number / chaos intensity (default `28`), `sigma` (default `10`), `b` (default `2.667`), `speed` = traversal speed (default `0.01`).
+- `opts`: `speed`: how fast, where the 0.01 it has without it is about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `r`, `sigma` and `b`: the constants of the attractor, 28, 10 and 2.667 without them.
 
 ```js
-Bass303('C2').modulate('filter', lorenz({ r: 28 }))
-Pad('a3').modulate('volume', lorenz({ r: 28, axis: 'y' }))
+Bass303('C2').modulate('filter', lorenz({ speed: 0.02 }))
+Synth('saw', 'a3').modulate('volume', lorenz({ axis: 'y' }))
 ```
 
 ### `ou(theta?, sigma?)`
 
-*Does nothing yet.*
+Wander at random, but always back towards the middle: an Ornstein-Uhlenbeck process. It follows the song's seed.
 
-Ornstein-Uhlenbeck process — stochastic mean-reverting drift.
-Produces smooth brownian motion that always gravitates back to center.
-Same process as `drift()` but as a generic modulation source.
-
-- `theta`: Mean reversion speed. `0.1` = slow, `1.0` = fast snap. Default `0.3`.
-- `sigma`: Volatility / spread. Default `1`.
+- `theta`: How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. 0.3 without it.
+- `sigma`: The furthest it goes, as the depth of `lfo()`. 1 without it.
 
 ```js
-Synth('saw', 'C3').modulate('pan', ou(0.3))  // brownian pan wander
+Synth('saw', 'C3').modulate('pan', ou(0.3))
 ```
 
 ### `logistic(r?, seed?)`
 
-*Does nothing yet.*
+A new value on every 16th note from the logistic map, `x → r·x·(1-x)`, with straight lines in between.
 
-Logistic map modulation source — edge-of-chaos sequence via `x → r·x·(1-x)`.
-At `r` near 4, produces unpredictable but bounded values.
-
-- `r`: Bifurcation parameter. `3.57` = onset of chaos, `4.0` = fully chaotic. Default `3.9`.
-- `seed`: Initial value (0–1). Default `0.5`.
+- `r`: From 0 to 3.99. Below 3 it settles, from 3.57 it is chaos. 3.9 without it.
+- `seed`: The first value, from 0.01 to 0.99. 0.5 without it.
 
 ```js
-Kick(4).modulate('volume', logistic(3.9))  // chaotic velocity
+Kick(4).modulate('volume', logistic(3.9))
 ```
 
 ## Effects
@@ -1550,6 +1535,20 @@ const s0 = lorenz.state     // { x: 0.1, y: 0, z: 0 }
 const s1 = lorenz.next()    // one RK4 step forward (dt=0.01)
 const s2 = lorenz.next(0.005) // half-size step for finer detail
 lorenz.reset()              // back to initial state
+```
+
+### `lorenzStep(state, dt, params?)`
+
+One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state and step always give the same next one.
+
+- `state`: Where it is.
+- `dt`: How much time passes. Steps longer than about `0.03` fly apart.
+- `params`: The constants. 10, 28 and 8/3 without them.
+
+Returns: Where it is after `dt`.
+
+```js
+lorenzStep({ x: 0, y: 0, z: 1 }, 0).z // → 1
 ```
 
 ### `logisticMap(r, x0, n)`
