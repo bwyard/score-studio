@@ -79,6 +79,20 @@ fn a_player_on_all_cores_stops_at_the_bar_line() {
 }
 
 #[test]
+fn a_player_needs_a_bar_only_at_a_bar_line_without_the_next_one() {
+    let (mut feed, mut player) = player(bar(&everything(0)), SAMPLE_RATE);
+    let mut block = vec![0.0; 2 * 96_000];
+    player.fill_to_bar_line_on_all_cores(&mut block[..2_000], 2);
+    assert!(!player.needs_bar(), "in the middle of a bar");
+    player.fill_to_bar_line_on_all_cores(&mut block, 2);
+    assert!(player.needs_bar(), "nothing was sent");
+    feed.send(bar(&everything(2))).expect("room in the queue");
+    assert!(player.needs_bar(), "only a later bar was sent");
+    feed.send(bar(&everything(1))).expect("room in the queue");
+    assert!(!player.needs_bar(), "the next bar was sent");
+}
+
+#[test]
 fn says_how_far_the_bar_line_is() {
     let engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
     assert_eq!(engine.until_bar_line(500), 500);
