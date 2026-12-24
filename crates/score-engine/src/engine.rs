@@ -4,15 +4,14 @@ use crate::duck::Ducking;
 use crate::effects::{self, Chain, Time};
 use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
-use crate::voices::{Instrument, Voice};
+use crate::voices::{Instrument, MOST_NOTES, Voice};
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
 const SLOTS: usize = 2 * MAX_TRACKS;
 const _: () = assert!(SLOTS <= u128::BITS as usize);
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
-const VOICES: usize = 8;
-const MOST_SOUNDING: u32 = 4;
-const _: () = assert!(MOST_SOUNDING as usize * 2 == VOICES);
+const VOICES: usize = 16;
+const _: () = assert!(MOST_NOTES as usize * 2 == VOICES);
 /// Seconds to cut a voice off without a click.
 const CUT_SECONDS: f32 = 0.003;
 /// Seconds for a track's level to move from silent to full.
@@ -287,13 +286,13 @@ impl Slot {
             let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
             Some((place, Sounding { voice, ..held }))
         })?;
-        Some(self.with_voice(place, glided))
+        Some(self.with_voice(place, &glided))
     }
 
-    fn with_voice(self, place: usize, voice: Sounding) -> Self {
+    fn with_voice(self, place: usize, voice: &Sounding) -> Self {
         let mut voices = self.voices;
         if let Some(old) = voices.get_mut(place) {
-            *old = Some(voice);
+            *old = Some(*voice);
         }
         Self { voices, ..self }
     }
@@ -304,14 +303,9 @@ impl Slot {
             return self;
         };
         let order = self.notes.wrapping_add(1);
-        let keep = if instrument.one_note_at_a_time() {
-            1
-        } else {
-            MOST_SOUNDING
-        };
         // A silent track takes its level at once, so the front of the note is not softened.
         let gain = if idle { self.target(moment) } else { self.gain };
-        let slot = self.cut_from(order.saturating_sub(keep));
+        let slot = self.cut_from(order.saturating_sub(instrument.most_notes()));
         let place = slot
             .voices
             .iter()
@@ -327,7 +321,7 @@ impl Slot {
         Self {
             gain,
             notes: order,
-            ..slot.with_voice(place, new)
+            ..slot.with_voice(place, &new)
         }
     }
 

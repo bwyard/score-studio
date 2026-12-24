@@ -1,4 +1,4 @@
-import { Arp, Bass303, createPart, Drop, Intro, Kick, Kick909, Pluck, Sample, Song, SubSynth, Synth, Theremin, Track, Wurlitzer, noteHz } from '@score/dsl'
+import { Arp, Bass303, createPart, Drop, Intro, Kick, Kick909, Pluck, Sample, Song, SubSynth, Synth, Theremin, Track, noteHz } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
@@ -283,6 +283,6 @@ describe('tracks', () => {
   })
 
   it('names an instrument that has no voice', () => {
-    expect(() => trackAt(Wurlitzer('C3'))).toThrow(/wurlitzer/)
+    expect(() => trackAt(createPart({ instrumentType: 'kazoo' }))).toThrow(/kazoo/)
   })
 })

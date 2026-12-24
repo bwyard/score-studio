@@ -16,7 +16,12 @@ const defined = (params: Params): Params =>
 const HALF_OPEN = 1000
 
 /** Instruments with a filter in every note. For the others it comes first of the effects. */
-const OWN_FILTER: ReadonlySet<string> = new Set(['synth', 'sax', 'bass-303'])
+const OWN_FILTER: ReadonlySet<string> = new Set([
+  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable', 'trumpet', 'trombone', 'french-horn', 'flugelhorn',
+])
+
+/** Of those, the ones that have it only when the song says so. */
+const WITHOUT_FILTER: ReadonlySet<string> = new Set(['synth', 'arp'])
 
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
@@ -25,7 +30,7 @@ const everMovesFilter = (written: PartDescriptor): boolean => variantsOf(written
 
 const filterParams = ({ part, written }: SourceTrack): Params => {
   const { instrumentType, props, _filter } = part
-  const filter = _filter ?? (instrumentType === 'synth' && props['filter'] === undefined && everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
+  const filter = _filter ?? (WITHOUT_FILTER.has(instrumentType) && props['filter'] === undefined && everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
   if (filter === undefined || !OWN_FILTER.has(instrumentType)) return {}
   if (instrumentType === 'bass-303') return { cutoff: filter.frequency, resonance: filter.Q ?? props['resonance'] }
   return { filter: { ...(props['filter'] as object | undefined), ...filter } }

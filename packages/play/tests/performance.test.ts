@@ -89,7 +89,7 @@ describe('saving', () => {
     ['a crash', fails('oops'), 'oops'],
     ['text for a tempo', () => songOf([Kick(4)], { bpm: '120' as unknown as number }), 'The engine cannot play this bpm'],
     ['a tempo out of range', () => songOf([Kick(4)], { bpm: 5000 }), 'The engine cannot play this bpm'],
-    ['a planned instrument', () => songOf([{ ...Kick(4), instrumentType: 'trumpet' }]), "There is no 'trumpet' instrument yet"],
+    ['a planned instrument', () => songOf([{ ...Kick(4), instrumentType: 'kazoo' }]), "There is no 'kazoo' instrument yet"],
   ])('explains %s once, sends nothing and never claims that it plays', async (_name, edit, problem) => {
     const { performance, save, after } = await setup(() => songOf([Kick(4)]))
     const { bars, said } = await save(edit)

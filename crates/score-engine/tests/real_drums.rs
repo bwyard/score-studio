@@ -188,3 +188,75 @@ fn hihats_keep_their_place_under_a_kick() {
         assert!((low..high).contains(&share), "{hat}: {share}");
     }
 }
+
+#[test]
+fn an_808_kick_is_a_long_sine_that_settles() {
+    let kick = hit("kick808", json!({}));
+    for seconds in [0.03, 0.05, 0.07, 0.1, 0.3] {
+        let hz = pitch(&kick, seconds);
+        let recorded = |at: f32| 49.6 + 20.4 * (-at / 0.034).exp();
+        let range = recorded(seconds + 1.0 / hz) * 0.99..=recorded(seconds - 1.0 / hz) * 1.01;
+        assert!(range.contains(&hz), "{hz} Hz at {seconds} s, not {range:?}");
+    }
+    // Recorded: 2 dB quieter every 50 ms.
+    let around = |seconds: f32| f64::from(peak(&kick[at(seconds)..at(seconds + 0.025)]));
+    let lost = 2.0 * decibels(around(0.1) / around(0.4));
+    assert!((10.0..14.0).contains(&lost), "{lost} dB");
+    let steady = &kick[at(0.1)..at(0.5)];
+    assert!(level(steady, 149.0) < 0.02 * level(steady, 49.6));
+}
+
+#[test]
+fn a_909_snare_has_the_tones_and_the_rattle_of_the_machine() {
+    let snare = hit("snare909", json!({}));
+    let body = &snare[at(0.03)..at(0.09)];
+    assert!((180..=202).contains(&strongest(body, 140..240)));
+    assert!((272..=298).contains(&strongest(body, 250..340)));
+    let early = strongest(&snare[..at(0.015)], 140..360);
+    assert!(early > 205, "{early}");
+    let rattle = &snare[at(0.07)..at(0.15)];
+    assert!((4_500..8_500).contains(&strongest(rattle, 1_000..16_000)));
+    assert!(peak(&snare[at(0.33)..]) < 0.01 * peak(&snare));
+}
+
+/// Loudest millisecond of each stretch, for sounds made of noise.
+fn bursts(signal: &[f32], times: &[f32]) -> Vec<f32> {
+    let loud = |from: f32| {
+        let part = &signal[at(from)..at(from + 0.002)];
+        (part.iter().map(|x| x * x).sum::<f32>() / part.len() as f32).sqrt()
+    };
+    times.iter().map(|time| loud(*time)).collect()
+}
+
+#[test]
+fn a_909_clap_is_four_hands_and_a_room() {
+    let clap = hit("clap909", json!({}));
+    let hands = bursts(&clap, &[0.0, 0.0107, 0.0214, 0.0321]);
+    let between = bursts(&clap, &[0.0085, 0.0192, 0.0299]);
+    for (hand, gap) in hands.iter().zip(&between) {
+        assert!(*hand > 2.0 * gap, "{hand} and {gap} before the next");
+    }
+    let room = |seconds: f32| {
+        let part = &clap[at(seconds)..at(seconds + 0.06)];
+        f64::from(part.iter().map(|x| x * x).sum::<f32>())
+    };
+    // The room loses two thirds in 124 ms.
+    let lost = decibels(room(0.1) / room(0.35));
+    assert!((14.0..21.0).contains(&lost), "{lost} dB");
+    assert!((800..1_600).contains(&strongest(&clap[..at(0.3)], 300..6_000)));
+}
+
+#[test]
+fn an_808_cowbell_has_two_tones_and_rings_after_it_drops() {
+    let bell = hit("cowbell808", json!({}));
+    let ring = &bell[at(0.03)..at(0.25)];
+    assert!((538..=560).contains(&strongest(ring, 400..650)));
+    assert!((780..=825).contains(&strongest(ring, 700..950)));
+    let balance = 2.0 * decibels(level(ring, 540.0) / level(ring, 800.0));
+    assert!((-16.0..-6.0).contains(&balance), "{balance} dB");
+    let around = |seconds: f32| f64::from(peak(&bell[at(seconds)..at(seconds + 0.01)]));
+    let drop = 2.0 * decibels(around(0.0) / around(0.03));
+    let after = 2.0 * decibels(around(0.03) / around(0.14));
+    assert!((9.0..17.0).contains(&drop), "{drop} dB at first");
+    assert!((6.0..12.0).contains(&after), "{after} dB after that");
+}

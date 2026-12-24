@@ -3,8 +3,6 @@
 // All factories return ChainablePart via createPart().
 // Instrument-specific chain extras (cutoff, ratio, etc.) are added via object
 // spread on the base part — each returns a new ChainablePart.
-//
-// Some names here have no engine voice yet. The resolver reports those by name.
 
 import { ScoreError } from '@score/core'
 import { createPart } from './chain.js'
@@ -389,7 +387,7 @@ export const Pluck = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'pluck', ...pitched(pitch) })
 
 /**
- * Short stab voice — percussive attack, no sustain. Planned: a song that uses it does not play yet.
+ * Short stab voice — percussive attack, no sustain.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'stab'`.
  *
@@ -409,7 +407,7 @@ export const Rhodes = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'rhodes', ...pitched(pitch) })
 
 /**
- * Wurlitzer electric piano — reedy, slightly overdriven. Planned: a song that uses it does not play yet.
+ * Wurlitzer electric piano — reedy, slightly overdriven.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'wurlitzer'`.
  *
@@ -419,7 +417,7 @@ export const Wurlitzer = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'wurlitzer', ...pitched(pitch) })
 
 /**
- * Hammond B3-style tonewheel organ. Planned: a song that uses it does not play yet.
+ * Hammond B3-style tonewheel organ.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'hammond'`.
  *
@@ -429,7 +427,7 @@ export const Hammond = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'hammond', ...pitched(pitch) })
 
 /**
- * Hohner Clavinet — percussive clavichord, used in funk. Planned: a song that uses it does not play yet.
+ * Hohner Clavinet — percussive clavichord, used in funk.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'clavinet'`.
  *
@@ -439,7 +437,7 @@ export const Clavinet = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'clavinet', ...pitched(pitch) })
 
 /**
- * DX7-style FM lead — bright, cutting, metallic. Planned: a song that uses it does not play yet.
+ * DX7-style FM lead — bright, cutting, metallic.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'dx7-lead'`.
  *
@@ -449,7 +447,7 @@ export const DX7Lead = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'dx7-lead', ...pitched(pitch) })
 
 /**
- * Wavetable synth — cycles through waveform tables. Planned: a song that uses it does not play yet.
+ * Wavetable synth — cycles through waveform tables.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'wavetable'`.
  *
@@ -490,7 +488,7 @@ export const WobbleBass = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'wobble', ...pitched(pitch) })
 
 /**
- * Karplus-Strong plucked string synthesis. Planned: a song that uses it does not play yet.
+ * Karplus-Strong plucked string synthesis.
  * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'karplus'`.
  *
@@ -500,7 +498,7 @@ export const KarplusSynth = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'karplus', ...pitched(pitch) })
 
 /**
- * Electric guitar — Karplus-Strong with pick model. Planned: a song that uses it does not play yet.
+ * Electric guitar — Karplus-Strong with pick model.
  * @param pitch - A pitch, e.g. `'E2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
  * @returns A `ChainablePart` for `'guitar'`.
  *
@@ -510,7 +508,7 @@ export const Guitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'guitar', ...pitched(pitch) })
 
 /**
- * Acoustic guitar — Karplus with body resonance. Planned: a song that uses it does not play yet.
+ * Acoustic guitar — Karplus with body resonance.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -520,7 +518,7 @@ export const AcousticGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'acoustic-guitar', ...pitched(pitch) })
 
 /**
- * Bass guitar — Karplus with low-frequency body. Planned: a song that uses it does not play yet.
+ * Bass guitar — Karplus with low-frequency body.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -530,7 +528,7 @@ export const BassGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'bass-guitar', ...pitched(pitch) })
 
 /**
- * Trumpet — bright brass with mute options. Planned: a song that uses it does not play yet.
+ * Trumpet — bright brass with mute options.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -540,7 +538,7 @@ export const Trumpet = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'trumpet', ...pitched(pitch) })
 
 /**
- * Trombone — warm, sliding brass. Planned: a song that uses it does not play yet.
+ * Trombone — warm, sliding brass.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -550,7 +548,7 @@ export const Trombone = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'trombone', ...pitched(pitch) })
 
 /**
- * French horn — rich, mellow brass. Planned: a song that uses it does not play yet.
+ * French horn — rich, mellow brass.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *
@@ -560,7 +558,7 @@ export const FrenchHorn = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'french-horn', ...pitched(pitch) })
 
 /**
- * Flugelhorn — darker, softer trumpet variant. Planned: a song that uses it does not play yet.
+ * Flugelhorn — darker, softer trumpet variant.
  *
  * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
  *

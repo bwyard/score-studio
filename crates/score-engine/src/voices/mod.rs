@@ -2,12 +2,20 @@
 //! so an edit never changes a note that is already playing.
 
 mod bass303;
+mod clap909;
+mod cowbell808;
+mod fm;
+mod harmonics;
 mod hihat;
 mod hihat808;
 mod kick;
+mod kick808;
 mod kick909;
+mod line;
 mod sample;
 mod snare;
+mod snare909;
+mod stack;
 mod strike;
 mod synth;
 mod theremin;
@@ -17,16 +25,26 @@ use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::{Frame, Sound};
 use bass303::{Bass303, Bass303Settings};
+use clap909::{Clap909, Clap909Settings};
+use cowbell808::{Cowbell808, Cowbell808Settings};
+use fm::{Fm, FmSettings};
+use harmonics::{Organ, Plucked, StringSettings};
 use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
 use kick::{Kick, KickSettings};
+use kick808::{Kick808, Kick808Settings};
 use kick909::{Kick909, Kick909Settings};
 use prime_osc::{AdsrStage, AdsrState};
 use prime_random::prng_next;
 use sample::{Sample, SampleSettings};
 use snare::{Snare, SnareSettings};
+use snare909::{Snare909, Snare909Settings};
+use stack::{Stack, StackSettings};
 use synth::{Synth, SynthSettings};
 use theremin::{Theremin, ThereminSettings};
+
+/// The most notes any instrument plays at once.
+pub const MOST_NOTES: u32 = 8;
 
 /// What a note asks of an instrument.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,14 +68,24 @@ pub enum Missing {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Instrument {
     Kick(KickSettings),
+    /// Also the hard ones, which are the same sine pressed into a distortion.
+    Kick808(Kick808Settings),
     Kick909(Kick909Settings),
     Snare(SnareSettings),
+    Snare909(Snare909Settings),
+    Clap909(Clap909Settings),
+    Cowbell808(Cowbell808Settings),
     Hihat(HihatSettings),
     Hihat808(Hihat808Settings),
     Synth(SynthSettings),
     Bass303(Bass303Settings),
     Sax(SynthSettings),
     Theremin(ThereminSettings),
+    /// Pads, supersaws, stabs, brass: oscillators a little out of tune through one filter.
+    Stack(StackSettings),
+    Fm(FmSettings),
+    Plucked(StringSettings),
+    Organ,
     Sample(SampleSettings),
     /// Plays no notes. What other tracks send here goes through its effects.
     Bus,
@@ -72,6 +100,15 @@ impl Instrument {
     ) -> Result<Self, Missing> {
         match name {
             "kick" => Ok(Self::Kick(KickSettings::read(params))),
+            "kick808" => Ok(Self::Kick808(Kick808Settings::machine(params))),
+            "kickHardstyle" => Ok(Self::Kick808(Kick808Settings::hardstyle(params))),
+            "kickHardcore" => Ok(Self::Kick808(Kick808Settings::hardcore(params))),
+            "snare909" => Ok(Self::Snare909(Snare909Settings::read(params))),
+            "clap909" => Ok(Self::Clap909(Clap909Settings::read(params))),
+            "cowbell808" => Ok(Self::Cowbell808(Cowbell808Settings::read(params))),
+            "arp" => Ok(Self::Synth(SynthSettings::arp(params))),
+            "subsynth" => Ok(Self::Stack(StackSettings::subsynth(params))),
+            "hammond" => Ok(Self::Organ),
             "kick909" => Ok(Self::Kick909(Kick909Settings::read(params))),
             "snare" => Ok(Self::Snare(SnareSettings::read(params))),
             "hihat" => Ok(Self::Hihat(HihatSettings::read(params))),
@@ -85,17 +122,23 @@ impl Instrument {
             "sample" => {
                 sound(params).map(|sound| Self::Sample(SampleSettings::read(params, sound)))
             }
-            _ => Err(Missing::Instrument),
+            _ => StackSettings::read(name, params)
+                .map(Self::Stack)
+                .or_else(|| FmSettings::read(name, params).map(Self::Fm))
+                .or_else(|| StringSettings::read(name, params).map(Self::Plucked))
+                .ok_or(Missing::Instrument),
         }
     }
 
     pub fn default_gain(&self) -> f32 {
         match self {
             Self::Kick(_) => 0.85,
-            Self::Kick909(_) => 0.9,
-            Self::Snare(_) => 0.5,
-            Self::Hihat(_) | Self::Synth(_) => 0.25,
-            Self::Hihat808(_) | Self::Bass303(_) => 0.7,
+            Self::Kick808(_) | Self::Kick909(_) => 0.9,
+            Self::Snare(_) | Self::Snare909(_) | Self::Clap909(_) => 0.5,
+            Self::Hihat(_) | Self::Synth(_) | Self::Stack(_) | Self::Fm(_) => 0.25,
+            Self::Organ => 0.22,
+            Self::Hihat808(_) | Self::Bass303(_) | Self::Cowbell808(_) => 0.7,
+            Self::Plucked(settings) => settings.volume,
             Self::Sax(_) | Self::Theremin(_) => 0.4,
             Self::Sample(_) | Self::Bus => 1.0,
         }
@@ -108,6 +151,11 @@ impl Instrument {
             Self::Synth(settings) | Self::Sax(settings) => {
                 settings.level.attack + settings.level.decay
             }
+            Self::Stack(settings) => settings.level.attack + settings.level.decay,
+            Self::Fm(settings) => settings.level.attack + settings.level.decay,
+            // A plucked string rings out.
+            Self::Plucked(settings) => settings.length,
+            Self::Organ => 0.25,
             _ => 0.0,
         }
     }
@@ -116,24 +164,35 @@ impl Instrument {
     pub fn can_bend(&self) -> bool {
         matches!(
             self,
-            Self::Synth(_) | Self::Sax(_) | Self::Bass303(_) | Self::Theremin(_)
+            Self::Synth(_)
+                | Self::Sax(_)
+                | Self::Bass303(_)
+                | Self::Theremin(_)
+                | Self::Stack(_)
+                | Self::Fm(_)
+                | Self::Plucked(_)
+                | Self::Organ
         )
     }
 
     pub fn has_filter(&self) -> bool {
         match self {
             Self::Synth(settings) | Self::Sax(settings) => settings.has_filter(),
-            Self::Bass303(_) => true,
+            Self::Bass303(_) | Self::Stack(_) => true,
             _ => false,
         }
     }
 
-    /// True when a new note ends the one before it.
-    pub fn one_note_at_a_time(&self) -> bool {
-        matches!(
-            self,
-            Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_) | Self::Sample(_)
-        )
+    /// How many of its notes sound together. One more ends the oldest.
+    pub fn most_notes(&self) -> u32 {
+        match self {
+            Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_) | Self::Sample(_) => 1,
+            // Room for a chord while the one before it rings out.
+            Self::Synth(_) | Self::Stack(_) | Self::Fm(_) | Self::Plucked(_) | Self::Organ => {
+                MOST_NOTES
+            }
+            _ => 4,
+        }
     }
 
     /// True when a note goes on until the next one starts, whatever its length.
@@ -145,6 +204,14 @@ impl Instrument {
     pub fn start(&self, note: Note) -> Option<Voice> {
         Some(match self {
             Self::Kick(settings) => Voice::Kick(Kick::start(*settings)),
+            Self::Kick808(settings) => Voice::Kick808(Kick808::start(*settings)),
+            Self::Snare909(settings) => Voice::Snare909(Snare909::start(*settings, note.seed)),
+            Self::Clap909(settings) => Voice::Clap909(Clap909::start(*settings, note.seed)),
+            Self::Cowbell808(settings) => Voice::Cowbell808(Cowbell808::start(*settings)),
+            Self::Stack(settings) => Voice::Stack(Stack::start(*settings, note)),
+            Self::Fm(settings) => Voice::Fm(Fm::start(*settings, note)),
+            Self::Plucked(settings) => Voice::Plucked(Plucked::start(*settings, note)),
+            Self::Organ => Voice::Organ(Organ::start(note)),
             Self::Kick909(settings) => Voice::Kick909(Kick909::start(*settings, note.seed)),
             Self::Snare(settings) => Voice::Snare(Snare::start(*settings, note.seed)),
             Self::Hihat(settings) => Voice::Hihat(Hihat::start(*settings, note.seed)),
@@ -164,7 +231,15 @@ impl Instrument {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Voice {
     Kick(Kick),
+    Kick808(Kick808),
     Kick909(Kick909),
+    Snare909(Snare909),
+    Clap909(Clap909),
+    Cowbell808(Cowbell808),
+    Stack(Stack),
+    Fm(Fm),
+    Plucked(Plucked),
+    Organ(Organ),
     Snare(Snare),
     Hihat(Hihat),
     Hihat808(Hihat808),
@@ -182,6 +257,14 @@ impl Voice {
     pub fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
         match self {
             Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Kick808(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Snare909(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Clap909(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Cowbell808(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Stack(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Fm(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Plucked(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Organ(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate)),
             Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate)),
@@ -333,6 +416,15 @@ mod tests {
             ("bass-303", 0.7),
             ("sax", 0.4),
             ("theremin", 0.4),
+            ("kick808", 0.9),
+            ("snare909", 0.5),
+            ("clap909", 0.5),
+            ("cowbell808", 0.7),
+            ("supersaw", 0.25),
+            ("rhodes", 0.25),
+            ("hammond", 0.22),
+            ("guitar", 0.25),
+            ("clavinet", 0.28),
         ];
         for (name, volume) in volumes {
             assert_eq!(
@@ -347,7 +439,9 @@ mod tests {
     fn a_note_without_a_length_is_held_for_its_attack_and_decay() {
         let times = json!({ "attack": 0.5, "decay": 0.25 });
         let settings = json!({ "envelope": times, "ampAdsr": times });
-        for name in ["synth", "sax", "bass-303"] {
+        for name in [
+            "synth", "sax", "bass-303", "pad", "subsynth", "rhodes", "arp",
+        ] {
             assert_eq!(
                 instrument(name, &settings).default_seconds(),
                 0.75,
@@ -356,6 +450,16 @@ mod tests {
         }
         for name in ["kick", "kick909", "snare", "hihat", "hihat808"] {
             assert_eq!(instrument(name, &settings).default_seconds(), 0.0, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_chord_can_ring_into_the_next_one() {
+        for name in ["synth", "arp", "pad", "fmsynth", "guitar", "hammond"] {
+            assert!(instrument(name, &json!({})).most_notes() >= 6, "{name}");
+        }
+        for name in ["bass-303", "sax", "theremin", "sample"] {
+            assert_eq!(instrument(name, &json!({})).most_notes(), 1, "{name}");
         }
     }
 

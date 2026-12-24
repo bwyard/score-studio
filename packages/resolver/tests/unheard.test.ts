@@ -77,16 +77,13 @@ describe('unheard', () => {
 })
 
 describe('every instrument', () => {
-  const PLANNED = ['Stab', 'Wurlitzer', 'Hammond', 'Clavinet', 'DX7Lead', 'WavetableSynth', 'KarplusSynth', 'Guitar',
-    'AcousticGuitar', 'BassGuitar', 'Trumpet', 'Trombone', 'FrenchHorn', 'Flugelhorn']
-
-  it('that songs can use is known to the resolver, or planned', () => {
+  it('that songs can use is known to the resolver', () => {
     const factories = Object.entries(dsl).filter(([name, value]) => /^[A-Z]/.test(name) && typeof value === 'function')
     const unknown = factories.flatMap(([name, factory]) => {
       const part = tryPart(factory as Method)
       return part === undefined || part.instrumentType in INSTRUMENTS ? [] : [name]
     })
-    expect(unknown).toEqual(PLANNED)
+    expect(unknown).toEqual([])
   })
 })
 

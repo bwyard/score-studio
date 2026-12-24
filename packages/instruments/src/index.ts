@@ -24,6 +24,7 @@ const SAX = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] as const
 const EVERY_STEP = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] as const
 
 const VOICE = { attack: 0.01, decay: 0.1, release: 0.3 } as const
+const BRASS = { attack: 0.04, decay: 0.15, release: 0.12 } as const
 const OSCILLATOR = { attack: 0.005, decay: 0.08, release: 0.05 } as const
 
 /** Every instrument the engine plays, by the name songs use for it. */
@@ -51,6 +52,20 @@ export const INSTRUMENTS = {
   'bass-303':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 } },
   'sax':           { kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 } },
   'pluck':         { kind: 'plucked', pattern: MELODY },
+  'karplus':       { kind: 'plucked', pattern: MELODY },
+  'guitar':        { kind: 'plucked', pattern: MELODY },
+  'acoustic-guitar': { kind: 'plucked', pattern: MELODY },
+  'bass-guitar':   { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.4, release: 0.08 } },
+  'clavinet':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.2, release: 0.03 } },
+  'stab':          { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.25, release: 0.08 } },
+  'wurlitzer':     { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.6, release: 0.15 } },
+  'hammond':       { kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'dx7-lead':      { kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'wavetable':     { kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'trumpet':       { kind: 'pitched', pattern: SAX, envelope: BRASS },
+  'trombone':      { kind: 'pitched', pattern: SAX, envelope: BRASS },
+  'french-horn':   { kind: 'pitched', pattern: SAX, envelope: BRASS },
+  'flugelhorn':    { kind: 'pitched', pattern: SAX, envelope: BRASS },
   'arp':           { kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
   'theremin':      { kind: 'drone' },
   'bus':           { kind: 'drum', pattern: [0] },

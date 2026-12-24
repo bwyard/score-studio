@@ -1,0 +1,401 @@
+//! Several oscillators a little out of tune with each other, through one filter. Pads, supersaws, basses, stabs and
+//! brass are all this, with other settings.
+
+use super::line::{EVERY, Line};
+use super::strike::CURVED;
+use super::synth::{Filter, Keep, Wave};
+use super::{Note, has_ended, moved, resonance};
+use crate::convert::approximate;
+use crate::motion::Motion;
+use crate::params::Params;
+use crate::sound::Frame;
+use prime_osc::{AdsrParams, AdsrState, adsr_curve_step};
+use prime_random::prng_next;
+use prime_signal::SvfState;
+
+const MOST: usize = 8;
+const CENTS: f32 = 1_200.0;
+/// Oscillators below the note are this much closer than those above, so that the pairs do not beat together.
+const UNEVEN: f32 = 0.977;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StackSettings {
+    pub level: AdsrParams,
+    wave: Wave,
+    hz: f32,
+    count: u8,
+    /// Cents from the note to the outermost oscillator.
+    detune: f32,
+    /// How far apart the oscillators are between left and right, from 0 to 1.
+    spread: f32,
+    /// Level of a sine one octave down.
+    sub: f32,
+    filter: Filter,
+    /// The filter goes up with the note.
+    follows: bool,
+    /// Octaves the filter opens, and when.
+    opening: f32,
+    opens: AdsrParams,
+}
+
+const fn envelope(attack: f32, decay: f32, sustain: f32, release: f32) -> AdsrParams {
+    AdsrParams {
+        attack,
+        decay,
+        sustain,
+        release,
+    }
+}
+
+const fn low(hz: f32, q: f32) -> Filter {
+    Filter {
+        keep: Keep::Low,
+        hz,
+        q,
+    }
+}
+
+const PLAIN: StackSettings = StackSettings {
+    level: envelope(0.01, 0.1, 0.8, 0.3),
+    wave: Wave::Saw,
+    hz: 220.0,
+    count: 1,
+    detune: 0.0,
+    spread: 0.0,
+    sub: 0.0,
+    filter: low(2_000.0, 0.8),
+    follows: false,
+    opening: 0.0,
+    opens: envelope(0.01, 0.3, 0.3, 0.3),
+};
+
+const SUPERSAW: StackSettings = StackSettings {
+    count: 7,
+    detune: 22.0,
+    spread: 0.8,
+    filter: low(9_000.0, 0.7),
+    ..PLAIN
+};
+const PAD: StackSettings = StackSettings {
+    level: envelope(0.3, 0.2, 0.8, 1.2),
+    count: 6,
+    detune: 12.0,
+    spread: 0.9,
+    filter: low(700.0, 0.8),
+    opening: 1.5,
+    opens: envelope(0.8, 1.0, 0.6, 1.2),
+    ..PLAIN
+};
+const WOBBLE: StackSettings = StackSettings {
+    count: 4,
+    detune: 14.0,
+    spread: 0.3,
+    sub: 0.6,
+    filter: low(500.0, 2.0),
+    ..PLAIN
+};
+const STAB: StackSettings = StackSettings {
+    level: envelope(0.002, 0.25, 0.0, 0.08),
+    count: 5,
+    detune: 10.0,
+    spread: 0.5,
+    filter: low(700.0, 1.5),
+    opening: 2.5,
+    opens: envelope(0.001, 0.15, 0.0, 0.1),
+    ..PLAIN
+};
+/// A brass instrument gets brighter as it gets louder, which is what the ear knows it by.
+const BRASS: StackSettings = StackSettings {
+    level: envelope(0.04, 0.15, 0.8, 0.12),
+    follows: true,
+    opens: envelope(0.07, 0.2, 0.7, 0.12),
+    ..PLAIN
+};
+
+/// A recipe, by the name of its instrument.
+fn recipe(name: &str) -> Option<StackSettings> {
+    let brass = |times, opening, attack| StackSettings {
+        level: envelope(attack, 0.15, 0.8, 0.12),
+        filter: low(times, 0.9),
+        opening,
+        ..BRASS
+    };
+    Some(match name {
+        "supersaw" => SUPERSAW,
+        "pad" => PAD,
+        "wobble" => WOBBLE,
+        "stab" => STAB,
+        "trumpet" => brass(2.0, 2.5, 0.025),
+        "trombone" => brass(1.8, 2.0, 0.045),
+        "french-horn" => brass(1.4, 1.3, 0.06),
+        "flugelhorn" => brass(1.5, 1.7, 0.04),
+        "wavetable" => StackSettings {
+            wave: Wave::Morph,
+            count: 3,
+            detune: 6.0,
+            spread: 0.4,
+            filter: low(6_000.0, 0.7),
+            ..PLAIN
+        },
+        _ => return None,
+    })
+}
+
+impl StackSettings {
+    pub fn read(name: &str, params: Params) -> Option<Self> {
+        let usual = recipe(name)?;
+        Some(Self {
+            level: params.group("envelope").envelope(usual.level),
+            detune: params.number("detune", 0.0..=CENTS).unwrap_or(usual.detune),
+            filter: moved_filter(params, usual.filter),
+            // A filter in Hz stays there.
+            follows: usual.follows && !params.has("filter"),
+            ..usual
+        })
+    }
+
+    /// `unison` counts pairs, and the filter opens by a number of Hz.
+    pub fn subsynth(params: Params) -> Self {
+        let filter = params.group("filter");
+        let place = if params.has("filter") {
+            Filter::read(filter)
+        } else {
+            low(800.0, resonance(1.0))
+        };
+        let depth = filter.number("envDepth", 0.0..=20_000.0).unwrap_or(800.0);
+        let pairs = params.number("unison", 1.0..=4.0).unwrap_or(1.0);
+        Self {
+            level: params.group("envelope").envelope(PLAIN.level),
+            wave: Wave::read(params),
+            hz: params
+                .number("frequency", 1.0..=20_000.0)
+                .unwrap_or(PLAIN.hz),
+            count: if pairs < 2.0 {
+                2
+            } else if pairs < 4.0 {
+                4
+            } else {
+                8
+            },
+            // The setting is the distance between the outermost two.
+            detune: params.number("detune", 0.0..=CENTS).unwrap_or(8.0) / 2.0,
+            spread: 0.3,
+            filter: place,
+            opening: ((place.hz + depth) / place.hz).log2(),
+            opens: filter.group("adsr").envelope(PLAIN.opens),
+            ..PLAIN
+        }
+    }
+
+    /// How far apart oscillators are tuned, and where they stand from -1 (left) to 1.
+    fn places(&self) -> [(f32, f32); MOST] {
+        let last = approximate(u32::from(self.count).max(2) - 1);
+        let mut number = 0_u32;
+        [(); MOST].map(|()| {
+            let place = 2.0 * approximate(number) / last - 1.0;
+            // Neighbours in pitch stand on opposite sides.
+            let side = if number.is_multiple_of(2) { -1.0 } else { 1.0 };
+            number += 1;
+            let cents = self.detune * if place < 0.0 { place * UNEVEN } else { place };
+            ((cents / CENTS).exp2(), side * self.spread * place.abs())
+        })
+    }
+}
+
+fn moved_filter(params: Params, usual: Filter) -> Filter {
+    let filter = params.group("filter");
+    Filter {
+        hz: filter
+            .number("frequency", 1.0..=20_000.0)
+            .unwrap_or(usual.hz),
+        q: filter.number("Q", -30.0..=30.0).map_or(usual.q, resonance),
+        ..usual
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Oscillator {
+    /// Its pitch as a share of the note.
+    ratio: f32,
+    phase: f32,
+    sides: Frame,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stack {
+    settings: StackSettings,
+    hz: f32,
+    age: u32,
+    oscillators: [Oscillator; MOST],
+    sub: f32,
+    filters: [SvfState; 2],
+    level: AdsrState,
+    open: AdsrState,
+    /// Where the wave, the level and the filter are, and where they go before the next look.
+    wave: Wave,
+    gain: Line,
+    opening: Line,
+    gate: u32,
+}
+
+impl Stack {
+    pub fn start(settings: StackSettings, note: Note) -> Self {
+        // As loud together as one alone.
+        let share = approximate(u32::from(settings.count)).sqrt().recip();
+        let mut seed = note.seed;
+        Self {
+            settings,
+            hz: note.frequency.unwrap_or(settings.hz),
+            age: 0,
+            oscillators: settings.places().map(|(ratio, side)| {
+                // Starting together would sound like a click and a sweep.
+                let (phase, next) = prng_next(seed);
+                seed = next;
+                Oscillator {
+                    ratio,
+                    phase,
+                    sides: [share * (1.0 - side), share * (1.0 + side)],
+                }
+            }),
+            sub: 0.0,
+            filters: [SvfState::REST; 2],
+            level: AdsrState::IDLE,
+            open: AdsrState::IDLE,
+            wave: settings.wave,
+            gain: Line::at(0.0),
+            opening: Line::at(0.0),
+            gate: note.gate,
+        }
+    }
+
+    /// Work out where everything that changes slowly will be after the next [`EVERY`] samples.
+    fn look_ahead(self, sample_rate: f32, motion: Motion) -> Self {
+        let settings = &self.settings;
+        let dt = approximate(EVERY) / sample_rate;
+        let held = self.gate > 0;
+        let (open, opened) = adsr_curve_step(self.open, &settings.opens, CURVED, held, dt);
+        let (gain, level) = adsr_curve_step(self.level, &settings.level, CURVED, held, dt);
+        let hz = if settings.follows {
+            moved(self.hz, motion.pitch)
+        } else {
+            1.0
+        };
+        let opening = |open: f32| {
+            let octaves = (settings.opening * open).exp2();
+            let hz = moved(settings.filter.hz * hz, motion.filter * octaves);
+            Filter::opening(hz, sample_rate)
+        };
+        let before = if self.age == 0 {
+            Line::at(opening(0.0))
+        } else {
+            self.opening
+        };
+        Self {
+            wave: settings.wave.at(approximate(self.age) / sample_rate),
+            gain: self.gain.towards(gain),
+            opening: before.towards(opening(open)),
+            level,
+            open: opened,
+            ..self
+        }
+    }
+
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (Frame, Option<Self>) {
+        let now = if self.age.is_multiple_of(EVERY) {
+            if self.age > 0 && has_ended(&self.level) {
+                return ([0.0; 2], None);
+            }
+            self.look_ahead(sample_rate, motion)
+        } else {
+            self
+        };
+        let settings = &now.settings;
+        let hz = moved(now.hz, motion.pitch);
+        let mut oscillators = now.oscillators;
+        let [left, right] = oscillators
+            .iter_mut()
+            .take(usize::from(settings.count))
+            .fold([0.0; 2], |[left, right], oscillator| {
+                let (tone, phase) =
+                    now.wave
+                        .step(oscillator.phase, hz * oscillator.ratio, sample_rate);
+                oscillator.phase = phase;
+                let [a, b] = oscillator.sides;
+                [left + tone * a, right + tone * b]
+            });
+        let (low, sub) = if settings.sub > 0.0 {
+            let (low, sub) = Wave::Sine.step(now.sub, hz / 2.0, sample_rate);
+            (low * settings.sub, sub)
+        } else {
+            (0.0, now.sub)
+        };
+        let [a, b] = now.filters;
+        let opening = now.opening.now();
+        let (left, a) = settings.filter.step_open(a, left, opening);
+        let (right, b) = if settings.spread > 0.0 {
+            settings.filter.step_open(b, right, opening)
+        } else {
+            (left, b)
+        };
+        let gain = now.gain.now();
+        let next = Self {
+            age: now.age.saturating_add(1),
+            oscillators,
+            sub,
+            filters: [a, b],
+            gain: now.gain.next(),
+            opening: now.opening.next(),
+            gate: now.gate.saturating_sub(1),
+            ..now
+        };
+        (
+            [left + low, right + low].map(|side| side * gain),
+            Some(next),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn read(name: &str, params: &Value) -> StackSettings {
+        StackSettings::read(name, Params::new(params.as_object().expect("settings")))
+            .expect("a recipe")
+    }
+
+    #[test]
+    fn oscillators_reach_the_detune_on_both_sides_of_the_note_and_stand_left_and_right() {
+        let settings = read("supersaw", &json!({ "detune": 100 }));
+        let places = settings.places();
+        let [first, .., last, _] = places;
+        assert!((last.0 - (1.0_f32 / 12.0).exp2()).abs() < 1e-5);
+        assert!((first.0 - (-0.0977_f32 / 1.2).exp2()).abs() < 1e-5);
+        let middle: Vec<_> = places
+            .iter()
+            .filter(|(ratio, _)| (ratio - 1.0).abs() < 1e-6)
+            .collect();
+        assert_eq!(middle, [&(1.0, 0.0)]);
+        let sides: f32 = places.iter().take(7).map(|(_, side)| side).sum();
+        assert!(sides.abs() < 1.7, "{sides}");
+        assert!(places.iter().take(7).any(|(_, side)| *side < -0.5));
+        assert!(places.iter().take(7).any(|(_, side)| *side > 0.5));
+    }
+
+    #[test]
+    fn a_filter_from_the_song_no_longer_goes_up_with_the_note() {
+        assert!(read("trumpet", &json!({})).follows);
+        assert!(!read("trumpet", &json!({ "filter": { "frequency": 900 } })).follows);
+    }
+
+    #[test]
+    fn unison_counts_pairs() {
+        for (pairs, count) in [(1, 2), (2, 4), (4, 8)] {
+            let params = json!({ "unison": pairs });
+            let settings =
+                StackSettings::subsynth(Params::new(params.as_object().expect("settings")));
+            assert_eq!(settings.count, count);
+        }
+    }
+}

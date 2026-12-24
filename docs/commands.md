@@ -20,28 +20,47 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 |---|---|
 | `kick` | a short, round kick |
 | `kick909` | a hard kick with a click, like a TR-909 |
+| `kick808` | a deep kick that rings, like a TR-808 |
+| `hardstyle` | a distorted kick with a long tail |
+| `hardcore` | a harder, shorter one |
 | `snare` | a snare |
-| `clap` | a clap. *Makes no sound yet* |
+| `snare909` | a snare with a lot of rattle, like a TR-909 |
+| `clap` | a clap |
 | `hat` | a closed hi-hat |
 | `hat808` | a closed hi-hat like a TR-808 |
 | `ohat` | an open hi-hat like a TR-808 |
-| `cowbell` | a cowbell like a TR-808. *Makes no sound yet* |
+| `cowbell` | a cowbell like a TR-808 |
 | `sample` | a sound file: its path, then what it plays |
 | `bass` | an acid bass like a TB-303 |
 | `synth` | a plain synth with a saw wave |
 | `square` | the same with a square wave: hollow |
 | `tri` | the same with a triangle wave: soft |
 | `sine` | the same with a sine wave: pure |
-| `sub` | a thicker synth with detuned waves. *Makes no sound yet* |
-| `fm` | a glassy or metallic FM synth. *Makes no sound yet* |
-| `supersaw` | a wide stack of saws. *Makes no sound yet* |
-| `pad` | slow, soft chords. *Makes no sound yet* |
-| `pluck` | a plucked string. *Makes no sound yet* |
-| `keys` | an electric piano. *Makes no sound yet* |
+| `sub` | a thicker synth with detuned waves |
+| `fm` | a glassy or metallic FM synth |
+| `supersaw` | a wide stack of saws |
+| `pad` | slow, soft chords |
+| `pluck` | a plucked string |
+| `wobble` | a bass whose filter goes up and down, twice a beat |
+| `stab` | a short, bright chord sound |
+| `morph` | a wave that slowly turns into others |
+| `lead` | a hard digital lead |
+| `keys` | an electric piano, like a Rhodes |
+| `wurli` | one with more bite, like a Wurlitzer |
+| `clav` | a funky string keyboard, like a Clavinet |
+| `organ` | an organ with drawbars, like a Hammond |
+| `string` | a string plucked in the middle: soft |
+| `guitar` | an electric guitar |
+| `acoustic` | an acoustic guitar |
+| `bassguitar` | a bass guitar |
+| `trumpet` | a trumpet |
+| `trombone` | a trombone |
+| `horn` | a French horn |
+| `flugel` | a flugelhorn: a softer trumpet |
 | `sax` | a saxophone |
 | `theremin` | one voice that glides from note to note |
 | `bus` | plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()` |
-| `arp` | plays the notes you give it one after another. *Makes no sound yet* |
+| `arp` | plays the notes you give it one after another |
 
 ### What goes between the quotes
 
@@ -360,8 +379,6 @@ HiHat(11).humanize(0.01)
 
 ### `Kick808(hits?)`
 
-*Does nothing yet.*
-
 Roland TR-808 kick drum — pure sine oscillator with pitch envelope and amplitude decay.
 Sugar for `Kick(hits).model('808')`.
 
@@ -409,8 +426,6 @@ HihatOpen808('--x- --x- --x- --x-').volume(0.3)
 
 ### `Snare909(hits?)`
 
-*Does nothing yet.*
-
 Roland TR-909 snare drum — two triangle oscillators (tone) mixed with filtered white noise.
 Sugar for `Snare(hits).model('909')`.
 
@@ -422,8 +437,6 @@ const snare = Snare909().volume(0.75)
 
 ### `Clap909(hits?)`
 
-*Does nothing yet.*
-
 Roland TR-909-style clap — four staggered white-noise bursts through a tight bandpass.
 
 - `hits`: A pattern as text, e.g. `'x--- x---'`, or a number of hits to spread over the bar. Or a props object, e.g. `{ pattern, volume }`. Omit for the engine default (beats 2 and 4).
@@ -433,8 +446,6 @@ const clap = Clap909().volume(0.8)
 ```
 
 ### `Cowbell808(hits?)`
-
-*Does nothing yet.*
 
 Roland TR-808-style cowbell — two detuned square oscillators (562 Hz + 839 Hz)
 through a bandpass filter, shaped by a short metallic envelope. Ubiquitous in
@@ -448,8 +459,6 @@ const cowbell = Cowbell808(2).decay(0.4).volume(0.5)
 
 ### `KickHardstyle(hits?)`
 
-*Does nothing yet.*
-
 Hardstyle kick — sine body with reverse-bass pitch envelope (sweeps UP then falls)
 through a tanh waveshaper for the characteristic hard, warm distortion.
 
@@ -460,8 +469,6 @@ const kick = KickHardstyle().volume(0.95)
 ```
 
 ### `KickHardcore(hits?)`
-
-*Does nothing yet.*
 
 Hardcore/gabber kick — short punchy sine body hard-clipped to near square wave.
 Short decay (0.25 s default) built for 160–200 BPM gabber tempos.
@@ -521,8 +528,6 @@ Sax('A4').notes(['A4','B4','C5','D5']).dur(0.35)
 
 ### `Arp(notes)`
 
-*Does nothing yet.*
-
 Arpeggiator — cycles through `notes` in sequence, up/down/pingpong/random.
 Each step triggers a note from the sequence at the current synth voice.
 
@@ -549,8 +554,6 @@ Bass303('C2').notes(['C2','D2','F2','G2']).slide([1,3]).cutoff(500).resonance(1.
 
 ### `SubSynth(pitch?)`
 
-*Does nothing yet.*
-
 Analogue subtractive synth voice — detuned oscillators → resonant LP filter → ADSR VCA.
 Inspired by the Juno-60 and Minimoog. Excellent for bass lines, leads, and pads.
 
@@ -562,8 +565,6 @@ SubSynth('C2').unison(2).detune(8).filter(600, 1.2).wobble(0.5)
 ```
 
 ### `FMSynth(pitch?)`
-
-*Does nothing yet.*
 
 2-operator FM synthesis voice — DX7 Rhodes / metallic leads / electric piano.
 Carrier and modulator are both sine oscillators.
@@ -579,8 +580,6 @@ FMSynth('C4').ratio(3.5).modIndex(6).delay(0.375, 0.4)
 
 ### `Pad(pitch?)`
 
-*Does nothing yet.*
-
 Soft pad voice — long attack, sustained, gentle filter.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
@@ -590,8 +589,6 @@ Pad('a3').fadeIn(8)
 ```
 
 ### `Pluck(pitch?)`
-
-*Does nothing yet.*
 
 Plucked string envelope — fast attack, fast decay.
 
@@ -603,9 +600,7 @@ Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)
 
 ### `Stab(pitch?)`
 
-*Does nothing yet.*
-
-Short stab voice — percussive attack, no sustain. Planned: a song that uses it does not play yet.
+Short stab voice — percussive attack, no sustain.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -614,8 +609,6 @@ Stab('a3').hits(2, 10)
 ```
 
 ### `Rhodes(pitch?)`
-
-*Does nothing yet.*
 
 Fender Rhodes electric piano — FM voice with tine character.
 
@@ -627,9 +620,7 @@ Rhodes('a3 - - c4 - - e4 -')
 
 ### `Wurlitzer(pitch?)`
 
-*Does nothing yet.*
-
-Wurlitzer electric piano — reedy, slightly overdriven. Planned: a song that uses it does not play yet.
+Wurlitzer electric piano — reedy, slightly overdriven.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -639,9 +630,7 @@ Wurlitzer('a3 - - c4')
 
 ### `Hammond(pitch?)`
 
-*Does nothing yet.*
-
-Hammond B3-style tonewheel organ. Planned: a song that uses it does not play yet.
+Hammond B3-style tonewheel organ.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -651,9 +640,7 @@ Hammond('a3 - c4 -')
 
 ### `Clavinet(pitch?)`
 
-*Does nothing yet.*
-
-Hohner Clavinet — percussive clavichord, used in funk. Planned: a song that uses it does not play yet.
+Hohner Clavinet — percussive clavichord, used in funk.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -663,9 +650,7 @@ Clavinet('a2 - a2 c3')
 
 ### `DX7Lead(pitch?)`
 
-*Does nothing yet.*
-
-DX7-style FM lead — bright, cutting, metallic. Planned: a song that uses it does not play yet.
+DX7-style FM lead — bright, cutting, metallic.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -675,9 +660,7 @@ DX7Lead('a4 - c5 -')
 
 ### `WavetableSynth(pitch?)`
 
-*Does nothing yet.*
-
-Wavetable synth — cycles through waveform tables. Planned: a song that uses it does not play yet.
+Wavetable synth — cycles through waveform tables.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -686,8 +669,6 @@ WavetableSynth('a3 - c4 -')
 ```
 
 ### `SuperSaw(pitch?)`
-
-*Does nothing yet.*
 
 Supersaw — 7 detuned sawtooth oscillators (trance, big room, synthwave).
 JP-8080-style unison stack: 1 centre osc + 3 symmetric pairs.
@@ -699,8 +680,6 @@ SuperSaw('C4').notes(['C4','E4','G4']).reverb(0.4).volume(0.6)
 ```
 
 ### `WobbleBass(pitch?)`
-
-*Does nothing yet.*
 
 Wobble bass — resonant sawtooth with an internal LFO sweeping the filter cutoff.
 Canonical dubstep/brostep voice. Sync `lfoRateHz` to BPM: `bpm / 60 * noteValue`.
@@ -714,9 +693,7 @@ WobbleBass('A1').notes(['A1','C2','D2']).volume(0.8)
 
 ### `KarplusSynth(pitch?)`
 
-*Does nothing yet.*
-
-Karplus-Strong plucked string synthesis. Planned: a song that uses it does not play yet.
+Karplus-Strong plucked string synthesis.
 
 - `pitch`: A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -726,9 +703,7 @@ KarplusSynth('a3 - c4 -')
 
 ### `Guitar(pitch?)`
 
-*Does nothing yet.*
-
-Electric guitar — Karplus-Strong with pick model. Planned: a song that uses it does not play yet.
+Electric guitar — Karplus-Strong with pick model.
 
 - `pitch`: A pitch, e.g. `'E2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
 
@@ -738,9 +713,7 @@ Guitar('e3 - g3 -')
 
 ### `AcousticGuitar(pitch?)`
 
-*Does nothing yet.*
-
-Acoustic guitar — Karplus with body resonance. Planned: a song that uses it does not play yet.
+Acoustic guitar — Karplus with body resonance.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -750,9 +723,7 @@ AcousticGuitar('e3 - g3 -')
 
 ### `BassGuitar(pitch?)`
 
-*Does nothing yet.*
-
-Bass guitar — Karplus with low-frequency body. Planned: a song that uses it does not play yet.
+Bass guitar — Karplus with low-frequency body.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -762,9 +733,7 @@ BassGuitar('e2 - - e2')
 
 ### `Trumpet(pitch?)`
 
-*Does nothing yet.*
-
-Trumpet — bright brass with mute options. Planned: a song that uses it does not play yet.
+Trumpet — bright brass with mute options.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -774,9 +743,7 @@ Trumpet('c5 - g4 -')
 
 ### `Trombone(pitch?)`
 
-*Does nothing yet.*
-
-Trombone — warm, sliding brass. Planned: a song that uses it does not play yet.
+Trombone — warm, sliding brass.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -786,9 +753,7 @@ Trombone('c3 - g3 -')
 
 ### `FrenchHorn(pitch?)`
 
-*Does nothing yet.*
-
-French horn — rich, mellow brass. Planned: a song that uses it does not play yet.
+French horn — rich, mellow brass.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -798,9 +763,7 @@ FrenchHorn('c4 - g3 -')
 
 ### `Flugelhorn(pitch?)`
 
-*Does nothing yet.*
-
-Flugelhorn — darker, softer trumpet variant. Planned: a song that uses it does not play yet.
+Flugelhorn — darker, softer trumpet variant.
 
 - `pitch`: A pitch such as `'c3'`, or a pattern of notes as text.
 
@@ -1970,8 +1933,6 @@ kick909(4).label('boom')
 
 ### `.unison(n)`
 
-*Does nothing yet.*
-
 Set how many detuned oscillators play together.
 
 - `n`: 1, 2 or 4. 1 without it.
@@ -1981,8 +1942,6 @@ SubSynth('a2').unison(4)
 ```
 
 ### `.detune(cents)`
-
-*Does nothing yet.*
 
 Set how far apart the oscillators of `.unison()` are tuned.
 
@@ -1996,8 +1955,6 @@ SubSynth('a2').unison(2).detune(15)
 
 ### `.ratio(n)`
 
-*Does nothing yet.*
-
 Set how much higher the modulating oscillator is than the one you hear.
 
 - `n`: Whole numbers sound like a string or an organ, others like metal. 1.273 without it.
@@ -2008,8 +1965,6 @@ FMSynth('a3').ratio(2)
 
 ### `.modIndex(n)`
 
-*Does nothing yet.*
-
 Set how bright the sound is.
 
 - `n`: 0 is a plain sine, 10 is harsh. 3 without it.
@@ -2019,8 +1974,6 @@ FMSynth('a3').modIndex(6)
 ```
 
 ### `.feedback(n)`
-
-*Does nothing yet.*
 
 Roughen the sound by feeding it back into itself.
 
