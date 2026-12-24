@@ -28,7 +28,7 @@ describe('a live song', () => {
     expect(planOf(song).tracks[0]?.gain).toBe(0.8)
   })
 
-  it.each(Object.keys(LIVE_INSTRUMENTS))('has an instrument called %s that can be planned', name => {
+  it.each(Object.keys(LIVE_INSTRUMENTS).filter(name => name !== 'bus'))('has an instrument called %s that can be planned', name => {
     const code = name === 'sample' ? "sample('a.wav', 'x*2')" : `${name}('a4 c5')`
     expect(planOf(code).tracks[0]?.notes.length).toBeGreaterThan(0)
   })
@@ -125,6 +125,28 @@ describe('ducking', () => {
   })
 })
 
+describe('buses', () => {
+  const kit = "kick('x*4')\nk = kick909('x')\nhat('x*8')\n"
+
+  it.each([
+    ['names',                       "bus('kick hat')",   ['kick-1', 'hat-1']],
+    ['instruments',                 'bus(kick, hat)',    ['kick-1', 'hat-1']],
+    ['a track of your own',         'bus(k)',            ['k-1']],
+    ['a list, with names as well',  "bus([k, 'hat'])",   ['k-1', 'hat-1']],
+  ])('take in %s', (_name, bus, expected) => {
+    expect(planOf(`${kit}drums = ${bus}`).tracks.filter(({ out }) => out === 'drums-1').map(({ id }) => id)).toEqual(expected)
+  })
+
+  it('are found by .send() and .to() with and without quotes', () => {
+    const sends = (code: string) => planOf(code).tracks[0]?.sends
+    for (const name of ['room', 'hall', 'echo']) {
+      expect(sends(`kick('x').send(${name}, .3)`)).toEqual([{ to: `${name}-1`, amount: 0.3 }])
+      expect(sends(`kick('x').send('${name}', .3)`)).toEqual([{ to: `${name}-1`, amount: 0.3 }])
+    }
+    expect(planOf("drums = bus()\nkick('x').to(drums)").tracks[0]?.out).toBe('drums-1')
+  })
+})
+
 describe('where a track can be written', () => {
   it.each([
     ['a list',              "[kick('x'), hat('x')]",                                              ['kick-1', 'hat-1']],
@@ -177,6 +199,7 @@ describe('mistakes', () => {
     ['a tempo in quotes',     "bpm('128')",                        /^line 1: bpm needs a tempo/],
     ['a broken seed',         "\nseed = 1.5",                      /^line 2: seed needs a whole number/],
     ['too many arguments',    "kick('x', 'x*2')",                  /^line 1: kick takes 1 thing /],
+    ['a send to nowhere',     "kick('x').send(3)",                 /^line 1: send\(\) — there is no bus to go to/],
     ['a bare section',        "kick('x')\ndrop",                   /^line 2: drop needs brackets/],
     ['a bare command',        "kick('x')\ncut",                    /^line 2: cut needs brackets/],
     ['a mistake in a loop',   "for (const n of [1]) {\n  kick('x')\n  kik('x')\n}", /^line 3: kik/],

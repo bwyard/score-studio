@@ -1,19 +1,21 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
-import { followed } from './duck.js'
+import { missingRoutes } from './buses.js'
+import { duckSources } from './duck.js'
+import { followed } from './names.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
 const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
-  ...(part._sends === undefined ? [] : ['.send()']),
   ...(part._layers === undefined ? [] : ['.layer()']),
-  ...(part._eq === undefined ? [] : ['.eq()']),
 ]
 
-const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
-  const source = part._sidechain?.source
-  if (source === undefined || followed(source, tracks).length > 0) return []
+const missingSource = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
+  const source = track.part._sidechain?.source
+  if (source === undefined || duckSources(track, tracks).length > 0) return []
   const name = typeof source === 'string' ? source : source._name ?? source.instrumentType
-  return [`there is no '${name}' track to follow, so it does not duck`]
+  return [followed(source, tracks).length === 0
+    ? `there is no '${name}' track to follow, so it does not duck`
+    : `no other track goes through '${name}', so it does not duck`]
 }
 
 /**
@@ -25,7 +27,7 @@ const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>
  *
  * @example
  * ```ts
- * unheard(Song(128, [Kick909(4).eq(3, 0, 0)])) // → ['kick909-1: .eq() does nothing yet']
+ * unheard(Song(128, [Kick909(4).to('drums')])) // → ["kick909-1: there is no bus called 'drums'"]
  * ```
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
@@ -34,6 +36,7 @@ export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
   return [
     ...tracks.flatMap(track => [
       ...missingSource(track, tracks),
+      ...missingRoutes(track, tracks),
       ...unheardIn(track.part).map(what => `${what} does nothing yet`),
     ].map(message => `${track.id}: ${message}`)),
     ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),

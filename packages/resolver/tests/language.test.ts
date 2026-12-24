@@ -160,7 +160,7 @@ describe('every', () => {
   })
 
   it('names a command that does nothing yet when only some bars use it', () => {
-    expect(unheard(songOf(Kick909(4).every(4, p => p.eq(3, 0, 0))))).toEqual(['kick909-1: .eq() does nothing yet'])
+    expect(unheard(songOf(Kick909(4).every(4, p => p.layer(Kick909(2)))))).toEqual(['kick909-1: .layer() does nothing yet'])
   })
 
   it('keeps an arpeggio counting', () => {

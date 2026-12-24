@@ -75,6 +75,10 @@ export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor 
   withChance(`${chanceKey(moment)}/every`, () =>
     (part._every ?? []).reduce((current, { n, change }) => moment.bar % n === 0 ? change(current) : current, part))
 
+/** A part as it is written, and as each `.every()` makes it: whatever some bar may ask for. */
+export const variantsOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> =>
+  withChance('variants', () => [part, ...(part._every ?? []).map(({ change }) => change(part))])
+
 // ── Where the pattern is ──────────────────────────────────────────────────────
 
 /** Rounding would drop or double a hit on a bar line. A billionth of a 16th is far too short to hear. */

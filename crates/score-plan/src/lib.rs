@@ -20,6 +20,9 @@ mod generated {
     typify::import_types!(schema = "../../schema/bar-plan.schema.json");
 }
 
+/// Cargo does not see that the macro reads this file, and would keep the old types after a change.
+const _: &str = include_str!("../../../schema/bar-plan.schema.json");
+
 pub use generated::{
     BarPlan, Curve, Duck as DuckPlan, EffectPlan, Fade, Movement as MovementPlan, MovementSetting,
     MovementSource, NotePlan, TrackPlan, Wave, WaveShape,

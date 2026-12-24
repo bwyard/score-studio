@@ -26,7 +26,7 @@ import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
-  validateBend,         validateMovement,
+  validateBend,         validateBus,         validateMovement,
   validateSpeed,        validateSlow,         validateFast,         validateSource,
   validateEuclidean,    validateShift,        validateStutter,
   validateDegrade,      validateHumanize,     validateSwing,
@@ -40,7 +40,7 @@ import {
   validateFilter,       validateEq,           validateBit,
   validateSaturate,     validateReverbWet,    validateDelay,
   validateModDepth,     validateLfoRate,      validatePerBar,      validateSwell,
-  validateSend,         validateChokeGroup,   validateModulateParam,
+  validateSend, validateSoundAmount,         validateChokeGroup,   validateModulateParam,
   validateColor,        validateGlyph,        validateLabel,
   validateSeed,         validateModel,
   validateCut,          validateRes,          validateNudge,
@@ -89,12 +89,15 @@ const STEPS_PER_BAR = 16
 /** Where the filter of `.res()` is when no cutoff was set, in Hz. */
 const OPEN_ENOUGH = 1000
 
-/** In a live song `kick` is the instrument itself, and following it means the track with its name. */
+/** In a live song `kick` is the instrument itself, and `room` a command. Here they mean the track with that name. */
 const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
   if (typeof source !== 'function') return source
-  const { trackName } = source as { readonly trackName?: string }
-  return trackName ?? ''
+  const { trackName, word } = source as { readonly trackName?: string; readonly word?: string }
+  return trackName ?? word ?? ''
 }
+
+const busOf = (bus: Parameters<ChainMethods<ChainablePart>['to']>[0], method: string): string | ChainablePart =>
+  validateBus(trackOf(bus), method)
 
 /** A quarter of a turn further on, a wave starts at its highest. */
 const FROM_THE_TOP = 0.25
@@ -115,6 +118,37 @@ const makeFx = (effectType: string, props: Record<string, unknown>): EffectDescr
 const appendFx = (desc: PartDescriptor, effect: EffectDescriptor): Partial<PartDescriptor> => ({
   _effects: [...(desc._effects ?? []), effect],
 })
+
+/** A filter for each change to the sound. */
+type Band = { readonly type: 'peaking' | 'lowshelf' | 'highshelf'; readonly frequency: number; readonly gain: number; readonly Q?: number }
+
+const shaped = (desc: PartDescriptor, bands: ReadonlyArray<Band>): Partial<PartDescriptor> =>
+  ({ _effects: [...(desc._effects ?? []), ...bands.map(band => makeFx('filter', band))] })
+
+// What the words mean, after Stables and others (2016). docs/ROADMAP.md has the details.
+const warmth = (amount: number): ReadonlyArray<Band> =>
+  [{ type: 'peaking', frequency: 500, Q: 0.7, gain: 8 * amount }, { type: 'highshelf', frequency: 4000, gain: -8 * amount }]
+const thinness = (amount: number): ReadonlyArray<Band> =>
+  [{ type: 'lowshelf', frequency: 300, gain: -16 * amount }, { type: 'peaking', frequency: 5000, Q: 0.7, gain: 6 * amount }]
+const brightness = (amount: number): ReadonlyArray<Band> => [{ type: 'highshelf', frequency: 4000, gain: 12 * amount }]
+
+/** Turned up by a share of what it takes from a sound at full level, so that it does not just get quieter. */
+const compressor = (share: number, props: { readonly threshold: number; readonly ratio: number } & Readonly<Record<string, number>>): EffectDescriptor =>
+  makeFx('compressor', { ...props, makeup: -props.threshold * (1 - 1 / props.ratio) * share })
+
+/** Lets the front of each hit through, then holds the rest down. */
+const punchy = (amount: number): EffectDescriptor =>
+  compressor(0.5, { threshold: -10 - 8 * amount, ratio: 1 + 3 * amount, attack: 0.01, release: 0.12 })
+/** Quick and even. */
+const smoothed = (amount: number): EffectDescriptor =>
+  compressor(0.85, { threshold: -10 - 10 * amount, ratio: 1 + 3 * amount, attack: 0.0001, release: 0.25 })
+/** So gentle that only the peaks go. */
+const softened = (amount: number): EffectDescriptor =>
+  compressor(0.7, { threshold: -8 - 8 * amount, ratio: 1 + 1.5 * amount, knee: 12, attack: 0.0001, release: 0.15 })
+
+/** Without an amount the resolver decides: all of it on a bus that tracks send to, else 0.3. */
+const wetness = (amount: number | undefined, method: string): number | undefined =>
+  amount === undefined ? undefined : validateSoundAmount(amount, method)
 
 const appendMod = (
   desc:   PartDescriptor,
@@ -197,7 +231,14 @@ export const createPart = (
     echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
     crunch: amount => part.distortion(amount),
     crush:  (bits = 8) => part.bit(bits),
-    room:   (amount = 0.3) => part.reverb(amount),
+    room:   amount => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: wetness(amount, 'room'), size: 0.4 })) }),
+    hall:   amount => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: wetness(amount, 'hall'), size: 1, decay: 4 })) }),
+    warm:   (amount = 0.5) => cp({ ...desc, ...shaped(desc, warmth(validateSoundAmount(amount, 'warm'))) }),
+    thin:   (amount = 0.5) => cp({ ...desc, ...shaped(desc, thinness(validateSoundAmount(amount, 'thin'))) }),
+    bright: (amount = 0.5) => cp({ ...desc, ...shaped(desc, brightness(validateSoundAmount(amount, 'bright'))) }),
+    punch:  (amount = 0.5) => cp({ ...desc, ...appendFx(desc, punchy(validateSoundAmount(amount, 'punch'))) }),
+    smooth: (amount = 0.5) => cp({ ...desc, ...appendFx(desc, smoothed(validateSoundAmount(amount, 'smooth'))) }),
+    soft:   (amount = 0.5) => cp({ ...desc, ...appendFx(desc, softened(validateSoundAmount(amount, 'soft'))) }),
     wide:   (amount = 0.5) => part.widen(amount),
     duck:   (source, amount = 0.8) => part.duckWith(trackOf(source), { amount }),
     push:   (ms = 20) => cp({ ...desc, _nudge: -validateNudge(ms, 'push') }),
@@ -313,14 +354,15 @@ export const createPart = (
 
     // ── Tone ──────────────────────────────────────────────────────────────────
     filter:   (freq, q)          => cp({ ...desc, _filter: validateFilter(freq, q) }),
-    eq:       (low, mid, high)   => cp({ ...desc, _eq:     validateEq(low, mid, high) }),
+    lowcut:   hz                 => cp({ ...desc, ...appendFx(desc, makeFx('filter', { type: 'highpass', frequency: validateCut(hz, 'lowcut') })) }),
+    eq:       (low, mid, high)   => cp({ ...desc, ...appendFx(desc, makeFx('eq', validateEq(low, mid, high))) }),
     bit:      (bits)             => cp({ ...desc, ...appendFx(desc, makeFx('bitcrusher',  { bits:  validateBit(bits) })) }),
     saturate: (amt)              => cp({ ...desc, ...appendFx(desc, makeFx('saturation',  { drive: validateSaturate(amt) })) }),
 
     // ── Space ─────────────────────────────────────────────────────────────────
     pan:    (v)          => cp({ ...desc, _pan: validatePan(v) }),
-    widen:  (amt)        => cp({ ...desc, ...appendFx(desc, makeFx('stereo-widener', { width: validateWiden(amt) })) }),
-    reverb: (wet, opts = {}) => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { wet: validateReverbWet(wet), ...opts })) }),
+    widen:  (amt)        => cp({ ...desc, ...appendFx(desc, makeFx('stereo-widener', { width: 1 + validateWiden(amt) })) }),
+    reverb: (wet, opts = {}) => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: validateReverbWet(wet), ...opts })) }),
     delay:  (time, feedback) => {
       const validated = validateDelay(time, feedback)
       return cp({ ...desc, ...appendFx(desc, makeFx('delay', validated.feedback !== undefined
@@ -339,9 +381,10 @@ export const createPart = (
 
     // ── Routing ───────────────────────────────────────────────────────────────
     send: (bus, amount = 1) => {
-      const validated = validateSend(bus, amount)
+      const validated = validateSend(busOf(bus, 'send'), amount)
       return cp({ ...desc, _sends: [...(desc._sends ?? []), validated] })
     },
+    to:         bus => cp({ ...desc, _out: busOf(bus, 'to') }),
     mute:       () => cp({ ...desc, _mute:       true }),
     solo:       () => cp({ ...desc, _solo:       true }),
     chokeGroup: (name)       => cp({ ...desc, _chokeGroup: validateChokeGroup(name) }),

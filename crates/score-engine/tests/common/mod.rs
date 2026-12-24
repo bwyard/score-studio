@@ -63,18 +63,45 @@ pub fn everything(number: u64) -> Value {
     // Settings that change from bar to bar, some needing more memory.
     synth["effects"] = json!([
         { "effect": "distortion", "params": { "amount": 0.2 } },
-        { "effect": "delay", "params": { "time": 0.2 + 0.3 * number as f64, "feedback": 0.5 } }
+        { "effect": "delay", "params": { "time": 0.2 + 0.3 * number as f64, "feedback": 0.5 } },
+        { "effect": "chorus", "params": { "voices": 2 + number % 3 } },
+        { "effect": "filter", "params": { "frequency": 2_000, "moves": true } }
     ]);
+    synth["sends"] = json!([{ "to": "space", "amount": 0.3 }]);
     // Ducks under two tracks, by another amount in every bar.
     let mut ducked = track("bass", "bass-303", json!({}), bass.clone());
     ducked["duck"] = json!({
         "sources": ["kick", "snare"], "amount": 0.3 + 0.2 * (number % 3) as f64, "attack": 0.003, "release": 0.3,
         "rises": number % 4 == 3
     });
+    ducked["effects"] = json!([
+        { "effect": "bitcrusher", "params": { "bits": 8 } },
+        { "effect": "phaser", "params": {} },
+        { "effect": "gate", "params": {} }
+    ]);
+    let mut sax = track("sax", "sax", json!({}), bass.clone());
+    sax["effects"] = json!([
+        { "effect": "flanger", "params": {} },
+        { "effect": "autopan", "params": {} },
+        { "effect": "stereo-widener", "params": { "width": 1.6 } }
+    ]);
+    let mut kick = track("kick", "kick909", json!({}), beats.clone());
+    kick["out"] = json!("drums");
+    // Buses that come, go and change their size.
+    let mut drums = track("drums", "bus", json!({}), json!([]));
+    drums["effects"] = json!([
+        { "effect": "eq", "params": { "low": 3, "high": -2 } },
+        { "effect": "compressor", "params": { "makeup": 2 } },
+        { "effect": "limiter", "params": {} }
+    ]);
+    drums["sends"] = json!([{ "to": "space", "amount": 0.1 * (number % 3) as f64 }]);
+    let mut space = track("space", "bus", json!({}), json!([]));
+    space["effects"] =
+        json!([{ "effect": "reverb", "params": { "size": 0.2 * (number % 5) as f64, "mix": 1 } }]);
     plan(
         number,
         vec![
-            track("kick", "kick909", json!({}), beats.clone()),
+            kick,
             track("hat", "hihat808", json!({ "decay": 0.7 }), beats),
             ducked,
             track("body", "kick", json!({}), json!([{ "beat": 2.5 }])),
@@ -85,7 +112,7 @@ pub fn everything(number: u64) -> Value {
                 json!([{ "beat": 1 }, { "beat": 3 }]),
             ),
             track("noise", "hihat", json!({}), json!([{ "beat": 0.5 }])),
-            track("sax", "sax", json!({}), bass.clone()),
+            sax,
             track(
                 "sample",
                 "sample",
@@ -94,6 +121,8 @@ pub fn everything(number: u64) -> Value {
             ),
             drone,
             synth,
+            drums,
+            space,
         ],
     )
 }

@@ -6,13 +6,13 @@ A step is done when it can be heard from a song and a test proves it. Code that 
 
 ## Where things stand
 
-Songs, seeds and live editing work. The engine plays eleven of the 25 instruments the resolver knows, and two effects. Anything a song asks for that does nothing is named when it plays.
+Songs, seeds and live editing work. The engine plays eleven of the 25 instruments the resolver knows, and every effect. Anything a song asks for that does nothing is named when it plays.
 
 | Step | What you can do after it | Status |
 |---|---|---|
 | 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | Done |
 | 2. Movement | Sweep any setting over time, and duck the bass under the kick | Done |
-| 3. Mixing | Use the remaining effects, sends, groups and EQ | |
+| 3. Mixing | Use the remaining effects, sends, groups and EQ | Done |
 | 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
 | 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | |
 | 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | |
@@ -33,13 +33,13 @@ Songs should use the words musicians use. In a study of 2694 settings saved by 2
 | Distortion | crunch (23), warm (20), fuzz (6) |
 | Reverb | room (30), air (13), big (11), hall (9), small (9) |
 
-`crunch` and `room` are commands. These can follow in step 3, when the engine has the effects they need:
+`crunch` and `room` are commands, and so are these:
 
 | Command | What the study says it does |
 |---|---|
 | `warm` | A boost around 500 Hz, and less of the highs |
 | `thin` | A boost around 5 kHz |
-| `bright` | EQ. The paper gives no curve for it, so it has to be tuned by ear |
+| `bright` | EQ. The paper gives no curve for it. More above 4 kHz for now, still to be tuned by ear |
 | `punch`, `smooth`, `soft` | Compression, from strong to light |
 | `hall` | A larger room |
 
@@ -53,8 +53,8 @@ SuperCollider has been the reference for this kind of work for over twenty years
 |---|---|---|
 | Sounds available | Hundreds of building blocks | Eleven instruments today |
 | Making a new sound | Written in the same language as the music | Needs Rust today |
-| Sound routing | Buses and ordered groups | One level per track |
-| Cost of slow-moving signals | Worked out once per block of 64 samples | Everything is worked out for every sample |
+| Sound routing | Buses and ordered groups | Buses and sends, ordered by the resolver |
+| Cost of slow-moving signals | Worked out once per block of 64 samples | Movement is worked out for every 16th sample |
 | Several processor cores | Yes, with `supernova` | No |
 | Start of a note | On a block boundary, unless the sound uses `OffsetOut` | On the exact sample, always |
 | Same set twice | Random generators can be seeded. Live timing depends on the clock and on when messages arrive | Bit for bit the same from the song, seed and log |
@@ -101,14 +101,17 @@ The tests in `crates/score-engine/tests` check allocation and 3 to 5 for whateve
 | Oscillators, envelopes, filters, seeded noise | `prime` | Ours | In use |
 | Reading WAV, MP3, OGG and FLAC | `symphonia` | MPL 2.0, fine when unmodified | In use |
 | Changing sample rate | `rubato` | MIT or Apache 2.0 | In use |
-| Reverb, chorus, phaser, limiter | `fundsp` | MIT or Apache 2.0 | 3, trial |
+| Reverb, chorus, phaser, limiter | None. Short functions of our own in `score-engine` | Ours | In use |
 | Strings, FM, chords, 808-style drums | `mi-plaits-dsp`, a port of Mutable Instruments Plaits | MIT | 6, trial |
 | Writing WAV | `hound` | Apache 2.0 | In use |
 | MIDI | `midir` | MIT | 7 |
 
-Known limits of the two on trial:
+Not used after all:
 
-- **`fundsp`** needs memory set aside before playing. An effect has to be built on the app thread and handed over with the bar.
+- **`fundsp`** was planned for the effects. Each one is short, has to follow the time in the song, and has to change its settings without losing its echoes, so the engine has its own.
+
+Known limits of the one on trial:
+
 - **`mi-plaits-dsp`** draws all noise from one generator shared by the whole program, so it fails check 3. Its tuned sounds can be used. Its snare and other noisy sounds cannot, until each note can have its own generator. It is also tuned for 48 kHz.
 
 Not usable because of their licence: SuperCollider and SuperSonic (GPL, AGPL), Strudel's `superdough` (AGPL), `synfx-dsp` (GPL) and Ableton Link through `rusty_link` (GPL).

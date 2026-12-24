@@ -1,4 +1,5 @@
 //! How much of real time the engine needs. Run with `cargo run --release -p score-engine --example load`.
+//! Add `-- Mixed 32` for one load and one number of tracks.
 
 #![allow(
     clippy::expect_used,
@@ -35,6 +36,10 @@ enum Load {
     AllMoving,
     /// Nothing but basses, moving in all four ways.
     Basses,
+    /// The first, with every track in one of two groups with a compressor and an equaliser, and sent to a hall.
+    Buses,
+    /// The first, with a reverb of its own on every track.
+    Reverbs,
 }
 
 /// Every track plays on every 16th note at 140 BPM. A load, not music.
@@ -47,7 +52,13 @@ fn bar(number: u64, tracks: usize, load: Load) -> Box<Bar> {
                 { "effect": "distortion", "params": { "amount": 0.2 } },
                 { "effect": "delay", "params": { "time": 0.375 } }
             ]);
-            let effects = if kind == 2 { effects } else { json!([]) };
+            let effects = match load {
+                Load::Reverbs => json!([{ "effect": "reverb", "params": {} }]),
+                _ if kind == 2 => effects,
+                _ => json!([]),
+            };
+            let grouped = matches!(load, Load::Buses);
+            let out = if n % 2 == 0 { "low" } else { "high" };
             let movement: Vec<_> = ["level", "pan", "pitch", "filter"]
                 .iter()
                 .filter(|_| kind == 2 || matches!(load, Load::AllMoving))
@@ -56,8 +67,14 @@ fn bar(number: u64, tracks: usize, load: Load) -> Box<Bar> {
             let notes: Vec<_> = (0..16)
                 .map(|step| json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }))
                 .collect();
-            json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "movement": movement, "notes": notes })
+            let mut track = json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "movement": movement, "notes": notes });
+            if grouped {
+                track["out"] = json!(out);
+                track["sends"] = json!([{ "to": "hall", "amount": 0.2 }]);
+            }
+            track
         })
+        .chain(buses(load))
         .collect();
     let plan = json!({ "version": 1, "bar": number, "bpm": 140, "beatsPerBar": 4, "seed": 1, "tracks": tracks });
     let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
@@ -66,11 +83,42 @@ fn bar(number: u64, tracks: usize, load: Load) -> Box<Bar> {
         .bar
 }
 
+fn buses(load: Load) -> Vec<serde_json::Value> {
+    if !matches!(load, Load::Buses) {
+        return vec![];
+    }
+    let glue = json!([{ "effect": "compressor", "params": {} }, { "effect": "eq", "params": { "low": 2 } }]);
+    let hall = json!([{ "effect": "reverb", "params": { "size": 1, "mix": 1 } }]);
+    [("low", glue.clone()), ("high", glue), ("hall", hall)]
+        .map(|(id, effects)| {
+            json!({ "id": id, "instrument": "bus", "muted": false, "params": {}, "effects": effects, "notes": [] })
+        })
+        .into()
+}
+
 fn main() {
-    for load in [Load::Mixed, Load::AllMoving, Load::Basses] {
+    let wanted: Vec<String> = std::env::args().skip(1).collect();
+    let is_wanted = |name: String| wanted.is_empty() || wanted.contains(&name);
+    let loads = [
+        Load::Mixed,
+        Load::AllMoving,
+        Load::Basses,
+        Load::Buses,
+        Load::Reverbs,
+    ];
+    for load in loads
+        .into_iter()
+        .filter(|load| is_wanted(format!("{load:?}")))
+    {
         println!("{load:?}");
-        for tracks in [3, 8, 20, 32, 64] {
-            measure(tracks, load);
+        let sizes = [3, 8, 20, 32, 60];
+        let one_size = sizes
+            .iter()
+            .any(|tracks| wanted.contains(&tracks.to_string()));
+        for tracks in sizes {
+            if !one_size || wanted.contains(&tracks.to_string()) {
+                measure(tracks, load);
+            }
         }
     }
 }

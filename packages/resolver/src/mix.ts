@@ -1,5 +1,6 @@
 import type { Fade, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { busesAfter, groupsOf, isBusPart } from './buses.js'
 import { fadeInKey } from './starts.js'
 import type { Starts } from './starts.js'
 import { partOf } from './tracks.js'
@@ -20,15 +21,22 @@ const partsInSection = ({ arrangement }: SongDefinition, bar: number): ReadonlyS
   return new Set(section?.tracks.map(track => partOf(track).id))
 }
 
-/** The bar where a part last came in: where it starts, or its section does. */
-export const comesIn = ({ arrangement }: SongDefinition, { id, _fromBar: from = 0 }: PartDescriptor, bar: number): number => {
+/** What a section can name to let a track play: its part, and every bus it goes through. */
+const partsBehind = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlySet<string> =>
+  new Set([track, ...groupsOf(track, tracks)].map(({ part }) => part.id))
+
+/** The bar where a track last came in: where it starts, or its section does. A bus is there in every section. */
+export const comesIn = ({ arrangement }: SongDefinition, track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, bar: number): number => {
+  const { _fromBar: from = 0 } = track.part
+  if (isBusPart(track.part)) return from
+  const names = partsBehind(track, tracks)
   const total = arrangement.reduce((sum, { bars }) => sum + bars, 0)
   if (total === 0) return from
   const starts = arrangement.map((_, i) => arrangement.slice(0, i).reduce((sum, { bars }) => sum + bars, 0))
   const now = starts.filter(start => start <= bar % total).length - 1
   // The sections before this one, the nearest first, as the song goes round.
   const before = [...arrangement.slice(0, now).reverse(), ...arrangement.slice(now).reverse()]
-  const away = before.findIndex(({ tracks }) => !tracks.some(track => partOf(track).id === id))
+  const away = before.findIndex(({ tracks }) => !tracks.some(one => names.has(partOf(one).id)))
   if (away === -1) return from
   const here = bar - bar % total + (starts[now] ?? 0)
   return Math.max(from, here - before.slice(0, away).reduce((sum, { bars }) => sum + bars, 0))
@@ -38,11 +46,17 @@ export const comesIn = ({ arrangement }: SongDefinition, { id, _fromBar: from = 
 export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTrack>, bar: number): ReadonlyArray<boolean> => {
   const anySolo = tracks.some(isSoloed)
   const section = partsInSection(song, bar)
-  return tracks.map(track =>
-    isMuted(track)
-    || (anySolo && !isSoloed(track))
-    || !inBarRange(track.part, bar)
-    || section?.has(track.part.id) === false)
+  // Solo on a bus is solo for everything that gets there.
+  const isHeardAlone = (track: SourceTrack): boolean => isSoloed(track) || busesAfter(track, tracks).some(isSoloed)
+  return tracks.map(track => {
+    // What plays into a bus decides when it sounds, not the bus.
+    const isBus = isBusPart(track.part)
+    const isInSection = section === undefined || [...partsBehind(track, tracks)].some(id => section.has(id))
+    return isMuted(track)
+      || (!isBus && anySolo && !isHeardAlone(track))
+      || !inBarRange(track.part, bar)
+      || (!isBus && !isInSection)
+  })
 }
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value))

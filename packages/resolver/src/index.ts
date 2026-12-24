@@ -1,6 +1,7 @@
 import { BAR_PLAN_VERSION, checkPlan } from '@score/bar-plan'
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
+import { inOrder, routesOf } from './buses.js'
 import { duckOf } from './duck.js'
 import { mixOf, mutedTracks } from './mix.js'
 import { movementOf } from './movement.js'
@@ -44,16 +45,17 @@ export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {
     bpm: song.bpm,
     beatsPerBar: BEATS_PER_BAR,
     seed: song.seed,
-    tracks: tracks.map((track, index) => ({
+    tracks: inOrder(tracks.map((track, index) => ({
       id: track.id,
       instrument: track.part.instrumentType,
       muted: muted[index] ?? false,
       ...mixOf(track, bar, starts),
       ...duckOf(track, tracks),
-      ...movementOf(track, song, starts),
+      ...movementOf(track, tracks, song, starts),
+      ...routesOf(track, tracks),
       params: paramsOf(track),
-      effects: effectsOf(track.part, song.bpm),
+      effects: effectsOf(track, tracks),
       notes: notesInBar(track),
-    })),
+    }))),
   })
 }

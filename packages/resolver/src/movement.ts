@@ -147,12 +147,15 @@ const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): 
 }
 
 /** The settings of a track that move by themselves in this bar. */
-export const movementOf = ({ part, moment }: SourceTrack, song: SongDefinition, starts: Starts): Pick<TrackPlan, 'movement'> => {
+export const movementOf = (
+  source: SourceTrack, tracks: ReadonlyArray<SourceTrack>, song: SongDefinition, starts: Starts,
+): Pick<TrackPlan, 'movement'> => {
+  const { part, moment } = source
   const written = part._modulations ?? []
   if (written.length === 0) return {}
   const { bar, bpm, track, seed } = moment
   const keys = rampKeys(track, part)
-  const since = (index: number) => (): number => bar - Math.max(comesIn(song, part, bar), starts[keys[index] ?? ''] ?? 0)
+  const since = (index: number) => (): number => bar - Math.max(comesIn(song, source, tracks, bar), starts[keys[index] ?? ''] ?? 0)
   // Counted for each setting and source, so another movement does not send a wandering one along another path.
   const kinds = written.map(({ param, source }) => `${param}/${source.source}`)
   return {

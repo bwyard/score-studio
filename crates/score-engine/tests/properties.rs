@@ -29,11 +29,46 @@ const INSTRUMENTS: &[&str] = &[
     "sax",
     "theremin",
     "sample",
+    "bus",
     "kazoo",
 ];
-const EFFECTS: &[&str] = &["distortion", "delay", "sparkle"];
+const EFFECTS: &[&str] = &[
+    "distortion",
+    "saturation",
+    "delay",
+    "filter",
+    "eq",
+    "compressor",
+    "limiter",
+    "gate",
+    "bitcrusher",
+    "stereo-widener",
+    "chorus",
+    "flanger",
+    "phaser",
+    "autopan",
+    "reverb",
+    "sparkle",
+];
 const SETTINGS: &[&str] = &[
     "Q",
+    "bits",
+    "ceiling",
+    "damp",
+    "depth",
+    "drive",
+    "high",
+    "knee",
+    "low",
+    "makeup",
+    "mid",
+    "preDelay",
+    "ratio",
+    "size",
+    "stages",
+    "threshold",
+    "voices",
+    "width",
     "accentAmount",
     "amount",
     "attack",
@@ -173,8 +208,9 @@ fn track() -> impl Strategy<Value = Value> {
             proptest::option::of(duck()),
             vec(movement(), 0..4),
         ),
+        (proptest::option::of(0_usize..5), vec((0_usize..5, 0.0..=1.0), 0..6)),
     )
-        .prop_map(|(instrument, params, effects, notes, (gain, pan), (from, to), (choke, duck, movement))| {
+        .prop_map(|(instrument, params, effects, notes, (gain, pan), (from, to), (choke, duck, movement), (out, sends))| {
             let mut track = json!({
                 "id": "", "instrument": instrument, "muted": false, "params": params, "effects": effects,
                 "notes": notes, "gain": gain, "pan": pan, "fade": { "from": from, "to": to }
@@ -186,6 +222,14 @@ fn track() -> impl Strategy<Value = Value> {
             if let Some(duck) = duck {
                 track["duck"] = duck;
             }
+            // Also to tracks that are no bus, that come before it, or that are not there.
+            if let Some(out) = out {
+                track["out"] = json!(format!("track-{out}"));
+            }
+            track["sends"] = sends
+                .iter()
+                .map(|(to, amount)| json!({ "to": format!("track-{to}"), "amount": amount }))
+                .collect();
             if let Some(choke) = choke {
                 track["chokeGroup"] = json!(choke);
             }

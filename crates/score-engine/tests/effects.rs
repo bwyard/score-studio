@@ -337,3 +337,72 @@ fn a_new_note_does_not_make_the_echoes_before_it_jump() {
     let change = largest_jump(&heard[at(1.99)..at(2.02)]);
     assert!(change < 1.5 * before, "{change} against {before}");
 }
+
+/// Every effect a plan can ask for has to do something, and go back to what it was without its share.
+#[test]
+fn every_effect_changes_the_sound() {
+    let loud = json!({ "wave": "sawtooth", "gain": 1.0, "envelope": { "sustain": 0.7, "decay": 0.2, "release": 0.05 } });
+    let notes = json!([{ "beat": 0, "frequency": 220, "seconds": 0.7 }]);
+    let play = |effects: Value| {
+        let track = with_effects("a", loud.clone(), notes.clone(), effects);
+        let engine = Engine::new(bar(&plan(0, vec![track])), SAMPLE_RATE);
+        frames(engine, BAR / 2).0
+    };
+    let dry = play(json!([]));
+    let effects = [
+        ("distortion", json!({ "amount": 0.8 })),
+        ("saturation", json!({ "drive": 0.8 })),
+        ("delay", json!({ "time": 0.1 })),
+        ("filter", json!({ "frequency": 500 })),
+        ("eq", json!({ "low": 9 })),
+        ("compressor", json!({ "threshold": -40, "ratio": 8 })),
+        ("limiter", json!({ "ceiling": -30 })),
+        ("gate", json!({ "threshold": -1 })),
+        ("bitcrusher", json!({ "bits": 3 })),
+        ("stereo-widener", json!({ "width": 2 })),
+        ("chorus", json!({})),
+        ("flanger", json!({})),
+        ("phaser", json!({})),
+        ("autopan", json!({ "depth": 1, "rate": 2 })),
+        ("reverb", json!({})),
+    ];
+    for (effect, params) in effects {
+        let wet = play(json!([{ "effect": effect, "params": params }]));
+        let apart = dry
+            .iter()
+            .zip(&wet)
+            .flat_map(|(a, b)| [a[0] - b[0], a[1] - b[1]])
+            .fold(0.0_f32, |most, x| most.max(x.abs()));
+        assert!(
+            apart > 0.1 * level_of(&dry),
+            "{effect} changes only {apart}"
+        );
+    }
+}
+
+fn level_of(sound: &[score_engine::Frame]) -> f32 {
+    sound
+        .iter()
+        .fold(0.0, |most, frame| most.max(frame[0].abs()))
+}
+
+#[test]
+fn a_filter_follows_the_movement_of_its_track_only_when_the_plan_says_so() {
+    let moving = |moves: bool| {
+        let effects =
+            json!([{ "effect": "filter", "params": { "frequency": 800, "moves": moves } }]);
+        let notes = json!([{ "beat": 0, "frequency": 110, "seconds": 1.8 }]);
+        let params = json!({ "wave": "sawtooth", "envelope": { "sustain": 1 } });
+        let mut track = with_effects("a", params, notes, effects);
+        track["movement"] =
+            json!([{ "setting": "filter", "low": -4, "high": 0, "source": { "points": [0, 1] } }]);
+        track
+    };
+    let heard = song(vec![vec![moving(true)]]);
+    assert!(peak(&heard[at(0.2)..at(0.4)]) < 0.5 * peak(&heard[at(1.5)..at(1.7)]));
+
+    let plan = plan(0, vec![moving(false)]);
+    let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
+    let prepared = prepare(&plan, SAMPLE_RATE, &Sounds::new()).expect("a playable plan");
+    assert_eq!(prepared.skipped.len(), 1, "{:?}", prepared.skipped);
+}

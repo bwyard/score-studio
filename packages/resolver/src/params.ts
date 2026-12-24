@@ -1,6 +1,7 @@
 import type { EffectPlan, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
-import { withChance } from './random.js'
+import { onlyGetsSends } from './buses.js'
+import { variantsOf } from './steps.js'
 import type { SourceTrack } from './tracks.js'
 
 /** Props the resolver has already turned into notes. */
@@ -14,16 +15,18 @@ const defined = (params: Params): Params =>
 /** Where the filter is that a synth gets when it has none and has to move it, in Hz. */
 const HALF_OPEN = 1000
 
+/** Instruments with a filter in every note. For the others it comes first of the effects. */
+const OWN_FILTER: ReadonlySet<string> = new Set(['synth', 'sax', 'bass-303'])
+
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
 /** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
-const everMovesFilter = (written: PartDescriptor): boolean => withChance('filter', () =>
-  [written, ...(written._every ?? []).map(({ change }) => change(written))].some(movesFilter))
+const everMovesFilter = (written: PartDescriptor): boolean => variantsOf(written).some(movesFilter)
 
 const filterParams = ({ part, written }: SourceTrack): Params => {
   const { instrumentType, props, _filter } = part
   const filter = _filter ?? (instrumentType === 'synth' && props['filter'] === undefined && everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
-  if (filter === undefined) return {}
+  if (filter === undefined || !OWN_FILTER.has(instrumentType)) return {}
   if (instrumentType === 'bass-303') return { cutoff: filter.frequency, resonance: filter.Q ?? props['resonance'] }
   return { filter: { ...(props['filter'] as object | undefined), ...filter } }
 }
@@ -56,6 +59,21 @@ const inSeconds = (time: string, bpm: number): number | string => {
 const atTempo = (params: Params, bpm: number): Params =>
   typeof params['time'] === 'string' ? { ...params, time: inSeconds(params['time'], bpm) } : params
 
+const filterEffect = ({ part, written }: SourceTrack): ReadonlyArray<EffectPlan> => {
+  if (OWN_FILTER.has(part.instrumentType)) return []
+  const filter = part._filter ?? (everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
+  return filter === undefined ? [] : [{ effect: 'filter', params: defined({ ...filter, moves: true }) }]
+}
+
+const SPACES: ReadonlySet<string> = new Set(['reverb', 'delay'])
+
 /** Effects in the order the song lists them, with note lengths turned into seconds. */
-export const effectsOf = (part: PartDescriptor, bpm: number): ReadonlyArray<EffectPlan> =>
-  (part._effects ?? []).map(({ effectType, props }) => ({ effect: effectType, params: atTempo(defined(props), bpm) }))
+export const effectsOf = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<EffectPlan> => {
+  // The sound itself is heard already where it comes from, so a bus for sends adds only the echo or the room.
+  const usual = (effect: string): Params => SPACES.has(effect) && onlyGetsSends(track, tracks) ? { mix: 1 } : {}
+  return [
+    ...filterEffect(track),
+    ...(track.part._effects ?? []).map(({ effectType, props }) =>
+      ({ effect: effectType, params: { ...usual(effectType), ...atTempo(defined(props), track.moment.bpm) } })),
+  ]
+}

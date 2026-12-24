@@ -2,7 +2,7 @@
 
 Live coding for electronic music. Songs are JavaScript, sound is computed in Rust.
 
-This is the new home of [Score](https://github.com/bwyard/score). It is early: eleven instruments and two effects make sound, enough for all the songs in `examples`. There is no app yet. To make music today, use the original.
+This is the new home of [Score](https://github.com/bwyard/score). It is early: eleven instruments and all the effects make sound, enough for all the songs in `examples`. There is no app yet. To make music today, use the original.
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
@@ -51,7 +51,7 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no 
 |---|---|---|
 | `tests/audio_thread.rs` | `unsafe` | The only way to count allocations |
 | `src/convert.rs` | Number conversions that can lose something | Sound needs them. All of them are here, each with its reason |
-| `Slot::advance`, `Sounding::advance`, `Voice::advance`, `Player::fill` | Change memory in place | Copying every track and note for every sample costs too much. Each instrument and effect itself still takes its state and returns the next |
+| `Effect::step`, `Slot::advance`, `Sounding::advance`, `Voice::advance`, `Player::fill` | Change memory in place | Copying every track and note for every sample costs too much. Each instrument still takes its state and returns the next |
 | Tests and examples | `unwrap`, `expect`, `panic`, indexing, exact comparisons | A failure there is a failed test |
 | `Cargo.toml` | Prime comes from git | It has no release yet. `Cargo.lock` pins the commit |
 | CI | Runs on GitHub's machines | Public repository |

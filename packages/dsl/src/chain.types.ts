@@ -23,9 +23,9 @@ export type PatternCtx = {
   readonly seed:  number
 }
 
-/** A send routing entry — route to a named effect bus at a given amount. */
+/** Some of the sound of a part, for a bus. */
 export type SendDescriptor = {
-  readonly bus:    string
+  readonly bus:    string | ChainablePart
   readonly amount: number
 }
 
@@ -115,11 +115,14 @@ export type PartDescriptor = {
   readonly _tone?:   number
   // ── Tone ───────────────────────────────────────────────────────────────────
   readonly _filter?: { readonly frequency: number; readonly Q?: number }
-  readonly _eq?:     { readonly lo: number; readonly mid: number; readonly hi: number }
   // ── Effects chain ──────────────────────────────────────────────────────────
   readonly _effects?:       ReadonlyArray<EffectDescriptor>
   // ── Routing ────────────────────────────────────────────────────────────────
   readonly _sends?:         ReadonlyArray<SendDescriptor>
+  /** The bus it plays into, instead of the output. */
+  readonly _out?:           string | ChainablePart
+  /** On a bus: the tracks that play into it. */
+  readonly _members?:       ReadonlyArray<string | PartDescriptor>
   readonly _mute?:          boolean
   readonly _solo?:          boolean
   readonly _chokeGroup?:    string
@@ -215,12 +218,61 @@ export type ShortMethods<T> = {
    */
   readonly crush:       (bits?: number) => T
   /**
-   * Put the sound in a room.
+   * Put the sound in a small room.
    *
-   * @param amount - How much of the room you hear, from 0 to 1. 0.3 without it.
-   * @example `snare('~ x').room(0.3)`
+   * @param amount - How much of the room to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.
+   * @example `snare(2).room(0.4)`
    */
   readonly room:        (amount?: number) => T
+  /**
+   * Put the sound in a large hall.
+   *
+   * @param amount - How much of the hall to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.
+   * @example `sax('a3').hall(0.4)`
+   */
+  readonly hall:        (amount?: number) => T
+  /**
+   * More body and less of the highs.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `synth('c3').warm()`
+   */
+  readonly warm:        (amount?: number) => T
+  /**
+   * Less body.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `synth('c3').thin()`
+   */
+  readonly thin:        (amount?: number) => T
+  /**
+   * More highs.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `hat(8).bright()`
+   */
+  readonly bright:      (amount?: number) => T
+  /**
+   * Make every hit stand out, by holding down what comes after its front.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `snare(2).punch()`
+   */
+  readonly punch:       (amount?: number) => T
+  /**
+   * Even out loud and quiet notes.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `bass('a2*8').smooth()`
+   */
+  readonly smooth:      (amount?: number) => T
+  /**
+   * Take only the peaks down, gently.
+   *
+   * @param amount - From 0 to 1. 0.5 without it.
+   * @example `snare(2).soft()`
+   */
+  readonly soft:        (amount?: number) => T
   /**
    * Spread the sound over left and right.
    *
@@ -687,7 +739,14 @@ export type SoundMethods<T> = {
    */
   readonly tone:        (frequency: number) => T
   /**
-   * Make lows, mids and highs louder or quieter.
+   * Take away everything below a frequency, to make room for a bass or kick.
+   *
+   * @param hz - In Hz, from 20 to 20000.
+   * @example `synth('c3').lowcut(200)`
+   */
+  readonly lowcut:      (hz: number) => T
+  /**
+   * Make lows (below 320 Hz), mids (around 1000 Hz) and highs (above 3200 Hz) louder or quieter.
    *
    * @param low - In dB, from -40 to 40.
    * @param mid - In dB, from -40 to 40.
@@ -726,15 +785,15 @@ export type SoundMethods<T> = {
    */
   readonly delay:       (time: number | string, feedback?: number) => T
   /**
-   * Put the sound in a room.
+   * Put the sound in a room of any size.
    *
    * @param wet - How much of the room to hear, from 0 to 1.
-   * @param opts - More settings of the reverb, e.g. `{ decay: 4 }`.
+   * @param opts - `size` and `damp` from 0 to 1, and `decay` and `preDelay` in seconds.
    * @example `sax('a3').reverb(0.4)`
    */
   readonly reverb:      (wet: number, opts?: Record<string, unknown>) => T
   /**
-   * Thicken the sound with detuned copies.
+   * Thicken and widen the sound with slightly detuned copies.
    *
    * @param depth - From 0 to 1. 0.5 without it.
    * @example `sax('a3').chorus(0.6)`
@@ -779,20 +838,28 @@ export type SoundMethods<T> = {
    */
   readonly gate:        (threshold?: number, ratio?: number) => T
   /**
-   * Widen the sound between the speakers.
+   * Widen the sound between the speakers. In mono it stays the same.
    *
-   * @param amount - From 0 to 1.
+   * @param amount - From 0, as it is, to 1, as wide as it gets.
    * @example `sax('a3').widen(0.8)`
    */
   readonly widen:       (amount: number) => T
   /**
-   * Send some of the sound to an effect that parts share.
+   * Also send some of the sound to a bus, to share its effects. `room`, `hall` and `echo` are always there. Others are
+   * lines of their own, such as `space = bus().hall()`.
    *
-   * @param bus - The name of the shared effect.
+   * @param bus - The bus, or its name.
    * @param amount - From 0 to 1. 1 without it.
    * @example `snare(2).send('room', 0.3)`
    */
-  readonly send:        (bus: string, amount?: number) => T
+  readonly send:        (bus: string | ChainablePart | ((...args: never[]) => unknown), amount?: number) => T
+  /**
+   * Play into a bus instead of straight to the output.
+   *
+   * @param bus - The bus, or its name.
+   * @example `snare(2).to('drums')`
+   */
+  readonly to:          (bus: string | ChainablePart | ((...args: never[]) => unknown)) => T
   /**
    * Play other parts along with this one, as one instrument.
    *
