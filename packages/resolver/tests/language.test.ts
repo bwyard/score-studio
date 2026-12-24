@@ -541,6 +541,24 @@ describe('changes in some bars', () => {
     const quiet = bars.filter(bar => trackIn(both, bar).gain === 0.5)
     expect(quiet).not.toEqual(changed(both))
   })
+  it.each([
+    ['a rhythm', SubSynth().notes(['a3']).hits(0, 4)],
+    ['notes alone', SubSynth().notes(['a3'])],
+    ['text', SubSynth('a3 c4')],
+    ['an arpeggio', Arp(['a3']).hits(0, 4)],
+    ['a drone', Theremin('a4').notes(['a3'])],
+  ])('mapNotes() that gives no notes is a rest: %s', (_name, part) => {
+    const silent = part.mapNotes((notes, { bar }) => bar === 0 ? [] : notes)
+    expect(trackIn(silent, 0).notes).toEqual([])
+    expect(trackIn(silent, 1).notes.length).toBeGreaterThan(0)
+  })
+  it.each([
+    ['.apply()', Kick(4).apply(() => undefined as never)],
+    ['.apply()', Kick('x . x .').apply(() => undefined as never)],
+    ['.mapNotes()', SubSynth('a3').mapNotes(() => undefined as never)],
+  ])('%s says so when its function gives no list', (word, part) => {
+    expect(() => trackIn(part, 0)).toThrow(`${word} has to give back a list, and gave undefined`)
+  })
   it('names the command when its function is wrong', () => {
     expect(() => Kick(4).often(3 as never)).toThrow(/^often\(\) — that is not a function/)
   })

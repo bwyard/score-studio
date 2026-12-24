@@ -5,7 +5,7 @@ import type { EnvelopeTimes, InstrumentEntry } from '@score/instruments'
 import { pitchesOf, spelled } from './pitch.js'
 import type { Voice } from './pitch.js'
 import { roll, withChance } from './random.js'
-import { BEATS_PER_BAR, chanceKey, chancesOf, hitsInBar, hitsUntil, isHit, nudge } from './steps.js'
+import { BEATS_PER_BAR, chanceKey, chancesOf, hitsInBar, hitsUntil, isHit, listFrom, nudge } from './steps.js'
 import type { Hit, Moment, Piece, Source, StepValue } from './steps.js'
 import { NEARLY, STEPS_PER_BAR } from './time.js'
 import type { SourceTrack } from './tracks.js'
@@ -30,8 +30,12 @@ const notesOf = (part: PartDescriptor, moment: Moment): Notes => {
   const { bar, bpm, seed } = moment
   return mapNotes === undefined || notes.length === 0
     ? notes
-    : withChance(`${chanceKey(moment)}/notes`, () => mapNotes([...notes], { bar, bpm, steps: notes.length, seed }))
+    : withChance(`${chanceKey(moment)}/notes`, () => listFrom('.mapNotes()', mapNotes([...notes], { bar, bpm, steps: notes.length, seed })))
 }
+
+/** Whether `.mapNotes()` took every note away, which makes the bar a rest. */
+const isEmptied = (part: PartDescriptor, notes: Notes): boolean =>
+  notes.length === 0 && part._mapNotesFn !== undefined && writtenNotes(part).length > 0
 
 const secondsFor = (part: PartDescriptor, envelope: EnvelopeTimes): number => {
   const { attack, decay, release } = { ...envelope, ...part._adsr }
@@ -103,6 +107,7 @@ const pitchedNotes = (pitched: Pitched): ReadonlyArray<NotePlan> => {
   const { playing, part, pattern, length } = pitched
   const { moment } = playing
   const notes = notesOf(part, moment)
+  if (isEmptied(part, notes)) return []
   // With notes and no pattern, the notes are the pattern: one per step.
   const source = part._pattern === undefined && notes.length > 0 ? [...notes] : pattern
   return hitsInBar(part, source, moment).flatMap(hit => {
@@ -177,7 +182,9 @@ const droneNotes = (playing: Playing, instrument: InstrumentEntry): ReadonlyArra
   if (isPhrase(part._pattern)) {
     return pitchedNotes({ playing, part, instrument, pattern: part._pattern, length: { seconds: part._dur ?? 0 } }).map(note => ({ ...note, slide: true }))
   }
-  const note = notesOf(part, moment)[0] ?? (part.props['note'] as StepValue | undefined) ?? DRONE_PITCH
+  const notes = notesOf(part, moment)
+  if (isEmptied(part, notes)) return []
+  const note = notes[0] ?? (part.props['note'] as StepValue | undefined) ?? DRONE_PITCH
   const place = moment.bar * STEPS_PER_BAR
   if (!isIn(playing, place)) return []
   return withPitches(piece, voiceOf({ part, instrument }, moment), place, note).map(pitch => ({ beat: nudge(part, moment), ...pitch, seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true, ...touchAt(piece, main, place) }))

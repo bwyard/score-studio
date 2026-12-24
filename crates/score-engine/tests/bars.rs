@@ -173,6 +173,31 @@ fn a_choke_group_cuts_off_the_other_tracks() {
 }
 
 #[test]
+fn tracks_of_a_choke_group_that_hit_together_sound_together() {
+    let hat = |id: &str, decay: f32, level: f32, notes: Value| {
+        let mut hat = track(id, "hihat808", json!({ "decay": decay }), notes);
+        hat["chokeGroup"] = json!("hats");
+        hat["gain"] = json!(level);
+        hat
+    };
+    let play = |tracks: Vec<Value>| {
+        let engine = Engine::new(bar(&plan(0, tracks)), SAMPLE_RATE);
+        left(&frames(engine, BAR).0)
+    };
+    let open = || hat("open", 1.0, 1.0, json!([{ "beat": 0 }, { "beat": 1 }]));
+    let closed = || hat("closed", 0.02, 0.0, json!([{ "beat": 1 }, { "beat": 2 }]));
+    let alone = play(vec![open()]);
+    for tracks in [vec![open(), closed()], vec![closed(), open()]] {
+        let both = play(tracks);
+        // The hit they share rings on, until the closed hat hits by itself.
+        let ringing = at(0.6)..at(0.95);
+        assert!(peak(&both[ringing.clone()]) > 0.5 * peak(&alone[ringing]));
+        assert!(peak(&alone[at(1.02)..at(1.2)]) > 0.0);
+        assert_eq!(peak(&both[at(1.02)..at(1.2)]), 0.0);
+    }
+}
+
+#[test]
 fn a_fast_roll_stays_clean() {
     let notes: Vec<Value> = (0..64)
         .map(|n| json!({ "beat": f64::from(n) / 32.0 }))

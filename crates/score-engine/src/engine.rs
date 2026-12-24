@@ -39,6 +39,8 @@ struct Sounding {
     voice: Voice,
     /// Counts up with every note of the track.
     order: u32,
+    /// The sample it started or glided at.
+    since: u64,
     level: f32,
     cut: bool,
     touch: Touch,
@@ -288,9 +290,17 @@ impl Slot {
         level.map(|level| level * fade * motion.level)
     }
 
-    fn cut(self) -> Self {
+    /// Tracks of a choke group that hit together sound together.
+    fn cut_before(self, sample: u64) -> Self {
+        let cut = |voice: Sounding| {
+            if voice.since < sample {
+                voice.cut()
+            } else {
+                voice
+            }
+        };
         Self {
-            voices: self.voices.map(|voice| voice.map(Sounding::cut)),
+            voices: self.voices.map(|voice| voice.map(cut)),
             ..self
         }
     }
@@ -310,12 +320,15 @@ impl Slot {
     }
 
     /// Glide the held note into this one, if there is one.
-    fn slide(self, event: &Event, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
+    fn slide(self, event: &Event, instrument: &Instrument, now: Now) -> Option<Self> {
         let (place, glided) = self.voices.iter().enumerate().find_map(|(place, voice)| {
             let held = voice.filter(|voice| !voice.cut)?;
-            let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
+            let voice = held
+                .voice
+                .slide_to(event.note, instrument, now.sample_rate)?;
             let glided = Sounding {
                 voice,
+                since: now.sample,
                 next_touch: event.touch,
                 ..held
             };
@@ -333,7 +346,14 @@ impl Slot {
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
-    fn start(self, event: &Event, instrument: &Instrument, moment: Moment, idle: bool) -> Self {
+    fn start(
+        self,
+        event: &Event,
+        instrument: &Instrument,
+        moment: Moment,
+        now: Now,
+        idle: bool,
+    ) -> Self {
         let Some(voice) = instrument.start(event.note) else {
             return self;
         };
@@ -350,6 +370,7 @@ impl Slot {
         let new = Sounding {
             voice,
             order,
+            since: now.sample,
             level: 1.0,
             cut: false,
             touch: event.touch,
@@ -693,11 +714,12 @@ impl Engine {
         else {
             return self;
         };
+        let now = self.now();
         if slot.choke_group.is_some() {
             self.slots
                 .iter_mut()
                 .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
-                .for_each(|other| *other = other.cut());
+                .for_each(|other| *other = other.cut_before(now.sample));
         }
         for other in &mut self.slots {
             if other.ducking.follows(event.track) {
@@ -723,8 +745,8 @@ impl Engine {
             ..slot
         };
         let playing = slot
-            .slide(event, &track.instrument, self.sample_rate)
-            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, idle));
+            .slide(event, &track.instrument, now)
+            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, now, idle));
         if let Some(old) = self.slots.get_mut(place) {
             *old = Slot {
                 is_sounding: true,

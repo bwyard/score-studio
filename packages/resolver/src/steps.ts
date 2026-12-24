@@ -60,6 +60,13 @@ const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
 export const isHit = (value: StepValue | undefined): value is StepValue =>
   typeof value === 'string' ? !RESTS.includes(value) : value !== undefined && value > 0
 
+/** The list that a function of a song gave back. */
+export const listFrom = <T>(word: string, given: ReadonlyArray<T>): ReadonlyArray<T> => {
+  const isList: boolean = Array.isArray(given)
+  if (!isList) throw new TypeError(`${word} has to give back a list, and gave ${String(given)}`)
+  return given
+}
+
 // ── The pattern for one bar ───────────────────────────────────────────────────
 
 const rotate = (amount: number): Transform => pattern => {
@@ -75,7 +82,7 @@ const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar
   const transforms: ReadonlyArray<Transform> = [
     ...(phase === undefined ? [] : [rotate(phase)]),
     ...(apply === undefined ? [] : [((pattern: Pattern) =>
-      apply(pattern as number[], { bar, bpm, steps: pattern.length, seed })) satisfies Transform]),
+      listFrom('.apply()', apply(pattern as number[], { bar, bpm, steps: pattern.length, seed }))) satisfies Transform]),
   ]
   return transforms.reduce<Pattern>((pattern, transform) => transform(pattern), written)
 }
@@ -304,7 +311,7 @@ const listCandidates = (part: PartDescriptor, source: PatternInput<StepValue>, m
 const phraseFor = ({ _phase: phase, _applyFn: apply }: PartDescriptor, phrase: Phrase, { bar, bpm, seed }: Moment): Phrase => {
   const turned = phase === undefined ? phrase : shiftedPhrase(phrase, -phase * phrase.bars * STEPS_PER_BAR)
   if (apply === undefined) return turned
-  return withSteps(turned, steps => apply(steps as number[], { bar, bpm, steps: steps.length, seed }))
+  return withSteps(turned, steps => listFrom('.apply()', apply(steps as number[], { bar, bpm, steps: steps.length, seed })))
 }
 
 /** Fine enough to give every common division a whole number, which chances need. */

@@ -704,7 +704,7 @@ export type PitchMethods<T> = {
   /**
    * Change the list of notes with your own function. It runs in every bar.
    *
-   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes.
+   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
    * @example `synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)`
    */
   readonly mapNotes:    (change: (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]) => T
@@ -756,8 +756,8 @@ export type LevelMethods<T> = {
    */
   readonly release:     (seconds: number) => T
   /**
-   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat. On a part with layers it is
-   * about its own sound only, so give it to the layers as well.
+   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat. Parts that hit at the same
+   * moment sound together. On a part with layers it is about its own sound only, so give it to the layers as well.
    *
    * @param name - Any name. Parts with the same one cut each other off.
    * @example `ohat().hits(14).chokeGroup('hats')`

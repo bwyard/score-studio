@@ -1539,7 +1539,7 @@ synth('c3').hits(0, 8).dur(0.6)
 
 Change the list of notes with your own function. It runs in every bar.
 
-- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes.
+- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
 
 ```js
 synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
@@ -1612,8 +1612,8 @@ sax('a3').release(2)
 
 ### `.chokeGroup(name)`
 
-Cut off the other parts of a group with every hit, like an open and a closed hi-hat. On a part with layers it is
-about its own sound only, so give it to the layers as well.
+Cut off the other parts of a group with every hit, like an open and a closed hi-hat. Parts that hit at the same
+moment sound together. On a part with layers it is about its own sound only, so give it to the layers as well.
 
 - `name`: Any name. Parts with the same one cut each other off.
 
