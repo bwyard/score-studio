@@ -154,19 +154,20 @@ const wetness = (amount: number | undefined, method: string): number | undefined
 /**
  * Create a `ChainablePart` from an initial descriptor.
  *
- * Only `instrumentType` is required. The engine fills in all missing fields with defaults.
+ * Only `instrumentType` is required. The engine fills in all missing fields with defaults, and plays it only when it
+ * is one of its own instruments.
  * Every chain method returns `createPart()` with a new spread descriptor — never mutation.
  *
  * Song authors can call `createPart()` directly to build custom instruments or compose parts
  * with plain functions. The chain is sugar; the descriptor is always accessible.
  *
  * @param init           - Descriptor object. Only `instrumentType` is required.
- * @param buildExtensions - Optional: sub-type re-attachment hook (used by extendPart).
+ * @param buildExtensions - Puts your own commands back on after each command, as `extendPart` does. None without it.
  * @returns A `ChainablePart` with all chain methods attached.
  *
  * @example
  * ```ts
- * const myKick = createPart({ instrumentType: 'my-synth' })
+ * const myKick = createPart({ instrumentType: 'kick808' })
  * myKick.volume(0.8).reverb(0.1)
  *
  * const kick = Kick(4).volume(0.9)
@@ -434,7 +435,7 @@ export const createPart = (
  * Define a reusable custom instrument factory.
  *
  * Returns a factory function whose output is a `ChainablePart` — fully compatible
- * with `Song`, `Group`, and all chain methods. This is the extensibility contract:
+ * with `Song` and all chain methods. This is the extensibility contract:
  * third-party packages publish custom instruments that work identically to built-ins.
  *
  * @param _typeName - Stable kebab-case instrument type identifier, e.g. `'reese-bass'`.
@@ -444,8 +445,7 @@ export const createPart = (
  * @example
  * ```ts
  * const ReeseBass = defineInstrument('reese-bass', (pitch?: string) =>
- *   createPart({ instrumentType: 'reese-bass', _notes: pitch ? [pitch] : [] })
- *     .volume(0.7)
+ *   SubSynth(pitch).unison(4).detune(30).volume(0.7)
  * )
  * Song(128, [ReeseBass('C2').wobble(0.5)])
  * ```

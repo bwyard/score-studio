@@ -22,7 +22,7 @@ const lcg = (seed: number): () => number => {
  *   `0.1` = gentle wander, `0.3` = wide movement, `0.5` = chaotic jump.
  * @param length - Number of values to generate.
  * @param seed - Random seed for reproducibility. Same seed always produces the
- *   same sequence. Default `42`.
+ *   same sequence. `42` without it.
  * @returns Array of `length` values in [0,1].
  *
  * @example
@@ -60,7 +60,7 @@ export const drunk = (stepSize: number, length: number, seed = 42): number[] => 
  *   probability of moving from state `i` to state `j`. Each row must sum to 1.
  *   A 3×3 matrix produces states 0, 1, 2.
  * @param length - Number of steps to generate.
- * @param seed - Random seed for reproducibility. Default `42`.
+ * @param seed - Random seed for reproducibility. `42` without it.
  * @returns Array of state indices (integers 0 to `matrix.length - 1`) of
  *   length `length`. Always starts at state 0.
  *

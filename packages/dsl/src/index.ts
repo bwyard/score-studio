@@ -6,7 +6,7 @@ export { Sequence } from './sequence.js'
 export { Kick, Snare, HiHat, Kick808, Kick909, Hihat808, HihatOpen808, Snare909, Clap909, Cowbell808, KickHardstyle, KickHardcore } from './percussion.js'
 export { Synth, Sample, Theremin, Sax, Arp, Bass303, SubSynth, FMSynth, Pad, Pluck, Stab, Rhodes, Wurlitzer, Hammond, Clavinet, DX7Lead, WavetableSynth, SuperSaw, WobbleBass, KarplusSynth, Guitar, AcousticGuitar, BassGuitar, Trumpet, Trombone, FrenchHorn, Flugelhorn } from './melodic.js'
 export type { Bass303Part, FMSynthPart, SubSynthPart } from './melodic.js'
-export { chord, readChord, readKey, scale, progression, pitchClasses, Scale, Progression } from './theory.js'
+export { chord, readChord, readKey, scale, progression, pitchClasses, Scale, Progression, SCALE_NAMES, CHORD_TYPES } from './theory.js'
 export type { ChordName } from './theory.js'
 export type { Bars, Change, Chunk, Variation } from './chain.types.js'
 export type { ScaleObject, ProgressionObject } from './theory.js'
@@ -35,7 +35,7 @@ export {
 } from './validators.js'
 export { noteHz, resolveFreq } from './notes.js'
 export { createStage, LIVE_INSTRUMENTS } from './live.js'
-export type { Stage } from './live.js'
+export type { LiveWords, Stage } from './live.js'
 export { evenly, isPhrase, onlyHits, readPhrase, readValues, shiftedPhrase, stepsOf, withSteps } from './notation.js'
 export type { Phrase, PhraseEvent } from './notation.js'
 export { soundOf, wholeOf } from './layers.js'
@@ -63,6 +63,10 @@ export type {
   Hihat808DSLProps,
   HihatOpen808DSLProps,
   Snare909DSLProps,
+  Clap909Props,
+  Cowbell808Props,
+  KickHardstyleProps,
+  KickHardcoreProps,
   SubSynthDSLProps,
   FMSynthDSLProps,
 } from './types.js'

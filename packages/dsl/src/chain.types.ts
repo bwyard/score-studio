@@ -794,7 +794,7 @@ export type DuckingMethods<T> = {
    * Every setting of ducking at once.
    *
    * @param source - The part to follow, or its name.
-   * @param opts - The same as `.duckWith()`, and `mode`: `'duck'` or `'reverse'`.
+   * @param opts - The same as `.duckWith()`, and `mode`: `'duck'` or `'reverse'`. 0.8, 0.001, 0.3 and `'duck'` without them.
    * @example `sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })`
    */
   readonly sidechain:   (source: string | ChainablePart, opts?: Partial<Omit<SidechainDescriptor, 'source'>>) => T
@@ -806,7 +806,7 @@ export type SoundMethods<T> = {
    * Take away everything above a frequency.
    *
    * @param frequency - In Hz, from 20 to 20000.
-   * @param q - How much to boost the sound just at that frequency, from 0.1 to 30.
+   * @param q - How much to boost the sound just at that frequency, in decibels from 0.1 to 30. It stays as it was without it.
    * @example `synth('c2').filter(600, 2)`
    */
   readonly filter:      (frequency: number, q?: number) => T
@@ -858,7 +858,7 @@ export type SoundMethods<T> = {
    * Repeat the sound as an echo.
    *
    * @param time - A note length, `'8n'`, `'8.'` for dotted or `'8t'` for a triplet, or seconds.
-   * @param feedback - How much of each echo is repeated again, from 0 to 0.99.
+   * @param feedback - How much of each echo is repeated again, from 0 to 0.95. 0.3 without it.
    * @example `tri('a3 - c4 -').delay('8.', 0.4)`
    * @example `tri('a3 - c4 -').delay(0.3)`
    */
@@ -867,7 +867,7 @@ export type SoundMethods<T> = {
    * Put the sound in a room of any size.
    *
    * @param wet - How much of the room to hear, from 0 to 1.
-   * @param opts - `size` and `damp` from 0 to 1, and `decay` and `preDelay` in seconds.
+   * @param opts - `size` from 0 to 1, 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
    * @example `sax('a3').reverb(0.4)`
    */
   readonly reverb:      (wet: number, opts?: Record<string, unknown>) => T

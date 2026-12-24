@@ -24,7 +24,7 @@ Implements the Bjorklund algorithm via ceiling-division placement.
 
 - `hits`: Number of active steps. `0` returns all rests, `≥steps` returns all hits.
 - `steps`: Total pattern length.
-- `rotation`: Phase offset in steps. `0` = first hit at step 0.
+- `rotation`: Phase offset in steps. `0` without it, which has a hit on step 0.
 
 Returns: Binary array of length `steps` — `1` = hit, `0` = rest.
 
@@ -219,8 +219,8 @@ If `input` is a function, it is called for each step index `0..length-1`.
 
 - `input`: The pattern to resolve — either an array or a step function.
 - `length`: Number of steps to generate when resolving a function.
-- `bar`: Current bar number, passed to function patterns. Defaults to `0`.
-- `seed`: Seed of the song, passed to function patterns.
+- `bar`: Current bar number, passed to function patterns. `0` without it.
+- `seed`: Seed of the song, passed to function patterns. None without it.
 
 Returns: An array of `length` values — the resolved pattern at the given bar.
 
@@ -239,8 +239,10 @@ Build a chord from a root note and chord type.
 Returns an array of note name strings in close voicing, ascending from the root.
 Intervals \> an octave (9th, 11th, 13th) extend into the next octave.
 
-- `root`: Root note with optional octave, e.g. `'C4'`, `'F#3'`, `'Bb'` (defaults to octave 4).
+- `root`: Root note with optional octave, e.g. `'C4'`, `'F#3'`, `'Bb'`. Octave 4 without one.
 - `type`: Chord type key, e.g. `'major'`, `'minor7'`, `'dominant9'`.
+
+The types: `major`, `minor`, `diminished`, `augmented`, `sus2`, `sus4`, `major7`, `minor7`, `dominant7`, `halfDim7`, `dim7`, `minMaj7`, `major9`, `minor9`, `dominant9`, `add9`, `minor11`, `major13`.
 
 Returns: Array of note name strings, e.g. `['C4', 'E4', 'G4']`.
 
@@ -283,7 +285,9 @@ Returns an array of note name strings for one octave, ascending from the root.
 
 - `name`: Scale name, e.g. `'major'`, `'dorian'`, `'minor pentatonic'`.
 - `root`: Root note with optional octave, e.g. `'C4'`, `'A3'`.
-- `opts`: Optional `{ octaves?: number }` — number of octaves to generate (default 1).
+- `opts`: `octaves`: how many of them. `{ octaves: 1 }` without it.
+
+The scales: `minor`, `pentatonic`, `major`, `natural minor`, `harmonic minor`, `melodic minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`, `phrygian dominant`, `major pentatonic`, `minor pentatonic`, `blues`, `whole tone`, `diminished`, `chromatic`, `hungarian minor`, `in`, `insen`, `yo`.
 
 Returns: Array of note name strings.
 
@@ -302,7 +306,7 @@ Accepts Roman numeral symbols (`'I'`, `'IV'`, `'V'`, `'vi'`) or Nashville number
 
 - `chords`: Array of Roman numeral or Nashville number symbols.
 - `key`: Key root, e.g. `'C'`, `'G'`, `'F#'`. Minor keys: `'Am'`, `'Gm'`.
-- `ext`: Optional chord extension applied to all chords, e.g. `'7'`, `'maj7'`.
+- `ext`: What to add to every chord, e.g. `'7'` or `'maj7'`. Plain chords without it.
 
 Returns: Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'Gdom7']`.
 
@@ -514,8 +518,8 @@ This is a stateful generator (hardware-boundary exception), not a pure function.
 The same drift instance should be shared across a song, not recreated per bar.
 
 - `center`: The home note (e.g. `'A4'`). The process gravitates toward this pitch.
-- `sigma`: Volatility in semitones. `1` = subtle, `3` = wide drift. Default: `2`.
-- `theta`: Mean reversion speed. `0.3` = slow wander, `1.0` = snaps back fast. Default: `0.3`.
+- `sigma`: Volatility in semitones. `1` = subtle, `3` = wide drift. `2` without it.
+- `theta`: Mean reversion speed. `0.3` = slow wander, `1.0` = snaps back fast. `0.3` without it.
 
 Returns: A `PatternFn<string>` that emits transposed note names.
 
@@ -557,8 +561,8 @@ Detects major vs minor from the key string — `'Am'` = A minor, `'C'` = C major
 Note names follow Score convention: `'A2'`, `'F#3'`, `'Bb4'`.
 
 - `key`: Key and scale name, e.g. `'C'`, `'Am'`, `'F#'`, `'Bbm'`.
-- `startOctave`: Lowest octave to include. Default `3`.
-- `octaves`: Number of octaves to span. Default `1`.
+- `startOctave`: Lowest octave to include. `3` without it.
+- `octaves`: Number of octaves to span. `1` without it.
 
 Returns: Array of note name strings in ascending order.
 
@@ -578,7 +582,7 @@ Detects major vs minor from the chord symbol — `'Am'` = minor, `'C'` = major.
 Note names follow Score convention: `'A3'`, `'C4'`, `'E4'`.
 
 - `chord`: Chord symbol, e.g. `'C'`, `'Am'`, `'F#m'`, `'Bb'`.
-- `octave`: Root note octave. Default `3`.
+- `octave`: Root note octave. `3` without it.
 
 Returns: Array of three note name strings `[root, third, fifth]`.
 
@@ -625,7 +629,7 @@ Rise over a number of bars, then stay. Volume rises from silence, the filter fro
 one octave down, all to where they were set. Pan goes from left to right.
 
 - `bars`: How long it takes, counted from the bar where the part comes in. 8 without it.
-- `loop`: `true` starts again each time, counted from the start of the song.
+- `loop`: `true` starts again each time, counted from the start of the song. `false` without it.
 
 ```js
 Bass303('a2').modulate('filter', ramp(16))
@@ -671,212 +675,278 @@ From `@score/effects`.
 
 ### `Delay(props?)`
 
-Create a Delay descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Sync `time` to your BPM for musical echo — quarter note at 120 BPM = `0.5s`.
+Repeat the sound as an echo. The command is `.delay()`.
 
-- `props`: Effect configuration. See `DelayProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `time` | Time between the echoes: seconds, or a note length such as `'8n'`, `'8.'` for dotted or `'8t'` for a triplet. From 0 to 5. | `0.25` |
+| `feedback` | How much of each echo is repeated again. From 0 to 0.95. | `0.3` |
+| `mix` | How much of the echo to hear. 0 is only the plain sound, 1 only the echo. From 0 to 1. | `0.5` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const lead = Synth({ effects: [Delay({ time: 0.375, feedback: 0.4, mix: 0.3 })] })
+Synth({ effects: [Delay({ time: '8.', feedback: 0.4, mix: 0.3 })] })
 ```
 
 ### `Reverb(props?)`
 
-Create a Reverb descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Longer `decay` values simulate larger acoustic spaces — rooms to cathedrals.
+Put the sound in a room. The command is `.reverb()`.
 
-- `props`: Effect configuration. See `ReverbProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `decay` | Seconds until the room is silent. From 0.05 to 30. Without it, a larger `size` rings for longer. |  |
+| `size` | How large the room is. From 0 to 1. | `0.5` |
+| `damp` | How much faster the highs fade than the lows, as with carpet and curtains. From 0 to 1. | `0.4` |
+| `mix` | How much of the room to hear. 0 is only the plain sound, 1 only the room. From 0 to 1. | `0.3` |
+| `preDelay` | Seconds before the room answers. A little keeps the sound itself clear. From 0 to 0.5. | `0` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const pad = Synth({ effects: [Reverb({ decay: 4.0, mix: 0.4 })] })
+Synth({ effects: [Reverb({ decay: 4, mix: 0.4 })] })
 ```
 
 ### `Filter(props?)`
 
-Create a Filter descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Covers lowpass, highpass, bandpass, notch, allpass, peaking, and shelf types.
+Keep some frequencies and take the others away. The command is `.filter()`, which only keeps the lows.
 
-- `props`: Effect configuration. See `FilterProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `type` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency, and `'notch'` everything else. `'peaking'`, `'lowshelf'` and `'highshelf'` make a part of the sound louder or quieter by `gain`. `'allpass'` keeps everything and only delays some of it, for use next to the plain sound. | `'lowpass'` |
+| `frequency` | Where it works, in Hz. From 20 to 20000. | `1000` |
+| `Q` | How much it boosts the sound just at the frequency, in decibels, for `'lowpass'` and `'highpass'`. For the others, how narrow it is, and 1 without it. The shelves do not use it. From 0 to 30. No boost without it. |  |
+| `gain` | How much louder, in decibels, for `'peaking'` and the shelves. From -40 to 40. | `0` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const bass = Synth({ effects: [Filter({ type: 'lowpass', frequency: 800, Q: 2 })] })
+Synth({ effects: [Filter({ type: 'highpass', frequency: 800, Q: 2 })] })
 ```
 
 ### `Compressor(props?)`
 
-Create a Compressor descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Controls dynamic range — glue compression at 4:1, aggressive limiting at 20:1+.
+Turn loud sounds down, so the track is more even. The command is `.compressor()`.
 
-- `props`: Effect configuration. See `CompressorProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `threshold` | The level it starts at, in decibels. From -120 to 0. | `-24` |
+| `ratio` | How strong it is. With 4, a sound 4 dB above the threshold comes out 1 dB above it. From 1 to 100. | `4` |
+| `knee` | How gradually it starts around the threshold, in decibels. From 0 to 40. | `6` |
+| `makeup` | How much louder everything gets afterwards, in decibels. From 0 to 40. | `0` |
+| `attack` | Seconds it takes to turn a loud sound down. A longer one lets the start of a hit through. From 0 to 5. | `0.003` |
+| `release` | Seconds it takes to let go again. From 0 to 5. | `0.25` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const drums = Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
+Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
 ```
 
 ### `EQ(props?)`
 
-Create an EQ descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Three fixed bands: low shelf at 320 Hz, peaking mid at 1 kHz, high shelf at 3.2 kHz.
+Make lows, mids and highs louder or quieter. The command is `.eq()`.
 
-- `props`: Effect configuration. See `EQProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `low` | How much louder the lows get, below about 320 Hz, in decibels. From -40 to 40. | `0` |
+| `mid` | How much louder the mids get, around 1000 Hz, in decibels. From -40 to 40. | `0` |
+| `high` | How much louder the highs get, above about 3200 Hz, in decibels. From -40 to 40. | `0` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const lead = Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })
+Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })
 ```
 
 ### `Distortion(props?)`
 
-Create a Distortion descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Choose `'soft'` for tube warmth, `'hard'` for aggressive clipping, or `'foldback'` for industrial chaos.
+Make the sound rough and loud. The command is `.distortion()`.
 
-- `props`: Effect configuration. See `DistortionProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `amount` | How much. From 0 to 1. | `0.5` |
+| `mode` | `'soft'` rounds the peaks like a tube, `'hard'` cuts them off, and `'foldback'` folds them back, which is harsh and metallic. | `'soft'` |
+| `mix` | How much of the distorted sound to hear. From 0 to 1. | `0.5` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const kick = Kick({ effects: [Distortion({ amount: 0.3, mode: 'soft', mix: 0.4 })] })
+Kick({ effects: [Distortion({ amount: 0.3, mode: 'hard', mix: 0.4 })] })
 ```
 
 ### `Limiter(props?)`
 
-Create a Limiter descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Turns the level down the moment it would pass the ceiling. Adds no delay. Place last.
+Stop the sound from getting louder than a ceiling. It works at once and adds no delay. Put it last. The command is `.limiter()`.
 
-- `props`: Effect configuration. See `LimiterProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `ceiling` | The loudest it can get, in decibels. From -60 to 0. | `-0.3` |
+| `release` | Seconds it takes to let go again. From 0 to 5. | `0.1` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const lead = Synth({ effects: [Limiter({ ceiling: -0.3, release: 0.1 })] })
+Synth({ effects: [Limiter({ ceiling: -3, release: 0.1 })] })
 ```
 
 ### `BitCrusher(props?)`
 
-Create a BitCrusher descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Reduces bit depth for vintage sampler crunch, game console aesthetics, or lo-fi noise.
+Store the sound with fewer bits, like an old sampler or game console. The command is `.bit()`.
 
-- `props`: Effect configuration (`bits`, `mix`). See `BitCrusherProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `bits` | How many bits are left. 8 is an old sampler, 4 hardly holds together. From 1 to 32. | `8` |
+| `mix` | How much of the crushed sound to hear. From 0 to 1. | `1` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const drums = Snare909({ effects: [BitCrusher({ bits: 8, mix: 0.6 })] })
+Snare909({ effects: [BitCrusher({ bits: 6, mix: 0.6 })] })
 ```
 
 ### `Chorus(props?)`
 
-Create a Chorus descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Thickens a signal by layering multiple slightly-delayed copies — ensemble character.
+Add copies that are a little late and out of tune, like several players at once. The command is `.chorus()`.
 
-- `props`: Effect configuration (`voices`, `depth`, `mix`). See `ChorusProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `rate` | How often the voices go back and forth, in times a second. From 0 to 50. | `0.8` |
+| `depth` | How far they drift out of tune. From 0 to 1. | `0.5` |
+| `mix` | How much of the voices to hear. From 0 to 1. | `0.5` |
+| `voices` | How many voices. More is thicker. From 2 to 4. | `3` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.6, mix: 0.5 })] })
+Synth({ effects: [Chorus({ voices: 4, depth: 0.6, mix: 0.5 })] })
 ```
 
 ### `Phaser(props?)`
 
-Create a Phaser descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Produces sweeping, whooshing phase notches — from subtle shimmer to dramatic sweeps.
+Sweep gaps up and down through the sound. The command is `.phaser()`.
 
-- `props`: Effect configuration (`stages`, `feedback`). See `PhaserProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `rate` | How often it goes back and forth, in times a second. From 0 to 50. | `1` |
+| `depth` | How far it moves. From 0 to 1. | `0.5` |
+| `stages` | How many filters it has. More of them take more out of the sound. From 2 to 12. | `4` |
+| `feedback` | How much the sweep whistles. From 0 to 0.95. | `0.3` |
+| `mix` | How much of the moved sound to hear. The sweep is strongest at 0.5. From 0 to 1. | `0.5` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const chord = Synth({ effects: [Phaser({ stages: 4, feedback: 0.5 })] })
+Synth({ effects: [Phaser({ stages: 8, feedback: 0.5 })] })
 ```
 
 ### `Flanger(props?)`
 
-Create a Flanger descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Comb-filter sweeps with metallic character — from subtle jet-plane shimmer to industrial resonance.
+Mix the sound with a copy that is a moment late and moves, which sweeps through it like a jet. The command is `.flange()`.
 
-- `props`: Effect configuration (`depth`, `feedback`, `mix`). See `FlangerProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `rate` | How often it goes back and forth, in times a second. From 0 to 50. | `0.25` |
+| `depth` | How far the copy drifts. From 0 to 1. | `0.5` |
+| `feedback` | How metallic it sounds. From 0 to 0.95. | `0.5` |
+| `mix` | How much of the copy to hear. From 0 to 1. | `0.5` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const lead = Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
+Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
 ```
 
 ### `StereoWidener(props?)`
 
-Create a StereoWidener descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Controls stereo width via mid/side gain — `0` = mono, `1` = unity, `2` = extra wide.
+Make the sound wider or narrower between left and right. The command is `.widen()`.
 
-- `props`: Effect configuration (`width`). See `StereoWidenerProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `width` | How wide. 0 puts everything in the middle, 1 changes nothing, 2 is as wide as it gets. From 0 to 2. | `1` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const pad = Synth({ effects: [StereoWidener({ width: 1.8 })] })
+Synth({ effects: [StereoWidener({ width: 1.8 })] })
 ```
 
 ### `Gate(props?)`
 
-Create a Gate descriptor — pure data, no AudioContext required.
-Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Silences signal below the threshold — essential for noise floors and creative rhythmic gating.
+Turn the sound down whenever it gets quiet, which cuts off tails. The command is `.gate()`.
 
-- `props`: Effect configuration (`threshold`, `attack`, `release`). See `GateProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `threshold` | Sound below this level is turned down, in decibels. From -120 to 0. | `-40` |
+| `ratio` | How strongly. With 10, a sound 1 dB below the threshold comes out 10 dB below it. From 1 to 100. | `10` |
+| `attack` | Seconds it takes to open when the sound gets loud. From 0 to 5. | `0.001` |
+| `release` | Seconds it takes to close afterwards. From 0 to 5. | `0.05` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const drums = Snare909({ effects: [Gate({ threshold: -50, attack: 0.002, release: 0.1 })] })
+Snare909({ effects: [Gate({ threshold: -30, attack: 0.002, release: 0.1 })] })
 ```
 
 ### `Saturation(props?)`
 
-Create a Saturation descriptor — pure data, no AudioContext required.
-Adds musical harmonic warmth via a tanh soft-clip transfer curve.
-Lower `drive` (0.1–0.3) for subtle analog warmth; higher (0.6–0.9) for heavy saturation.
+Make the sound warmer by pushing it gently, softer than `Distortion`. The command is `.saturate()`.
 
-- `props`: Effect configuration. See `SaturationProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `drive` | How hard it is pushed. From 0 to 1. | `0.3` |
+| `mix` | How much of the saturated sound to hear. From 0 to 1. | `0.5` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const bass = Synth({ effects: [Saturation({ drive: 0.3, mix: 0.5 })] })
+Synth({ effects: [Saturation({ drive: 0.6, mix: 0.5 })] })
 ```
 
 ### `AutoPan(props?)`
 
-Create an AutoPan descriptor — pure data, no AudioContext required.
-LFO-driven stereo panning — creates rhythmic left/right movement.
-Sync `rate` to BPM for musical panning: 120 BPM = 2 Hz (1 cycle per bar).
+Move the sound from side to side. The command is `.autopan()`, which counts in times a bar.
 
-- `props`: Effect configuration. See `AutoPanProps` for all options.
+- `props`: Its options. Each has a default.
 
-Returns: An `EffectDescriptor` for use in song files.
+| Option | What it does | Default |
+|---|---|---|
+| `rate` | How often it goes from side to side and back, in times a second. From 0 to 50. | `1` |
+| `depth` | How far it goes. 1 reaches both sides. From 0 to 1. | `0.5` |
+| `shape` | `'sine'` slows down at the sides, `'triangle'` moves evenly. | `'sine'` |
+
+Returns: An effect for the `effects` list of an instrument.
 
 ```js
-const lead = Arp({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'sine' })] })
+Synth({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'triangle' })] })
 ```
 
 ## Math
@@ -1325,7 +1395,7 @@ a filter slowly drifting, a pitch subtly detuning, or a volume breathing.
 
 - `stepSize`: Maximum change per step (0–1). `0.05` = very subtle drift, `0.1` = gentle wander, `0.3` = wide movement, `0.5` = chaotic jump.
 - `length`: Number of values to generate.
-- `seed`: Random seed for reproducibility. Same seed always produces the same sequence. Default `42`.
+- `seed`: Random seed for reproducibility. Same seed always produces the same sequence. `42` without it.
 
 Returns: Array of `length` values in [0,1].
 
@@ -1346,7 +1416,7 @@ or articulation patterns that follow musical logic.
 
 - `matrix`: Square transition matrix where `matrix[i][j]` is the probability of moving from state `i` to state `j`. Each row must sum to 1. A 3×3 matrix produces states 0, 1, 2.
 - `length`: Number of steps to generate.
-- `seed`: Random seed for reproducibility. Default `42`.
+- `seed`: Random seed for reproducibility. `42` without it.
 
 Returns: Array of state indices (integers 0 to `matrix.length - 1`) of
 length `length`. Always starts at state 0.
@@ -1550,7 +1620,13 @@ With classic parameters (sigma=10, rho=28, beta=8/3) this system exhibits
 chaotic behaviour — extreme sensitivity to initial conditions — making it
 useful as a source of complex, non-repeating modulation signals.
 
-- `params`: Optional system parameters. All have musical defaults.
+- `params`: Its constants. Each has a default.
+
+| Option | What it does | Default |
+|---|---|---|
+| `sigma` | How quickly it turns. From 0 to 100. | `10` |
+| `rho` | How wild it is. Below 24.7 it settles in one place. From 0 to 100. | `28` |
+| `beta` | How flat its loops are. From 0 to 10. | `2.667` |
 
 Returns: An object with `next(dt?)`, `reset()`, and a `state` getter.
 
@@ -1568,7 +1644,13 @@ One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state 
 
 - `state`: Where it is.
 - `dt`: How much time passes. Steps longer than about `0.03` fly apart.
-- `params`: The constants. 10, 28 and 8/3 without them.
+- `params`: Its constants. Each has a default.
+
+| Option | What it does | Default |
+|---|---|---|
+| `sigma` | How quickly it turns. From 0 to 100. | `10` |
+| `rho` | How wild it is. Below 24.7 it settles in one place. From 0 to 100. | `28` |
+| `beta` | How flat its loops are. From 0 to 10. | `2.667` |
 
 Returns: Where it is after `dt`.
 
@@ -1608,7 +1690,7 @@ one step and returns the next value. Unlike `logisticMap`, this is
 lazy: values are computed on demand, useful for real-time modulation.
 
 - `r`: Growth rate in [0, 4]. Values in [3.57, 4] produce chaos.
-- `x0`: Initial value in [0, 1]. Default `0.5`, which lands on 0 and stays there when `r=4`.
+- `x0`: Initial value in [0, 1]. `0.5` without it, which lands on 0 and stays there when `r=4`.
 
 Returns: A generator function `() => number` where each call returns the next value.
 
@@ -1636,8 +1718,8 @@ The logistic map transitions from stable (r \< 3) to period-doubling
 Computed as: `λ = (1/N) * Σ ln|r * (1 - 2x_n)|`
 
 - `r`: Growth rate in (0, 4]. Use `r=4` for maximum chaos.
-- `x0`: Initial value in [0, 1]. Default `0.1`. From `0.5`, `r=4` lands on 0 and stays there.
-- `iterations`: Number of iterations to average over. Default `1000`.
+- `x0`: Initial value in [0, 1]. `0.1` without it. From `0.5`, `r=4` lands on 0 and stays there.
+- `iterations`: Number of iterations to average over. `1000` without it.
 
 Returns: Estimated Lyapunov exponent. Positive = chaotic, negative = stable.
 
@@ -1714,7 +1796,7 @@ Notable rules:
 - `rule`: Wolfram rule number in [0, 255].
 - `width`: Number of cells per row. Must be ≥ 1.
 - `generations`: Number of rows to generate (including the seed row). Must be ≥ 1.
-- `seed`: Initial cell state. Default: single `1` in the center cell.
+- `seed`: Initial cell state. A single `1` in the center cell without it.
 
 Returns: 2D array `[generation][cell]` of `0`s and `1`s, with `generations` rows.
 
@@ -1736,8 +1818,8 @@ Convenience wrapper around `wolframCA` using rule 30 with a 64-cell
 width and a center seed. Rule 30 is Wolfram's canonical source of
 pseudorandomness and is highly chaotic even from a single-cell seed.
 
-- `rule`: Wolfram rule number in [0, 255]. Default `30`.
-- `generation`: Which generation row to extract (0-indexed). Default `0`.
+- `rule`: Wolfram rule number in [0, 255]. `30` without it.
+- `generation`: Which generation row to extract (0-indexed). `0` without it.
 
 Returns: Array of `64` cells (`0`s and `1`s) at the requested generation.
 
@@ -1763,9 +1845,9 @@ This makes it ideal for slowly evolving musical parameters that should feel
 organic without drifting away forever — a filter cutoff that breathes, a
 pitch that floats around a center tone, or a reverb tail that undulates.
 
-- `theta`: Mean reversion speed. Higher = faster return to `mu`. Default `0.5`.
-- `mu`: Long-term mean (the value the process gravitates toward). Default `0`.
-- `sigma`: Volatility (noise amplitude). Higher = wider wandering. Default `0.3`.
+- `theta`: Mean reversion speed. Higher = faster return to `mu`. `0.5` without it.
+- `mu`: Long-term mean (the value the process gravitates toward). `0` without it.
+- `sigma`: Volatility (noise amplitude). Higher = wider wandering. `0.3` without it.
 
 Returns: An object with `next(dt?)`, `reset()`, and a `value` getter.
 
@@ -1798,23 +1880,22 @@ Sequence('A1 . C2 . G1') // → ['A1', null, 'C2', null, 'G1']
 
 ### `createPart(init, buildExtensions?)`
 
-*Does nothing yet.*
-
 Create a `ChainablePart` from an initial descriptor.
 
-Only `instrumentType` is required. The engine fills in all missing fields with defaults.
+Only `instrumentType` is required. The engine fills in all missing fields with defaults, and plays it only when it
+is one of its own instruments.
 Every chain method returns `createPart()` with a new spread descriptor — never mutation.
 
 Song authors can call `createPart()` directly to build custom instruments or compose parts
 with plain functions. The chain is sugar; the descriptor is always accessible.
 
 - `init`: Descriptor object. Only `instrumentType` is required.
-- `buildExtensions`: Optional: sub-type re-attachment hook (used by extendPart).
+- `buildExtensions`: Puts your own commands back on after each command, as `extendPart` does. None without it.
 
 Returns: A `ChainablePart` with all chain methods attached.
 
 ```js
-const myKick = createPart({ instrumentType: 'my-synth' })
+const myKick = createPart({ instrumentType: 'kick808' })
 myKick.volume(0.8).reverb(0.1)
 
 const kick = Kick(4).volume(0.9)
@@ -1824,12 +1905,10 @@ kick._pattern // → euclidean(4, 16) result
 
 ### `defineInstrument(_typeName, factory)`
 
-*Does nothing yet.*
-
 Define a reusable custom instrument factory.
 
 Returns a factory function whose output is a `ChainablePart` — fully compatible
-with `Song`, `Group`, and all chain methods. This is the extensibility contract:
+with `Song` and all chain methods. This is the extensibility contract:
 third-party packages publish custom instruments that work identically to built-ins.
 
 - `_typeName`: Stable kebab-case instrument type identifier, e.g. `'reese-bass'`.
@@ -1839,8 +1918,7 @@ Returns: A factory function producing `ChainablePart`.
 
 ```js
 const ReeseBass = defineInstrument('reese-bass', (pitch?: string) =>
-  createPart({ instrumentType: 'reese-bass', _notes: pitch ? [pitch] : [] })
-    .volume(0.7)
+  SubSynth(pitch).unison(4).detune(30).volume(0.7)
 )
 Song(128, [ReeseBass('C2').wobble(0.5)])
 ```

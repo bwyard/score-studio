@@ -5,7 +5,7 @@
  *
  * @param hits - Number of active steps. `0` returns all rests, `≥steps` returns all hits.
  * @param steps - Total pattern length.
- * @param rotation - Phase offset in steps. `0` = first hit at step 0.
+ * @param rotation - Phase offset in steps. `0` without it, which has a hit on step 0.
  * @returns Binary array of length `steps` — `1` = hit, `0` = rest.
  *
  * @remarks

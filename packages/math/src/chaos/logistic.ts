@@ -75,7 +75,7 @@ export const logisticMap = (r: number, x0: number, n: number): number[] => {
  * lazy: values are computed on demand, useful for real-time modulation.
  *
  * @param r - Growth rate in [0, 4]. Values in [3.57, 4] produce chaos.
- * @param x0 - Initial value in [0, 1]. Default `0.5`, which lands on 0 and stays there when `r=4`.
+ * @param x0 - Initial value in [0, 1]. `0.5` without it, which lands on 0 and stays there when `r=4`.
  * @returns A generator function `() => number` where each call returns the next value.
  * @throws `ScoreError` if `r < 0`, `r > 4`, `x0 < 0`, or `x0 > 1`.
  *

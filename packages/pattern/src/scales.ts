@@ -35,8 +35,8 @@ const parseRoot = (root: string): number => {
  * Note names follow Score convention: `'A2'`, `'F#3'`, `'Bb4'`.
  *
  * @param key - Key and scale name, e.g. `'C'`, `'Am'`, `'F#'`, `'Bbm'`.
- * @param startOctave - Lowest octave to include. Default `3`.
- * @param octaves - Number of octaves to span. Default `1`.
+ * @param startOctave - Lowest octave to include. `3` without it.
+ * @param octaves - Number of octaves to span. `1` without it.
  * @returns Array of note name strings in ascending order.
  *
  * @example
@@ -75,7 +75,7 @@ export const scaleNotes = (key: string, startOctave = 3, octaves = 1): string[] 
  * Note names follow Score convention: `'A3'`, `'C4'`, `'E4'`.
  *
  * @param chord - Chord symbol, e.g. `'C'`, `'Am'`, `'F#m'`, `'Bb'`.
- * @param octave - Root note octave. Default `3`.
+ * @param octave - Root note octave. `3` without it.
  * @returns Array of three note name strings `[root, third, fifth]`.
  *
  * @example

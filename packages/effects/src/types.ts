@@ -1,272 +1,373 @@
-/** Filter shapes. */
+// The comments here are the options in docs/functions.md. Tests play every default and both ends of every range.
+
+/** What a filter keeps of the sound. */
 export type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'allpass' | 'peaking' | 'lowshelf' | 'highshelf'
 
-/**
- * Configuration props for {@link createFilter}.
- *
- * Controls the filter type and key parameters. The biquad filter covers
- * everything from tone-shaping EQ to resonant synthesis filtering.
- */
+/** Options of {@link Filter}. */
 export type FilterProps = {
-  /** Filter topology. `'lowpass'` cuts highs, `'highpass'` cuts lows, etc. Default `'lowpass'`. */
+  /**
+   * What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency, and
+   * `'notch'` everything else. `'peaking'`, `'lowshelf'` and `'highshelf'` make a part of the sound louder or quieter by `gain`.
+   * `'allpass'` keeps everything and only delays some of it, for use next to the plain sound.
+   *
+   * @defaultValue 'lowpass'
+   */
   readonly type?: FilterType
-  /** Cutoff or center frequency in Hz. Default `1000`. */
+  /**
+   * Where it works, in Hz. From 20 to 20000.
+   *
+   * @defaultValue 1000
+   */
   readonly frequency?: number
-  /** Resonance (Q factor). Higher values create a resonant peak at the cutoff. Default `1`. */
+  /**
+   * How much it boosts the sound just at the frequency, in decibels, for `'lowpass'` and `'highpass'`. For the others, how
+   * narrow it is, and 1 without it. The shelves do not use it. From 0 to 30. No boost without it.
+   */
   readonly Q?: number
-  /** Gain in dB for peaking and shelf filters. Default `0`. */
+  /**
+   * How much louder, in decibels, for `'peaking'` and the shelves. From -40 to 40.
+   *
+   * @defaultValue 0
+   */
   readonly gain?: number
 }
 
-/**
- * Configuration props for {@link createDelay}.
- *
- * Controls the delay time, feedback loop amount, and dry/wet blend.
- * Quarter-note delay at 120 BPM = `0.5s`, eighth-note = `0.25s`.
- */
+/** Options of {@link Delay}. */
 export type DelayProps = {
-  /** Delay time in seconds. Default `0.25` (quarter note at 120 BPM). Max `5`. */
-  readonly time?: number
-  /** Feedback amount `0–0.95`. Higher values create longer echo tails. Clamped to `0.95` to prevent runaway. Default `0.3`. */
+  /**
+   * Time between the echoes: seconds, or a note length such as `'8n'`, `'8.'` for dotted or `'8t'` for a triplet. From 0 to 5.
+   *
+   * @defaultValue 0.25
+   */
+  readonly time?: number | string
+  /**
+   * How much of each echo is repeated again. From 0 to 0.95.
+   *
+   * @defaultValue 0.3
+   */
   readonly feedback?: number
-  /** Wet/dry mix `0–1`. `0` = dry, `1` = fully wet. Default `0.5`. */
+  /**
+   * How much of the echo to hear. 0 is only the plain sound, 1 only the echo. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly mix?: number
 }
 
-/**
- * Configuration props for {@link createReverb}.
- *
- * Controls the reverb tail length and wet/dry blend.
- * Longer decay creates larger perceived spaces — from tight rooms to vast halls.
- */
+/** Options of {@link Reverb}. */
 export type ReverbProps = {
-  /** Seconds until the sound is 60 dB quieter. Follows from `size` by default. */
+  /** Seconds until the room is silent. From 0.05 to 30. Without it, a larger `size` rings for longer. */
   readonly decay?: number
-  /** Size of the room, `0–1`. */
+  /**
+   * How large the room is. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly size?: number
-  /** How much faster the highs fade, `0–1`. */
+  /**
+   * How much faster the highs fade than the lows, as with carpet and curtains. From 0 to 1.
+   *
+   * @defaultValue 0.4
+   */
   readonly damp?: number
-  /** Wet/dry mix `0–1`. `0` = dry, `1` = fully wet. Default `0.3`. */
+  /**
+   * How much of the room to hear. 0 is only the plain sound, 1 only the room. From 0 to 1.
+   *
+   * @defaultValue 0.3
+   */
   readonly mix?: number
   /**
-   * Pre-delay before the reverb tail begins, in seconds. Default `0`.
-   * Adds space between the dry signal and the first reflection — 20–40 ms is
-   * the sweet spot for deep house and ambient. Range: `0–0.1`.
+   * Seconds before the room answers. A little keeps the sound itself clear. From 0 to 0.5.
+   *
+   * @defaultValue 0
    */
   readonly preDelay?: number
 }
 
-/**
- * Configuration props for {@link createCompressor}.
- *
- * A dynamics compressor reduces the dynamic range of a signal —
- * loud parts are turned down, giving headroom to push the overall level higher.
- */
+/** Options of {@link Compressor}. */
 export type CompressorProps = {
-  /** Threshold in dBFS. Compression starts above this level. Default `-24`. */
+  /**
+   * The level it starts at, in decibels. From -120 to 0.
+   *
+   * @defaultValue -24
+   */
   readonly threshold?: number
-  /** Compression ratio. `4` means 4:1 — 4dB above threshold produces only 1dB output increase. Default `4`. */
+  /**
+   * How strong it is. With 4, a sound 4 dB above the threshold comes out 1 dB above it. From 1 to 100.
+   *
+   * @defaultValue 4
+   */
   readonly ratio?: number
-  /** Knee width in dB. Larger values create a softer, more gradual onset. Default `6`. */
+  /**
+   * How gradually it starts around the threshold, in decibels. From 0 to 40.
+   *
+   * @defaultValue 6
+   */
   readonly knee?: number
-  /** How much louder it gets afterwards, in dB. Default `0`. */
+  /**
+   * How much louder everything gets afterwards, in decibels. From 0 to 40.
+   *
+   * @defaultValue 0
+   */
   readonly makeup?: number
-  /** Attack time in seconds. How quickly compression engages. Default `0.003` (3ms). */
+  /**
+   * Seconds it takes to turn a loud sound down. A longer one lets the start of a hit through. From 0 to 5.
+   *
+   * @defaultValue 0.003
+   */
   readonly attack?: number
-  /** Release time in seconds. How quickly compression disengages. Default `0.25`. */
+  /**
+   * Seconds it takes to let go again. From 0 to 5.
+   *
+   * @defaultValue 0.25
+   */
   readonly release?: number
 }
 
-/**
- * Configuration props for {@link createEQ}.
- *
- * Three-band EQ with fixed crossover points — suitable for broad tone-shaping
- * on tracks and buses. Boost to add presence, cut to clean up mud.
- */
+/** Options of {@link EQ}. */
 export type EQProps = {
-  /** Low shelf gain in dB at 320 Hz. Positive = bass boost, negative = bass cut. Default `0`. */
+  /**
+   * How much louder the lows get, below about 320 Hz, in decibels. From -40 to 40.
+   *
+   * @defaultValue 0
+   */
   readonly low?: number
-  /** Mid peak gain in dB at 1000 Hz (Q=1). Controls presence and body. Default `0`. */
+  /**
+   * How much louder the mids get, around 1000 Hz, in decibels. From -40 to 40.
+   *
+   * @defaultValue 0
+   */
   readonly mid?: number
-  /** High shelf gain in dB at 3200 Hz. Positive = air/brightness, negative = de-essing. Default `0`. */
+  /**
+   * How much louder the highs get, above about 3200 Hz, in decibels. From -40 to 40.
+   *
+   * @defaultValue 0
+   */
   readonly high?: number
 }
 
-/**
- * Distortion algorithm character.
- *
- * - `'soft'` — smooth, rounded clipping — tube amplifier warmth
- * - `'hard'` — abrupt hard clipping — solid-state grit
- * - `'foldback'` — signal folds back on itself — harsh, aliased industrial character
- */
+/** How a distortion bends the sound. */
 export type DistortionMode = 'soft' | 'hard' | 'foldback'
 
-/**
- * Configuration props for {@link createDistortion}.
- *
- * Wave-shaping distortion adds harmonic content via nonlinear transfer curves.
- * Low amounts add warmth; high amounts go from crunch to full saturation.
- */
+/** Options of {@link Distortion}. */
 export type DistortionProps = {
-  /** Distortion amount `0–1`. `0` = clean, `1` = maximum harmonic content. Default `0.5`. */
+  /**
+   * How much. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly amount?: number
-  /** Distortion character — soft tube warmth, hard clip grit, or foldback chaos. Default `'soft'`. */
+  /**
+   * `'soft'` rounds the peaks like a tube, `'hard'` cuts them off, and `'foldback'` folds them back, which is harsh and metallic.
+   *
+   * @defaultValue 'soft'
+   */
   readonly mode?: DistortionMode
-  /** Wet/dry mix `0–1`. Default `0.5`. */
+  /**
+   * How much of the distorted sound to hear. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly mix?: number
 }
 
-/**
- * Configuration props for {@link createLimiter}.
- *
- * Turns the sound down at once when it would pass the ceiling, and lets it come
- * back slowly, so the wave is not clipped. It does not look ahead.
- */
+/** Options of {@link Limiter}. */
 export type LimiterProps = {
-  /** Output ceiling in dBFS. Default `-0.3` (leaves -0.3dB headroom for inter-sample peaks). */
+  /**
+   * The loudest it can get, in decibels. From -60 to 0.
+   *
+   * @defaultValue -0.3
+   */
   readonly ceiling?: number
-  /** Release time in seconds. Default `0.1` (100ms). */
+  /**
+   * Seconds it takes to let go again. From 0 to 5.
+   *
+   * @defaultValue 0.1
+   */
   readonly release?: number
 }
 
-/**
- * Configuration props for {@link createStereoWidener}.
- *
- * Controls the stereo width via mid/side gain balance.
- * `0` = mono (center only), `1` = normal stereo, `2` = extra wide (boosted sides).
- */
+/** Options of {@link StereoWidener}. */
 export type StereoWidenerProps = {
-  /** Stereo width `0–2`. `0` = mono, `1` = unity, `2` = maximum width. Default `1.0`. */
+  /**
+   * How wide. 0 puts everything in the middle, 1 changes nothing, 2 is as wide as it gets. From 0 to 2.
+   *
+   * @defaultValue 1
+   */
   readonly width?: number
 }
 
-/**
- * Configuration props for {@link createGate}.
- *
- * A noise gate silences the signal when it falls below the threshold —
- * letting through loud hits while cutting background noise in the gaps.
- * It opens and closes gradually, so that it does not click.
- */
+/** Options of {@link Gate}. */
 export type GateProps = {
-  /** Gate threshold in dBFS. Sound below this level is turned down. Default `-40`. */
+  /**
+   * Sound below this level is turned down, in decibels. From -120 to 0.
+   *
+   * @defaultValue -40
+   */
   readonly threshold?: number
-  /** How many dB quieter for each dB below the threshold. Default `10`. */
+  /**
+   * How strongly. With 10, a sound 1 dB below the threshold comes out 10 dB below it. From 1 to 100.
+   *
+   * @defaultValue 10
+   */
   readonly ratio?: number
-  /** Attack time in seconds — how quickly the gate opens when signal exceeds threshold. Default `0.001` (1ms). */
+  /**
+   * Seconds it takes to open when the sound gets loud. From 0 to 5.
+   *
+   * @defaultValue 0.001
+   */
   readonly attack?: number
-  /** Release time in seconds — how quickly the gate closes after the signal drops. Default `0.05`. */
+  /**
+   * Seconds it takes to close afterwards. From 0 to 5.
+   *
+   * @defaultValue 0.05
+   */
   readonly release?: number
 }
 
-/**
- * Configuration props for {@link createChorus}.
- *
- * Chorus thickens a signal by layering slightly delayed, pitch-shifted copies.
- * The result ranges from subtle widening to lush ensemble character.
- *
- * @remarks
- * The delay of each voice moves with a slow sine, each at its own point of the turn.
- */
+/** Options of {@link Chorus}. */
 export type ChorusProps = {
-  /** How often it goes back and forth, in Hz. Default `0.8`. */
+  /**
+   * How often the voices go back and forth, in times a second. From 0 to 50.
+   *
+   * @defaultValue 0.8
+   */
   readonly rate?: number
-  /** How far the voices drift, `0–1`. Default `0.5`. */
+  /**
+   * How far they drift out of tune. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly depth?: number
-  /** Wet/dry mix `0–1`. Default `0.5`. */
+  /**
+   * How much of the voices to hear. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly mix?: number
-  /** Number of chorus voices `2–4`. More voices = richer, denser texture. Default `3`. */
+  /**
+   * How many voices. More is thicker. From 2 to 4.
+   *
+   * @defaultValue 3
+   */
   readonly voices?: number
 }
 
-/**
- * Configuration props for {@link createFlanger}.
- *
- * A flanger mixes a very short delayed copy of the signal with the original,
- * creating comb-filter sweeps with a metallic, jet-plane character.
- *
- * @remarks
- * The delay moves with a slow triangle, which gives the sweep.
- */
+/** Options of {@link Flanger}. */
 export type FlangerProps = {
-  /** How often it goes back and forth, in Hz. Default `0.25`. */
+  /**
+   * How often it goes back and forth, in times a second. From 0 to 50.
+   *
+   * @defaultValue 0.25
+   */
   readonly rate?: number
-  /** How far the copy drifts, `0–1`. Default `0.5`. */
+  /**
+   * How far the copy drifts. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly depth?: number
-  /** Feedback amount `0–0.95`. Higher values = sharper, more metallic resonance. Default `0.5`. */
+  /**
+   * How metallic it sounds. From 0 to 0.95.
+   *
+   * @defaultValue 0.5
+   */
   readonly feedback?: number
-  /** Wet/dry mix `0–1`. Default `0.5`. */
+  /**
+   * How much of the copy to hear. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly mix?: number
 }
 
-/**
- * Configuration props for {@link createPhaser}.
- *
- * A phaser uses allpass filters to shift the phase of frequency bands,
- * creating sweeping comb-filter notches. Classic on synths, guitars, and pads.
- *
- * @remarks
- * The frequencies of its filters move with a slow sine, which gives the sweep.
- */
+/** Options of {@link Phaser}. */
 export type PhaserProps = {
-  /** How often it goes back and forth, in Hz. Default `1`. */
+  /**
+   * How often it goes back and forth, in times a second. From 0 to 50.
+   *
+   * @defaultValue 1
+   */
   readonly rate?: number
-  /** How far the notches move, `0–1`. Default `0.5`. */
+  /**
+   * How far it moves. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly depth?: number
-  /** Number of allpass filter stages `2–12`. More stages = deeper notches. Default `4`. */
+  /**
+   * How many filters it has. More of them take more out of the sound. From 2 to 12.
+   *
+   * @defaultValue 4
+   */
   readonly stages?: number
-  /** Feedback amount `0–0.95`. Higher values create more resonant, intense sweeps. Default `0.3`. */
+  /**
+   * How much the sweep whistles. From 0 to 0.95.
+   *
+   * @defaultValue 0.3
+   */
   readonly feedback?: number
+  /**
+   * How much of the moved sound to hear. The sweep is strongest at 0.5. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
+  readonly mix?: number
 }
 
-/**
- * Configuration props for {@link createBitCrusher}.
- *
- * Bit depth reduction creates aliasing and quantization noise —
- * the characteristic crunch of early samplers, game consoles, and lo-fi genres.
- * Lower bit values = more aggressive degradation.
- *
- * @remarks
- * It rounds the level of every sample. The sample rate stays as it is.
- */
+/** Options of {@link BitCrusher}. */
 export type BitCrusherProps = {
-  /** Bit depth `1–16`. `8` = classic 8-bit, `4` = extreme lo-fi crunch. Default `8`. */
+  /**
+   * How many bits are left. 8 is an old sampler, 4 hardly holds together. From 1 to 32.
+   *
+   * @defaultValue 8
+   */
   readonly bits?: number
-  /** Wet/dry mix `0–1`. `0` = clean, `1` = fully crushed. Default `1.0`. */
+  /**
+   * How much of the crushed sound to hear. From 0 to 1.
+   *
+   * @defaultValue 1
+   */
   readonly mix?: number
 }
 
-/**
- * Configuration props for {@link createSaturation}.
- *
- * Saturation adds harmonic overtones to the signal — higher drive produces
- * more overtones, increasing warmth and perceived loudness.
- */
+/** Options of {@link Saturation}. */
 export type SaturationProps = {
-  /** Saturation drive amount `0–1`. `0` = clean, `1` = heavily saturated. Default `0.3`. */
+  /**
+   * How hard it is pushed. From 0 to 1.
+   *
+   * @defaultValue 0.3
+   */
   readonly drive?: number
-  /** Wet/dry mix `0–1`. `0` = dry signal only, `1` = fully saturated. Default `0.5`. */
+  /**
+   * How much of the saturated sound to hear. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly mix?: number
 }
 
-/**
- * LFO waveform shape for the auto-pan modulation.
- *
- * - `'sine'` — smooth sinusoidal sweep, classic panning effect
- * - `'triangle'` — linear ramp between left/right, sharper transitions
- */
+/** How a sound moves from side to side: `'sine'` slows down at the ends, `'triangle'` does not. */
 export type AutoPanShape = 'sine' | 'triangle'
 
-/**
- * Configuration props for {@link createAutoPan}.
- *
- * AutoPan creates rhythmic stereo movement by scheduling a series of
- * pan position ramps that approximate a continuous LFO modulation.
- */
+/** Options of {@link AutoPan}. */
 export type AutoPanProps = {
-  /** LFO rate in Hz. `0.5` = one full cycle per 2 seconds. Default `0.5`. */
+  /**
+   * How often it goes from side to side and back, in times a second. From 0 to 50.
+   *
+   * @defaultValue 1
+   */
   readonly rate?: number
-  /** Pan depth `0–1`. `0` = no movement, `1` = full left-to-right swing. Default `0.8`. */
+  /**
+   * How far it goes. 1 reaches both sides. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly depth?: number
-  /** LFO waveform shape. Default `'sine'`. */
+  /**
+   * `'sine'` slows down at the sides, `'triangle'` moves evenly.
+   *
+   * @defaultValue 'sine'
+   */
   readonly shape?: AutoPanShape
 }

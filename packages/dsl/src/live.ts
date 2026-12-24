@@ -79,7 +79,7 @@ const refuse = (problem: string, fix: string): never => { throw ScoreError(`${pr
 type Command = { readonly name: string; readonly args: ReadonlyArray<unknown> }
 type Commands = Readonly<Record<string, unknown>>
 
-const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dispose', 'seed'])
+const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dispose', 'seed', '_as'])
 
 const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth()]
   .flatMap(part => Object.entries(part).filter(([, value]) => typeof value === 'function').map(([name]) => name))
@@ -117,6 +117,149 @@ const word = <F extends (...args: never[]) => unknown>(name: string, run: F): F 
 const freeCommand = (name: string): unknown => BARE.has(name)
   ? sound([{ name, args: [] }])
   : word(name, (...args: ReadonlyArray<unknown>) => sound([{ name, args }]))
+
+// ── Words of a live song ──────────────────────────────────────────────────────
+
+/** Lines that are about the whole song. A song with imports has none of them: there `Song()` takes the tempo, the key and the seed. */
+export type LiveWords = {
+  /**
+   * Set the tempo.
+   *
+   * @param tempo - Beats a minute. Four beats are a bar. A song without this line plays at 120.
+   * @example
+   * ```js
+   * bpm(128)
+   * kick('x*4')
+   * ```
+   */
+  readonly bpm: (tempo: number) => void
+  /**
+   * Set the key, for notes written as numbers. `.scale()` gives one track another.
+   *
+   * @param key - A note and a scale. C major in a song without this line.
+   * @example
+   * ```js
+   * key('a minor')
+   * bass('0 2 4 7')
+   * ```
+   */
+  readonly key: (key: string) => void
+  /**
+   * Make everything that is left to chance the same each time the song starts.
+   *
+   * @param seed - A whole number of 0 or more. A song without this line picks a new one and shows it.
+   * @example
+   * ```js
+   * seed(482913)
+   * hat('x*16?')
+   * ```
+   */
+  readonly seed: (seed: number) => void
+  /**
+   * Silence some tracks.
+   *
+   * @param tracks - Their names, in one text or one by one.
+   * @example
+   * ```js
+   * kick('x*4')
+   * hat('x*8')
+   * mute('kick')
+   * ```
+   */
+  readonly mute: (...tracks: ReadonlyArray<string>) => void
+  /**
+   * Silence all tracks but these.
+   *
+   * @param tracks - Their names, in one text or one by one.
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2*8')
+   * hat('x*8')
+   * solo('kick bass')
+   * ```
+   */
+  readonly solo: (...tracks: ReadonlyArray<string>) => void
+  /**
+   * Silence everything.
+   *
+   * @example
+   * ```js
+   * kick('x*4')
+   * hush()
+   * ```
+   */
+  readonly hush: () => void
+  /**
+   * The first section. The song goes through its sections in the order they are written, then starts again.
+   *
+   * @param bars - How long it is.
+   * @param tracks - The names of the tracks that play. All of them without it.
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2*8')
+   * intro(8, 'kick')
+   * drop(16)
+   * ```
+   */
+  readonly intro: (bars: number, ...tracks: ReadonlyArray<string>) => void
+  /**
+   * A section that builds up to a drop. Like all five it only decides which tracks play: the rise comes from commands such as `.swell()`.
+   *
+   * @param bars - How long it is.
+   * @param tracks - The names of the tracks that play. All of them without it.
+   * @example
+   * ```js
+   * snare('x*16').swell(8)
+   * kick('x*4')
+   * build(8, 'snare')
+   * drop(16, 'kick')
+   * ```
+   */
+  readonly build: (bars: number, ...tracks: ReadonlyArray<string>) => void
+  /**
+   * The loudest section.
+   *
+   * @param bars - How long it is.
+   * @param tracks - The names of the tracks that play. All of them without it.
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2*8')
+   * drop(16, 'kick bass')
+   * ```
+   */
+  readonly drop: (bars: number, ...tracks: ReadonlyArray<string>) => void
+  /**
+   * A quiet section after a drop.
+   *
+   * @param bars - How long it is.
+   * @param tracks - The names of the tracks that play. All of them without it.
+   * @example
+   * ```js
+   * kick('x*4')
+   * pad('<am f c g>')
+   * drop(16)
+   * breakdown(8, 'pad')
+   * ```
+   */
+  readonly breakdown: (bars: number, ...tracks: ReadonlyArray<string>) => void
+  /**
+   * The last section.
+   *
+   * @param bars - How long it is.
+   * @param tracks - The names of the tracks that play. All of them without it.
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2*8')
+   * drop(16)
+   * outro(8, 'kick')
+   * ```
+   */
+  readonly outro: (bars: number, ...tracks: ReadonlyArray<string>) => void
+}
 
 // ── The stage ─────────────────────────────────────────────────────────────────
 

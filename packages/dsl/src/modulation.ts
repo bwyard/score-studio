@@ -70,7 +70,7 @@ export const sine = (rate = 1, depth = 1, phaseOffset = 0): ModulationDescriptor
  * one octave down, all to where they were set. Pan goes from left to right.
  *
  * @param bars - How long it takes, counted from the bar where the part comes in. 8 without it.
- * @param loop - `true` starts again each time, counted from the start of the song.
+ * @param loop - `true` starts again each time, counted from the start of the song. `false` without it.
  *
  * @example
  * ```ts

@@ -1,13 +1,16 @@
 // Writes docs/commands.md and docs/functions.md from the comments in packages/*/src.
 // Every example is run first. fixtures/commands.json holds what they send to the engine, and a Rust
 // test (commands.rs) writes what the engine ignores to fixtures/ignored.json, so the pages can say it.
+// fixtures/options.json holds every option with its default and the ends of its range, which the same test plays.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as dsl from '@score/dsl'
 import * as effects from '@score/effects'
+import { findInstrument } from '@score/instruments'
 import * as math from '@score/math'
 import * as pattern from '@score/pattern'
-import { resolveBar, unheard } from '@score/resolver'
+import { readLiveSong } from '@score/play'
+import { chanceFrom, resolveBar, unheard } from '@score/resolver'
 import ts from 'typescript'
 
 const root = new URL('../', import.meta.url)
@@ -32,10 +35,55 @@ const FUNCTIONS = [
 ]
 /** Exported for other packages. Songs do not need them. */
 const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers']
+/** Shown as lists, next to the function that takes them. */
+const ONLY_LISTS = ['SCALE_NAMES', 'CHORD_TYPES']
+
+// ── Reading the options ──────────────────────────────────────────────────────
+
+const literal = text => {
+  try { return { value: Function(`return (${text})`)() } } catch { return undefined }
+}
+
+const RANGE = /From (-?[\d.]+) to (-?[\d.]+)\./
+
+const isGroup = (checker, type) =>
+  (type.flags & ts.TypeFlags.Object) !== 0 && !checker.isArrayType(type) && type.getCallSignatures().length === 0
+
+/** The words an option can be, or `true` and `false`. */
+const choicesOf = type => (type.isUnion() ? type.types : [type]).flatMap(one => {
+  if (one.isStringLiteral() || one.isNumberLiteral()) return [one.value]
+  return one.flags & ts.TypeFlags.BooleanLiteral ? [one.intrinsicName === 'true'] : []
+})
+
+/** Every option of a type, with those inside a group as `filter.type`. A group can hold the defaults of its options. */
+const optionsIn = (checker, type, node, before = '', usual = {}) => checker.getPropertiesOfType(type).flatMap(symbol => {
+  const inside = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(symbol, node))
+  const about = plain(symbol.getDocumentationComment(checker)).replace(/\s*\n\s*/g, ' ')
+  const written = symbol.getJsDocTags(checker).find(({ name }) => name === 'defaultValue')
+  const value = written === undefined ? usual[symbol.name] : literal(plain(written.text).replaceAll('`', ''))?.value
+  const option = { name: `${before}${symbol.name}`, about, optional: (symbol.flags & ts.SymbolFlags.Optional) !== 0 }
+  if (isGroup(checker, inside)) return [option, ...optionsIn(checker, inside, node, `${option.name}.`, value)]
+  const [, least, most] = RANGE.exec(about) ?? []
+  return [{
+    ...option,
+    ...(value === undefined ? {} : { usual: value }),
+    ...(least === undefined ? {} : { range: [Number(least), Number(most)] }),
+    isNumber: (inside.flags & ts.TypeFlags.NumberLike) !== 0 || (inside.isUnion() && inside.types.some(one => one.flags & ts.TypeFlags.Number)),
+    choices: choicesOf(inside),
+  }]
+})
+
+/** The options a parameter takes, when it can be an object with some. */
+const optionsOf = (checker, parameter) => {
+  const node = parameter.valueDeclaration
+  const type = checker.getTypeOfSymbolAtLocation(parameter, node)
+  const props = (type.isUnion() ? type.types : [type]).find(one => /(Props|Params)$/.test(one.aliasSymbol?.name ?? ''))
+  return props === undefined ? [] : optionsIn(checker, props, node)
+}
 
 // ── Reading the comments ──────────────────────────────────────────────────────
 
-const plain = parts => ts.displayPartsToString(parts).replace(/\r/g, '').replace(/\{@link (\w+)\}/g, '`$1`').trim()
+const plain = parts => ts.displayPartsToString(parts).replace(/\r/g, '').replace(/\{@link (\w+)\s*\}/g, '`$1`').trim()
 
 const paramOf = text => {
   const [, name = '', about = ''] = /^(\S+)\s*(?:- )?([\s\S]*)$/.exec(text) ?? []
@@ -59,7 +107,9 @@ const describe = (checker, name, symbol) => {
       optional: parameter.valueDeclaration.questionToken !== undefined || parameter.valueDeclaration.initializer !== undefined,
       rest: parameter.valueDeclaration.dotDotDotToken !== undefined,
     })) ?? [],
-    summary: plain(target.getDocumentationComment(checker)),
+    // Notes on what is pure are for people who change the code.
+    summary: plain(target.getDocumentationComment(checker)).replace(/\n*BOUNDARY — [\s\S]*$/, ''),
+    options: signature?.parameters.flatMap(parameter => optionsOf(checker, parameter)) ?? [],
     params: textOf('param').map(paramOf),
     returns: textOf('returns')[0],
     examples: textOf('example').map(codeOf),
@@ -77,7 +127,7 @@ export const readComments = () => {
     const source = program.getSourceFile(entry)
     return checker.getExportsOfModule(checker.getSymbolAtLocation(source))
       .map(symbol => ({ pack: ['dsl', 'pattern', 'effects', 'math'][i], ...describeValue(checker, symbol) }))
-      .filter(({ name, file }) => name !== undefined && !NOT_FOR_SONGS.includes(file))
+      .filter(({ name, file }) => name !== undefined && !NOT_FOR_SONGS.includes(file) && !ONLY_LISTS.includes(name))
   })
 
   const types = program.getSourceFile(inRepo('packages/dsl/src/chain.types.ts'))
@@ -93,8 +143,13 @@ export const readComments = () => {
     .map(node => groupOf(node.name.text.replace('Methods', ''), node))
   const extras = melodic.statements
     .filter(node => ts.isInterfaceDeclaration(node))
-    .map(node => ({ ...groupOf(`Only on ${node.name.text.replace('Part', '')}`, node), instrument: node.name.text.replace('Part', '') }))
-  return { groups: [...groups, ...extras], functions }
+    .map(node => ({ node, instrument: node.name.text.replace('Part', '') }))
+    .map(({ node, instrument }) => ({ ...groupOf(`Only on ${liveNames({ name: instrument }).join(', ')} (${instrument})`, node), instrument }))
+  const words = program.getSourceFile(inRepo('packages/dsl/src/live.ts')).statements
+    .find(node => ts.isTypeAliasDeclaration(node) && node.name.text === 'LiveWords')
+  const { summary, methods } = groupOf('LiveWords', words)
+  const live = { title: 'Lines for the whole song', summary, methods: methods.map(method => ({ ...method, isLive: true })) }
+  return { groups: [live, ...groups, ...extras], functions }
 }
 
 const describeValue = (checker, symbol) => {
@@ -111,10 +166,6 @@ const near = (actual, expected) => {
   if (typeof actual !== 'object' || typeof expected !== 'object' || actual === null || expected === null) return Object.is(actual, expected)
   const [a, b] = [Object.keys(actual), Object.keys(expected)]
   return a.length === b.length && b.every(key => near(actual[key], expected[key]))
-}
-
-const literal = text => {
-  try { return { value: Function(`return (${text})`)() } } catch { return undefined }
 }
 
 const check = (run, text) => {
@@ -148,6 +199,9 @@ export const runExample = code => {
   return Function(...Object.keys(SCOPE), 'check', `const made = []; { ${js}\n} return made`)(...Object.values(SCOPE), check)
 }
 
+/** Run an example the way the page means it: a live song, or lines of a song with imports. */
+export const runItem = ({ isLive }, code) => isLive ? [readLiveSong(code)] : runExample(code)
+
 /** The track an example follows or plays into, because without one the command does nothing. */
 const followedBy = ({ _sidechain: { source } = {}, _out: bus }) =>
   [...(typeof source === 'string' ? [dsl.LIVE_INSTRUMENTS[source].make('x')] : []), ...(bus === undefined ? [] : [dsl.Bus().name(bus)])]
@@ -159,7 +213,7 @@ const songOf = made => {
 
 /** The songs an example makes. One that writes a whole song shows what its parts do there, not alone. */
 const songsIn = item => item.examples.flatMap(example => {
-  const made = runExample(example)
+  const made = runItem(item, example)
   const songs = made.filter(one => one?._type === 'SongDefinition')
   return (songs.length > 0 ? songs : made).map(songOf).filter(song => song !== undefined)
 })
@@ -174,7 +228,7 @@ const planOf = song => {
   }
 }
 
-const keyOf = (item, before) => `${before}${item.name}`
+const keyOf = (item, before) => `${item.isLive ? '' : before}${item.name}`
 
 /** Effects have no part of their own, so they are put on one. */
 const asPart = item => item.file === 'descriptors' ? { ...item, examples: [`Kick({ effects: [${item.name}()] })`] } : item
@@ -200,18 +254,168 @@ const silentKeys = comments => {
     .map(([key]) => key))
 }
 
+// ── Trying the options ───────────────────────────────────────────────────────
+
+/** What an option needs next to it to be heard. */
+const NEEDS = {
+  'Filter.gain': { type: 'peaking' },
+  'Limiter.release': { ceiling: -20 },
+  'Gate.attack': { threshold: -14 },
+  'Gate.release': { threshold: -14 },
+  'Gate.ratio': { threshold: -14 },
+  'Compressor.release': { threshold: -40 },
+  'Sample.path': {},
+}
+const HITS = [1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+/** Options that every instrument has, and that decide which notes there are, are tested where they are resolved. */
+const NOT_SOUND = ['volume', 'gain', 'pattern', 'effects', 'notes', 'path', 'sequence', 'duration']
+
+const nested = (name, value) => name.split('.').reduceRight((inside, key) => ({ [key]: inside }), value)
+
+const partWith = ({ name, file, options }, props) => {
+  if (file === 'descriptors') return dsl.Synth({ pattern: HITS, envelope: { decay: 0.3, sustain: 0.3 }, effects: [effects[name](props)] })
+  const has = option => options.some(({ name: known }) => known === option)
+  return dsl[name]({ ...(has('pattern') ? { pattern: HITS } : {}), ...(has('notes') ? { notes: ['c4', 'e4', 'g4'] } : {}), ...(has('path') ? { path: 'tone.wav' } : {}), ...props })
+}
+
+const trackOf = part => {
+  const { id, ...track } = planOf(songOf(part)).tracks[0]
+  return { id: 'a', ...track }
+}
+
+/** Pairs that must sound the same and pairs that must not, for one option. */
+const trialsOf = (item, option) => {
+  const needs = NEEDS[`${item.name}.${option.name}`] ?? {}
+  const group = option.name.includes('.') ? nested(option.name.replace(/\.\w+$/, ''), {}) : {}
+  const without = trackOf(partWith(item, { ...group, ...needs }))
+  const given = value => trackOf(partWith(item, { ...needs, ...nested(option.name, value) }))
+  // Some values past a range are refused, which is fine too.
+  const past = value => {
+    try { return [given(value)] } catch (error) {
+      if (/cannot play/.test(error.message)) return []
+      throw error
+    }
+  }
+  const [least, most] = option.range ?? []
+  const others = option.range === undefined ? option.choices.filter(choice => choice !== option.usual) : [option.usual === most ? least : most]
+  return {
+    same: [
+      ...(option.usual === undefined ? [] : [[without, given(option.usual)]]),
+      ...(option.range === undefined ? [] : [...past(least - 1).map(track => [given(least), track]), ...past(most * 2 + 1).map(track => [given(most), track])]),
+    ],
+    different: others.map(other => [without, given(other)]),
+  }
+}
+
+const isInstrument = ({ name, file }) => ['percussion', 'melodic'].includes(file) && /^[A-Z]/.test(name)
+
+/** The pitch an instrument has when nothing says so, written out. */
+const usualTrials = item => {
+  const usual = /`'(w+)'`(?: in its usual pattern)? without it/.exec(item.params.at(-1).about)?.[1]
+  if (usual === undefined) return []
+  const playing = value => dsl[item.name]().pattern(HITS.map(hit => hit ? value : 0))
+  return [[`${item.name}()`, {
+    same: [[trackOf(playing(1)), trackOf(playing(usual))]],
+    different: [],
+  }]]
+}
+
+/** Every option with what must and must not change the sound, by name. */
+export const optionTrials = ({ functions }) => Object.fromEntries(functions
+  .filter(item => isInstrument(item) || item.file === 'descriptors')
+  .flatMap(item => [
+    ...(isInstrument(item) ? usualTrials(item) : []),
+    ...item.options.filter(option => option.choices !== undefined && !NOT_SOUND.includes(option.name))
+      .map(option => [`${item.name}.${option.name}`, trialsOf(item, option)]),
+  ]))
+
+/** The call of a command or function in an example. */
+const callsIn = (node, name) => {
+  const called = ts.isCallExpression(node) && (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : node.expression.getText())
+  return [...(called === name ? [node] : []), ...node.getChildren().flatMap(child => callsIn(child, name))]
+}
+
+/** The defaults of every effect, by the name the engine has for it. */
+const usualOf = functions => Object.fromEntries(functions.filter(({ file }) => file === 'descriptors')
+  .map(({ name, options }) => [effects[name]().effectType, Object.fromEntries(options.filter(({ usual }) => usual !== undefined).map(({ name: option, usual }) => [option, usual]))]))
+
+/** Do something while chance gives the same numbers each time. */
+const withoutChance = run => {
+  const original = Math.random
+  const { random } = chanceFrom('docs')
+  Math.random = random
+  try { return run() } finally { Math.random = original }
+}
+
+/** What an example makes, with the defaults of its effects written out and without the numbers that tell parts apart. */
+const madeBy = (item, code, usual) => withoutChance(() => JSON.parse(
+  JSON.stringify(runItem(item, code).map(made => songOf(made) ?? made ?? null).map(made => made?._type === 'SongDefinition' ? planOf(made) : made)).replace(/("(?:id|track)":"[a-z0-9-]+?)-\d+"/gi, '$1"'),
+  (key, value) => key === 'effects' && Array.isArray(value) ? value.map(({ effect, params }) => ({ effect, params: { ...usual[effect], ...params } })) : value))
+
+/** For each value a call can leave out: what an example makes without it, and with the default the page says it has. */
+export const leavingOut = (item, functions) => item.parameters.flatMap(({ name, optional }, place) => {
+  const about = item.params.find(param => param.name === name)?.about ?? ''
+  const usual = literal(/(`[^`]+`|-?[\d.]+) without it/.exec(about)?.[1]?.replaceAll('`', '') ?? '')
+  if (!optional || item.options.length > 0 || usual?.value === undefined) return []
+  // Another value gives another result than the example says.
+  const source = ts.createSourceFile('example.js', item.examples[0].replace(/\/\/ → .*/g, ''), ts.ScriptTarget.ESNext, true)
+  const call = callsIn(source, item.name).at(-1)
+  if (call === undefined) return []
+  // Values between this one and those in the example have to be written as well.
+  const before = item.parameters.slice(0, place).map((_, i) => call.arguments[i]?.getText())
+  if (before.includes(undefined)) return []
+  const madeWith = values => {
+    const text = source.text
+    const from = call.arguments.pos
+    return madeBy(item, `${text.slice(0, from)}${values.join(', ')}${text.slice(call.arguments.end)}`, usualOf(functions))
+  }
+  return [{ parameter: name, without: madeWith(before), given: madeWith([...before, JSON.stringify(usual.value)]) }]
+})
+
 // ── Writing the pages ─────────────────────────────────────────────────────────
 
 const anchor = title => title.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-')
 const call = ({ name, parameters }) =>
   `${name}(${parameters.map(p => `${p.rest ? '...' : ''}${p.name}${p.optional ? '?' : ''}`).join(', ')})`
 
+const code = value => `\`${typeof value === 'string' ? `'${value}'` : String(value)}\``
+
+const optionTable = options => ['| Option | What it does | Default |', '|---|---|---|', ...options
+  .map(({ name, about, usual, optional }) => `| \`${name}\` | ${about.replaceAll('|', '\\|')} | ${optional ? usual === undefined ? '' : code(Number.isFinite(usual) ? Number(usual.toFixed(3)) : usual) : '*needed*'} |`)].join('\n')
+
+/** Names that a function takes and its page has to list. */
+const LISTS = {
+  scale: { title: 'The scales', names: dsl.SCALE_NAMES },
+  chord: { title: 'The types', names: dsl.CHORD_TYPES },
+}
+const listed = ({ title, names }) => `${title}: ${names.map(name => `\`${name}\``).join(', ')}.`
+
+const typeOf = ({ name }) => dsl[name]('a4').instrumentType
+
+/** What a live song calls an instrument. `Synth` has a name for each of its waves. */
+const liveNames = item => Object.entries(dsl.LIVE_INSTRUMENTS).filter(([, { make }]) => make('a4').instrumentType === typeOf(item)).map(([name]) => name)
+
+const inFours = pattern => Array.from({ length: pattern.length / 4 }, (_, i) => pattern.slice(4 * i, 4 * i + 4).map(hit => hit ? 'x' : '-').join('')).join(' ')
+
+const playsUsually = item => {
+  const { kind, pattern, gain } = findInstrument(typeOf(item))
+  const names = liveNames(item).map(name => `\`${name}\``)
+  return [
+    `In a live song it is ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}, one for each wave`}.`,
+    ...(kind === 'drone' ? [] : [`Its usual pattern is \`'${inFours(pattern)}'\`.`]),
+    `Its usual volume is ${gain}.`,
+  ].join(' ')
+}
+
 const entry = (item, { before = '', silent }) => [
   `### \`${before}${item.isFunction ? call(item) : item.name}\``,
   ...(silent ? ['*Does nothing yet.*'] : []),
   item.summary,
+  ...(isInstrument(item) ? [playsUsually(item)] : []),
   ...(item.params.length === 0 ? [] : [item.params.map(({ name, about }) => `- \`${name}\`: ${about}`).join('\n')]),
-  ...(item.returns === undefined || item.file === 'percussion' || item.file === 'melodic' ? [] : [`Returns: ${item.returns}`]),
+  ...(item.options.length === 0 ? [] : [optionTable(item.options)]),
+  ...(LISTS[item.name] === undefined ? [] : [listed(LISTS[item.name])]),
+  ...(item.returns === undefined || isInstrument(item) ? [] : [`Returns: ${item.returns}`]),
   `\`\`\`js\n${item.examples.join('\n')}\n\`\`\``,
 ].join('\n\n')
 
@@ -238,8 +442,15 @@ const isPlanned = name => {
   return ignored.includes(`no '${instrumentType}' instrument`)
 }
 
-const instrumentTable = () => ['| Name | What it is |', '|---|---|', ...Object.entries(dsl.LIVE_INSTRUMENTS)
-  .map(([name, { about }]) => `| \`${name}\` | ${about}${isPlanned(name) ? '. *Makes no sound yet*' : ''} |`)].join('\n')
+/** The function behind each instrument of a live song, by the type of part it makes. */
+const longNames = functions => new Map(functions.filter(item => isInstrument(item) || item.name === 'Bus').map(item => [typeOf(item), item]))
+
+const instrumentTable = functions => {
+  const long = longNames(functions)
+  const linkTo = item => `[\`${item.name}\`](#${anchor(call(item))})`
+  return ['| Name | What it is | With imports |', '|---|---|---|', ...Object.entries(dsl.LIVE_INSTRUMENTS)
+    .map(([name, { about, make }]) => `| \`${name}\` | ${about}${isPlanned(name) ? '. *Makes no sound yet*' : ''} | ${linkTo(long.get(make('a4').instrumentType))} |`)].join('\n')
+}
 
 const NOTATION = [
   ['x ~ x ~', 'a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-`'],
@@ -267,7 +478,7 @@ kick('x*4')
 hat('x*8').vol(.3).swing(.2)
 bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))`
 
-const WRITING = () => `A song is a list of tracks, one on each line:
+const WRITING = functions => `A song is a list of tracks, one on each line:
 
 \`\`\`js
 ${LIVE_SONG}
@@ -277,7 +488,7 @@ Put \`//\` in front of a line and it stops. The quotes hold what the track plays
 
 ### Instruments
 
-${instrumentTable()}
+${instrumentTable(functions)}
 
 ### What goes between the quotes
 
@@ -285,7 +496,7 @@ Text fills one bar, however many steps it has.
 
 ${notationTable()}
 
-\`key('a minor')\` sets the key for notes written as numbers. Any scale works, such as \`key('f# dorian')\`, and without one it is C major. \`.scale('minor', 'e')\` gives one track another.
+\`key('a minor')\` sets the key for notes written as numbers. [Any scale](functions.md#scalename-root-opts) works, such as \`key('f# dorian')\`, and without one it is C major. \`.scale('minor', 'e')\` gives one track another.
 
 For drums a number also works: \`kick(4)\` spreads four hits over the bar.
 
@@ -324,7 +535,7 @@ hat('x*8').sometimes(rev)
 
 \`bass('a2*8').wobble(1)\` sweeps the filter once a bar. The [commands that move a setting](#movement) cover most of it, and \`.modulate()\` takes any of these:
 
-| Source | What it does |
+| [Source](functions.md#movement) | What it does |
 |---|---|
 | \`lfo(2, .5)\` | a wave, twice a second, half as deep. A third value is its shape: \`'triangle'\`, \`'square'\` or \`'sawtooth'\` |
 | \`ramp(8)\` | rises over 8 bars to where the setting is, then stays |
@@ -383,7 +594,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names listed below, and the file ends with the song:
+A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song:
 
 \`\`\`js
 import { Song, Kick, Bass303 } from '@score/dsl'
@@ -403,15 +614,16 @@ export const generateDocs = () => {
     title,
     body: [
       ...(instrument === undefined ? [summary] : []),
-      ...items.map(item => entry(item, { before: '.', silent: silent.has(keyOf(item, `${instrument ?? ''}.`)) })),
+      ...items.map(item => entry(item, { before: item.isLive ? '' : '.', silent: silent.has(keyOf(item, `${instrument ?? ''}.`)) })),
     ],
   }))
   return {
-    'docs/commands.md': page('Commands', [WRITING(), 'The functions for patterns, scales, effects and math are on [their own page](functions.md).'],
-      [...sectionsOf(COMMANDS, functions, silent), ...methods]),
+    'docs/commands.md': page('Commands', [WRITING(functions), 'The functions for patterns, scales, effects and math are on [their own page](functions.md).'],
+      [...methods.slice(0, 1), ...sectionsOf(COMMANDS, functions, silent), ...methods.slice(1)]),
     'docs/functions.md': page('Functions', ['Helpers for building patterns, notes and effects. The commands of instruments are on [their own page](commands.md).'],
       sectionsOf(FUNCTIONS, functions, silent)),
     'fixtures/commands.json': plansText(examplePlans(comments)),
+    'fixtures/options.json': plansText(optionTrials(comments)),
   }
 }
 
