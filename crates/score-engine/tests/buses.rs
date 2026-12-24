@@ -337,6 +337,25 @@ fn no_change_of_route_clicks() {
 }
 
 #[test]
+fn buses_that_trade_places_go_on_as_they_were() {
+    let quiet = || bus("b", json!({ "gain": 0.2 }));
+    let first = || {
+        let tone = tone("a", json!({ "out": "b" }));
+        vec![
+            tone,
+            with(quiet(), json!({ "out": "c" })),
+            bus("c", json!({})),
+        ]
+    };
+    let held = || held(json!({ "out": "b" }));
+    let stays = song(vec![first(), vec![held(), quiet(), bus("c", json!({}))]]);
+    // While the way from b to c fades out, b still has to come first.
+    let trades = song(vec![first(), vec![held(), bus("c", json!({})), quiet()]]);
+    assert!(peak(&stays[at(2.0)..at(2.1)]) > 0.01);
+    assert_same(&trades, &stays);
+}
+
+#[test]
 fn a_track_that_is_removed_after_a_fade_rings_out_as_quietly_as_it_was() {
     let fading = |to: f32| {
         let fade = json!({ "fade": { "from": 1, "to": to } });
@@ -493,4 +512,63 @@ fn an_effect_added_or_taken_away_leaves_the_others_sounding() {
     assert_same(&tail(json!([hall]), json!([clean, hall])), &kept);
     assert_same(&tail(json!([hall]), json!([hall, clean])), &kept);
     assert_same(&tail(json!([clean, hall]), json!([hall])), &kept);
+}
+
+#[test]
+fn the_way_between_two_buses_can_turn_round_while_they_ring() {
+    let hall = json!([{ "effect": "reverb", "params": { "mix": 1 } }]);
+    let ringing = |id: &str, more: Value| with(bus(id, json!({ "effects": hall.clone() })), more);
+    let first = vec![
+        tone("a", json!({ "out": "b" })),
+        ringing("b", json!({ "out": "c" })),
+        ringing("c", json!({})),
+    ];
+    let second = vec![
+        held(json!({ "out": "c" })),
+        ringing("c", json!({ "out": "b" })),
+        ringing("b", json!({})),
+    ];
+    let heard = song(vec![first, second.clone(), second]);
+    assert!(peak(&heard[at(2.1)..at(3.5)]) > 0.001);
+    assert!(heard.iter().all(|x| x.is_finite() && x.abs() < 1.0));
+    assert!(peak(&heard[at(5.5)..]) < 0.5 * peak(&heard[..at(2.0)]));
+}
+
+#[test]
+fn buses_that_played_into_each_other_make_room_again() {
+    let bus = |id: String, out: Option<String>| {
+        let mut bus = track(&id, "bus", json!({}), json!([]));
+        if let Some(out) = out {
+            bus["out"] = json!(out);
+        }
+        bus
+    };
+    let fast = |number: u64, tracks: Vec<Value>| {
+        let mut plan = plan(number, tracks);
+        plan["bpm"] = json!(960);
+        bar(&plan)
+    };
+    let (a, b) = (|n: u64| format!("a{n}"), |n: u64| format!("b{n}"));
+    // Every time two new ones, whose way is turned round, and then both are gone.
+    let mut bars = (0..100).flat_map(|n| {
+        [
+            vec![bus(a(n), Some(b(n))), bus(b(n), None)],
+            vec![bus(b(n), Some(a(n))), bus(a(n), None)],
+            vec![],
+        ]
+    });
+    let mut engine = Engine::new(fast(0, bars.next().unwrap()), SAMPLE_RATE);
+    for (number, tracks) in (1..).zip(bars) {
+        engine = frames(engine, 12_000).1;
+        engine = engine.next_bar(Some(fast(number, tracks))).0;
+    }
+    engine = frames(engine, 12_000).1;
+    let kick = track("kick", "kick909", json!({}), json!([{ "beat": 0 }]));
+    engine = engine.next_bar(Some(fast(300, vec![kick]))).0;
+    assert!(
+        frames(engine, 2_000)
+            .0
+            .iter()
+            .any(|frame| frame[0].abs() > 0.1)
+    );
 }

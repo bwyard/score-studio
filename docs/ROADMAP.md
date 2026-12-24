@@ -55,7 +55,7 @@ SuperCollider has been the reference for this kind of work for over twenty years
 | Making a new sound | Written in the same language as the music | Needs Rust today |
 | Sound routing | Buses and ordered groups | Buses and sends, ordered by the resolver |
 | Cost of slow-moving signals | Worked out once per block of 64 samples | Movement is worked out for every 16th sample |
-| Several processor cores | Yes, with `supernova` | No |
+| Several processor cores | Yes, with `supernova` | Yes, for tracks. Buses are still one after the other |
 | Start of a note | On a block boundary, unless the sound uses `OffsetOut` | On the exact sample, always |
 | Same set twice | Random generators can be seeded. Live timing depends on the clock and on when messages arrive | Bit for bit the same from the song, seed and log |
 | Saving the sound mid-note and carrying on | Not found in its documentation | Yes, and tested |

@@ -11,11 +11,14 @@ repository = "https://github.com/bwyard/score-studio"
 publish = false
 
 [workspace.dependencies]
+rayon = "1.10"
 score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
 score-samples = { path = "crates/score-samples" }
 anyhow = "1.0"
-cpal = "0.18"
+# The version that cpal uses. Two versions define the same C functions, which does not link.
+audio_thread_priority = { version = "0.35.1", default-features = false }
+cpal = { version = "0.18", features = ["realtime"] }
 prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }

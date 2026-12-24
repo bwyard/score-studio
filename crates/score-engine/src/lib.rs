@@ -22,5 +22,5 @@ mod voices;
 
 pub use bar::{Bar, MAX_TRACKS, PrepareError, Prepared, Skipped, prepare, sound_paths};
 pub use engine::Engine;
-pub use player::{Feed, Played, Player, QUEUED_BARS, player};
+pub use player::{Feed, Played, Player, QUEUED_BARS, player, write_frame};
 pub use sound::{Frame, Sound, Sounds};

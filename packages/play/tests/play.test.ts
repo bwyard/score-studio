@@ -49,6 +49,19 @@ describe('play', () => {
     expect(startEngine).not.toHaveBeenCalled()
   })
 
+  it('tells the engine how far to work ahead, if somebody chose that', async () => {
+    writeFileSync(songPath(), 'export {}')
+    const usual = setup([songPath()])
+    const quick = setup([songPath(), '--ahead', '40'])
+    await vi.waitFor(() => { expect(quick.sent).toHaveLength(3) })
+    await vi.waitFor(() => { expect(usual.sent).toHaveLength(3) })
+    expect(usual.startEngine).toHaveBeenCalledWith([])
+    expect(quick.startEngine).toHaveBeenCalledWith(['--ahead', '40'])
+    usual.engine.emit('exit', 0)
+    quick.engine.emit('exit', 0)
+    expect(await Promise.all([usual.code, quick.code])).toEqual([0, 0])
+  })
+
   it('sends bars, follows bar lines and the keyboard, and ends with the engine', async () => {
     writeFileSync(songPath(), 'export {}')
     const { code, said, sent, input, engine } = setup([songPath()])

@@ -3,6 +3,9 @@ use crate::preparer::{Preparer, silence_after};
 use score_engine::{Bar, Engine, Frame, Sound};
 use std::io::{BufRead, Write};
 
+/// Frames worked out at a time.
+const BLOCK: usize = 512;
+
 /// Work out the sound of bar plans, one line of JSON each, as fast as the computer can.
 ///
 /// It is the sound [`conduct`](crate::conduct()) plays when every bar arrives in time, with the same
@@ -29,10 +32,12 @@ pub fn render(
             Some(engine) => engine.next_bar(Some(bar)).0,
             None => Engine::new(bar, sample_rate),
         };
+        let mut frames = [[0.0; 2]; BLOCK];
         while !engine.at_bar_line() {
-            let (frame, next) = engine.step();
-            hear(frame)?;
-            engine = next;
+            let count = engine.until_bar_line(BLOCK);
+            let frames = frames.get_mut(..count).unwrap_or_default();
+            engine = engine.render_on_all_cores(frames);
+            frames.iter().try_for_each(|frame| hear(*frame))?;
         }
         Ok(engine)
     };

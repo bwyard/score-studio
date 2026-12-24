@@ -1,0 +1,111 @@
+//! The sound does not depend on how the work is divided.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::expect_used,
+    clippy::float_cmp,
+    clippy::needless_pass_by_value,
+    clippy::indexing_slicing,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, and a failure here is a failed test"
+)]
+
+mod common;
+
+use common::{SAMPLE_RATE, bar, everything, play_bar};
+use score_engine::{Engine, Frame, player};
+
+const BARS: u64 = 4;
+
+/// The test signal with every voice and effect, in blocks of the sizes given, over and over.
+fn heard(sizes: &[usize], render: impl Fn(Engine, &mut [Frame]) -> Engine) -> Vec<Frame> {
+    let mut sizes = sizes.iter().cycle();
+    let mut sound = Vec::new();
+    let mut engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+    for number in 1..=BARS {
+        let size = || *sizes.next().expect("a size");
+        let (heard, played) = play_bar(engine, size, &render);
+        sound.extend(heard);
+        engine = played.next_bar(Some(bar(&everything(number)))).0;
+    }
+    sound
+}
+
+fn assert_same(a: &[Frame], b: &[Frame], what: &str) {
+    assert_eq!(a.len(), b.len(), "{what}");
+    assert_eq!(a.iter().zip(b).position(|(a, b)| a != b), None, "{what}");
+}
+
+#[test]
+fn it_is_the_same_in_blocks_of_any_size_and_on_any_number_of_cores() {
+    let one_by_one = heard(&[1], |engine, block| {
+        let (frame, engine) = engine.step();
+        block.fill(frame);
+        engine
+    });
+    assert_same(&heard(&[512], Engine::render), &one_by_one, "512");
+    assert_same(
+        &heard(&[7, 300, 64, 1_000], Engine::render),
+        &one_by_one,
+        "uneven",
+    );
+    let shared = heard(&[441, 512], Engine::render_on_all_cores);
+    assert_same(&shared, &one_by_one, "all cores");
+}
+
+#[test]
+fn a_player_on_all_cores_stops_at_the_bar_line() {
+    let start = || player(bar(&everything(0)), SAMPLE_RATE).1;
+    let mut expected = vec![0.0; 2 * 192_000];
+    start().fill(&mut expected, 2);
+
+    let mut player = start();
+    let mut heard = Vec::new();
+    let counts = [(); 6].map(|()| {
+        let mut block = vec![9.0; 2 * 40_000];
+        let count = player.fill_to_bar_line_on_all_cores(&mut block, 2);
+        heard.extend_from_slice(&block[..2 * count]);
+        assert!(block[2 * count..].iter().all(|sample| *sample == 9.0));
+        count
+    });
+    assert_eq!(counts, [40_000, 40_000, 16_000, 40_000, 40_000, 16_000]);
+    assert_same(heard.as_chunks().0, expected.as_chunks().0, "two bars");
+}
+
+#[test]
+fn a_player_needs_a_bar_only_at_a_bar_line_without_the_next_one() {
+    let (mut feed, mut player) = player(bar(&everything(0)), SAMPLE_RATE);
+    let mut block = vec![0.0; 2 * 96_000];
+    player.fill_to_bar_line_on_all_cores(&mut block[..2_000], 2);
+    assert!(!player.needs_bar(), "in the middle of a bar");
+    player.fill_to_bar_line_on_all_cores(&mut block, 2);
+    assert!(player.needs_bar(), "nothing was sent");
+    feed.send(bar(&everything(2))).expect("room in the queue");
+    assert!(player.needs_bar(), "only a later bar was sent");
+    feed.send(bar(&everything(1))).expect("room in the queue");
+    assert!(!player.needs_bar(), "the next bar was sent");
+}
+
+#[test]
+fn says_how_far_the_bar_line_is() {
+    let engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+    assert_eq!(engine.until_bar_line(500), 500);
+    let engine = engine.render(&mut vec![[0.0; 2]; 95_900]);
+    assert_eq!(engine.until_bar_line(500), 100);
+}
+
+#[test]
+fn a_render_goes_on_past_the_bar_line() {
+    let play = |size: usize| {
+        let mut block = vec![[0.0; 2]; size];
+        let engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+        let engine = engine.render(&mut block);
+        (block, engine.bar_number())
+    };
+    let (long, number) = play(100_000);
+    assert_eq!(number, 1);
+    assert_same(&play(96_000).0, &long[..96_000], "the first bar");
+}

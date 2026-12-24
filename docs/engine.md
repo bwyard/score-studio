@@ -1,21 +1,26 @@
 # Engine
 
-`crates/score-engine` turns bar plans into sound. `Engine::step` takes the engine and returns one stereo frame and the next engine. It never allocates, reads a clock or draws an unseeded random number, so the sound depends only on the bars played and the time.
+`crates/score-engine` turns bar plans into sound. `Engine::render` takes the engine, fills a list of stereo frames and returns the engine after them. It never allocates, reads a clock or draws an unseeded random number, so the sound depends only on the bars played and the time.
 
 ```
-prepare(plan, sounds) → Bar → Feed → Player → speakers
-app thread, may allocate      audio thread, may not
+prepare(plan, sounds) → Bar → Feed → Player → Ahead → speakers
+app thread                    all cores        audio thread, may not allocate or wait
 ```
 
-`Player::fill` is the `HARDWARE BOUNDARY`: the only place that writes into a buffer the operating system owns.
+`Ahead::fill` is the `HARDWARE BOUNDARY`: the only place that writes into a buffer the operating system owns.
 
 ## How bars change
 
-- A bar can be sent again for the same bar number. The last one sent wins, so an edit takes effect at the next bar line even with bars already queued.
+- A bar can be sent again for the same bar number. The last one sent wins, so an edit takes effect at the next bar line even with bars already queued. It has to arrive before the line is worked out, which is 80 ms before it is heard. A later one is heard a bar later.
 - When no bar has arrived in time, the last one plays again and the song keeps its place.
 - Notes keep the settings they started with. An edit changes the next note, and a note that is already playing carries over the bar line untouched.
 - A removed track rings out. A muted one goes quiet in 5 ms.
-- `Feed::next_played` reports every bar line. That log and the bars that were sent reproduce a live set sample for sample.
+- **Tracks share the work between all cores**, 256 samples at a time, and are then added up in the same order as on one core. So the sound is the same bit for bit, whatever the number of cores.
+- **The audio thread only copies.** `score-device` works 80 ms ahead, or as far as `pnpm play song.js --ahead 40` says. On Windows and macOS its threads go before those of other programs, on Windows through its service for sound. On Linux they do not, because that needs D-Bus. When the computer cannot keep up there is a gap, and `pnpm play` says so.
+- **A late bar is waited for** until 40 ms of sound are left, or twice what the device takes at once when that is more, but never more than half of the time ahead. Then the last bar plays again.
+- **The first buffer of a device is silent.** It can be longer than the time ahead, which would leave a gap in the first moment of the sound.
+- **When the device is gone, playing stops** and says so. When only the default device changes, Windows plays on through the old one and says so. macOS and PipeWire move to the new one.
+- `Feed::next_played` reports every bar line, when it is worked out. That log and the bars that were sent reproduce a live set sample for sample.
 
 ## Instruments
 
@@ -158,24 +163,43 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 - **A sample takes no time to get through.** The engine works out every track first and then the buses, in the order of the bar plan. A bus must come after everything that plays into it, which the resolver takes care of. One that does not is named, and the sound goes to the output.
 - **A send is taken after the level and ducking of the track.** A track has at most four.
 - **A removed bus rings out**, and a track that rings out stays in its bus, also when both go at once.
-- **Changes of route do not click.** The way a sound no longer goes fades out while the new one fades in.
+- **Changes of route do not click.** The way a sound no longer goes fades out while the new one fades in. The exception is an edit that turns the way between two buses round: the old way stops at once.
 - **A quiet bus costs nothing.** Its effects wait until something comes in.
 - **A bus can do what a track can**: duck, move, fade, and send to other buses.
 
 ## Load
 
-`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, 32 tracks take this much of real time:
+`cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, this much of real time:
 
-| Tracks | Load |
-|---|---|
-| Kicks, hi-hats and basses, every bass moving in all four ways | 20% |
-| The same in two groups with a compressor and an EQ, all sent to one hall | 22% |
-| The first, every track moving in every way it can | 22% |
-| The first, with a reverb of its own on every track instead of the bass effects | 28% |
-| Only basses with distortion and delay, moving in all four ways | 30% |
+| Tracks | 32, one core | 32, all cores | 60, one core | 60, all cores |
+|---|---|---|---|---|
+| Kicks, hi-hats and basses, every bass moving in all four ways | 22% | 7% | 41% | 9% |
+| The same in two groups with a compressor and an EQ, all sent to one hall | 23% | 8% | 42% | 12% |
+| The first, every track moving in every way it can | 23% | 7% | 44% | 9% |
+| The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% |
+| Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% |
+| Nothing but chords of four notes, a new one on every beat | 88% | 16% | 170% | 26% |
+| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% |
 
-A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25%. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
+`pnpm play` and `pnpm render` use all cores. With only a few tracks the work stays on one, because waking the others costs more than it saves.
+
+A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25% of one core. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
 
 So share a room with `.send('room')` rather than giving every track its own.
 
-ADR 032 allows 25% for 32 tracks of kick, hi-hat and bass.
+### On a busy computer
+
+`cargo run --release -p score-device --example soak -- 60 600 16 80` plays 60 tracks of that EDM drop for 600 seconds, 80 ms ahead, while 16 other threads each keep a core busy. The last word can be `speakers`; without it a simulated device takes the sound at the same speed. On the development PC, which runs 16 threads at once:
+
+| Device | Time | Busy threads | Ahead | Gaps |
+|---|---|---|---|---|
+| Simulated | 11 min | 16 | 80 ms | None |
+| Speakers | 3 min | 16 | 80 ms | None |
+| Simulated | 7.5 min | 16 | 40 ms | 2, together 7 ms |
+| Speakers | 2 min | 16 | 40 ms | None |
+| Speakers | 2 min | None | 40 ms | None |
+| Speakers | 2 min | None | 20 ms | None |
+
+Without the higher priority of its threads, the simulated device missed about a fifth of the sound beside 16 busy threads. So 80 ms is the standard, and 40 or 20 ms is for a computer that has little else to do. This was measured on Windows only.
+
+ADR 032 allows 25% of one core for 32 tracks of kick, hi-hat and bass.

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 
 /** How the play command is used. */
-export const USAGE = 'Usage: pnpm play <song.js> [bars] [--seed <number or new>]'
+export const USAGE = 'Usage: pnpm play <song.js> [bars] [--seed <number or new>] [--ahead <20 to 1000 ms>]'
 
 /** How the render command is used. */
 export const RENDER_USAGE = 'Usage: pnpm render <song.js> <file.wav> <bars> [--seed <number or new>]'
@@ -13,6 +13,8 @@ export type PlayOptions = {
   readonly bars: number
   /** A seed, or `new` for a fresh one. Absent plays the song's own. */
   readonly seed?: number | 'new'
+  /** Milliseconds the sound is worked out before it is heard. Absent leaves it to the engine. */
+  readonly ahead?: number
 }
 
 /**
@@ -28,7 +30,7 @@ export const readSeed = (text: string): number | 'new' | undefined => {
 
 const parse = (args: ReadonlyArray<string>) => {
   try {
-    return parseArgs({ args: [...args], options: { seed: { type: 'string' } }, allowPositionals: true })
+    return parseArgs({ args: [...args], options: { seed: { type: 'string' }, ahead: { type: 'string' } }, allowPositionals: true })
   } catch {
     return undefined
   }
@@ -42,6 +44,12 @@ const seedOption = (typed: string | undefined): Pick<PlayOptions, 'seed'> | unde
   return seed === undefined ? undefined : { seed }
 }
 
+const aheadOption = (typed: string | undefined): Pick<PlayOptions, 'ahead'> | undefined => {
+  if (typed === undefined) return {}
+  const ahead = /^\d+$/.test(typed) ? Number(typed) : 0
+  return ahead >= 20 && ahead <= 1000 ? { ahead } : undefined
+}
+
 /**
  * Read the play command's arguments.
  *
@@ -53,8 +61,9 @@ export const readOptions = (args: ReadonlyArray<string>): PlayOptions | undefine
   if (parsed === undefined || parsed.positionals.length > 2) return undefined
   const [file, bars = 'Infinity'] = parsed.positionals
   const seed = seedOption(parsed.values.seed)
-  if (file === undefined || seed === undefined || !isBarCount(Number(bars))) return undefined
-  return { file, bars: Number(bars), ...seed }
+  const ahead = aheadOption(parsed.values.ahead)
+  if (file === undefined || seed === undefined || ahead === undefined || !isBarCount(Number(bars))) return undefined
+  return { file, bars: Number(bars), ...seed, ...ahead }
 }
 
 /** What to render, and where to. */
@@ -68,7 +77,8 @@ export type RenderOptions = PlayOptions & { readonly output: string }
  */
 export const readRenderOptions = (args: ReadonlyArray<string>): RenderOptions | undefined => {
   const parsed = parse(args)
-  if (parsed?.positionals.length !== 3) return undefined
+  // A file has no use for time ahead.
+  if (parsed?.positionals.length !== 3 || parsed.values.ahead !== undefined) return undefined
   const [file, output, bars] = parsed.positionals
   const seed = seedOption(parsed.values.seed)
   const count = Number(bars)

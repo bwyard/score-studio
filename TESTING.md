@@ -28,6 +28,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A command the engine quietly ignores | `commands.rs` gives the engine every documented example. `fixtures/ignored.json` lists what it leaves out, and the pages say so |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |
+| An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
 | A test that passes whatever the code does | `cargo xtask mutants` |
 
@@ -35,7 +36,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 
 - **Whether it sounds good.** The tests check numbers. Someone has to listen: `pnpm render` writes any song to a file.
 - **Real audio devices.** `conduct.rs` plays through a made-up one. Before a release, play a song on Windows, macOS and Linux.
-- **Speed.** Shared CI machines are too uneven to measure it. Run the `load` example before and after a change to the engine: 32 tracks have to stay under 25% of real time.
+- **How fast it is on a real computer.** CI only compares: with `main` on the same machine, and all cores with one. Run the `load` example for real numbers: 32 tracks have to stay under 25% of real time.
 
 ## Running
 

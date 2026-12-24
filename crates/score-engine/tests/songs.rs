@@ -21,7 +21,7 @@
 
 mod common;
 
-use common::{SAMPLE_RATE, level, sounds};
+use common::{SAMPLE_RATE, level, play_bar, sounds};
 use prime_signal::{SvfState, svf_step};
 use score_engine::{Engine, prepare};
 use score_plan::BarPlan;
@@ -94,16 +94,11 @@ fn render(bars: &[Value]) -> Vec<Vec<[f32; 2]>> {
     let mut engine: Option<Engine> = None;
     let mut song = Vec::new();
     for plan in bars {
-        let mut heard = Vec::new();
-        let mut playing = match engine.take() {
+        let playing = match engine.take() {
             None => Engine::new(ready(plan), SAMPLE_RATE),
             Some(engine) => engine.next_bar(Some(ready(plan))).0,
         };
-        while !playing.at_bar_line() {
-            let (frame, next) = playing.step();
-            heard.push(frame);
-            playing = next;
-        }
+        let (heard, playing) = play_bar(playing, || 4_800, Engine::render);
         engine = Some(playing);
         song.push(heard);
     }

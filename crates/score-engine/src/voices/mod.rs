@@ -433,6 +433,80 @@ mod tests {
         }
     }
 
+    /// A silent note that goes on is not heard, but it costs as much as one that sounds.
+    #[test]
+    fn a_note_that_has_gone_silent_stops() {
+        const RATE: u32 = 8_000;
+        let short = json!({ "decay": 0.05, "envelope": { "attack": 0.01, "decay": 0.05, "sustain": 0.5, "release": 0.05 } });
+        for name in [
+            "kick",
+            "kick808",
+            "kickHardstyle",
+            "kickHardcore",
+            "kick909",
+            "snare",
+            "snare909",
+            "clap909",
+            "cowbell808",
+            "hihat",
+            "hihat808",
+            "hihatopen808",
+            "synth",
+            "arp",
+            "subsynth",
+            "supersaw",
+            "pad",
+            "wobble",
+            "stab",
+            "wavetable",
+            "bass-303",
+            "sax",
+            "theremin",
+            "trumpet",
+            "trombone",
+            "french-horn",
+            "flugelhorn",
+            "fmsynth",
+            "rhodes",
+            "wurlitzer",
+            "dx7-lead",
+            "pluck",
+            "karplus",
+            "guitar",
+            "acoustic-guitar",
+            "bass-guitar",
+            "clavinet",
+            "hammond",
+        ] {
+            let note = Note {
+                frequency: Some(220.0),
+                gate: RATE / 10,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut voice = instrument(name, &short).start(note).expect("a voice");
+            let (mut last_heard, mut length) = (0, None);
+            for sample in 0..4 * RATE {
+                let ([left, right], goes_on) = voice.advance(approximate(RATE), Motion::STILL);
+                if left.abs().max(right.abs()) > 1e-4 {
+                    last_heard = sample;
+                }
+                if !goes_on {
+                    length = Some(sample);
+                    break;
+                }
+            }
+            let length = length.expect(name);
+            assert!(
+                length - last_heard < RATE / 2,
+                "{name} goes on for {} samples in silence",
+                length - last_heard
+            );
+        }
+    }
+
     #[test]
     fn every_instrument_has_its_own_volume() {
         let volumes = [

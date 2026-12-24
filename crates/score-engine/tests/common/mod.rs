@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use score_engine::{Bar, Engine, Sound, Sounds, prepare};
+use score_engine::{Bar, Engine, Frame, Sound, Sounds, prepare};
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 
@@ -25,6 +25,30 @@ pub fn sounds() -> &'static Sounds {
         Sounds::from([("tone.wav".to_string(), Ok(Sound::new(tone.collect())))])
     });
     &SOUNDS
+}
+
+/// More than any bar here lasts.
+const MOST: usize = 60 * SAMPLE_RATE as usize;
+
+/// Play up to the next bar line, in blocks of at most the sizes given. An engine that never gets there fails, before it
+/// fills the memory.
+pub fn play_bar(
+    engine: Engine,
+    mut sizes: impl FnMut() -> usize,
+    render: impl Fn(Engine, &mut [Frame]) -> Engine,
+) -> (Vec<Frame>, Engine) {
+    let mut engine = engine;
+    let mut heard = Vec::new();
+    while heard.is_empty() || !engine.at_bar_line() {
+        let mut block = vec![[9.0; 2]; engine.until_bar_line(sizes())];
+        assert!(
+            !block.is_empty() && heard.len() < MOST,
+            "the bar never ends"
+        );
+        engine = render(engine, &mut block);
+        heard.append(&mut block);
+    }
+    (heard, engine)
 }
 
 pub fn bar(plan: &Value) -> Box<Bar> {
@@ -142,14 +166,9 @@ pub fn everything(number: u64) -> Value {
 }
 
 pub fn frames(engine: Engine, count: usize) -> (Vec<[f32; 2]>, Engine) {
-    (0..count).fold(
-        (Vec::with_capacity(count), engine),
-        |(mut frames, engine), _| {
-            let (frame, next) = engine.step();
-            frames.push(frame);
-            (frames, next)
-        },
-    )
+    let mut frames = vec![[0.0; 2]; count];
+    let engine = engine.render(&mut frames);
+    (frames, engine)
 }
 
 /// Left channel of one bar, before the overall level and limiting.

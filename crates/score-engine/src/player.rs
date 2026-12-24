@@ -1,5 +1,6 @@
 use crate::bar::Bar;
-use crate::engine::Engine;
+use crate::engine::{BLOCK, Engine};
+use crate::sound::Frame;
 use rtrb::{Consumer, Producer, RingBuffer};
 
 /// Bars that can wait for the player, including ones an edit has replaced.
@@ -19,8 +20,8 @@ pub struct Played {
     pub sample: u64,
 }
 
-/// Connect an engine to a device. The [`Feed`] stays with the app, the [`Player`] goes to the audio
-/// thread. The first bar has revision 0.
+/// Connect an engine to a device. The [`Feed`] stays with the app, the [`Player`] goes to the
+/// thread that works out the sound. The first bar has revision 0.
 #[must_use]
 pub fn player(first: Box<Bar>, sample_rate: u32) -> (Feed, Player) {
     let (bars, incoming) = RingBuffer::new(QUEUED_BARS);
@@ -76,7 +77,7 @@ impl Feed {
     }
 }
 
-/// The audio thread's side.
+/// The side that works out the sound.
 #[derive(Debug)]
 pub struct Player {
     // Empty only while `fill` runs, because `Engine::step` takes the engine by value.
@@ -89,25 +90,71 @@ pub struct Player {
 impl Player {
     /// Write the next samples into a device's buffer, `channels` per frame.
     ///
-    /// HARDWARE BOUNDARY: the only STORE in the engine. Never allocates, frees, locks or waits.
+    /// Never allocates, frees, locks or waits, so a device can call it.
     pub fn fill(&mut self, output: &mut [f32], channels: usize) {
+        let channels = channels.max(1);
+        let mut rest = output;
+        while !rest.is_empty() {
+            let count = self.fill_part(rest, channels, Engine::render);
+            let written = (count * channels).min(rest.len());
+            rest = rest.split_at_mut(written).1;
+        }
+    }
+
+    /// The same as [`Player::fill`], with the tracks shared between all cores, up to the next bar line. Returns how many
+    /// frames it wrote. Waits for the other cores, so it belongs on a thread that works ahead of the device.
+    pub fn fill_to_bar_line_on_all_cores(&mut self, output: &mut [f32], channels: usize) -> usize {
+        let mut written = 0;
+        while let Some(rest) = output.get_mut(written * channels.max(1)..)
+            && !rest.is_empty()
+        {
+            written += self.fill_part(rest, channels, Engine::render_on_all_cores);
+            if self.engine.as_ref().is_none_or(Engine::at_bar_line) {
+                break;
+            }
+        }
+        written
+    }
+
+    /// Whether it is at a bar line and the next bar has not arrived, so that going on would repeat the last one.
+    pub fn needs_bar(&mut self) -> bool {
+        let Some(engine) = self.engine.as_ref().filter(|engine| engine.at_bar_line()) else {
+            return false;
+        };
+        let number = engine.bar_number() + 1;
+        let waiting = self.incoming.slots();
+        self.incoming.read_chunk(waiting).is_ok_and(|chunk| {
+            let (front, back) = chunk.as_slices();
+            !front.iter().chain(back).any(|bar| bar.number == number)
+        })
+    }
+
+    /// Fill the start of `output`, at most to the next bar line. Returns how many frames.
+    fn fill_part(
+        &mut self,
+        output: &mut [f32],
+        channels: usize,
+        render: impl Fn(Engine, &mut [Frame]) -> Engine,
+    ) -> usize {
+        let channels = channels.max(1);
+        let wanted = output.len().div_ceil(channels);
         let Some(engine) = self.engine.take() else {
             output.fill(0.0);
-            return;
+            return wanted;
         };
-        let engine = output
-            .chunks_mut(channels.max(1))
-            .fold(engine, |engine, slot| {
-                let engine = if engine.at_bar_line() {
-                    self.change_bar(engine)
-                } else {
-                    engine
-                };
-                let (frame, engine) = engine.step();
-                write_frame(slot, frame);
-                engine
-            });
-        self.engine = Some(engine);
+        let engine = if engine.at_bar_line() {
+            self.change_bar(engine)
+        } else {
+            engine
+        };
+        let mut frames = [[0.0; 2]; BLOCK];
+        let count = engine.until_bar_line(wanted.min(BLOCK));
+        let frames = frames.get_mut(..count).unwrap_or_default();
+        self.engine = Some(render(engine, frames));
+        for (slot, frame) in output.chunks_mut(channels).zip(frames) {
+            write_frame(slot, *frame);
+        }
+        count
     }
 
     fn change_bar(&mut self, engine: Engine) -> Engine {
@@ -161,8 +208,8 @@ impl Player {
     }
 }
 
-/// Stereo on the first two channels, a mix of both on a mono device, silence on the rest.
-fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
+/// Put a frame on the channels of a device: stereo on the first two, a mix of both on a mono device, silence on the rest.
+pub fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
     match slot {
         [mono] => *mono = f32::midpoint(left, right),
         [first, second, rest @ ..] => {

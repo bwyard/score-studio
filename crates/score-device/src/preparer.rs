@@ -45,10 +45,14 @@ impl<'a, L: FnMut(&str, u32) -> Result<Sound, String>, W: Write> Preparer<'a, L,
         Ok(prepared.bar)
     }
 
+    pub fn say(&mut self, message: &str) {
+        // Nobody may be reading the problems. The music goes on.
+        let _ = writeln!(self.problems, "{message}");
+    }
+
     pub fn say_once(&mut self, message: String) {
         if !self.reported.contains(&message) {
-            // Nobody is reading the problems. The music goes on.
-            let _ = writeln!(self.problems, "{message}");
+            self.say(&message);
             self.reported.insert(message);
         }
     }
