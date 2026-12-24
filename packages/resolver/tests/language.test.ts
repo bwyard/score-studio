@@ -1,4 +1,4 @@
-import { Arp, Bass303, Guitar, HiHat, Kick, Kick909, noteHz, Pluck, Snare, Song, SubSynth, SuperSaw, Synth, Theremin } from '@score/dsl'
+import { Arp, Bass303, Bus, Guitar, HiHat, Kick, Kick909, lfo, noteHz, Pluck, Snare, Song, SubSynth, SuperSaw, Synth, Theremin } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { Delay } from '@score/effects'
 import { fast, rev, slow } from '@score/pattern'
@@ -295,6 +295,42 @@ describe('feel', () => {
     expect(filter(Synth('a2').res(5).cut(500))).toEqual({ frequency: 500, Q: 5 })
     expect(filter(Synth('a2').cut(500).res(5))).toEqual({ frequency: 500, Q: 5 })
     expect(trackIn(Bass303('a2').cut(500).res(5), 0).params).toMatchObject({ cutoff: 500, resonance: 5 })
+  })
+
+  it('takes text for a setting, with a value for every note', () => {
+    const notes = (part: Built, bar = 0) => trackIn(part, bar).notes
+    expect(notes(HiHat('x*4').vol('1 .5')).map(({ level = 1 }) => level)).toEqual([1, 1, 0.5, 0.5])
+    expect(notes(HiHat('x*4').vol('<.2 .4>'), 1).map(({ level }) => level)).toEqual([0.4, 0.4, 0.4, 0.4])
+    expect(notes(HiHat('x*4').vol('1 .5').vel('[1 .5]*2')).map(({ level = 1 }) => level)).toEqual([1, 0.5, 0.5, 0.25])
+    expect(notes(HiHat('x*2').pan('-1 1')).map(({ pan }) => pan)).toEqual([-1, 1])
+    expect(notes(Synth('a4*2').pitch('0 12')).map(({ frequency }) => frequency)).toEqual([440, 880])
+    expect(notes(Synth('a4*2').vol(0.3).vol('~ 1')).map(({ level = 1 }) => level)).toEqual([0.3, 1])
+    expect(trackIn(Synth('a4*2').vol(0.3).vol('~ 1'), 0).gain).toBeUndefined()
+  })
+
+  it('has the filter at the first value, and moves it from there in octaves', () => {
+    const bass = trackIn(Bass303('a2*4').cut('400 800 200 ~').res(8), 0)
+    expect(bass.params).toMatchObject({ cutoff: 400, resonance: 8 })
+    expect(bass.notes.map(({ filter = 0 }) => filter)).toEqual([0, 1, -1, 0])
+    const guitar = trackIn(Guitar('a3*2').cut('500 1000'), 0)
+    expect(guitar.effects).toEqual([{ effect: 'filter', params: { frequency: 500, moves: true } }])
+    expect(guitar.notes.map(({ filter = 0 }) => filter)).toEqual([0, 1])
+  })
+
+  it('goes back to one value, or adds a movement', () => {
+    const plain = trackIn(Bass303('a2*4').cut('400 800').cut(500).vol('1 .5').vol(0.7), 0)
+    expect(plain.params).toMatchObject({ cutoff: 500 })
+    expect(plain.gain).toBe(0.7)
+    expect(plain.notes.every(({ level, filter }) => level === undefined && filter === undefined)).toBe(true)
+    const moving = trackIn(Bass303('a2*4').cut(500).cut(lfo(1)).pan(lfo(2)), 0)
+    expect(moving.movement?.map(({ setting }) => setting)).toEqual(['filter', 'pan'])
+  })
+
+  it('explains values that cannot be', () => {
+    expect(() => HiHat('x').vol('loud')).toThrow(/"loud" is not a number/)
+    expect(() => HiHat('x').vol('1 7')).toThrow(/0–2/)
+    expect(() => Bass303('a2').cut('5')).toThrow(/20 to 20000/)
+    expect(unheard(Song(120, [Bus('kick').vol('1 .5'), Kick('x')])).join()).toContain('text for a setting of a bus')
   })
 
   it('leaves a filter where the instrument has it when only the resonance is set', () => {

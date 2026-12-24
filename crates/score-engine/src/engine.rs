@@ -1,4 +1,4 @@
-use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Track, pan};
+use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Touch, Track, pan};
 use crate::convert::{approximate, exact, narrow};
 use crate::duck::Ducking;
 use crate::effects::{self, Chain, Time};
@@ -42,17 +42,31 @@ struct Sounding {
     order: u32,
     level: f32,
     cut: bool,
+    touch: Touch,
+    /// Where its touch goes, when it glided into another note.
+    next_touch: Touch,
 }
 
 impl Sounding {
     /// The next frame, and whether there is more to come. In place, as [`Slot::advance`].
     fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
+        if self.touch != self.next_touch {
+            let most = 1.0 / (LEVEL_SECONDS * sample_rate);
+            self.touch = self.touch.towards(self.next_touch, most);
+        }
+        let motion = Motion {
+            filter: motion.filter * self.touch.filter,
+            ..motion
+        };
         let (frame, goes_on) = self.voice.advance(sample_rate, motion);
         let level = self.level;
         if self.cut {
             self.level -= 1.0 / (CUT_SECONDS * sample_rate);
         }
-        (frame.map(|x| x * level), goes_on && self.level > 0.0)
+        (
+            multiply(self.touch.level, frame).map(|x| x * level),
+            goes_on && self.level > 0.0,
+        )
     }
 
     fn cut(self) -> Self {
@@ -94,6 +108,9 @@ struct Slot {
     /// Stays as it was when the track leaves the bar.
     motion: Moving,
     gain: [f32; 2],
+    /// The touch of the last note, for a filter that all notes go through, and where it goes.
+    touch: Touch,
+    next_touch: Touch,
     is_bus: bool,
     /// The first `routed` are in use.
     routes: [Route; ROUTES],
@@ -149,6 +166,8 @@ impl Slot {
         ducking: Ducking::NONE,
         motion: Moving::STILL,
         gain: [0.0; 2],
+        touch: Touch::PLAIN,
+        next_touch: Touch::PLAIN,
         is_bus: false,
         routes: [Route::NONE; ROUTES],
         routed: 0,
@@ -293,7 +312,12 @@ impl Slot {
         let (place, glided) = self.voices.iter().enumerate().find_map(|(place, voice)| {
             let held = voice.filter(|voice| !voice.cut)?;
             let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
-            Some((place, Sounding { voice, ..held }))
+            let glided = Sounding {
+                voice,
+                next_touch: event.touch,
+                ..held
+            };
+            Some((place, glided))
         })?;
         Some(self.with_voice(place, &glided))
     }
@@ -326,6 +350,8 @@ impl Slot {
             order,
             level: 1.0,
             cut: false,
+            touch: event.touch,
+            next_touch: event.touch,
         };
         Self {
             gain,
@@ -423,6 +449,9 @@ impl Slot {
         {
             self.voices = [None; VOICES];
         }
+        if self.touch != self.next_touch {
+            self.touch = self.touch.towards(self.next_touch, most);
+        }
         let (frame, next) = std::mem::take(chain).step(
             frame,
             effects::Moment {
@@ -430,7 +459,7 @@ impl Slot {
                     sample,
                     sample_rate,
                 },
-                filter: motion.filter,
+                filter: motion.filter * self.touch.filter,
             },
         );
         *chain = next;
@@ -683,6 +712,16 @@ impl Engine {
             ..slot
         };
         let idle = slot.is_silent() && !chain.is_ringing();
+        let next_touch = if track.instrument.has_filter() {
+            Touch::PLAIN
+        } else {
+            event.touch
+        };
+        let slot = Slot {
+            touch: if idle { next_touch } else { slot.touch },
+            next_touch,
+            ..slot
+        };
         let playing = slot
             .slide(event, &track.instrument, self.sample_rate)
             .unwrap_or_else(|| slot.start(event, &track.instrument, moment, idle));

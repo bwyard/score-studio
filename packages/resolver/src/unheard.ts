@@ -7,6 +7,8 @@ import type { SourceTrack } from './tracks.js'
 
 const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
   ...(part._layers === undefined ? [] : ['.layer()']),
+  // A bus plays no notes that could have values of their own.
+  ...(part.instrumentType === 'bus' && Object.keys(part._values ?? {}).length > 0 ? ['text for a setting of a bus'] : []),
 ]
 
 const missingSource = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {

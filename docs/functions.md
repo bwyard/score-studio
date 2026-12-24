@@ -411,6 +411,19 @@ readPhrase('x ~').events        // → [{ at: 0, length: 8, value: 1 }]
 readPhrase('<a2 c3 e3>').bars   // → 3
 ```
 
+### `readValues(text)`
+
+Read values written as text, for a setting that changes from note to note. The same as `readPhrase`, with
+numbers for steps. `~` leaves the setting as it is.
+
+- `text`: The values, e.g. `'400 900'` or `'<1 .5>'`.
+
+Returns: The values and when each one holds, in 16ths.
+
+```js
+readValues('.5 1').events // → [{ at: 0, length: 8, value: 0.5 }, { at: 8, length: 8, value: 1 }]
+```
+
 ### `shiftedPhrase(phrase, by)`
 
 Move a phrase later by a number of 16ths. What falls off the end comes back at the start.

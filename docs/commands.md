@@ -788,22 +788,35 @@ hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 
 ### `.vol(level)`
 
-Set how loud it is.
+Set how loud it is. Text gives every note the level of its place in the bar.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that.
+- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
 
 ```js
 hat('x*8').vol(0.3)
+hat('x*16').vol('.8 .3 .5 .3')
+```
+
+### `.vel(level)`
+
+Set how hard notes are played, on top of the volume.
+
+- `level`: Like `.vol()`, for each note. 1 changes nothing.
+
+```js
+hat('x*8').vol(0.5).vel('[1 .6]*4')
 ```
 
 ### `.cut(hz)`
 
 Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
 
-- `hz`: Low is dark, high is open. From 20 to 20000.
+- `hz`: Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2*8').cut(500)
+bass('a2*8').cut('<400 900> 1500')
+bass('a2*8').cut(500).cut(lfo(1))
 ```
 
 ### `.res(amount)`
@@ -1381,10 +1394,11 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 
 Move every note up or down.
 
-- `semitones`: Semitones. 12 is an octave, negative goes down.
+- `semitones`: Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2').pitch(-5)
+bass('a2*8').pitch('<0 0 5 7>')
 ```
 
 ### `.octave(octaves)`
@@ -1435,7 +1449,7 @@ Loudness, and how each note starts and ends.
 
 Set how loud the part is.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most.
+- `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
 
 ```js
 hat(8).volume(0.4)
@@ -1445,10 +1459,11 @@ hat(8).volume(0.4)
 
 Place the part between the speakers.
 
-- `position`: From -1, left, to 1, right.
+- `position`: From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.
 
 ```js
 hat(8).pan(0.3)
+hat('x*8').pan('-.5 .5')
 ```
 
 ### `.attack(seconds)`
@@ -1999,7 +2014,7 @@ Bass303('a2 - - a2').cutoff(800)
 Set cutoff and resonance together.
 
 - `freq`: The cutoff in Hz.
-- `q`: The resonance, from 0 to 30.
+- `q`: The resonance, from 0.1 to 30.
 
 ```js
 Bass303('a2 - - a2').filter(800, 15)
@@ -2009,7 +2024,7 @@ Bass303('a2 - - a2').filter(800, 15)
 
 Set how much the filter squeals at its cutoff.
 
-- `q`: From 0 to 30. 12 without it.
+- `q`: From 0.1 to 30. 12 without it.
 
 ```js
 Bass303('a2 - - a2').resonance(18)

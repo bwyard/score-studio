@@ -10,7 +10,6 @@ import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
-import { validateCut, validateRes } from './validators.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
@@ -200,14 +199,14 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
    * Set cutoff and resonance together.
    *
    * @param freq - The cutoff in Hz.
-   * @param q - The resonance, from 0 to 30.
+   * @param q - The resonance, from 0.1 to 30.
    * @example `Bass303('a2 - - a2').filter(800, 15)`
    */
   readonly filter: (freq: number, q?: number) => Bass303Part
   /**
    * Set how much the filter squeals at its cutoff.
    *
-   * @param q - From 0 to 30. 12 without it.
+   * @param q - From 0.1 to 30. 12 without it.
    * @example `Bass303('a2 - - a2').resonance(18)`
    */
   readonly resonance: (q: number) => Bass303Part
@@ -229,13 +228,8 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
 
 const makeBass303 = (base: ChainablePart): Bass303Part => ({
   ...(base as unknown as Bass303Part),  // chain methods produce Bass303Part via wrap threading
-  // Override ChainablePart.filter() to map freq→cutoff and q→resonance in props
-  // so it stays consistent with .cutoff()/.resonance() when authors use the generic method.
-  filter: (freq, q) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: freq, ...(q !== undefined ? { resonance: q } : {}) } }, makeBass303)),
-  cutoff: (freq) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: freq } }, makeBass303)),
-  resonance: (q) => makeBass303(createPart({ ...base, props: { ...base.props, resonance: q } }, makeBass303)),
-  cut: (hz) => makeBass303(createPart({ ...base, props: { ...base.props, cutoff: validateCut(hz) } }, makeBass303)),
-  res: (amount) => makeBass303(createPart({ ...base, props: { ...base.props, resonance: validateRes(amount) } }, makeBass303)),
+  cutoff: hz => makeBass303(base.cut(hz)),
+  resonance: q => makeBass303(base.res(q)),
   accent: (steps) => makeBass303(createPart({ ...base, props: { ...base.props, accentSteps: steps } }, makeBass303)),
   slide: (steps) => makeBass303(createPart({ ...base, props: { ...base.props, slideSteps: steps } }, makeBass303)),
 })

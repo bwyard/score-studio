@@ -265,8 +265,8 @@ export const validateDur = (time: unknown): number =>
 // ── Amplitude ─────────────────────────────────────────────────────────────────
 
 /** `.volume(v)` — 0–2. Values above 1 amplify. */
-export const validateVolume = (v: unknown): number =>
-  parse(schemaVolume, v, 'volume', 'Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.')
+export const validateVolume = (v: unknown, method = 'volume'): number =>
+  parse(schemaVolume, v, method, `Use a number 0–2 e.g. .${method}(0.8). Values above 1 amplify.`)
 
 /** `.tone(hz)` — bandpass filter frequency in Hz (20–20000). */
 export const validateTone = (hz: unknown): number =>

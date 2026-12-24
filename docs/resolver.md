@@ -36,6 +36,8 @@ The first group fixes faults in the original:
 The second group is a choice:
 
 - **Text fills one bar.** `'x*4'` is four hits and `'a2 c3'` two half notes. A list is still a row of 16ths. Notes in text last as long as they are written, unless `.dur()` says otherwise.
+- **`.vol()`, `.vel()`, `.cut()`, `.pan()` and `.pitch()` take text.** Each note takes the value of the place where it is written, before swing, and keeps it while it rings. `~` leaves the setting as it is. All but `.vel()` also take a movement: `.cut(lfo(1))` is `.modulate('filter', lfo(1))`. On a bus, text for a setting does nothing, and `unheard(song)` says so.
+- **`.filter()` keeps the resonance** when it gets only a frequency, as `.cut()` does.
 - **Text swings in the notes it has.** A row of 8ths swings in 8ths. Anything faster, and every list, swings in 16ths.
 - **`.push()` makes the others wait.** A note cannot start before its bar, so the earliest track plays on the bar line and all others follow it by that many milliseconds.
 - **`.accent()`, `.slide()`, `.stepProb()` and `.shift()` count 16ths** in text.

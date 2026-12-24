@@ -90,8 +90,9 @@ describe('movement', () => {
 
 describe('303', () => {
   it('keeps its own methods through the chain', () => {
-    expect(Bass303('A2').filter(500, 3).volume(0.5).accent([0]).slide([2]).props)
-      .toEqual({ cutoff: 500, resonance: 3, accentSteps: [0], slideSteps: [2] })
+    const bass = Bass303('A2').filter(500, 3).volume(0.5).accent([0]).slide([2])
+    expect(bass.props).toEqual({ accentSteps: [0], slideSteps: [2] })
+    expect(bass._filter).toEqual({ frequency: 500, Q: 3 })
   })
 })
 

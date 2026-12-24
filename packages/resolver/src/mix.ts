@@ -73,11 +73,14 @@ const fadeIn = (part: PartDescriptor, bar: number, added: number): { readonly fa
   return fade.from === 1 && fade.to === 1 ? {} : { fade }
 }
 
-const gainOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'gain'> =>
-  part._volume === undefined && mix.volume === undefined ? {} : { gain: (part._volume ?? 1) * (mix.volume ?? 1) }
+const gainOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'gain'> => {
+  // Written as text, every note has a volume of its own.
+  const volume = part._values?.volume === undefined ? part._volume : undefined
+  return volume === undefined && mix.volume === undefined ? {} : { gain: (volume ?? 1) * (mix.volume ?? 1) }
+}
 
 const panOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'pan'> => {
-  const pan = mix.pan ?? part._pan
+  const pan = mix.pan ?? (part._values?.pan === undefined ? part._pan : undefined)
   return pan === undefined ? {} : { pan }
 }
 

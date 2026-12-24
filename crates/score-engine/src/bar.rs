@@ -1,7 +1,7 @@
 use crate::convert::{approximate, exact, lower_half, narrow, whole};
 use crate::duck::Duck;
 use crate::effects::{Settings, Wanted};
-use crate::motion::Movement;
+use crate::motion::{Movement, ratio};
 use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
 use crate::voices::{Instrument, Missing, Note};
@@ -28,6 +28,45 @@ pub(crate) struct Event {
     pub at: f64,
     pub track: usize,
     pub note: Note,
+    pub touch: Touch,
+}
+
+/// What is different about one note of a track.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Touch {
+    /// Left and right.
+    pub level: [f32; 2],
+    /// Multiplies the frequency of the filter.
+    pub filter: f32,
+}
+
+impl Touch {
+    pub const PLAIN: Self = Self {
+        level: [1.0; 2],
+        filter: 1.0,
+    };
+
+    fn read(note: &NotePlan) -> Self {
+        let level = note
+            .level
+            .map_or(1.0, |level| narrow(level).clamp(0.0, 4.0));
+        let place = note.pan.map_or(0.0, narrow);
+        Self {
+            level: pan(place).map(|side| side * level),
+            filter: note.filter.map_or(1.0, |octaves| ratio(narrow(octaves))),
+        }
+    }
+
+    /// One sample closer to another touch. `most` is the furthest it goes, as a share of all the way.
+    pub fn towards(self, other: Self, most: f32) -> Self {
+        let step = |now: f32, to: f32, most: f32| now + (to - now).clamp(-most, most);
+        let [left, right] = self.level;
+        let [to_left, to_right] = other.level;
+        Self {
+            level: [step(left, to_left, most), step(right, to_right, most)],
+            filter: step(self.filter, other.filter, most * other.filter),
+        }
+    }
 }
 
 /// Level of a track: its gain, its place, both of them as left and right, and a straight-line fade across the bar.
@@ -335,6 +374,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
         Event {
             at: time.start(note.beat),
             track: index,
+            touch: Touch::read(note),
             note: Note {
                 frequency: frequency(note),
                 gate: gate(seconds * time.sample_rate, time),

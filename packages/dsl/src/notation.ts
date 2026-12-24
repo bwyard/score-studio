@@ -177,9 +177,9 @@ const READERS: Readonly<Record<string, Read>> = {
   '?': (reading, token) => changeLast(reading, token, item => [{ ...item, piece: sometimes(chanceIn(token), item.piece) }]),
 }
 
-const readToken: Read = (reading, token) => {
+const readToken = (readWord: Read): Read => (reading, token) => {
   if (token.trim() === '') return reading
-  return (READERS[token.charAt(0)] ?? addWord)(reading, token)
+  return (READERS[token.charAt(0)] ?? readWord)(reading, token)
 }
 
 const byTime = (a: PhraseEvent, b: PhraseEvent): number => a.at - b.at
@@ -187,6 +187,18 @@ const phraseOf = (bars: number, events: ReadonlyArray<PhraseEvent>): Phrase => (
 
 const lengthOf = (piece: Piece, text: string): number =>
   piece.period <= MOST_BARS ? piece.period : refuse(`"${text}" takes too many bars before it repeats`, text)
+
+const readText = (text: string, readWord: Read): Phrase => {
+  const { frame, outer } = (text.match(TOKEN) ?? []).reduce<Reading>(readToken(readWord), { frame: newFrame(''), outer: [] })
+  if (outer.length > 0) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}"`, text)
+  const piece = together([...frame.layers, layerOf(frame)])
+  const bars = lengthOf(piece, text)
+  const events = range(bars).reduce<ReadonlyArray<PhraseEvent>>((all, bar) => {
+    const more = [...all, ...piece.play(bar, { at: bar * SIXTEENTHS, length: SIXTEENTHS })]
+    return more.length <= MOST_EVENTS ? more : refuse(`"${text}" has too many notes`, text)
+  }, [])
+  return phraseOf(bars, events)
+}
 
 /**
  * Read a pattern written as text. It fills one bar, however many steps it has.
@@ -206,17 +218,29 @@ const lengthOf = (piece: Piece, text: string): number =>
  * readPhrase('<a2 c3 e3>').bars   // → 3
  * ```
  */
-export const readPhrase = (text: string): Phrase => {
-  const { frame, outer } = (text.match(TOKEN) ?? []).reduce<Reading>(readToken, { frame: newFrame(''), outer: [] })
-  if (outer.length > 0) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}"`, text)
-  const piece = together([...frame.layers, layerOf(frame)])
-  const bars = lengthOf(piece, text)
-  const events = range(bars).reduce<ReadonlyArray<PhraseEvent>>((all, bar) => {
-    const more = [...all, ...piece.play(bar, { at: bar * SIXTEENTHS, length: SIXTEENTHS })]
-    return more.length <= MOST_EVENTS ? more : refuse(`"${text}" has too many notes`, text)
-  }, [])
-  return phraseOf(bars, events)
+export const readPhrase = (text: string): Phrase => readText(text, addWord)
+
+const addNumber = (reading: Reading, word: string): Reading => {
+  if (word === '_') return longer(reading, word, weight => weight + 1)
+  if (/^[~r]$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
+  const value = Number(word)
+  return append(reading, { piece: sound(Number.isFinite(value) ? value : refuse(`"${word}" is not a number`, word)), weight: 1 })
 }
+
+/**
+ * Read values written as text, for a setting that changes from note to note. The same as {@link readPhrase}, with
+ * numbers for steps. `~` leaves the setting as it is.
+ *
+ * @param text - The values, e.g. `'400 900'` or `'<1 .5>'`.
+ * @returns The values and when each one holds, in 16ths.
+ * @throws `ScoreError` when something in the text is not a number.
+ *
+ * @example
+ * ```ts
+ * readValues('.5 1').events // → [{ at: 0, length: 8, value: 0.5 }, { at: 8, length: 8, value: 1 }]
+ * ```
+ */
+export const readValues = (text: string): Phrase => readText(text, addNumber)
 
 /**
  * Whether a pattern was written as text.

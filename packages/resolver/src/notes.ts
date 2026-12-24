@@ -7,6 +7,7 @@ import { roll, withChance } from './random.js'
 import { BEATS_PER_BAR, chanceKey, hitsInBar, isHit, nudge, partInBar } from './steps.js'
 import type { Hit, Moment, Source, StepValue } from './steps.js'
 import type { SourceTrack } from './tracks.js'
+import { bentAt, touchAt } from './values.js'
 
 const RELEASE_MARGIN = 0.02
 const DRONE_PITCH = 'A4'
@@ -51,6 +52,7 @@ const plan = (part: PartDescriptor, hit: Hit, note: Omit<NotePlan, 'beat'>): Rea
   hit.beats.map(beat => ({
     beat,
     ...note,
+    ...touchAt(part, hit.place),
     ...(stepFlag(part, 'accentSteps', hit.step) ? { accent: true } : {}),
     ...(stepFlag(part, 'slideSteps', hit.step) ? { slide: true } : {}),
   }))
@@ -86,7 +88,7 @@ const pitchedNotes = ({ part, pattern, length }: Pitched, moment: Moment): Reado
   const source = part._pattern === undefined && notes.length > 0 ? [...notes] : pattern
   return hitsInBar(part, source, moment).flatMap(hit => {
     const note = noteForHit(part, hit, notes)
-    return note !== undefined && !isHit(note) ? [] : plan(part, hit, { ...withPitch(part, note), ...lengthOf(part, hit, length, moment) })
+    return note !== undefined && !isHit(note) ? [] : plan(part, hit, { ...withPitch(bentAt(part, hit.place), note), ...lengthOf(part, hit, length, moment) })
   })
 }
 
@@ -114,7 +116,7 @@ const arpeggioNotes = ({ part, pattern, length }: Pitched, moment: Moment, befor
   const pick = ARPEGGIOS[mode] ?? wrap
   return hitsInBar(part, pattern, moment).flatMap((hit, i) => {
     const note = notes[pick(Math.floor((before + i) / rate), notes.length, moment.seed)]
-    return isHit(note) ? plan(part, hit, { ...withPitch(part, note), ...lengthOf(part, hit, length, moment) }) : []
+    return isHit(note) ? plan(part, hit, { ...withPitch(bentAt(part, hit.place), note), ...lengthOf(part, hit, length, moment) }) : []
   })
 }
 
@@ -124,7 +126,8 @@ const droneNotes = (part: PartDescriptor, moment: Moment): ReadonlyArray<NotePla
     return pitchedNotes({ part, pattern: part._pattern, length: { seconds: part._dur ?? 0 } }, moment).map(note => ({ ...note, slide: true }))
   }
   const note = notesOf(part, moment)[0] ?? (part.props['note'] as StepValue | undefined) ?? DRONE_PITCH
-  return [{ beat: nudge(part, moment), frequency: pitchOf(part, note), seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true }]
+  const place = moment.bar * 4 * BEATS_PER_BAR
+  return [{ beat: nudge(part, moment), frequency: pitchOf(bentAt(part, place), note), seconds: BEATS_PER_BAR * 60 / moment.bpm, slide: true, ...touchAt(part, place) }]
 }
 
 const patternOf = (part: PartDescriptor, own: ReadonlyArray<number>): Source =>

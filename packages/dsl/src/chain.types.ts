@@ -6,6 +6,7 @@
 // types without pulling in the full createPart() factory and all validators.
 // =============================================================================
 
+import type { Movable, NoteSetting, Values } from './setting.js'
 import type { AudioComponent, EffectDescriptor } from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import type { PatternInput }                       from '@score/pattern'
@@ -100,6 +101,8 @@ export type PartDescriptor = {
   readonly _octave?:        number
   readonly _glide?:         number
   readonly _dur?:           number
+  /** Settings written as text, with a value for each piece of the bar. */
+  readonly _values?:        Readonly<Partial<Record<NoteSetting, Phrase>>>
   // ── Amplitude ──────────────────────────────────────────────────────────────
   readonly _volume?:        number
   readonly _pan?:           number
@@ -168,19 +171,29 @@ export type ShortMethods<T> = {
    */
   readonly play:        (what: string | number | PatternInput<string | number> | (string | number)[]) => T
   /**
-   * Set how loud it is.
+   * Set how loud it is. Text gives every note the level of its place in the bar.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is made, 2 is twice that.
+   * @param level - 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
    * @example `hat('x*8').vol(0.3)`
+   * @example `hat('x*16').vol('.8 .3 .5 .3')`
    */
-  readonly vol:         (level: number) => T
+  readonly vol:         (level: Movable) => T
+  /**
+   * Set how hard notes are played, on top of the volume.
+   *
+   * @param level - Like `.vol()`, for each note. 1 changes nothing.
+   * @example `hat('x*8').vol(0.5).vel('[1 .6]*4')`
+   */
+  readonly vel:         (level: Values) => T
   /**
    * Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
    *
-   * @param hz - Low is dark, high is open. From 20 to 20000.
+   * @param hz - Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
    * @example `bass('a2*8').cut(500)`
+   * @example `bass('a2*8').cut('<400 900> 1500')`
+   * @example `bass('a2*8').cut(500).cut(lfo(1))`
    */
-  readonly cut:         (hz: number) => T
+  readonly cut:         (hz: Movable) => T
   /**
    * Set the resonance: how much the filter sings at its cutoff.
    *
@@ -599,10 +612,11 @@ export type PitchMethods<T> = {
   /**
    * Move every note up or down.
    *
-   * @param semitones - Semitones. 12 is an octave, negative goes down.
+   * @param semitones - Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
+   * @example `bass('a2*8').pitch('<0 0 5 7>')`
    */
-  readonly pitch:       (semitones: number) => T
+  readonly pitch:       (semitones: Movable) => T
   /**
    * Move every note by whole octaves.
    *
@@ -638,17 +652,18 @@ export type LevelMethods<T> = {
   /**
    * Set how loud the part is.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most.
+   * @param level - 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
    * @example `hat(8).volume(0.4)`
    */
-  readonly volume:      (level: number) => T
+  readonly volume:      (level: Movable) => T
   /**
    * Place the part between the speakers.
    *
-   * @param position - From -1, left, to 1, right.
+   * @param position - From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.
    * @example `hat(8).pan(0.3)`
+   * @example `hat('x*8').pan('-.5 .5')`
    */
-  readonly pan:         (position: number) => T
+  readonly pan:         (position: Movable) => T
   /**
    * Set how long a note takes to reach full level.
    *

@@ -34,6 +34,8 @@ export type Hit = {
   readonly step: number
   /** How many hits come before this one in the pattern. */
   readonly order: number
+  /** When it is written, in 16ths from the start of the song. */
+  readonly place: number
   /** Start times in beats. More than one when the step stutters. */
   readonly beats: ReadonlyArray<number>
   /** How many beats it lasts, when the text says so. */
@@ -223,8 +225,8 @@ const findHits = (part: PartDescriptor, source: Source, moment: Moment): Readonl
       && passesMask(part, tick, moment)
       && passesChance(part, step, position, moment)
   }).map(candidate => {
-    const { value, step, order, length } = candidate
-    return { value, step, order, beats: startTimes(part, candidate, pace, moment), ...(length === undefined ? {} : { length }) }
+    const { value, step, order, tick, length } = candidate
+    return { value, step, order, place: moment.bar * STEPS_PER_BAR + tick, beats: startTimes(part, candidate, pace, moment), ...(length === undefined ? {} : { length }) }
   })
 }
 

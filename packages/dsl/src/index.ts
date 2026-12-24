@@ -34,7 +34,7 @@ export {
 export { noteHz, resolveFreq } from './notes.js'
 export { createStage, LIVE_INSTRUMENTS } from './live.js'
 export type { Stage } from './live.js'
-export { evenly, isPhrase, readPhrase, shiftedPhrase, stepsOf, withSteps } from './notation.js'
+export { evenly, isPhrase, readPhrase, readValues, shiftedPhrase, stepsOf, withSteps } from './notation.js'
 export type { Phrase, PhraseEvent } from './notation.js'
 export { drift, keepFor } from './modifiers.js'
 export { lfo, sine, ramp, lorenz, ou, logistic } from './modulation.js'

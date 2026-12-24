@@ -92,8 +92,7 @@ describe('melodic factories return ChainablePart', () => {
   it('Bass303 chain stores in props', () => {
     const b = Bass303().cutoff(600).resonance(2.0).accent([0, 4]).slide([1])
     const p = b.props
-    expect(p.cutoff).toBe(600)
-    expect(p.resonance).toBe(2.0)
+    expect(b._filter).toEqual({ frequency: 600, Q: 2 })
     expect(p.accentSteps).toEqual([0, 4])
     expect(p.slideSteps).toEqual([1])
   })
@@ -150,8 +149,7 @@ describe('Bass303 — sub-type methods survive base chain calls', () => {
 
   it('props accumulate correctly through chain', () => {
     const b = Bass303('C2').cutoff(700).resonance(1.5).volume(0.6)
-    expect((b.props).cutoff).toBe(700)
-    expect((b.props).resonance).toBe(1.5)
+    expect(b._filter).toEqual({ frequency: 700, Q: 1.5 })
     expect(b._volume).toBe(0.6)
     expect(b._notes).toEqual(['C2'])
   })
