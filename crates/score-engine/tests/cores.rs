@@ -15,7 +15,7 @@
 
 mod common;
 
-use common::{SAMPLE_RATE, bar, everything};
+use common::{SAMPLE_RATE, bar, everything, play_bar};
 use score_engine::{Engine, Frame, player};
 
 const BARS: u64 = 4;
@@ -26,13 +26,10 @@ fn heard(sizes: &[usize], render: impl Fn(Engine, &mut [Frame]) -> Engine) -> Ve
     let mut sound = Vec::new();
     let mut engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
     for number in 1..=BARS {
-        while !engine.at_bar_line() {
-            let size = sizes.next().expect("a size");
-            let mut block = vec![[9.0; 2]; engine.until_bar_line(*size)];
-            engine = render(engine, &mut block);
-            sound.extend(block);
-        }
-        engine = engine.next_bar(Some(bar(&everything(number)))).0;
+        let size = || *sizes.next().expect("a size");
+        let (heard, played) = play_bar(engine, size, &render);
+        sound.extend(heard);
+        engine = played.next_bar(Some(bar(&everything(number)))).0;
     }
     sound
 }
