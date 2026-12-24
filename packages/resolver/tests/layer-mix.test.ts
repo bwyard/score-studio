@@ -54,6 +54,12 @@ describe('the level of a part with layers', () => {
     expect(levels(layered, 'supersaw-1/supersaw-2')).toEqual(alone)
   })
 
+  it('is the same for all of them when text takes the place of a number', () => {
+    const part = lead().volume(0.1).every(2, one => one.volume('.1 .1')).layer(SubSynth())
+    const gains = [0, 1].map(bar => planOf(part, bar).map(({ id, gain }) => [id, gain]))
+    expect(gains[0]).toEqual(gains[1])
+  })
+
   it('reaches layers that have their own pattern', () => {
     expect(levels(lead().volume('.2 .8').layer(SubSynth('a1*2')), SUB)).toEqual([0.2, 0.8])
   })

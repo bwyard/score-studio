@@ -36,6 +36,9 @@ export type Voice = {
 /** The lowest C an instrument starts from, as a MIDI note. */
 const lowest = ({ octave = 3 }: InstrumentEntry): number => (octave + 1) * OCTAVE
 
+/** What a drone plays when the song says nothing. */
+export const DRONE_PITCH = 'A4'
+
 const DEFAULT_KEY = 'c major'
 
 /** A step of the scale, counted from 0 for its root. */
@@ -65,6 +68,16 @@ export const spelled = (note: StepValue, voice: Voice): ReadonlyArray<number> =>
   if (typeof note !== 'string') return [note]
   if (/^-?\d+$/.test(note)) return [frequencyOf(stepAt(Number(note), voice))]
   return chordAt(note, voice.instrument)?.map(frequencyOf) ?? [resolveFreq(note)]
+}
+
+/**
+ * The notes an arpeggio takes one after another. An instrument with one voice plays the root of a chord for as long as
+ * others need for all of its notes, so that both get to the next chord together.
+ */
+export const inTurnFrom = (note: StepValue, voice: Voice): ReadonlyArray<StepValue> => {
+  const notes = spelled(note, voice)
+  const chord = typeof note === 'string' ? readChord(note) : undefined
+  return chord === undefined || notes.length > 1 ? notes : chord.intervals.flatMap(() => notes)
 }
 
 /** The pitches of a step in Hz, after `.octave()`, a move in semitones, and `.scale()`. */

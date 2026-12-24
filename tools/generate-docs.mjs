@@ -17,7 +17,7 @@ const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
 export const SCOPE = { ...Object.fromEntries(Object.entries(dsl.LIVE_INSTRUMENTS).map(([name, { make }]) => [name, make])), ...effects, ...math, ...pattern, ...dsl }
 
 const COMMANDS = [
-  ['Song', 'dsl', ['song', 'track', 'sections', 'bus', 'layers']],
+  ['Song', 'dsl', ['song', 'track', 'sections', 'bus']],
   ['Drums and samples', 'dsl', ['percussion']],
   ['Melodic instruments', 'dsl', ['melodic']],
 ]
@@ -31,7 +31,7 @@ const FUNCTIONS = [
   ['Making your own', 'dsl', ['chain', 'sequence']],
 ]
 /** Exported for other packages. Songs do not need them. */
-const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live']
+const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers']
 
 // ── Reading the comments ──────────────────────────────────────────────────────
 
@@ -157,7 +157,12 @@ const songOf = made => {
   return made?._type === 'ChainablePart' ? dsl.Song({ bpm: 120, seed: 1, tracks: [made, ...followedBy(made)] }) : undefined
 }
 
-const songsIn = item => item.examples.flatMap(runExample).map(songOf).filter(song => song !== undefined)
+/** The songs an example makes. One that writes a whole song shows what its parts do there, not alone. */
+const songsIn = item => item.examples.flatMap(example => {
+  const made = runExample(example)
+  const songs = made.filter(one => one?._type === 'SongDefinition')
+  return (songs.length > 0 ? songs : made).map(songOf).filter(song => song !== undefined)
+})
 
 const planOf = song => {
   try {
@@ -240,7 +245,7 @@ const NOTATION = [
   ['x ~ x ~', 'a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-`'],
   ['a2 c#3 eb3', 'notes, each a third of the bar'],
   ['am f c g', 'chords, moving to the next by small steps. `c` is major, `cm` minor, and `cmaj7`, `cm7`, `cdom7`, `csus4`, `cdim` and more work too. A bass or a horn plays the root'],
-  ['0 2 4 7', 'steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits'],
+  ['0 2 4 7', 'steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits, and next to those `10` and `11` are steps'],
   ['x*4', 'four in the time of one'],
   ['a2 [c3 e3]', 'two in the time of one'],
   ['<a2 c3>', 'one in each bar, in turn'],

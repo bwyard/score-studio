@@ -98,6 +98,11 @@ type Asked = { readonly rebuild: Rebuild; readonly method: string }
  */
 export const variation = (change: unknown, part: ChainablePart, { rebuild, method }: Asked): Variation['change'] => {
   if (typeof change !== 'function') throw ScoreError(`${method}() — that is not a function. ${FIX}`, { received: change, fix: FIX, docs: '' })
+  const { _type: type, word } = change as { readonly _type?: unknown; readonly word?: string }
+  if (type === 'Word') {
+    const fix = `Write what it needs between them, e.g. .every(4, fast(2)).`
+    throw ScoreError(`${method}() — ${word ?? 'that'} needs brackets. ${fix}`, { received: word, fix, docs: '' })
+  }
   const run = change as (input: unknown) => unknown
   const steps = resolvePattern(patternOf(part), STEPS_PER_BAR)
   if (isPattern(attempt(() => run([...steps])).value)) return onSteps(run as ChangeSteps, rebuild)

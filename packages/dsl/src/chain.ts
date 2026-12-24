@@ -236,7 +236,8 @@ export const createPart = (
     },
     vel:    level => {
       const check = (value: unknown): number => validateVolume(value, 'vel')
-      return cp({ ...desc, ...valuesFrom(desc, 'velocity', String(level), check).fields })
+      const text = typeof level === 'string' ? level : String(check(level))
+      return cp({ ...desc, ...valuesFrom(desc, 'velocity', text, check).fields })
     },
     res:    amount => cp({ ...desc, _filter: { ...desc._filter, Q: validateRes(amount) } }),
     oct:    octaves => part.octave(octaves),

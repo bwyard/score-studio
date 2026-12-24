@@ -75,7 +75,10 @@ export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
       ...(track.whole === undefined ? [] : unheardInChunks(track.whole())),
       ...unheardIn(track.part).map(what => `${what} does nothing yet`),
     ].map(message => `${track.moment.track}: ${message}`)),
-    ...song.arrangement.flatMap(({ sectionType, missing = [] }) => [...new Set(missing)].map(name => `${sectionType}: there is no track called ${name}`)),
+    ...song.arrangement.flatMap(({ sectionType, missing = [], layers = [] }) => [
+      ...[...new Set(missing)].map(name => `${sectionType}: there is no track called ${name}`),
+      ...[...new Set(layers.map(({ name, of }) => `${sectionType}: ${name} is a layer of ${of}, so only ${of} can be in a section`))],
+    ]),
     ...[...new Set(song.missing)].map(name => `there is no track called ${name}`),
   ]
 }

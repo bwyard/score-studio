@@ -40,6 +40,10 @@ describe('a live song', () => {
     expect(ids("wub = wobble(8)\nbass('a2*8').every(4, wub)")).toEqual(['bass-1'])
   })
 
+  it.each(['every', 'fill'])('names a command without its brackets in .%s()', method => {
+    expect(() => ids(`kick('x*4').${method}(4, fast)`)).toThrow(/fast needs brackets/)
+  })
+
   it('is silent, not broken, when every line is commented out', () => { expect(ids("// kick('x*4')")).toEqual([]) })
 
   it('keeps its seed', () => { expect(readLiveSong("seed(7)\nkick('x')").seed).toBe(7) })
@@ -302,6 +306,22 @@ describe('layers', () => {
     expect(tracks(`${song}mute('top')`).map(({ muted }) => muted)).toEqual([false, true, false])
     expect(unheard(readLiveSong(`${song}mute('top')`))).toEqual([])
     expect(tracks(`${song}lead.vol(.5)`)[2]).toMatchObject({ gain: 2 })
+  })
+
+  it('play a line once however deep it is, as later lines leave it', () => {
+    const mutedIn = (code: string) => planOf(code).tracks.filter(({ id, muted }) => id.includes('low') && !muted)
+    const deep = "low = sub('a1')\nlead = synth('a3').layer(pluck().layer(low))\n"
+    expect(ids(deep).filter(id => id.includes('low'))).toEqual(['lead-1/pluck-1/low-1'])
+    expect(mutedIn(deep)).toHaveLength(1)
+    expect(mutedIn(`${deep}mute('low')`)).toEqual([])
+    const changed = "low = sub('a1')\nlead = synth('a3').layer(p => p.layer(low))\n"
+    expect(ids(changed).filter(id => id.includes('low'))).toHaveLength(1)
+    expect(mutedIn(`${changed}low.mute()`)).toEqual([])
+  })
+
+  it('say so when a section names one', () => {
+    const song = readLiveSong("low = sub()\nlead = synth('a3*4').layer(low)\ndrop(4, 'low')")
+    expect(unheard(song)).toEqual(['drop: low is a layer of lead, so only lead can be in a section'])
   })
 
   it('can have layers that are lines too', () => {

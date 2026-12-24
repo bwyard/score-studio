@@ -51,8 +51,9 @@ describe('progression', () => {
   })
 
   it('adds sevenths and rejects unknown symbols', () => {
-    expect(progression(['I', 'ii', 'V', 'vii°'], 'C', '7')).toEqual(['Cmaj7', 'Dm7', 'G7', 'Bm7b5'])
-    expect(progression(['i', 'VI', 'VII'], 'Am', '7')).toEqual(['Am7', 'Fmaj7', 'G7'])
+    expect(progression(['I', 'ii', 'V', 'vii°'], 'C', '7')).toEqual(['Cmaj7', 'Dm7', 'Gdom7', 'Bm7b5'])
+    expect(progression(['i', 'VI', 'VII'], 'Am', '7')).toEqual(['Am7', 'Fmaj7', 'Gdom7'])
+    expect(progression(['I', 'ii', 'V', 'vii°'], 'C', '7').every(name => readChord(name) !== undefined), 'text can play them').toBe(true)
     expect(() => progression(['X'], 'C')).toThrow(/Unrecognised chord symbol/)
   })
 

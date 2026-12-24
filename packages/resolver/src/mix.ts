@@ -7,7 +7,7 @@ import type { Piece } from './steps.js'
 import { settle } from './time.js'
 import { partOf } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
-import { volumeOf } from './values.js'
+import { panOf, volumeOf } from './values.js'
 
 const isSoloed = ({ part, mix }: SourceTrack): boolean => mix.solo ?? part._solo ?? false
 const isMuted = ({ part, mix }: SourceTrack): boolean => mix.mute ?? part._mute ?? false
@@ -105,7 +105,8 @@ const gainOf = (track: SourceTrack): Pick<TrackPlan, 'gain'> => {
 
 const placeOf = (track: SourceTrack): Pick<TrackPlan, 'pan'> => {
   const { part, mix } = track
-  const pan = mix.pan ?? heldIn(track).pan ?? (part._values?.pan === undefined ? part._pan : undefined)
+  const isAsked = part._pan !== undefined || part._values?.pan !== undefined
+  const pan = mix.pan ?? heldIn(track).pan ?? (isAsked ? panOf(part) : undefined)
   return pan === undefined ? {} : { pan }
 }
 

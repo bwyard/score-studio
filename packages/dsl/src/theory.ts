@@ -155,7 +155,8 @@ const splitRoot = (root: string): { note: string; octave: number } => {
 
 /** The seventh chord that stays in the key: V is dominant, vii° half-diminished. */
 const seventh = (degree: string): string => {
-  if (degree === 'V' || degree === 'VII') return '7'
+  // `G7` is a note.
+  if (degree === 'V' || degree === 'VII') return 'dom7'
   if (degree.endsWith('°')) return 'm7b5'
   return degree === degree.toLowerCase() ? 'm7' : 'maj7'
 }
@@ -330,7 +331,7 @@ export const scale = (
  * @param chords - Array of Roman numeral or Nashville number symbols.
  * @param key    - Key root, e.g. `'C'`, `'G'`, `'F#'`. Minor keys: `'Am'`, `'Gm'`.
  * @param ext    - Optional chord extension applied to all chords, e.g. `'7'`, `'maj7'`.
- * @returns Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'G7']`.
+ * @returns Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'Gdom7']`.
  * @throws `ScoreError` if a chord symbol is unrecognised.
  *
  * @example
@@ -342,7 +343,7 @@ export const scale = (
  * // → ['Am', 'F', 'C', 'G']
  *
  * progression(['I', 'IV', 'V'], 'G', '7')
- * // → ['Gmaj7', 'Cmaj7', 'D7']
+ * // → ['Gmaj7', 'Cmaj7', 'Ddom7']
  * ```
  */
 export const progression = (

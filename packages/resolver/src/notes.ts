@@ -2,7 +2,7 @@ import type { NotePlan } from '@score/bar-plan'
 import { isPhrase } from '@score/dsl'
 import type { PartDescriptor } from '@score/dsl'
 import type { EnvelopeTimes, InstrumentEntry } from '@score/instruments'
-import { pitchesOf, spelled } from './pitch.js'
+import { DRONE_PITCH, inTurnFrom, pitchesOf } from './pitch.js'
 import type { Voice } from './pitch.js'
 import { roll, withChance } from './random.js'
 import { BEATS_PER_BAR, chanceKey, chancesOf, hitsInBar, hitsUntil, isHit, listFrom, nudge } from './steps.js'
@@ -12,7 +12,6 @@ import type { SourceTrack } from './tracks.js'
 import { pitchAt, touchAt } from './values.js'
 
 const RELEASE_MARGIN = 0.02
-const DRONE_PITCH = 'A4'
 
 type Notes = ReadonlyArray<StepValue>
 
@@ -164,7 +163,7 @@ const arpeggioNotes = (pitched: Pitched, before: number): ReadonlyArray<NotePlan
   const { moment } = playing
   const voice = voiceOf(pitched, moment)
   // A chord is as many notes as it has.
-  const notes = notesOf(part, moment).flatMap(note => isHit(note) ? spelled(note, voice) : [note])
+  const notes = notesOf(part, moment).flatMap(note => isHit(note) ? inTurnFrom(note, voice) : [note])
   const { mode = 'up', rate = 1 } = part.props as { readonly mode?: string; readonly rate?: number }
   const pick = ARPEGGIOS[mode] ?? wrap
   return hitsInBar(part, pattern, moment).flatMap((hit, i) => {

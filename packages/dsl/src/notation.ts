@@ -123,8 +123,14 @@ const chordName = (word: string): string | undefined =>
   readChord(word) === undefined ? undefined : word.charAt(0).toUpperCase() + word.slice(1)
 
 const WHOLE = /^-?\d+$/
-/** Numbers are steps of the scale once one of them is more than 1 or below 0. Before that they are rests and hits. */
-const hasSteps = (text: string): boolean => (text.match(TOKEN) ?? []).some(word => WHOLE.test(word) && /^-|[2-9]/.test(word))
+/**
+ * Numbers are steps of the scale once one of them is more than 1 or below 0. Before that they are rests and hits. `10`
+ * and `11` can be both: next to a `0` or `1` that stands alone they are steps.
+ */
+const hasSteps = (text: string): boolean => {
+  const numbers = (text.match(TOKEN) ?? []).filter(word => WHOLE.test(word))
+  return numbers.some(word => /^-|[2-9]/.test(word)) || (numbers.some(word => /^1[01]$/.test(word)) && numbers.some(word => word.length === 1))
+}
 
 const addStep = (reading: Reading, word: string): Reading =>
   WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word))), weight: 1 }) : addWord(reading, word)
@@ -215,7 +221,7 @@ const readText = (text: string, read: Read): Phrase => {
  * Read a pattern written as text. It fills one bar, however many steps it has.
  *
  * `x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
- * unless there are only `0` and `1`, which are a rest and a hit. `-1` is the step below. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+ * unless there are only `0` and `1`, which are a rest and a hit. Next to one of those, `10` and `11` are steps too. `-1` is the step below. `[a2 c3]` fits two into one step, `<a2 c3>` plays
  * one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
  * gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
  * and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
@@ -234,9 +240,11 @@ export const readPhrase = (text: string): Phrase => readText(text, readToken(has
 
 const HOW_TO_SET = 'Text for a setting has a number for each piece of the bar: ".5 1" is two halves, "<400 900>" one value for each bar, "~" leaves it as it is.'
 
-/** A setting has a value whether or not a note plays, so a chance has no meaning. */
-const withoutChance = (read: Read): Read => (reading, token) =>
-  token.startsWith('?') ? refuse(`"${token}" does not work for a setting, which always has a value`, token) : read(reading, token)
+/** A setting always has one value, so a chance has no meaning, and neither have two at once. */
+const oneAtATime = (read: Read): Read => (reading, token) => {
+  if (token.startsWith('?')) return refuse(`"${token}" does not work for a setting, which always has a value`, token)
+  return token === ',' ? refuse('"," does not work for a setting, which has one value at a time', token) : read(reading, token)
+}
 
 /** The same mistakes, explained for settings. */
 const forSettings = (error: unknown, text: string): Error => {
@@ -266,7 +274,7 @@ const addNumber = (reading: Reading, word: string): Reading => {
  */
 export const readValues = (text: string): Phrase => {
   try {
-    return readText(text, withoutChance(readToken(addNumber)))
+    return readText(text, oneAtATime(readToken(addNumber)))
   } catch (error) {
     throw forSettings(error, text)
   }

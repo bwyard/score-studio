@@ -300,13 +300,27 @@ describe('feel', () => {
   it('takes text for a setting, with a value for every note', () => {
     const notes = (part: Built, bar = 0) => trackIn(part, bar).notes
     expect(notes(HiHat('x*4').vol('1 .5')).map(({ level = 1 }) => level)).toEqual([1, 1, 0.5, 0.5])
-    expect(notes(HiHat('x*4').vol('<.2 .4>'), 1).map(({ level }) => level)).toEqual([0.4, 0.4, 0.4, 0.4])
+    // The track has the loudest value, and the notes count from there.
+    const turns = [0, 1].map(bar => trackIn(HiHat('x*2').vol('<.2 .4>'), bar))
+    expect(turns.map(({ gain, notes }) => [gain, ...notes.map(({ level = 1 }) => level)])).toEqual([[0.4, 0.5, 0.5], [0.4, 1, 1]])
     expect(notes(HiHat('x*4').vol('1 .5').vel('[1 .5]*2')).map(({ level = 1 }) => level)).toEqual([1, 0.5, 0.5, 0.25])
     expect(notes(HiHat('x*2').pan('-1 1')).map(({ pan }) => pan)).toEqual([-1, 1])
     expect(notes(Synth('a4*2').pitch('0 12')).map(({ frequency }) => frequency)).toEqual([440, 880])
     expect(notes(Synth('a4*2').vol(0.3).vol('~ 1')).map(({ level = 1 }) => level)).toEqual([0.3, 1])
-    // Each note has all of its volume, so the track adds nothing.
     expect(trackIn(Synth('a4*2').vol(0.3).vol('~ 1'), 0).gain).toBe(1)
+  })
+
+  it('plays the same whether one value is a number or text', () => {
+    const plan = (part: Built) => trackIn(part, 0)
+    expect(plan(Guitar('~ e3').vol('.1 .1'))).toEqual(plan(Guitar('~ e3').vol(0.1)))
+    expect(plan(Guitar('~ e3').vol('.1'))).toEqual(plan(Guitar('~ e3').vol(0.1)))
+    expect(plan(Guitar('~ e3').pan('-1 -1'))).toEqual(plan(Guitar('~ e3').pan(-1)))
+    expect(plan(Guitar('~ e3').vol('0 0'))).toEqual(plan(Guitar('~ e3').vol(0)))
+  })
+
+  it('leaves what still rings alone when text takes the place of a number', () => {
+    const bars = (part: Built) => [0, 1, 2].map(bar => trackIn(part, bar)).map(({ gain, pan }) => [gain, pan])
+    expect(bars(Guitar('~ ~ ~ e3').vol(0.1).pan(-1).every(2, part => part.vol('.1 .1').pan('-1 -1')))).toEqual([[0.1, -1], [0.1, -1], [0.1, -1]])
   })
 
   it('has the filter at the first value, and moves it from there in octaves', () => {
@@ -330,6 +344,10 @@ describe('feel', () => {
   it('explains values that cannot be', () => {
     expect(() => HiHat('x').vol('loud')).toThrow(/"loud" is not a number/)
     expect(() => HiHat('x').vol('1 7')).toThrow(/0–2/)
+    expect(() => HiHat('x*4').vol('[.5,.8]')).toThrow(/one value at a time/)
+    expect(() => HiHat('x*4').vol('.5 , .2')).toThrow(/one value at a time/)
+    expect(() => HiHat('x').vel(lfo(1) as unknown as number)).toThrow(/vel.*0–2/s)
+    expect(() => HiHat('x').vel(undefined as unknown as number)).toThrow(/vel.*0–2/s)
     expect(() => Bass303('a2').cut('5')).toThrow(/20 to 20000/)
     expect(unheard(Song(120, [Bus('kick').vol('1 .5'), Kick('x')])).join()).toContain('text for a setting of a bus')
   })

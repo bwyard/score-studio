@@ -170,12 +170,19 @@ describe('a layer without a pattern', () => {
     expect(trackIn([arp.layer(Clap909())], 'arp-1/clap909-1')).toMatchObject({ params: {} })
   })
 
+  it('keeps to the chord of an arpeggio, also with one voice', () => {
+    const arp = Arp(['am', 'f']).pattern('x*8').layer(Bass303())
+    expect(pitches(arp, 'arp-1')).toEqual(['A3', 'C4', 'E4', 'F3', 'A3', 'C4', 'A3', 'C4'].map(hz))
+    expect(pitches(arp, 'arp-1/bass-303-1')).toEqual(['A2', 'A2', 'A2', 'F2', 'F2', 'F2', 'A2', 'A2'].map(hz))
+  })
+
   it('holds its own number of notes in a chord', () => {
     expect(trackIn([lead('am').layer(Bass303())], 'supersaw-1/bass-303-1').notes.map(({ frequency }) => frequency)).toEqual([hz('A2')])
   })
 
   it('plays along with a held note', () => {
     expect(pitches(Theremin().note('a3').layer(SubSynth()), 'theremin-1/subsynth-1')).toEqual([hz('A3')])
+    expect(pitches(Theremin().layer(SubSynth()), 'theremin-1/subsynth-1')).toEqual(pitches(Theremin(), 'theremin-1'))
   })
 })
 

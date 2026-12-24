@@ -410,6 +410,8 @@ export type SectionDefinition = {
   readonly tracks: TrackComponent[]
   /** Names the song asks for here that no track has. */
   readonly missing?: ReadonlyArray<string>
+  /** Names the song asks for here that are a layer of another track. */
+  readonly layers?: ReadonlyArray<{ readonly name: string; readonly of: string }>
 }
 
 /**

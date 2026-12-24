@@ -4,7 +4,8 @@ import { findInstrument } from '@score/instruments'
 import { isHit, NO_BEND, partInBar, piecesOf, variantsOf, withEveryChange } from './steps.js'
 import type { Moment, Piece } from './steps.js'
 import { STEPS_PER_BAR } from './time.js'
-import { pitchAt, textAt } from './values.js'
+import { DRONE_PITCH } from './pitch.js'
+import { panOf, pitchAt, textAt, volumeOf } from './values.js'
 
 /** How a part plays: in any bar, in the pieces of a bar, and in whatever a song asks of it. */
 export type Behaviour = {
@@ -52,8 +53,9 @@ const EMPTY: Partial<PartDescriptor> = { ...Object.fromEntries([
 /** What all the layers of a part go through together: a bus with its level, effects and routes. */
 export const together = (whole: Behaviour): Behaviour => seenAs(whole, part => ({
   ...part, ...EMPTY, ...wholeOf(part), instrumentType: 'bus', type: 'bus',
-  // Every note has its volume from the text.
-  ...(part._values?.volume === undefined ? {} : { _volume: 1 }),
+  // The notes count from these.
+  ...(part._values?.volume === undefined ? {} : { _volume: volumeOf(part) }),
+  ...(part._values?.pan === undefined ? {} : { _pan: panOf(part) }),
 }))
 
 /** The sound of the part itself, as one of its layers. */
@@ -125,8 +127,11 @@ const rhythmOf = (part: PartDescriptor): NonNullable<PartDescriptor['_pattern']>
   return part._pattern ?? [...usualPattern(part)]
 }
 
-const notesOf = ({ _notes: notes = [], props }: PartDescriptor): NonNullable<PartDescriptor['_notes']> =>
-  notes.length === 0 && props['note'] !== undefined ? [props['note'] as string | number] : notes
+const notesOf = (part: PartDescriptor): NonNullable<PartDescriptor['_notes']> => {
+  const { _notes: notes = [], props } = part
+  const usual = props['note'] as string | number | undefined ?? (kindOf(part) === 'drone' ? DRONE_PITCH : undefined)
+  return notes.length === 0 && usual !== undefined ? [usual] : notes
+}
 
 /** The layer's own, else those of the whole. */
 const firstOf = (names: ReadonlyArray<keyof PartDescriptor>, layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> =>

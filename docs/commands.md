@@ -71,7 +71,7 @@ Text fills one bar, however many steps it has.
 | `x ~ x ~` | a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-` |
 | `a2 c#3 eb3` | notes, each a third of the bar |
 | `am f c g` | chords, moving to the next by small steps. `c` is major, `cm` minor, and `cmaj7`, `cm7`, `cdom7`, `csus4`, `cdim` and more work too. A bass or a horn plays the root |
-| `0 2 4 7` | steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits |
+| `0 2 4 7` | steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits, and next to those `10` and `11` are steps |
 | `x*4` | four in the time of one |
 | `a2 [c3 e3]` | two in the time of one |
 | `<a2 c3>` | one in each bar, in turn |
@@ -349,8 +349,6 @@ export default Song({ bpm: 128, tracks: [kickTrack] })
 
 ### `Bus(...tracks)`
 
-*Does nothing yet.*
-
 One place for several tracks to go through, with its own level and effects. It takes in the tracks you name.
 Others can go there with `.to()`, or send some of their sound with `.send()`.
 
@@ -364,30 +362,6 @@ const hat = HiHat('x*8').name('hat')
 const drums = Bus('kick hat').punch()
 
 export default Song(128, [kick, hat, drums])
-```
-
-### `soundOf(part)`
-
-The sound of a part with layers, without what `wholeOf` does to it.
-
-- `part`: The part.
-
-Returns: Its instrument, notes and timbre.
-
-```js
-soundOf(Kick(4).volume(0.5).cut(200))._filter  // → { frequency: 200 }
-```
-
-### `wholeOf(part)`
-
-What a part with layers does to all of them together.
-
-- `part`: The part.
-
-Returns: Its level, place, effects, routes and bars.
-
-```js
-wholeOf(Kick(4).volume(0.5).cut(200))  // → { _volume: 0.5 }
 ```
 
 ## Drums and samples
@@ -849,7 +823,7 @@ hat('x*16').vol('.8 .3 .5 .3')
 
 Set how hard notes are played, on top of the volume.
 
-- `level`: Like `.vol()`, for each note. 1 changes nothing.
+- `level`: A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
 
 ```js
 hat('x*8').vol(0.5).vel('[1 .6]*4')

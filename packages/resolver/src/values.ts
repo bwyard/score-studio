@@ -23,19 +23,38 @@ type Touch = Pick<NotePlan, 'level' | 'pan' | 'filter'>
 export const usualOf = ({ instrumentType, props }: PartDescriptor): number =>
   typeof props['gain'] === 'number' ? props['gain'] : findInstrument(instrumentType)?.gain ?? 1
 
-/** The level of a track. Written as text, every note has one of its own instead. */
-export const volumeOf = (part: PartDescriptor): number => part._values?.volume === undefined ? part._volume ?? usualOf(part) : 1
+/** Every value that text gives a setting, with `otherwise` where it leaves the setting as it is. */
+const valuesIn = ({ bars, events }: Phrase, otherwise: number): ReadonlyArray<number> => {
+  const isFull = events.reduce((sum, { length }) => sum + length, 0) > bars * STEPS_PER_BAR - NEARLY
+  return [...events.flatMap(({ value }) => typeof value === 'number' ? [value] : []), ...(isFull ? [] : [otherwise])]
+}
 
-/** The place of a track. Written as text, every note has one of its own instead. */
-export const panOf = ({ _pan: pan = 0, _values: values }: PartDescriptor): number => values?.pan === undefined ? pan : 0
+const numberOf = (part: PartDescriptor): number => part._volume ?? usualOf(part)
+
+/**
+ * The level of a track. Written as text, that is the loudest value, and the notes count from there. So `.vol('.5 .5')`
+ * is the same as `.vol(.5)`, and what still rings does not jump when one takes the place of the other.
+ */
+export const volumeOf = (part: PartDescriptor): number => {
+  const text = part._values?.volume
+  return text === undefined ? numberOf(part) : Math.max(...valuesIn(text, numberOf(part)))
+}
+
+/** The place of a track. Text with more than one value leaves it in the middle, and every note has a place of its own. */
+export const panOf = ({ _pan: pan = 0, _values: values }: PartDescriptor): number => {
+  if (values?.pan === undefined) return pan
+  const [first = 0, ...others] = valuesIn(values.pan, pan)
+  return others.every(other => other === first) ? first : 0
+}
 
 const levelAt = (part: PartDescriptor, place: number): number => {
-  const volume = part._values?.volume === undefined ? 1 : valueOf(part, 'volume', place) ?? part._volume ?? usualOf(part)
+  const most = volumeOf(part)
+  const volume = part._values?.volume === undefined || most === 0 ? 1 : (valueOf(part, 'volume', place) ?? numberOf(part)) / most
   return settle(volume * (valueOf(part, 'velocity', place) ?? 1))
 }
 
 const panAt = (part: PartDescriptor, place: number): number =>
-  part._values?.pan === undefined ? 0 : valueOf(part, 'pan', place) ?? part._pan ?? 0
+  part._values?.pan === undefined ? 0 : (valueOf(part, 'pan', place) ?? part._pan ?? 0) - panOf(part)
 
 /** The track has its filter at the first value, so the others count in octaves from there. */
 const filterAt = (part: PartDescriptor, main: PartDescriptor, place: number): number => {

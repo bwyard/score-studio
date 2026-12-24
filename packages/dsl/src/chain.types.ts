@@ -203,7 +203,7 @@ export type ShortMethods<T> = {
   /**
    * Set how hard notes are played, on top of the volume.
    *
-   * @param level - Like `.vol()`, for each note. 1 changes nothing.
+   * @param level - A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
    * @example `hat('x*8').vol(0.5).vel('[1 .6]*4')`
    */
   readonly vel:         (level: Values) => T

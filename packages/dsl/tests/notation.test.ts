@@ -143,6 +143,8 @@ describe('numbers', () => {
   it('are steps of the scale once one is below 0', () => {
     expect(readPhrase('0 -1').events.map(({ value }) => value)).toEqual(['0', '-1'])
     expect(readPhrase('0 1').events.map(({ value }) => value)).toEqual([1])
+    expect(readPhrase('0 1 10 11').events.map(({ value }) => value)).toEqual(['0', '1', '10', '11'])
+    expect(readPhrase('1010 11').events.map(({ value }) => value)).toEqual([1, 1, 1, 1])
   })
 })
 
