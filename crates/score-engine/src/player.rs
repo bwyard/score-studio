@@ -1,5 +1,6 @@
 use crate::bar::Bar;
-use crate::engine::Engine;
+use crate::engine::{BLOCK, Engine};
+use crate::sound::Frame;
 use rtrb::{Consumer, Producer, RingBuffer};
 
 /// Bars that can wait for the player, including ones an edit has replaced.
@@ -91,22 +92,43 @@ impl Player {
     ///
     /// HARDWARE BOUNDARY: the only STORE in the engine. Never allocates, frees, locks or waits.
     pub fn fill(&mut self, output: &mut [f32], channels: usize) {
+        self.fill_with(output, channels, Engine::render);
+    }
+
+    /// The same as [`Player::fill`], with the tracks shared between all cores. Waits for them, so it belongs on a thread
+    /// that works ahead of the device.
+    pub fn fill_on_all_cores(&mut self, output: &mut [f32], channels: usize) {
+        self.fill_with(output, channels, Engine::render_on_all_cores);
+    }
+
+    fn fill_with(
+        &mut self,
+        output: &mut [f32],
+        channels: usize,
+        render: impl Fn(Engine, &mut [Frame]) -> Engine,
+    ) {
         let Some(engine) = self.engine.take() else {
             output.fill(0.0);
             return;
         };
-        let engine = output
-            .chunks_mut(channels.max(1))
-            .fold(engine, |engine, slot| {
-                let engine = if engine.at_bar_line() {
-                    self.change_bar(engine)
-                } else {
-                    engine
-                };
-                let (frame, engine) = engine.step();
-                write_frame(slot, frame);
-                engine
-            });
+        let channels = channels.max(1);
+        let mut frames = [[0.0; 2]; BLOCK];
+        let mut engine = engine;
+        let mut rest = output;
+        while !rest.is_empty() {
+            if engine.at_bar_line() {
+                engine = self.change_bar(engine);
+            }
+            let wanted = rest.len().div_ceil(channels).min(BLOCK);
+            let count = engine.until_bar_line(wanted);
+            let frames = frames.get_mut(..count).unwrap_or_default();
+            engine = render(engine, frames);
+            let (now, later) = rest.split_at_mut((count * channels).min(rest.len()));
+            for (slot, frame) in now.chunks_mut(channels).zip(frames) {
+                write_frame(slot, *frame);
+            }
+            rest = later;
+        }
         self.engine = Some(engine);
     }
 
@@ -161,8 +183,8 @@ impl Player {
     }
 }
 
-/// Stereo on the first two channels, a mix of both on a mono device, silence on the rest.
-fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
+/// Put a frame on the channels of a device: stereo on the first two, a mix of both on a mono device, silence on the rest.
+pub fn write_frame(slot: &mut [f32], [left, right]: [f32; 2]) {
     match slot {
         [mono] => *mono = f32::midpoint(left, right),
         [first, second, rest @ ..] => {

@@ -1,0 +1,73 @@
+//! The sound does not depend on how the work is divided.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::expect_used,
+    clippy::float_cmp,
+    clippy::needless_pass_by_value,
+    clippy::indexing_slicing,
+    clippy::unnecessary_box_returns,
+    reason = "small known numbers, exact comparisons on purpose, and a failure here is a failed test"
+)]
+
+mod common;
+
+use common::{SAMPLE_RATE, bar, everything};
+use score_engine::{Engine, Frame};
+
+const BARS: u64 = 4;
+
+/// The test signal with every voice and effect, in blocks of the sizes given, over and over.
+fn heard(sizes: &[usize], render: impl Fn(Engine, &mut [Frame]) -> Engine) -> Vec<Frame> {
+    let mut sizes = sizes.iter().cycle();
+    let mut sound = Vec::new();
+    let mut engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+    for number in 1..=BARS {
+        while !engine.at_bar_line() {
+            let size = sizes.next().expect("a size");
+            let mut block = vec![[9.0; 2]; engine.until_bar_line(*size)];
+            engine = render(engine, &mut block);
+            sound.extend(block);
+        }
+        engine = engine.next_bar(Some(bar(&everything(number)))).0;
+    }
+    sound
+}
+
+fn assert_same(a: &[Frame], b: &[Frame], what: &str) {
+    assert_eq!(a.len(), b.len(), "{what}");
+    assert_eq!(a.iter().zip(b).position(|(a, b)| a != b), None, "{what}");
+}
+
+#[test]
+fn it_is_the_same_in_blocks_of_any_size_and_on_any_number_of_cores() {
+    let one_by_one = heard(&[1], |engine, block| {
+        let (frame, engine) = engine.step();
+        block.fill(frame);
+        engine
+    });
+    assert_same(&heard(&[512], Engine::render), &one_by_one, "512");
+    assert_same(
+        &heard(&[7, 300, 64, 1_000], Engine::render),
+        &one_by_one,
+        "uneven",
+    );
+    let shared = heard(&[441, 512], Engine::render_on_all_cores);
+    assert_same(&shared, &one_by_one, "all cores");
+}
+
+#[test]
+fn a_render_goes_on_past_the_bar_line() {
+    let play = |size: usize| {
+        let mut block = vec![[0.0; 2]; size];
+        let engine = Engine::new(bar(&everything(0)), SAMPLE_RATE);
+        let engine = engine.render(&mut block);
+        (block, engine.bar_number())
+    };
+    let (long, number) = play(100_000);
+    assert_eq!(number, 1);
+    assert_same(&play(96_000).0, &long[..96_000], "the first bar");
+}

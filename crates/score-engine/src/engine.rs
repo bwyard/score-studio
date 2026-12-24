@@ -5,9 +5,15 @@ use crate::effects::{self, Chain, Time};
 use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
 use crate::voices::{Instrument, MOST_NOTES, Voice};
+use rayon::prelude::*;
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
 const SLOTS: usize = 2 * MAX_TRACKS;
+/// Tracks times samples from which other cores are of use. Waking them costs more than less work than this.
+const WORTH_SHARING: usize = 6 * BLOCK;
+/// Samples worked out in one go. Each track does its own part of them before the next one starts, so the tracks can
+/// share the work between cores.
+pub const BLOCK: usize = 256;
 const _: () = assert!(SLOTS <= u128::BITS as usize);
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
 const VOICES: usize = 16;
@@ -92,6 +98,8 @@ struct Slot {
     /// The first `routed` are in use.
     routes: [Route; ROUTES],
     routed: usize,
+    /// How much of the last block it sounded for.
+    lasted: usize,
     notes: u32,
     voices: [Option<Sounding>; VOICES],
 }
@@ -144,6 +152,7 @@ impl Slot {
         is_bus: false,
         routes: [Route::NONE; ROUTES],
         routed: 0,
+        lasted: 0,
         notes: 0,
         voices: [None; VOICES],
     };
@@ -325,6 +334,54 @@ impl Slot {
         }
     }
 
+    /// Work out a block. What is in it already goes in: on a bus that is the sound of others.
+    fn fill(
+        &mut self,
+        chain: &mut Chain,
+        movements: &[Movement],
+        moments: &[Moment],
+        now: Now,
+        block: &mut [Frame],
+    ) {
+        self.lasted = 0;
+        for ((place, moment), number) in block.iter_mut().zip(moments).zip(0..) {
+            let now = Now {
+                sample: now.sample + number,
+                ..now
+            };
+            *place = self.advance(chain, movements, *moment, now, *place);
+            self.lasted += 1;
+            if !self.is_bus && self.is_silent() && !chain.is_ringing() {
+                break;
+            }
+        }
+    }
+
+    /// Hand what a track or bus just did to its buses, and to `output`.
+    fn give(
+        &mut self,
+        sound: &[Frame],
+        blocks: &mut [Box<[Frame]>],
+        output: &mut [Frame],
+        rate: f32,
+    ) {
+        let most = 1.0 / (LEVEL_SECONDS * rate);
+        for route in self.routes.iter_mut().take(self.routed) {
+            let target = match route.to {
+                None => Some(&mut *output),
+                Some(bus) => blocks.get_mut(bus.place).map(|block| &mut **block),
+            };
+            for (sound, place) in sound
+                .iter()
+                .take(self.lasted)
+                .zip(target.into_iter().flatten())
+            {
+                route.level += (route.amount - route.level).clamp(-most, most);
+                *place = add(*place, sound.map(|x| x * route.level));
+            }
+        }
+    }
+
     /// Updated in place because copying every track for every sample costs more than the sound does.
     /// Only [`Engine::step`] calls this, on an engine it owns.
     fn advance(
@@ -347,9 +404,6 @@ impl Slot {
         let target = self.target(moment);
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
-        }
-        for route in self.routes.iter_mut().take(self.routed) {
-            route.level += (route.amount - route.level).clamp(-most, most);
         }
         let mut frame = input;
         for place in &mut self.voices {
@@ -385,6 +439,9 @@ impl Slot {
     }
 }
 
+/// A slot, its effects and what it makes of a block.
+type Part<'a> = ((&'a mut Slot, &'a mut Chain), &'a mut Box<[Frame]>);
+
 /// Everything needed to work out the next sample.
 ///
 /// [`Engine::step`] takes the engine and returns the next one. A clone is a saved state: playing on
@@ -408,8 +465,8 @@ pub struct Engine {
     sounding: u128,
     /// Slot of each track in the bar.
     places: Box<[Option<usize>]>,
-    /// What each bus has been sent in this sample.
-    inputs: Box<[Frame]>,
+    /// What each slot made of this block. A bus finds there what it was sent.
+    blocks: Box<[Box<[Frame]>]>,
     /// Slots of the buses, each after the ones that play into it.
     buses: Box<[Option<usize>]>,
 }
@@ -430,7 +487,7 @@ impl Engine {
             chains: vec![Chain::default(); SLOTS].into(),
             sounding: 0,
             places: vec![None; MAX_TRACKS].into(),
-            inputs: vec![[0.0; 2]; SLOTS].into(),
+            blocks: vec![vec![[0.0; 2]; BLOCK].into(); SLOTS].into(),
             buses: vec![None; SLOTS].into(),
         }
         .enter_bar()
@@ -572,9 +629,27 @@ impl Engine {
             .filter(|place| self.rings_out(*place))
             .chain(playing)
             .filter(|place| self.slots.get(*place).is_some_and(|slot| slot.is_bus));
-        let order = [(); SLOTS].map(|()| buses.next());
+        let waiting = [(); SLOTS].map(|()| buses.next());
+        let order = in_order(&waiting, &self.slots);
         for (place, bus) in self.buses.iter_mut().zip(order) {
             *place = bus;
+        }
+        // Only an edit that turns the way between two buses round leaves one that goes back.
+        for (n, place) in order.iter().enumerate() {
+            let comes_later = |bus: Bus| {
+                order
+                    .iter()
+                    .skip(n + 1)
+                    .any(|later| *later == Some(bus.place))
+            };
+            if let Some(slot) = place.and_then(|place| self.slots.get_mut(place)) {
+                let kept = *slot;
+                *slot = kept.with_routes(
+                    kept.routes()
+                        .copied()
+                        .filter(|route| route.to.is_none_or(comes_later)),
+                );
+            }
         }
         self
     }
@@ -640,60 +715,160 @@ impl Engine {
     /// At a bar line with no [`Engine::next_bar`], the bar repeats.
     #[must_use]
     pub fn step(self) -> (Frame, Self) {
-        let engine = if self.at_bar_line() {
-            self.next_bar(None).0
-        } else {
-            self
-        };
-        let position = exact(engine.sample) - engine.bar_start;
-        let moment = Moment {
-            progress: narrow(position / engine.bar.length),
-            repeats: engine.repeats,
-            sample: narrow(1.0 / engine.bar.length),
-        };
-        let mut engine = engine.start_notes(position, moment);
+        let mut frame = [[0.0; 2]];
+        let engine = self.render(&mut frame);
+        let [frame] = frame;
+        (frame, engine)
+    }
 
-        let now = engine.now();
-        let mut mixed = [0.0; 2];
-        let mut waiting = engine.sounding;
-        while waiting != 0 {
-            let place = waiting.trailing_zeros() as usize;
-            waiting &= waiting - 1;
-            let (Some(slot), Some(chain)) =
-                (engine.slots.get_mut(place), engine.chains.get_mut(place))
+    /// Fill `output` with the next frames, and return the engine after them. Never allocates.
+    ///
+    /// The frames are the same however many are asked for at a time.
+    #[must_use]
+    pub fn render(self, output: &mut [Frame]) -> Self {
+        self.render_with(output, false)
+    }
+
+    /// The same as [`Engine::render`], with the tracks shared between all cores. Waits for them, so it is not for an
+    /// audio thread.
+    #[must_use]
+    pub fn render_on_all_cores(self, output: &mut [Frame]) -> Self {
+        self.render_with(output, true)
+    }
+
+    fn render_with(self, output: &mut [Frame], all_cores: bool) -> Self {
+        let mut engine = self;
+        let mut rest = output;
+        while !rest.is_empty() {
+            if engine.at_bar_line() {
+                engine = engine.next_bar(None).0;
+            }
+            engine = engine.start_notes();
+            let count = engine.until_something_happens(rest.len().min(BLOCK));
+            let (now, later) = rest.split_at_mut(count);
+            engine.fill(now, all_cores);
+            rest = later;
+        }
+        engine
+    }
+
+    /// Frames until the bar line, from 1 to `most`. Rendering that many leaves the engine at the line.
+    #[must_use]
+    pub fn until_bar_line(&self, most: usize) -> usize {
+        self.until(self.bar.length, most)
+    }
+
+    fn until(&self, next: f64, most: usize) -> usize {
+        (1..most)
+            .zip(1..)
+            .find(|(_, samples)| self.position(*samples) + ROUNDING >= next)
+            .map_or(most, |(count, _)| count)
+    }
+
+    fn position(&self, samples: u64) -> f64 {
+        exact(self.sample + samples) - self.bar_start
+    }
+
+    fn moment(&self, samples: u64) -> Moment {
+        Moment {
+            progress: narrow(self.position(samples) / self.bar.length),
+            repeats: self.repeats,
+            sample: narrow(1.0 / self.bar.length),
+        }
+    }
+
+    /// Samples until the next note or bar line, from 1 to `most`.
+    fn until_something_happens(&self, most: usize) -> usize {
+        let event = self.bar.events.get(self.next_event);
+        let next = event.map_or(self.bar.length, |event| event.at.min(self.bar.length));
+        self.until(next, most)
+    }
+
+    /// Work out a block in which no note starts. Updated in place, as [`Slot::advance`] is.
+    fn fill(&mut self, output: &mut [Frame], all_cores: bool) {
+        let count = output.len();
+        let now = self.now();
+        let mut moments = [self.moment(0); BLOCK];
+        for (moment, samples) in moments.iter_mut().take(count).zip(0..) {
+            *moment = self.moment(samples);
+        }
+        let moments = moments.get(..count).unwrap_or_default();
+        for place in self.buses.iter().map_while(|place| *place) {
+            if let Some(block) = self.blocks.get_mut(place) {
+                block.fill([0.0; 2]);
+            }
+        }
+
+        let bar = &self.bar;
+        let play = |slot: &mut Slot, chain: &mut Chain, block: &mut [Frame]| {
+            let track = slot.track.and_then(|track| bar.tracks.get(track));
+            let movements = track.map_or(&[][..], |track| &track.movements);
+            slot.fill(chain, movements, moments, now, block);
+        };
+        let sounding = self.sounding;
+        let is_track = |place: usize, slot: &Slot| sounding & (1 << place) != 0 && !slot.is_bus;
+        let play_track = |(place, ((slot, chain), block)): (usize, Part)| {
+            if is_track(place, slot) {
+                block
+                    .iter_mut()
+                    .take(count)
+                    .for_each(|frame| *frame = [0.0; 2]);
+                play(slot, chain, block);
+            }
+        };
+        let work = count * sounding.count_ones() as usize;
+        if all_cores && work >= WORTH_SHARING {
+            self.slots
+                .par_iter_mut()
+                .zip(self.chains.par_iter_mut())
+                .zip(self.blocks.par_iter_mut())
+                .enumerate()
+                .with_max_len(1)
+                .for_each(play_track);
+        } else {
+            self.slots
+                .iter_mut()
+                .zip(&mut self.chains)
+                .zip(&mut self.blocks)
+                .enumerate()
+                .for_each(play_track);
+        }
+
+        output.fill([0.0; 2]);
+        for (place, (slot, chain)) in self.slots.iter_mut().zip(&self.chains).enumerate() {
+            if !is_track(place, slot) {
+                continue;
+            }
+            let sound = self.blocks.get_mut(place).map_or_default(std::mem::take);
+            slot.give(&sound, &mut self.blocks, output, self.sample_rate);
+            if let Some(block) = self.blocks.get_mut(place) {
+                *block = sound;
+            }
+            if slot.is_silent() && !chain.is_ringing() {
+                self.sounding &= !(1 << place);
+            }
+        }
+        for place in self.buses.iter().map_while(|place| *place) {
+            let (Some(slot), Some(chain)) = (self.slots.get_mut(place), self.chains.get_mut(place))
             else {
                 continue;
             };
-            if slot.is_bus {
-                continue;
-            }
-            let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
-            let movements = track.map_or(&[][..], |track| &track.movements);
-            let heard = slot.advance(chain, movements, moment, now, [0.0; 2]);
-            mixed = add(mixed, give(&mut engine.inputs, slot, heard));
-            if slot.is_silent() && !chain.is_ringing() {
-                engine.sounding &= !(1 << place);
+            let mut sound = self.blocks.get_mut(place).map_or_default(std::mem::take);
+            play(slot, chain, &mut sound);
+            slot.give(&sound, &mut self.blocks, output, self.sample_rate);
+            if let Some(block) = self.blocks.get_mut(place) {
+                *block = sound;
             }
         }
-        for place in engine.buses.iter().copied().map_while(|place| place) {
-            let (Some(slot), Some(chain), Some(input)) = (
-                engine.slots.get_mut(place),
-                engine.chains.get_mut(place),
-                engine.inputs.get_mut(place),
-            ) else {
-                continue;
-            };
-            let input = std::mem::take(input);
-            let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
-            let movements = track.map_or(&[][..], |track| &track.movements);
-            let heard = slot.advance(chain, movements, moment, now, input);
-            mixed = add(mixed, give(&mut engine.inputs, slot, heard));
+        for frame in output {
+            *frame = frame.map(|sample| limit(sample * MASTER_LEVEL));
         }
-        engine.sample += 1;
-        (mixed.map(|sample| limit(sample * MASTER_LEVEL)), engine)
+        self.sample += count as u64;
     }
 
-    fn start_notes(self, position: f64, moment: Moment) -> Self {
+    fn start_notes(self) -> Self {
+        let position = self.position(0);
+        let moment = self.moment(0);
         let mut engine = self;
         while let Some(event) = engine.bar.events.get(engine.next_event).copied() {
             if event.at > position + ROUNDING {
@@ -704,6 +879,27 @@ impl Engine {
         }
         engine
     }
+}
+
+/// Buses, each after the ones that play into it, and otherwise as they were.
+fn in_order(buses: &[Option<usize>; SLOTS], slots: &[Slot]) -> [Option<usize>; SLOTS] {
+    let mut waiting = *buses;
+    [(); SLOTS].map(|()| {
+        let is_fed = |place: usize| {
+            waiting.iter().flatten().any(|from| {
+                *from != place
+                    && slots.get(*from).is_some_and(|slot| {
+                        slot.routes()
+                            .any(|route| route.to.is_some_and(|bus| bus.place == place))
+                    })
+            })
+        };
+        let free = waiting
+            .iter()
+            .position(|bus| bus.is_some_and(|place| !is_fed(place)));
+        let next = free.or_else(|| waiting.iter().position(Option::is_some))?;
+        waiting.get_mut(next).and_then(Option::take)
+    })
 }
 
 fn enter(
@@ -719,22 +915,6 @@ fn enter(
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
     }
-}
-
-/// Hand the sound of a track to its buses, and return what goes straight to the output.
-fn give(inputs: &mut [Frame], slot: &Slot, sound: Frame) -> Frame {
-    slot.routes().fold([0.0; 2], |output, route| {
-        let share = sound.map(|x| x * route.level);
-        match route.to {
-            None => add(output, share),
-            Some(bus) => {
-                if let Some(input) = inputs.get_mut(bus.place) {
-                    *input = add(*input, share);
-                }
-                output
-            }
-        }
-    })
 }
 
 fn add([a, b]: Frame, [c, d]: Frame) -> Frame {

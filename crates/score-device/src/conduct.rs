@@ -1,5 +1,5 @@
-use crate::Failure;
 use crate::preparer::{Preparer, silence_after};
+use crate::{AHEAD, Failure};
 use score_engine::{Bar, Feed, Played, Player, Sound, player};
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -58,6 +58,8 @@ pub fn conduct<P>(
     while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
         sleep(POLL);
     }
+    // The bar lines are worked out before they are heard.
+    sleep(AHEAD);
     Ok(())
 }
 

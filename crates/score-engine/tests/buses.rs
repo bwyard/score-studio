@@ -494,3 +494,23 @@ fn an_effect_added_or_taken_away_leaves_the_others_sounding() {
     assert_same(&tail(json!([hall]), json!([hall, clean])), &kept);
     assert_same(&tail(json!([clean, hall]), json!([hall])), &kept);
 }
+
+#[test]
+fn the_way_between_two_buses_can_turn_round_while_they_ring() {
+    let hall = json!([{ "effect": "reverb", "params": { "mix": 1 } }]);
+    let ringing = |id: &str, more: Value| with(bus(id, json!({ "effects": hall.clone() })), more);
+    let first = vec![
+        tone("a", json!({ "out": "b" })),
+        ringing("b", json!({ "out": "c" })),
+        ringing("c", json!({})),
+    ];
+    let second = vec![
+        held(json!({ "out": "c" })),
+        ringing("c", json!({ "out": "b" })),
+        ringing("b", json!({})),
+    ];
+    let heard = song(vec![first, second.clone(), second]);
+    assert!(peak(&heard[at(2.1)..at(3.5)]) > 0.001);
+    assert!(heard.iter().all(|x| x.is_finite() && x.abs() < 1.0));
+    assert!(peak(&heard[at(5.5)..]) < 0.5 * peak(&heard[..at(2.0)]));
+}

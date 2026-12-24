@@ -19,6 +19,7 @@ path = "src/bin/score-render.rs"
 [dependencies]
 cpal.workspace = true
 hound.workspace = true
+rtrb.workspace = true
 score-engine.workspace = true
 score-plan.workspace = true
 score-samples.workspace = true

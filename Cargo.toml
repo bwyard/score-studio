@@ -11,6 +11,7 @@ repository = "https://github.com/bwyard/score-studio"
 publish = false
 
 [workspace.dependencies]
+rayon = "1.10"
 score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
 score-samples = { path = "crates/score-samples" }

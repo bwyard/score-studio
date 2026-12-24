@@ -8,6 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+rayon.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true
 prime-signal.workspace = true

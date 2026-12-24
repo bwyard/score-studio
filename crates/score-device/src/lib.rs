@@ -2,11 +2,13 @@
 
 #![forbid(unsafe_code)]
 
+mod ahead;
 mod conduct;
 mod preparer;
 mod render;
 mod wav;
 
+pub use ahead::{AHEAD, Ahead, ahead};
 pub use conduct::conduct;
 pub use render::render;
 pub use wav::write_wav;
@@ -71,16 +73,18 @@ impl Speakers {
         self.config.sample_rate()
     }
 
-    /// Start playing. `report` receives problems while playing, on a thread of its own or the audio
-    /// thread, depending on the system.
+    /// Start playing, a little [`AHEAD`]. `report` receives problems while playing, on a thread of its own or the
+    /// audio thread, depending on the system.
     ///
     /// # Errors
     /// When the device does not start.
     pub fn play(
         &self,
         player: Player,
-        report: impl FnMut(cpal::Error) + Send + 'static,
+        report: impl Fn(String) + Clone + Send + 'static,
     ) -> Result<Playing, DeviceError> {
+        let player = ahead(player, self.sample_rate(), report.clone());
+        let report = move |error: cpal::Error| report(error.to_string());
         match self.config.sample_format() {
             SampleFormat::F32 => self.start::<f32>(player, report),
             SampleFormat::I16 => self.start::<i16>(player, report),
@@ -92,7 +96,7 @@ impl Speakers {
 
     fn start<T: SizedSample + FromSample<f32>>(
         &self,
-        mut player: Player,
+        mut player: Ahead,
         report: impl FnMut(cpal::Error) + Send + 'static,
     ) -> Result<Playing, DeviceError> {
         let config: StreamConfig = self.config.into();
