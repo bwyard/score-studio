@@ -179,14 +179,14 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 | The first, every track moving in every way it can | 23% | 7% | 44% | 9% | |
 | The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% | 21% |
 | Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% | |
-| Nothing but chords of four notes, a new one on every beat | 85% | 16% | 162% | 23% | 41% |
+| Nothing but chords of four notes, a new one on every beat | 97% | 17% | 187% | 27% | 47% |
 | An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 46% | 14% | 85% | 18% | 28% |
 
 A bar holds at most 128 tracks. The engine has twice as many places, so tracks that an edit takes out ring out beside the new ones.
 
 `pnpm play` and `pnpm render` use all cores. With only a few tracks the work stays on one, because waking the others costs more than it saves.
 
-A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25% of one core. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
+A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take almost 30% of one core. Part of that is the sixteen notes a track can hold, so that one chord rings into the next. To keep it down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
 
 So share a room with `.send('room')` rather than giving every track its own.
 
