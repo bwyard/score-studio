@@ -50,6 +50,12 @@ export type Variation = {
   readonly change: (part: PartDescriptor) => PartDescriptor
 }
 
+/** A change that plays in one of `n` pieces of the bar, and in the next piece in the next bar. */
+export type Chunk = {
+  readonly n: number
+  readonly change: Variation['change']
+}
+
 /** A change for `.every()` and the like: a function of the part, or of its steps. */
 export type Change<T> = (it: T & number[]) => PartDescriptor | PatternInput
 
@@ -96,6 +102,7 @@ export type PartDescriptor = {
   readonly _applyFn?:       (p: number[], ctx: PatternCtx) => number[]
   readonly _mapNotesFn?:    (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]
   readonly _every?:         ReadonlyArray<Variation>
+  readonly _chunks?:        ReadonlyArray<Chunk>
   readonly _stretch?:       number
   readonly _phase?:         number
   readonly _fromBar?:       number
@@ -137,6 +144,9 @@ export type PartDescriptor = {
   readonly _mute?:          boolean
   readonly _solo?:          boolean
   readonly _chokeGroup?:    string
+  /** Set on a copy that `.layer()` made: it has what it plays, also when that is what its instrument plays by itself. */
+  readonly _isCopy?:        boolean
+  /** Parts that play along, as one instrument with this one. */
   readonly _layers?:        ReadonlyArray<PartDescriptor>
   // ── Modulations ────────────────────────────────────────────────────────────
   readonly _modulations?:   ReadonlyArray<{
@@ -157,6 +167,8 @@ export type PartDescriptor = {
   }
   // ── Props — for engine backwards compat during transition ──────────────────
   readonly props: Record<string, unknown>
+  /** The same part with some fields replaced, and its commands working on those. */
+  readonly _as?: (fields: Partial<PartDescriptor>) => PartDescriptor
   // ── AudioComponent stubs — satisfied by createPart(), replaced by engine ───
   readonly connect:    (destination: BackendNode) => AudioComponent
   readonly disconnect: () => AudioComponent
@@ -457,6 +469,18 @@ export type RhythmMethods<T> = {
    * @example `kick('x*4').rarely(p => p.stutter(2))`
    */
   readonly rarely:      (change: Change<T>) => T
+  /**
+   * Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
+   *
+   * It changes the notes, their level, their place and their filter. `.vol()` and `.cut()` in it need one on the part
+   * itself as well. `.vel()` does not. Effects belong to the whole bar, so they do nothing here.
+   *
+   * @param pieces - How many pieces the bar has.
+   * @param change - What to do with the part in that piece.
+   * @example `hat('x*8').chunk(4, p => p.fast(2))`
+   * @example `synth('a3 c4 e4 g4').chunk(4, p => p.octave(1))`
+   */
+  readonly chunk:       (pieces: number, change: Change<T>) => T
   /**
    * Change the list of steps with your own function. It runs in every bar.
    *
@@ -913,12 +937,19 @@ export type SoundMethods<T> = {
    */
   readonly to:          (bus: string | ChainablePart | ((...args: never[]) => unknown)) => T
   /**
-   * Play other parts along with this one, as one instrument.
+   * Play other sounds along with this one, as one instrument. The volume, pan, effects, ducking and bars of the part
+   * then work on all of them together, wherever they are written.
    *
-   * @param parts - The other parts.
+   * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
+   * the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+   * copy of the part as it is so far.
+   *
+   * @param layers - Other parts, or functions that change a copy of this one.
+   * @example `supersaw('a3 c4 e4 c4').layer(sub().octave(-1))`
    * @example `kick909(4).layer(snare(2).volume(0.5))`
+   * @example `synth('a3 c4').layer(p => p.octave(1).pan(0.5))`
    */
-  readonly layer:       (...parts: ChainablePart[]) => T
+  readonly layer:       (...layers: ReadonlyArray<PartDescriptor | ((copy: T) => PartDescriptor)>) => T
 }
 
 /**

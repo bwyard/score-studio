@@ -1,4 +1,5 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { chancesOf } from './steps.js'
 import { sourceTracks } from './tracks.js'
 
 /**
@@ -19,9 +20,9 @@ export const rampKeys = (track: string, { _modulations: movements = [] }: PartDe
 }
 
 const risesIn = (song: SongDefinition): ReadonlyArray<string> =>
-  sourceTracks(song, 0).flatMap(({ id, written }) => [
-    ...(written._fadeInBars === undefined ? [] : [fadeInKey(id)]),
-    ...rampKeys(id, written).filter(key => key !== undefined),
+  sourceTracks(song, 0).flatMap(({ moment, written }) => [
+    ...(written._fadeInBars === undefined ? [] : [fadeInKey(chancesOf(moment))]),
+    ...rampKeys(chancesOf(moment), written).filter(key => key !== undefined),
   ])
 
 /**

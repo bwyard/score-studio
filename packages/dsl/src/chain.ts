@@ -20,6 +20,7 @@ import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
 import { applied, variation }                     from './every.js'
+import { copyOf, layerFrom }                      from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
@@ -55,7 +56,7 @@ export type {
   ChainablePart,
 } from './chain.types.js'
 
-import type { Bars, PartDescriptor, ChainablePart, ChainMethods } from './chain.types.js'
+import type { Bars, PartDescriptor, ChainablePart, ChainMethods, SidechainDescriptor, Variation } from './chain.types.js'
 
 // ── Simple effect chain methods — data-driven ─────────────────────────────────
 //
@@ -115,6 +116,8 @@ const makeFx = (effectType: string, props: Record<string, unknown>): EffectDescr
 const appendFx = (desc: PartDescriptor, effect: EffectDescriptor): Partial<PartDescriptor> => ({
   _effects: [...(desc._effects ?? []), effect],
 })
+
+type Ducking = { readonly [Name in Exclude<keyof SidechainDescriptor, 'source'>]?: SidechainDescriptor[Name] | undefined }
 
 /** A filter for each change to the sound. */
 type Band = { readonly type: 'peaking' | 'lowshelf' | 'highshelf'; readonly frequency: number; readonly gain: number; readonly Q?: number }
@@ -200,8 +203,14 @@ export const createPart = (
   const cp = (next: Partial<PartDescriptor> & { readonly instrumentType: string }): ChainablePart =>
     buildExtensions(createPart(next, buildExtensions))
 
+  const changing = (method: string, change: unknown): Variation['change'] =>
+    variation(change, buildExtensions(part), { rebuild: cp, method })
+
+  const ducking = (method: string, source: string | ChainablePart, { amount = 0.8, attack = 0.001, release = 0.3, mode = 'duck' }: Ducking = {}): ChainablePart =>
+    cp({ ...desc, _sidechain: { source: validateSource(source, method), amount, attack, release, mode } })
+
   const inBars = (method: string, bars: Bars, change: unknown): ChainablePart =>
-    cp({ ...desc, _every: [...(desc._every ?? []), { bars, change: variation(change, buildExtensions(part), { rebuild: cp, method }) }] })
+    cp({ ...desc, _every: [...(desc._every ?? []), { bars, change: changing(method, change) }] })
 
   const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
 
@@ -213,6 +222,8 @@ export const createPart = (
     connect:    (_dest: BackendNode) => part,
     disconnect: () => part,
     dispose:    () => undefined,
+
+    _as: fields => cp({ ...desc, ...fields }),
 
     // ── Short names ──────────────────────────────────────────────────────────
     play:   what => typeof what === 'number' ? part.euclidean(what) : part.pattern(what),
@@ -261,7 +272,7 @@ export const createPart = (
     diminish:    (n = 2) => cp({ ...desc, ...faster(validateFast(n, 'diminish')) }),
     repeat:      (n)     => cp({ ...desc, ...faster(validateRepeat(n)) }),
     rev:         ()      => cp({ ...desc, ...reversed(desc) }),
-    retrograde:  ()      => cp({ ...desc, ...reversed(desc) }),
+    retrograde:  ()      => part.rev(),
     euclidean: (hits, steps = 16) => {
       const validated = validateEuclidean(hits, steps)
       return cp({ ...desc, ...keptNotes(desc), _pattern: euclidean(validated.hits, validated.steps) })
@@ -289,6 +300,7 @@ export const createPart = (
     often:      change => inBars('often', { chance: 0.75 }, change),
     sometimes:  change => inBars('sometimes', { chance: 0.5 }, change),
     rarely:     change => inBars('rarely', { chance: 0.25 }, change),
+    chunk:      (pieces, change) => cp({ ...desc, _chunks: [...(desc._chunks ?? []), { n: validateEvery(pieces, 'chunk'), change: changing('chunk', change) }] }),
     apply:      (fn) => cp({ ...desc, _applyFn: fn }),
     hits: (...args) => {
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))
@@ -326,34 +338,10 @@ export const createPart = (
     decay:   (s) => cp({ ...desc, _adsr: { ...desc._adsr, decay:   validateAdsrTime(s, 'decay') } }),
     sustain: (v) => cp({ ...desc, _adsr: { ...desc._adsr, sustain: validateSustain(v) } }),
     release: (s) => cp({ ...desc, _adsr: { ...desc._adsr, release: validateAdsrTime(s, 'release') } }),
-    duckWith: (source, opts) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'duckWith'),
-      amount:  opts?.amount  ?? 0.8,
-      attack:  opts?.attack  ?? 0.001,
-      release: opts?.release ?? 0.3,
-      mode:    'duck',
-    } }),
-    pumpWith: (source, release = 0.3) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'pumpWith'),
-      amount:  0.8,
-      attack:  0.001,
-      release,
-      mode:    'duck',
-    } }),
-    swellWith: (source) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'swellWith'),
-      amount:  0.8,
-      attack:  0.001,
-      release: 0.3,
-      mode:    'reverse',
-    } }),
-    sidechain: (source, opts) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'sidechain'),
-      amount:  opts?.amount  ?? 0.8,
-      attack:  opts?.attack  ?? 0.001,
-      release: opts?.release ?? 0.3,
-      mode:    opts?.mode    ?? 'duck',
-    } }),
+    duckWith:  (source, { amount, attack, release } = {}) => ducking('duckWith', source, { amount, attack, release }),
+    pumpWith:  (source, release) => ducking('pumpWith', source, { release }),
+    swellWith: source => ducking('swellWith', source, { mode: 'reverse' }),
+    sidechain: (source, opts) => ducking('sidechain', source, opts),
 
     // ── Tone ──────────────────────────────────────────────────────────────────
     filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
@@ -391,7 +379,7 @@ export const createPart = (
     mute:       () => cp({ ...desc, _mute:       true }),
     solo:       () => cp({ ...desc, _solo:       true }),
     chokeGroup: (name)       => cp({ ...desc, _chokeGroup: validateChokeGroup(name) }),
-    layer:      (...parts)   => cp({ ...desc, _layers:     [...(desc._layers ?? []), ...(parts as PartDescriptor[])] }),
+    layer:      (...layers) => cp({ ...desc, _layers: [...(desc._layers ?? []), ...layers.map(one => layerFrom(one, () => cp(copyOf(desc))))] }),
 
     // ── Modulation ────────────────────────────────────────────────────────────
     tremolo: (rate, depth = 0.8) => cp({ ...desc, ...moving(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'), FROM_THE_TOP)) }),

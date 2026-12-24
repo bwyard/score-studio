@@ -277,3 +277,46 @@ describe('mute, solo and hush', () => {
     expect(unheard(readLiveSong("kick('x')\nmute('hat')"))).toEqual(['there is no track called hat'])
   })
 })
+
+describe('layers', () => {
+  const tracks = (code: string) => resolveBar(readLiveSong(code), 0).tracks
+  const ids = (code: string) => tracks(code).map(({ id }) => id)
+  const LEAD = ['lead-1', 'lead-1/top-1', 'lead-1/all']
+
+  it('take an instrument, with or without brackets, and a command', () => {
+    const expected = ['supersaw-1', 'supersaw-1/sub-1', 'supersaw-1/all']
+    expect(ids("supersaw('a3').layer(sub())")).toEqual(expected)
+    expect(ids("supersaw('a3').layer(sub)")).toEqual(expected)
+    expect(tracks("supersaw('a3').layer(oct(1))").flatMap(({ notes }) => notes.map(({ frequency }) => frequency))).toEqual([220, 440])
+  })
+
+  it('that are lines of their own play in the layers only', () => {
+    expect(ids("top = sub()\nlead = supersaw('a3').layer(top)")).toEqual(LEAD)
+    expect(ids("top = sub()\nlead = supersaw('a3').layer(top.oct(1))")).toHaveLength(4)
+  })
+
+  it('follow later lines', () => {
+    const song = "top = sub()\nlead = supersaw('a3').layer(top)\n"
+    expect(tracks(`${song}top.vol(.2)`)).toMatchObject([{ id: LEAD[0] }, { id: LEAD[1], gain: 0.2 }, { id: LEAD[2] }])
+    expect(tracks(`${song}top.vol(.2)\ntop.oct(1)`)[1]?.notes[0]?.frequency).toBe(440)
+    expect(tracks(`${song}mute('top')`).map(({ muted }) => muted)).toEqual([false, true, false])
+    expect(unheard(readLiveSong(`${song}mute('top')`))).toEqual([])
+    expect(tracks(`${song}lead.vol(.5)`)[2]).toMatchObject({ gain: 0.5 })
+  })
+
+  it('can have layers that are lines too', () => {
+    const song = "low = sine()\ntop = sub().layer(low)\nlead = supersaw('a3').layer(top)\nlow.vol(.1)"
+    expect(tracks(song).find(({ id }) => id === 'lead-1/top-1/low-1')).toMatchObject({ gain: 0.1 })
+    expect(ids(song).filter(id => !id.startsWith('lead-1'))).toEqual([])
+  })
+
+  it('end when they go round', () => {
+    expect(() => ids("a = kick('x')\nb = hat('x').layer(a)\na.layer(b)")).not.toThrow()
+  })
+})
+
+describe('chunk', () => {
+  it('takes commands', () => {
+    expect(resolveBar(readLiveSong("hat('x*4').chunk(4, fast(2))"), 1).tracks[0]?.notes.map(({ beat }) => beat)).toEqual([0, 1, 1.5, 2, 3])
+  })
+})

@@ -1,5 +1,6 @@
 import type { NotePlan } from '@score/bar-plan'
 import type { PartDescriptor, Phrase } from '@score/dsl'
+import type { Piece } from './steps.js'
 
 const SIXTEENTHS_IN_BAR = 16
 const NEARLY = 1e-6
@@ -31,24 +32,34 @@ const panAt = (part: PartDescriptor, place: number): number =>
   part._values?.pan === undefined ? 0 : valueOf(part, 'pan', place) ?? part._pan ?? 0
 
 /** The track has its filter at the first value, so the others count in octaves from there. */
-const filterAt = (part: PartDescriptor, place: number): number => {
-  const cutoff = valueOf(part, 'filter', place)
-  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (part._filter?.frequency ?? cutoff)))
+const filterAt = (part: PartDescriptor, main: PartDescriptor, place: number): number => {
+  const cutoff = valueOf(part, 'filter', place) ?? part._filter?.frequency
+  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (main._filter?.frequency ?? cutoff)))
 }
+
+/** What the text of a part says about the level and place of a note. */
+export const textAt = (part: PartDescriptor, place: number): Required<Pick<Touch, 'level' | 'pan'>> =>
+  ({ level: levelAt(part, place), pan: panAt(part, place) })
 
 /** What a note has when the song says nothing. */
 const USUAL: Required<Touch> = { level: 1, pan: 0, filter: 0 }
 
 /**
- * What the settings written as text say for one note.
+ * What text, chunks and layers say for one note.
  *
- * @param part - The part that plays it.
+ * @param piece - The piece of the bar it is in, with the part that plays it.
+ * @param main - The part as the track has it for the whole bar.
  * @param place - When the note is written, in 16ths from the start of the song.
  * @returns Its loudness, place and filter, where they differ from the rest of the track.
  */
-export const touchAt = (part: PartDescriptor, place: number): Touch => {
-  if (part._values === undefined) return {}
-  const touch: Required<Touch> = { level: levelAt(part, place), pan: panAt(part, place), filter: filterAt(part, place) }
+export const touchAt = ({ part, shift }: Pick<Piece, 'part' | 'shift'>, main: PartDescriptor, place: number): Touch => {
+  const { level, pan } = textAt(part, place)
+  const more = shift(place)
+  const touch: Required<Touch> = {
+    level: settle(level * more.level),
+    pan: Math.min(1, Math.max(-1, settle(pan + more.pan))),
+    filter: filterAt(part, main, place),
+  }
   return Object.fromEntries(Object.entries(touch).filter(([name, value]) => value !== USUAL[name as keyof Touch]))
 }
 

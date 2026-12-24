@@ -366,6 +366,30 @@ const drums = Bus('kick hat').punch()
 export default Song(128, [kick, hat, drums])
 ```
 
+### `soundOf(part)`
+
+The sound of a part with layers, without what `wholeOf` does to it.
+
+- `part`: The part.
+
+Returns: Its instrument, notes and timbre.
+
+```js
+soundOf(Kick(4).volume(0.5).cut(200))._filter  // → { frequency: 200 }
+```
+
+### `wholeOf(part)`
+
+What a part with layers does to all of them together.
+
+- `part`: The part.
+
+Returns: Its level, place, effects, routes and bars.
+
+```js
+wholeOf(Kick(4).volume(0.5).cut(200))  // → { _volume: 0.5 }
+```
+
 ## Drums and samples
 
 ### `Kick(hits?)`
@@ -1196,6 +1220,21 @@ Change the part in about one of four bars.
 kick('x*4').rarely(p => p.stutter(2))
 ```
 
+### `.chunk(pieces, change)`
+
+Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
+
+It changes the notes, their level, their place and their filter. `.vol()` and `.cut()` in it need one on the part
+itself as well. `.vel()` does not. Effects belong to the whole bar, so they do nothing here.
+
+- `pieces`: How many pieces the bar has.
+- `change`: What to do with the part in that piece.
+
+```js
+hat('x*8').chunk(4, p => p.fast(2))
+synth('a3 c4 e4 g4').chunk(4, p => p.octave(1))
+```
+
 ### `.apply(change)`
 
 Change the list of steps with your own function. It runs in every bar.
@@ -1823,16 +1862,21 @@ Play into a bus instead of straight to the output.
 snare(2).to('drums')
 ```
 
-### `.layer(...parts)`
+### `.layer(...layers)`
 
-*Does nothing yet.*
+Play other sounds along with this one, as one instrument. The volume, pan, effects, ducking and bars of the part
+then work on all of them together, wherever they are written.
 
-Play other parts along with this one, as one instrument.
+A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
+the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+copy of the part as it is so far.
 
-- `parts`: The other parts.
+- `layers`: Other parts, or functions that change a copy of this one.
 
 ```js
+supersaw('a3 c4 e4 c4').layer(sub().octave(-1))
 kick909(4).layer(snare(2).volume(0.5))
+synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ```
 
 ## Movement

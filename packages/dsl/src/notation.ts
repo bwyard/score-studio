@@ -322,8 +322,18 @@ export const inverted = ({ bars, events }: Phrase): Phrase => {
 export const namesIn = ({ events }: Phrase): ReadonlyArray<string> =>
   events.flatMap(({ value }) => typeof value === 'string' ? [value] : [])
 
-/** The same rhythm as plain hits, for notes that come from somewhere else. */
-export const onlyHits = ({ bars, events }: Phrase): Phrase => ({ bars, events: events.map(event => ({ ...event, value: 1 })) })
+/**
+ * The same rhythm as plain hits, for notes that come from somewhere else.
+ *
+ * @param phrase - Text that has been read.
+ * @returns A phrase without pitches.
+ *
+ * @example
+ * ```ts
+ * onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
+ * ```
+ */
+export const onlyHits = (phrase: Phrase): Phrase => ({ bars: phrase.bars, events: phrase.events.map(event => ({ ...event, value: 1 })) })
 
 /** The most steps in a bar that a list can have. */
 const FINEST = 192

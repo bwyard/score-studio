@@ -1,7 +1,6 @@
 import type { EffectPlan, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
 import { onlyGetsSends } from './buses.js'
-import { variantsOf } from './steps.js'
 import type { SourceTrack } from './tracks.js'
 
 /** Props the resolver has already turned into notes. */
@@ -26,17 +25,18 @@ const WITHOUT_FILTER: ReadonlySet<string> = new Set(['synth', 'arp'])
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
 /** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
-const everMovesFilter = (written: PartDescriptor): boolean => variantsOf(written).some(movesFilter)
+const everMovesFilter = ({ variants }: SourceTrack): boolean => variants().some(movesFilter)
 
 const acidFilter = ({ props, _filter: filter = {} }: PartDescriptor): Params =>
   ({ cutoff: filter.frequency ?? props['cutoff'], resonance: filter.Q ?? props['resonance'] })
 
-const filterParams = ({ part, written }: SourceTrack): Params => {
+const filterParams = (track: SourceTrack): Params => {
+  const { part } = track
   const { instrumentType, props, _filter } = part
   if (instrumentType === 'bass-303') return acidFilter(part)
   if (!OWN_FILTER.has(instrumentType)) return {}
   const usual = WITHOUT_FILTER.has(instrumentType) ? { frequency: HALF_OPEN } : {}
-  const isAsked = _filter !== undefined || (WITHOUT_FILTER.has(instrumentType) && everMovesFilter(written))
+  const isAsked = _filter !== undefined || (WITHOUT_FILTER.has(instrumentType) && everMovesFilter(track))
   return isAsked ? { filter: { ...usual, ...(props['filter'] as object | undefined), ..._filter } } : {}
 }
 
@@ -68,9 +68,10 @@ const inSeconds = (time: string, bpm: number): number | string => {
 const atTempo = (params: Params, bpm: number): Params =>
   typeof params['time'] === 'string' ? { ...params, time: inSeconds(params['time'], bpm) } : params
 
-const filterEffect = ({ part, written }: SourceTrack): ReadonlyArray<EffectPlan> => {
+const filterEffect = (track: SourceTrack): ReadonlyArray<EffectPlan> => {
+  const { part } = track
   if (OWN_FILTER.has(part.instrumentType)) return []
-  if (part._filter === undefined && !everMovesFilter(written)) return []
+  if (part._filter === undefined && !everMovesFilter(track)) return []
   return [{ effect: 'filter', params: defined({ frequency: HALF_OPEN, ...part._filter, moves: true }) }]
 }
 

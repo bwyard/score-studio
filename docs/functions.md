@@ -418,6 +418,18 @@ isPhrase(readPhrase('x*4')) // → true
 isPhrase([1, 0, 0, 0])      // → false
 ```
 
+### `onlyHits(phrase)`
+
+The same rhythm as plain hits, for notes that come from somewhere else.
+
+- `phrase`: Text that has been read.
+
+Returns: A phrase without pitches.
+
+```js
+onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
+```
+
 ### `readPhrase(text)`
 
 Read a pattern written as text. It fills one bar, however many steps it has.

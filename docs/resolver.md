@@ -60,9 +60,14 @@ The second group is a choice:
 - **`.filter()` and `.cut()` work on every track.** The synths and the 303 have a filter in each note. The others get one in front of their effects.
 - **`.widen()` only widens.** In the original, `.widen(0.5)` asked for half the width. What it did was pan the same sound to both sides.
 
-## Not in the plan yet
+- **`.layer()` makes one instrument of several sounds.** The original ignored it. In the plan the part keeps its track, `lead-1`, and every layer gets one, such as `lead-1/subsynth-1`. They all play into the bus `lead-1/all`, which has the level, place, effects, ducking and bars of the part. So a command works on the whole wherever it is written, except those for the notes and the timbre.
+- **A layer without a pattern plays the same notes** in every bar, with the same chances and the same filter. Its octave and pitch count from there, its speed multiplies, and `.push()` and `.lay()` add up. On a drum, or with `.note()`, it plays the rhythm, with one hit for a chord. A layer with a pattern goes its own way.
+- **A layer that only some bars have** keeps its track and is given no notes in the others, so it rings out.
+- **`.chunk(n, …)`** changes one of `n` equal pieces of the bar, and the next one in the next bar. A track has one level, place and filter for the whole bar, so the notes in the piece carry the difference. A volume or cutoff needs one on the part to differ from. What a piece cannot have, such as an effect, is named by `unheard(song)`.
 
-Songs can use this without an error, but the resolver ignores it: `.layer()`. The original engine ignored it too. `unheard(song)` names it when a song uses it, and `pnpm play` shows that.
+## What is not heard
+
+`unheard(song)` lists what a song asks for that does nothing, such as a bus that is not there, and `pnpm play` shows it.
 
 A test goes through every chain method. Each one must change the plan or be named by `unheard`, so a method cannot silently do nothing.
 

@@ -1,7 +1,7 @@
 import { lfo, logistic, lorenz, ou, ramp } from './modulation.js'
 import { ScoreError } from '@score/core'
 import type { PatternInput } from '@score/pattern'
-import type { ChainablePart } from './chain.types.js'
+import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import {
@@ -144,7 +144,13 @@ export type Stage = {
   readonly song: () => SongDefinition
 }
 
-type Track = { readonly name: string; readonly part: ChainablePart; readonly variable?: string }
+type Track = {
+  readonly name: string
+  readonly part: ChainablePart
+  readonly variable?: string
+  /** The part after each line that changed it. */
+  readonly versions: ReadonlyArray<PartDescriptor>
+}
 type Section = { readonly sectionType: SectionType; readonly bars: number; readonly names: ReadonlyArray<string> | undefined }
 
 const SECTIONS = { intro: 'intro', build: 'buildup', drop: 'drop', breakdown: 'breakdown', outro: 'outro' } as const satisfies Readonly<Record<string, SectionType>>
@@ -174,6 +180,21 @@ const held = (holds: ReadonlyArray<Hold>) => (track: Track): Track => {
   const isHeld = (wanted: Hold['action']): boolean => holds.some(({ action, names }) => action === wanted && names.includes(track.name))
   const quiet = isHeld('mute') ? track.part.mute() : track.part
   return { ...track, part: isHeld('solo') ? quiet.solo() : quiet }
+}
+
+/** A track that is given to `.layer()` plays there, as later lines leave it, and no longer by itself. */
+const withLayers = (tracks: ReadonlyArray<Track>): ReadonlyArray<Track> => {
+  const trackOf = (layer: PartDescriptor): Track | undefined => tracks.find(({ versions }) => versions.includes(layer))
+  const latest = (part: PartDescriptor, path: ReadonlyArray<Track> = []): PartDescriptor => {
+    if (part._layers === undefined) return part
+    const layers = part._layers.map(layer => {
+      const track = trackOf(layer)
+      return track === undefined || path.includes(track) ? layer : latest(track.part, [...path, track])
+    })
+    return part._as?.({ _layers: layers }) ?? part
+  }
+  const taken = new Set(tracks.flatMap(({ part }) => (part._layers ?? []).map(trackOf)))
+  return tracks.filter(track => !taken.has(track)).map(track => ({ ...track, part: latest(track.part, [track]) as ChainablePart }))
 }
 
 const sectionOf = (sectionType: SectionType, bars: unknown, tracks: ReadonlyArray<unknown>): Section =>
@@ -207,7 +228,7 @@ const keyFrom = (key: unknown): string => {
 /** A line that goes on with a track, such as `lead.vol(0.5)`, changes it. Any other makes a new one. */
 const withTrack = (tracks: ReadonlyArray<Track>, track: Track): ReadonlyArray<Track> =>
   tracks.some(({ part }) => part.id === track.part.id)
-    ? tracks.map(known => known.part.id === track.part.id ? { ...known, ...track } : known)
+    ? tracks.map(known => known.part.id === track.part.id ? { ...known, ...track, versions: [...known.versions, ...track.versions] } : known)
     : [...tracks, track]
 
 const explainStray = (value: unknown): void => {
@@ -251,7 +272,7 @@ export const createStage = (): Stage => {
   const addPart = (made: ChainablePart, name?: string): ChainablePart => {
     const part = name === undefined || made._name === name ? made : made.name(name)
     const others = state.tracks.filter(({ variable }) => name === undefined || variable !== name)
-    state.tracks = withTrack(others, { name: part._name ?? part.instrumentType, part, ...(name === undefined ? {} : { variable: name }) })
+    state.tracks = withTrack(others, { name: part._name ?? part.instrumentType, part, versions: [part], ...(name === undefined ? {} : { variable: name }) })
     return part
   }
 
@@ -285,8 +306,9 @@ export const createStage = (): Stage => {
 
     song: () => {
       const { bpm, seed, key } = state
-      const tracks = state.tracks.map(held(state.isHushed ? [{ action: 'mute', names: state.tracks.map(({ name }) => name) }] : state.holds))
-      const missing = state.holds.flatMap(({ names }) => names).filter(name => !tracks.some(track => track.name === name))
+      const known = state.tracks.map(held(state.isHushed ? [{ action: 'mute', names: state.tracks.map(({ name }) => name) }] : state.holds))
+      const missing = state.holds.flatMap(({ names }) => names).filter(name => !known.some(track => track.name === name))
+      const tracks = withLayers(known)
       const parts = tracks.map(({ part }) => part) as unknown as SongProps['tracks']
       // With every line commented out there is a song all the same: a silent one.
       const song = Song({ bpm, tracks: parts.length > 0 ? parts : [Kick()] as unknown as SongProps['tracks'], ...(seed === undefined ? {} : { seed }), ...(key === undefined ? {} : { key }) })

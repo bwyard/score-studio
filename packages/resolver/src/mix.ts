@@ -3,6 +3,7 @@ import type { PartDescriptor, SongDefinition } from '@score/dsl'
 import { busesAfter, groupsOf, isBusPart } from './buses.js'
 import { fadeInKey } from './starts.js'
 import type { Starts } from './starts.js'
+import { chancesOf } from './steps.js'
 import { partOf } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
@@ -28,7 +29,7 @@ const partsBehind = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): Re
 /** The bar where a track last came in: where it starts, or its section does. A bus is there in every section. */
 export const comesIn = ({ arrangement }: SongDefinition, track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, bar: number): number => {
   const { _fromBar: from = 0 } = track.part
-  if (isBusPart(track.part)) return from
+  if (track.called === 'bus') return from
   const names = partsBehind(track, tracks)
   const total = arrangement.reduce((sum, { bars }) => sum + bars, 0)
   if (total === 0) return from
@@ -88,6 +89,6 @@ const panOf = ({ part, mix }: SourceTrack): Pick<TrackPlan, 'pan'> => {
 export const mixOf = (track: SourceTrack, bar: number, starts: Starts): Pick<TrackPlan, 'gain' | 'pan' | 'fade' | 'chokeGroup'> => ({
   ...gainOf(track),
   ...panOf(track),
-  ...fadeIn(track.part, bar, starts[fadeInKey(track.id)] ?? 0),
+  ...fadeIn(track.part, bar, starts[fadeInKey(chancesOf(track.moment))] ?? 0),
   ...(track.part._chokeGroup === undefined ? {} : { chokeGroup: track.part._chokeGroup }),
 })

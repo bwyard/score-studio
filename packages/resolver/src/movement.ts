@@ -5,7 +5,7 @@ import { logisticSequence, lorenzStep } from '@score/math'
 import type { LorenzState } from '@score/math'
 import { comesIn } from './mix.js'
 import { hash, roll } from './random.js'
-import { BEATS_PER_BAR } from './steps.js'
+import { BEATS_PER_BAR, chancesOf } from './steps.js'
 import { rampKeys } from './starts.js'
 import type { Starts } from './starts.js'
 import type { SourceTrack } from './tracks.js'
@@ -160,7 +160,8 @@ export const movementOf = (
   const { part, moment } = source
   const written = movementsOf(part)
   if (written.length === 0) return {}
-  const { bar, bpm, track, seed } = moment
+  const { bar, bpm, seed } = moment
+  const track = chancesOf(moment)
   const keys = rampKeys(track, part)
   const since = (index: number) => (): number => bar - Math.max(comesIn(song, source, tracks, bar), starts[keys[index] ?? ''] ?? 0)
   // Counted for each setting and source, so another movement does not send a wandering one along another path.

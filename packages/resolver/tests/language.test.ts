@@ -159,8 +159,8 @@ describe('every', () => {
     expect(() => Kick(4).every(4, 'rev' as never)).toThrow(/every\(\)/)
   })
 
-  it('names a command that does nothing yet when only some bars use it', () => {
-    expect(unheard(songOf(Kick909(4).every(4, p => p.layer(Kick909(2)))))).toEqual(['kick909-1: .layer() does nothing yet'])
+  it('names what does nothing when only some bars use it', () => {
+    expect(unheard(songOf(Kick909(4).every(4, p => p.send('verb'))))).toEqual(["kick909-1: there is no bus called 'verb'"])
   })
 
   it('keeps an arpeggio counting', () => {

@@ -17,7 +17,7 @@ const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
 export const SCOPE = { ...Object.fromEntries(Object.entries(dsl.LIVE_INSTRUMENTS).map(([name, { make }]) => [name, make])), ...effects, ...math, ...pattern, ...dsl }
 
 const COMMANDS = [
-  ['Song', 'dsl', ['song', 'track', 'sections', 'bus']],
+  ['Song', 'dsl', ['song', 'track', 'sections', 'bus', 'layers']],
   ['Drums and samples', 'dsl', ['percussion']],
   ['Melodic instruments', 'dsl', ['melodic']],
 ]

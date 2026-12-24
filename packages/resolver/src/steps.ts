@@ -24,10 +24,15 @@ export type Moment = {
   readonly key?: string
   /** How many milliseconds after the beat an unmoved note plays, so that others can come before it. */
   readonly lead: number
+  /** Whose chances it follows, when that is not its own. */
+  readonly chances?: string
 }
 
+/** The track whose chances a part follows. */
+export const chancesOf = ({ track, chances = track }: Moment): string => chances
+
 /** What `Math.random` follows inside a song's functions: the same bar of the same track always gets the same chances. */
-export const chanceKey = ({ seed, track, bar }: Moment): string => `${String(seed)}/${track}/${String(bar)}`
+export const chanceKey = (moment: Moment): string => `${String(moment.seed)}/${chancesOf(moment)}/${String(moment.bar)}`
 
 /** One step that sounds. */
 export type Hit = {
@@ -93,6 +98,48 @@ export const withEveryChange = (part: PartDescriptor): PartDescriptor =>
 /** A part as it is written, and as each `.every()` makes it: whatever some bar may ask for. */
 export const variantsOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> =>
   withChance('variants', () => [part, ...(part._every ?? []).map(({ change }) => change(part))])
+
+/** How the notes of a piece differ from what the track has: their level is multiplied, their place added. */
+export type Shift = { readonly level: number; readonly pan: number }
+
+/** A piece of a bar, in 16ths from the bar line, and the part as it plays there. */
+export type Piece = {
+  readonly from: number
+  readonly to: number
+  readonly part: PartDescriptor
+  /** Whether `.mute()` in a chunk keeps it quiet. */
+  readonly silent: boolean
+  /** For a note that is written at a place, in 16ths from the start of the song. */
+  readonly shift: (place: number) => Shift
+}
+
+const NO_SHIFT = (): Shift => ({ level: 1, pan: 0 })
+
+/** Without one, a track has the level of its instrument. Text counts from there. */
+const levelOf = ({ _volume: volume, _values: values }: PartDescriptor): number | undefined => values?.volume === undefined ? volume : 1
+const placeOf = ({ _pan: pan = 0, _values: values }: PartDescriptor): number => values?.pan === undefined ? pan : 0
+
+/** The track has one level and one place for the whole bar, so the notes make the difference. */
+const shiftFrom = (main: PartDescriptor, part: PartDescriptor): Shift => {
+  const usual = levelOf(main) ?? 0
+  return { level: usual === 0 ? 1 : (levelOf(part) ?? usual) / usual, pan: placeOf(part) - placeOf(main) }
+}
+
+/** The pieces that `.chunk()` cuts a bar into, with its changes where they are in this bar. */
+export const piecesOf = (part: PartDescriptor, moment: Moment): ReadonlyArray<Piece> => {
+  const { _chunks: chunks = [] } = part
+  if (chunks.length === 0) return [{ from: 0, to: STEPS_PER_BAR, part, silent: false, shift: NO_SHIFT }]
+  const windows = chunks.map(({ n, change }) => {
+    const edge = (piece: number): number => tidy(piece * STEPS_PER_BAR / n)
+    return { from: edge(moment.bar % n), to: edge(moment.bar % n + 1), change }
+  })
+  const edges = [...new Set([0, STEPS_PER_BAR, ...windows.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b)
+  return withChance(`${chanceKey(moment)}/chunk`, () => edges.slice(0, -1).map((from, i) => {
+    const changed = windows.filter(window => window.from <= from && from < window.to).reduce((current, { change }) => change(current), part)
+    const shift = shiftFrom(part, changed)
+    return { from, to: edges[i + 1] ?? STEPS_PER_BAR, part: changed, silent: changed._mute === true && part._mute !== true, shift: () => shift }
+  }))
+}
 
 // ── Where the pattern is ──────────────────────────────────────────────────────
 
