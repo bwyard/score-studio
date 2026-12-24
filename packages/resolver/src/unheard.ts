@@ -1,12 +1,11 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
-import { followed } from './duck.js'
+import { missingRoutes } from './buses.js'
+import { followed } from './names.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
 const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
-  ...(part._sends === undefined ? [] : ['.send()']),
   ...(part._layers === undefined ? [] : ['.layer()']),
-  ...(part._eq === undefined ? [] : ['.eq()']),
 ]
 
 const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {
@@ -25,7 +24,7 @@ const missingSource = ({ part }: SourceTrack, tracks: ReadonlyArray<SourceTrack>
  *
  * @example
  * ```ts
- * unheard(Song(128, [Kick909(4).eq(3, 0, 0)])) // → ['kick909-1: .eq() does nothing yet']
+ * unheard(Song(128, [Kick909(4).to('drums')])) // → ["kick909-1: there is no bus called 'drums'"]
  * ```
  */
 export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
@@ -34,6 +33,7 @@ export const unheard = (song: SongDefinition): ReadonlyArray<string> => {
   return [
     ...tracks.flatMap(track => [
       ...missingSource(track, tracks),
+      ...missingRoutes(track, tracks),
       ...unheardIn(track.part).map(what => `${what} does nothing yet`),
     ].map(message => `${track.id}: ${message}`)),
     ...song.arrangement.flatMap(({ sectionType, missing = [] }) => missing.map(name => `${sectionType}: there is no track called ${name}`)),

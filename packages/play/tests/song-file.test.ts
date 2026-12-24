@@ -28,7 +28,7 @@ describe('a live song', () => {
     expect(planOf(song).tracks[0]?.gain).toBe(0.8)
   })
 
-  it.each(Object.keys(LIVE_INSTRUMENTS))('has an instrument called %s that can be planned', name => {
+  it.each(Object.keys(LIVE_INSTRUMENTS).filter(name => name !== 'bus'))('has an instrument called %s that can be planned', name => {
     const code = name === 'sample' ? "sample('a.wav', 'x*2')" : `${name}('a4 c5')`
     expect(planOf(code).tracks[0]?.notes.length).toBeGreaterThan(0)
   })

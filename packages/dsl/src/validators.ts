@@ -68,8 +68,6 @@ const schemaSemitones       = z.number().int().min(-48).max(48)
 
 const schemaOctave          = z.number().int().min(-4).max(4)
 
-const schemaSendBus         = z.string().min(1)
-
 const schemaSendAmount      = z.number().min(0).max(1)
 
 const schemaChokeGroup      = z.string().min(1)
@@ -301,9 +299,9 @@ export const validateSource = <T>(source: T, method: string): T => {
 
 // ── Tone / filter ─────────────────────────────────────────────────────────────
 
-/** `.cut(hz)` — 20–20000 Hz. */
-export const validateCut = (hz: unknown): number =>
-  parse(schemaFrequency, hz, 'cut', 'Use a frequency from 20 to 20000 Hz e.g. .cut(800).')
+/** `.cut(hz)` and `.lowcut(hz)` — 20–20000 Hz. */
+export const validateCut = (hz: unknown, method = 'cut'): number =>
+  parse(schemaFrequency, hz, method, `Use a frequency from 20 to 20000 Hz e.g. .${method}(800).`)
 
 /** `.res(q)` — 0.1–30. */
 export const validateRes = (amount: unknown): number =>
@@ -317,15 +315,19 @@ export const validateFilter = (freq: unknown, q: unknown): { frequency: number; 
 }
 
 /** `.eq(low, mid, high)` — each -40 to +40 dB. */
-export const validateEq = (low: unknown, mid: unknown, high: unknown): { lo: number; mid: number; hi: number } => ({
-  lo:  parse(schemaEqBand, low,  'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
-  mid: parse(schemaEqBand, mid,  'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
-  hi:  parse(schemaEqBand, high, 'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
+export const validateEq = (low: unknown, mid: unknown, high: unknown): { low: number; mid: number; high: number } => ({
+  low:  parse(schemaEqBand, low,  'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
+  mid:  parse(schemaEqBand, mid,  'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
+  high: parse(schemaEqBand, high, 'eq', 'Use dB values -40 to +40 e.g. .eq(3, 0, -2).'),
 })
 
 /** `.bit(bits)` — integer 1–32. */
 export const validateBit = (bits: unknown): number =>
   parse(schemaBitDepth, bits, 'bit', 'Use an integer 1–32 e.g. .bit(8).')
+
+/** `.warm()`, `.punch()`, `.room()` and the other words for a sound — 0–1. */
+export const validateSoundAmount = (amount: unknown, method: string): number =>
+  parse(schemaProbability, amount, method, `Use an amount 0–1 e.g. .${method}(0.5).`)
 
 /** `.saturate(amt)` — 0–1. */
 export const validateSaturate = (amt: unknown): number =>
@@ -364,9 +366,9 @@ export const validateSwell = (bars: unknown): number =>
 // ── Routing ───────────────────────────────────────────────────────────────────
 
 /** `.send(bus, amount?)` — bus: non-empty string, amount: 0–1. */
-export const validateSend = (bus: unknown, amount: unknown): { bus: string; amount: number } => ({
-  bus:    parse(schemaSendBus,    bus,    'send', 'Use a bus name string e.g. .send("reverb", 0.3).'),
-  amount: parse(schemaSendAmount, amount, 'send', 'Use an amount 0–1 e.g. .send("reverb", 0.3).'),
+export const validateSend = <T>(bus: T, amount: unknown): { bus: T; amount: number } => ({
+  bus,
+  amount: parse(schemaSendAmount, amount, 'send', 'Use an amount 0–1 e.g. .send("room", 0.3).'),
 })
 
 /** `.chokeGroup(name)` — non-empty string. */

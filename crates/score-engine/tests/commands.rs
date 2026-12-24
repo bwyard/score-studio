@@ -19,7 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-use score_engine::{Skipped, Sounds, prepare};
+use score_engine::{Engine, Skipped, Sounds, prepare};
 use serde_json::Value;
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
@@ -67,4 +67,64 @@ fn the_engine_ignores_only_what_the_documentation_says() {
         fs::write(fixture("ignored.json"), text + "\n").expect("a writable file");
     }
     assert_eq!(ignored, stored::<Ignored>("ignored.json"));
+}
+
+/// Highest and average level of two bars.
+fn levels(plan: &Value) -> [f32; 2] {
+    let plan = score_plan::read_plan(&plan.to_string()).expect("a valid plan");
+    let bar = prepare(&plan, 48_000, &Sounds::new())
+        .expect("a playable plan")
+        .bar;
+    let start = Engine::new(bar, 48_000);
+    let heard: Vec<f32> = (0..192_000)
+        .scan(Some(start), |engine, _| {
+            let (frame, next) = engine.take()?.step();
+            *engine = Some(next);
+            Some(frame[0])
+        })
+        .collect();
+    let highest = heard.iter().fold(0.0, |most: f32, x| most.max(x.abs()));
+    let average = (heard.iter().map(|x| x * x).sum::<f32>() / heard.len() as f32).sqrt();
+    [highest, average].map(|level| 20.0 * level.log10())
+}
+
+/// Words for a compressor change the shape of a hit, not how loud the track is.
+#[test]
+fn punch_stands_out_and_smooth_and_soft_even_out_at_the_same_loudness() {
+    let commands: BTreeMap<String, Vec<Value>> = stored("commands.json");
+    let effects = |word: &str| {
+        let (_, plans) = commands
+            .iter()
+            .find(|(name, _)| name.rsplit('.').next() == Some(word))
+            .expect("an example");
+        plans[0]["tracks"][0]["effects"].clone()
+    };
+    for (instrument, frequency) in [("kick", 50), ("synth", 110)] {
+        let levels = |effects: Value| {
+            levels(&serde_json::json!({
+                "version": 1, "bar": 0, "bpm": 120, "beatsPerBar": 4, "seed": 1,
+                "tracks": [{
+                    "id": "a", "instrument": instrument, "muted": false, "params": {}, "effects": effects,
+                    "gain": 0.3, "notes": [{ "beat": 0, "frequency": frequency }, { "beat": 2, "frequency": frequency }]
+                }]
+            }))
+        };
+        let [highest, average] = levels(serde_json::json!([]));
+        for word in ["punch", "smooth", "soft"] {
+            let [peak, loudness] = levels(effects(word));
+            let shape = (peak - loudness) - (highest - average);
+            assert!(
+                (loudness - average).abs() < 3.5,
+                "{instrument}.{word}: {average} dB became {loudness}"
+            );
+            assert!(
+                if word == "punch" {
+                    shape > 0.5
+                } else {
+                    shape < 0.5
+                },
+                "{instrument}.{word}: {shape} dB"
+            );
+        }
+    }
 }

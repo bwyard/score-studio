@@ -1,0 +1,561 @@
+//! The effects of a track, in the order the song lists them.
+
+mod colour;
+mod distortion;
+mod dynamics;
+mod filter;
+mod past;
+mod reverb;
+mod swirl;
+
+use crate::convert::{narrow, whole};
+use crate::params::Params;
+use crate::sound::Frame;
+use colour::{Crusher, Width};
+use distortion::Curve;
+use dynamics::{Compressor, Gate, Limiter, Opening};
+use filter::{Band, Charge, Filter};
+use past::Past;
+use reverb::{Reverb, Room};
+pub use swirl::Time;
+use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
+
+const LONGEST_DELAY: f32 = 5.0;
+const MOST_FEEDBACK: f32 = 0.95;
+/// Echoes below this level (-100 dB) have ended.
+const SILENCE: f32 = 1e-5;
+/// Seconds to smooth over the step an edit would cause.
+const SMOOTHING: f32 = 0.005;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Settings {
+    Distortion {
+        curve: Curve,
+        wet: f32,
+    },
+    Delay {
+        samples: usize,
+        feedback: f32,
+        wet: f32,
+    },
+    Filter {
+        band: Band,
+        /// The band where the song put it.
+        still: Filter,
+        /// Goes where the movement of the track sends it.
+        moves: bool,
+    },
+    Equaliser([Filter; 3]),
+    Compressor(Compressor),
+    Limiter(Limiter),
+    Gate(Gate),
+    Crusher {
+        crusher: Crusher,
+        wet: f32,
+    },
+    Width {
+        width: Width,
+        samples: usize,
+    },
+    Chorus {
+        chorus: Chorus,
+        samples: usize,
+        wet: f32,
+    },
+    Flanger {
+        flanger: Flanger,
+        samples: usize,
+        wet: f32,
+    },
+    Phaser {
+        phaser: Phaser,
+        wet: f32,
+    },
+    AutoPan(AutoPan),
+    Reverb {
+        reverb: Reverb,
+        gap: usize,
+        wet: f32,
+    },
+}
+
+/// Samples to keep for looking back some seconds, and the one after that.
+fn reach(seconds: f32, sample_rate: f32) -> usize {
+    whole(f64::from(seconds * sample_rate).ceil()) as usize + 1
+}
+
+impl Settings {
+    pub fn read(name: &str, params: Params, sample_rate: f32) -> Option<Self> {
+        let wet = |usual: f32| {
+            let share = params.number("mix", 0.0..=1.0);
+            share
+                .or_else(|| params.number("wet", 0.0..=1.0))
+                .unwrap_or(usual)
+        };
+        Some(match name {
+            "distortion" => Self::Distortion {
+                curve: Curve::read(params),
+                wet: wet(0.5),
+            },
+            "saturation" => Self::Distortion {
+                curve: Curve::warm(params.number("drive", 0.0..=1.0).unwrap_or(0.3)),
+                wet: wet(0.5),
+            },
+            "delay" => {
+                let seconds = params.number("time", 0.0..=LONGEST_DELAY).unwrap_or(0.25);
+                let feedback = params.number("feedback", 0.0..=MOST_FEEDBACK);
+                Self::Delay {
+                    samples: (whole(f64::from(seconds * sample_rate).round()) as usize).max(1),
+                    feedback: feedback.unwrap_or(0.3),
+                    wet: wet(0.5),
+                }
+            }
+            "filter" => {
+                let band = Band::read(params);
+                Self::Filter {
+                    band,
+                    still: band.at(sample_rate),
+                    moves: params.flag("moves"),
+                }
+            }
+            "eq" => Self::Equaliser(Band::equaliser(params).map(|band| band.at(sample_rate))),
+            "compressor" => Self::Compressor(Compressor::read(params, sample_rate)),
+            "limiter" => Self::Limiter(Limiter::read(params, sample_rate)),
+            "gate" => Self::Gate(Gate::read(params, sample_rate)),
+            "bitcrusher" => Self::Crusher {
+                crusher: Crusher::read(params),
+                wet: wet(1.0),
+            },
+            "stereo-widener" => Self::Width {
+                width: Width::read(params),
+                samples: reach(Width::REACH, sample_rate),
+            },
+            "chorus" => Self::Chorus {
+                chorus: Chorus::read(params),
+                samples: reach(Chorus::REACH, sample_rate),
+                wet: wet(0.5),
+            },
+            "flanger" => Self::Flanger {
+                flanger: Flanger::read(params),
+                samples: reach(Flanger::REACH, sample_rate),
+                wet: wet(0.5),
+            },
+            "phaser" => Self::Phaser {
+                phaser: Phaser::read(params),
+                wet: wet(0.5),
+            },
+            "autopan" => Self::AutoPan(AutoPan::read(params)),
+            "reverb" => {
+                let reverb = Reverb::read(params);
+                Self::Reverb {
+                    reverb,
+                    gap: reverb.longest_gap(sample_rate),
+                    wet: wet(0.3),
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    /// True for a filter that goes where the movement of the track sends it.
+    pub fn has_moving_filter(&self) -> bool {
+        matches!(self, Self::Filter { moves: true, .. })
+    }
+
+    /// Samples it can stay silent before sounding again.
+    fn longest_gap(&self) -> usize {
+        match self {
+            Self::Delay { samples, .. }
+            | Self::Width { samples, .. }
+            | Self::Chorus { samples, .. }
+            | Self::Flanger { samples, .. }
+            | Self::Reverb { gap: samples, .. } => *samples,
+            _ => 0,
+        }
+    }
+}
+
+/// What an effect needs to know of the past.
+#[derive(Clone, Debug)]
+enum Memory {
+    Nothing,
+    Distortion {
+        before: [f64; 2],
+    },
+    Past(Past),
+    Filter(Charge),
+    Equaliser([Charge; 3]),
+    /// Decibels a compressor is taking away, or the share a limiter is.
+    Taken(f32),
+    Gate(Opening),
+    Phaser(Box<Stages>),
+    Room(Box<Room>),
+}
+
+/// When a sample is, and where movement has taken the filter of the track: 1 is where the song put it.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment {
+    pub time: Time,
+    pub filter: f32,
+}
+
+/// One effect.
+#[derive(Clone, Debug)]
+struct Effect {
+    settings: Settings,
+    memory: Memory,
+}
+
+impl Effect {
+    fn new(settings: Settings, sample_rate: f32) -> Self {
+        let memory = match settings {
+            Settings::Distortion { .. } => Memory::Distortion { before: [0.0; 2] },
+            Settings::Delay { samples, .. }
+            | Settings::Width { samples, .. }
+            | Settings::Chorus { samples, .. }
+            | Settings::Flanger { samples, .. } => Memory::Past(Past::silent(samples)),
+            Settings::Filter { .. } => Memory::Filter(Charge::default()),
+            Settings::Equaliser(_) => Memory::Equaliser(Default::default()),
+            Settings::Compressor(_) | Settings::Limiter(_) => Memory::Taken(0.0),
+            Settings::Gate(_) => Memory::Gate(Opening::default()),
+            Settings::Phaser { .. } => Memory::Phaser(Box::default()),
+            Settings::Reverb { reverb, .. } => {
+                Memory::Room(Box::new(Room::new(reverb, sample_rate)))
+            }
+            Settings::Crusher { .. } | Settings::AutoPan(_) => Memory::Nothing,
+        };
+        Self { settings, memory }
+    }
+
+    /// True when it is the same effect with other settings, and has memory enough for them.
+    fn can_become(&self, settings: &Settings) -> bool {
+        std::mem::discriminant(&self.settings) == std::mem::discriminant(settings)
+            && match (&self.memory, settings) {
+                (Memory::Past(past), Settings::Delay { samples, .. }) => past.reaches(*samples),
+                _ => true,
+            }
+    }
+
+    /// The next frame. Works in place: an effect is too large to be moved for every sample.
+    fn step(&mut self, input: Frame, moment: Moment) -> Frame {
+        let Self { settings, memory } = self;
+        match memory {
+            Memory::Past(past) => look_back(settings, past, input, moment.time),
+            memory => pass_through(settings, memory, input, moment),
+        }
+    }
+}
+
+/// Effects that mix the sound with its own past.
+fn look_back(settings: &Settings, past: &mut Past, input: Frame, time: Time) -> Frame {
+    let fed_back = |echo, feedback| both(input, echo, |x, echo| x + echo * feedback);
+    let (output, next) = match settings {
+        Settings::Delay {
+            samples,
+            feedback,
+            wet,
+        } => {
+            // y(t) = x(t) + feedback * y(t - d)
+            let echo = past.ago(*samples);
+            (mix(input, echo, *wet), fed_back(echo, *feedback))
+        }
+        Settings::Flanger { flanger, wet, .. } => {
+            let echo = flanger.at(past, time);
+            (mix(input, echo, *wet), fed_back(echo, flanger.feedback))
+        }
+        Settings::Chorus { chorus, wet, .. } => (mix(input, chorus.at(past, time), *wet), input),
+        Settings::Width { width, samples } => (width.at(input, past.ago(samples - 1)), input),
+        _ => (input, input),
+    };
+    past.append(next);
+    output
+}
+
+/// Put the new state in its place, and pass the sound on.
+fn keep<State>(place: &mut State, (output, next): (Frame, State)) -> Frame {
+    *place = next;
+    output
+}
+
+/// All other effects.
+fn pass_through(
+    settings: &Settings,
+    memory: &mut Memory,
+    input: Frame,
+    Moment { time, filter }: Moment,
+) -> Frame {
+    match (settings, memory) {
+        (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
+            let now = input.map(f64::from);
+            let bent = curve.between_frames(*before, now).map(narrow);
+            *before = now;
+            mix(input, bent, *wet)
+        }
+        (Settings::Filter { band, still, moves }, Memory::Filter(charge)) => {
+            let now = if *moves {
+                band.moved(filter).at(time.sample_rate)
+            } else {
+                *still
+            };
+            keep(charge, now.step(*charge, input))
+        }
+        (Settings::Equaliser(bands), Memory::Equaliser(charges)) => bands
+            .iter()
+            .zip(charges)
+            .fold(input, |frame, (band, charge)| {
+                keep(charge, band.step(*charge, frame))
+            }),
+        (Settings::Compressor(compressor), Memory::Taken(taken)) => {
+            keep(taken, compressor.step(*taken, input))
+        }
+        (Settings::Limiter(limiter), Memory::Taken(taken)) => {
+            keep(taken, limiter.step(*taken, input))
+        }
+        (Settings::Gate(gate), Memory::Gate(opening)) => keep(opening, gate.step(*opening, input)),
+        (Settings::Phaser { phaser, wet }, Memory::Phaser(stages)) => {
+            let (output, next) = phaser.step(**stages, input, time);
+            **stages = next;
+            mix(input, output, *wet)
+        }
+        (Settings::Reverb { reverb, wet, .. }, Memory::Room(room)) => {
+            mix(input, room.step(*reverb, input, time.sample_rate), *wet)
+        }
+        (Settings::Crusher { crusher, wet }, _) => mix(input, crusher.at(input), *wet),
+        (Settings::AutoPan(pan), _) => pan.at(input, time),
+        _ => input,
+    }
+}
+
+fn mix(dry: Frame, wet: Frame, amount: f32) -> Frame {
+    both(dry, wet, |dry, wet| dry * (1.0 - amount) + wet * amount)
+}
+
+/// The same sum for left and right.
+fn both([a, b]: Frame, [c, d]: Frame, sum: impl Fn(f32, f32) -> f32) -> Frame {
+    [sum(a, c), sum(b, d)]
+}
+
+/// The effects a bar asks for, with memory for them in case the track does not have it yet.
+#[derive(Clone, Debug, Default)]
+pub struct Wanted {
+    settings: Box<[Settings]>,
+    spare: Box<[Effect]>,
+}
+
+impl Wanted {
+    pub fn new(settings: Vec<Settings>, sample_rate: f32) -> Self {
+        Self {
+            spare: settings
+                .iter()
+                .map(|settings| Effect::new(*settings, sample_rate))
+                .collect(),
+            settings: settings.into(),
+        }
+    }
+}
+
+/// The effects of a track while it plays. Outlives the bar they came from.
+#[derive(Clone, Debug, Default)]
+pub struct Chain {
+    effects: Box<[Effect]>,
+    last: Frame,
+    /// Difference to the sound before an edit, on its way to 0.
+    step_left: Frame,
+    changed: bool,
+    /// Samples that have to stay silent before the echoes count as over.
+    patience: usize,
+    waiting: usize,
+}
+
+impl Chain {
+    /// These effects as the next bar wants them, and the bar's part with whatever is no longer needed.
+    /// Never allocates or frees: the bar is freed away from the audio thread.
+    ///
+    /// With `same_track`, echoes that are still sounding carry on.
+    pub fn enter_bar(self, wanted: Wanted, same_track: bool) -> (Self, Wanted) {
+        let Wanted { settings, spare } = wanted;
+        let same_length = self.effects.len() == settings.len();
+        let every = |test: fn(&Effect, &Settings) -> bool| {
+            same_length && self.effects.iter().zip(&settings).all(|(a, b)| test(a, b))
+        };
+        if same_track && every(|effect, settings| effect.settings == *settings) {
+            return (self, Wanted { settings, spare });
+        }
+        let patience = settings.iter().map(Settings::longest_gap).sum();
+        if same_track && every(Effect::can_become) {
+            let mut effects = self.effects;
+            for (effect, settings) in effects.iter_mut().zip(&settings) {
+                effect.settings = *settings;
+            }
+            let chain = Self {
+                effects,
+                changed: true,
+                patience,
+                ..self
+            };
+            return (chain, Wanted { settings, spare });
+        }
+        let chain = if same_track {
+            Self {
+                effects: spare,
+                changed: true,
+                patience,
+                ..self
+            }
+        } else {
+            Self {
+                effects: spare,
+                patience,
+                ..Self::default()
+            }
+        };
+        // The bar keeps its settings, because it may have to play again.
+        let wanted = Wanted {
+            settings,
+            spare: self.effects,
+        };
+        (chain, wanted)
+    }
+
+    /// True while there may be echoes to come.
+    pub fn is_ringing(&self) -> bool {
+        self.waiting > 0
+    }
+
+    /// The next frame, and the effects after it.
+    pub fn step(self, input: Frame, moment: Moment) -> (Frame, Self) {
+        let sample_rate = moment.time.sample_rate;
+        let mut effects = self.effects;
+        let bent = effects
+            .iter_mut()
+            .fold(input, |frame, effect| effect.step(frame, moment));
+        let step_left = if self.changed {
+            both(self.last, bent, |last, bent| last - bent)
+        } else {
+            self.step_left
+        };
+        let output = both(bent, step_left, |bent, left| bent + left);
+        let is_heard = |frame: Frame| frame.iter().any(|x| x.abs() > SILENCE);
+        let next = Self {
+            effects,
+            last: output,
+            step_left: step_left.map(|left| left * (1.0 - 1.0 / (SMOOTHING * sample_rate))),
+            changed: false,
+            patience: self.patience,
+            waiting: if is_heard(input) || is_heard(output) {
+                self.patience + 1
+            } else {
+                self.waiting.saturating_sub(1)
+            },
+        };
+        (output, next)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_close(a: f64, b: f64, what: &str) {
+        assert!((a - b).abs() < 1e-6, "{what}: {a} is not {b}");
+    }
+
+    /// 1,000 samples a second, so smoothing takes 5.
+    const RATE: f32 = 1_000.0;
+    const NOW: Moment = Moment {
+        time: Time {
+            sample: 0,
+            sample_rate: RATE,
+        },
+        filter: 1.0,
+    };
+
+    fn delay(samples: usize) -> Settings {
+        Settings::Delay {
+            samples,
+            feedback: 0.5,
+            wet: 1.0,
+        }
+    }
+
+    fn clip(level: f64) -> Settings {
+        Settings::Distortion {
+            curve: Curve::Hard(level),
+            wet: 1.0,
+        }
+    }
+
+    fn edit(chain: Chain, settings: &[Settings]) -> Chain {
+        chain
+            .enter_bar(Wanted::new(settings.to_vec(), RATE), true)
+            .0
+    }
+
+    fn chain(settings: &[Settings]) -> Chain {
+        Chain::default()
+            .enter_bar(Wanted::new(settings.to_vec(), RATE), false)
+            .0
+    }
+
+    fn listen(chain: Chain, input: &[f32]) -> (Vec<f32>, Chain) {
+        input
+            .iter()
+            .fold((Vec::new(), chain), |(heard, chain), sample| {
+                let ([left, right], next) = chain.step([*sample, -*sample], NOW);
+                assert_close(f64::from(left), f64::from(-right), "the other side");
+                ([heard, vec![left]].concat(), next)
+            })
+    }
+
+    #[test]
+    fn a_delay_made_longer_than_its_memory_keeps_the_new_time() {
+        let (_, played) = listen(chain(&[delay(3)]), &[0.0; 3]);
+        let (heard, _) = listen(edit(played, &[delay(5)]), &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(heard, [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn echoes_already_on_their_way_survive_a_change_of_time() {
+        let (_, played) = listen(chain(&[delay(6)]), &[1.0, 0.0]);
+        let (heard, _) = listen(edit(played, &[delay(5)]), &[0.0; 5]);
+        assert_eq!(heard, [0.0, 0.0, 0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn an_edit_carries_on_from_the_last_sample_and_fades_into_the_new_sound() {
+        let edits = [vec![clip(1.0)], vec![], vec![delay(4)]];
+        for settings in edits {
+            let (_, played) = listen(chain(&[clip(0.5)]), &[0.4; 9]);
+            let steady = settings.first().map_or(0.4, |first| match first {
+                Settings::Delay { .. } => 0.0,
+                _ => 0.4,
+            });
+            let (heard, _) = listen(edit(played, &settings), &[0.4; 4]);
+            let expected = [1.0, 0.8, 0.64, 0.512].map(|left| steady + (0.8 - steady) * left);
+            for (heard, expected) in heard.iter().zip(expected) {
+                assert_close(f64::from(*heard), expected, &format!("{settings:?}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_chain_rings_until_its_last_echo() {
+        let echoes_still_to_come = |chain: Chain, wait: usize| {
+            (0..wait).fold(chain, |chain, n| {
+                assert!(chain.is_ringing(), "after {n} silent samples");
+                chain.step([0.0; 2], NOW).1
+            })
+        };
+        let (_, struck) = listen(chain(&[delay(5)]), &[1.0]);
+        echoes_still_to_come(struck, 5);
+
+        let (_, played) = listen(chain(&[delay(4)]), &[0.0]);
+        let (_, struck) = listen(edit(played, &[delay(7)]), &[1.0]);
+        echoes_still_to_come(struck, 7);
+
+        let (_, struck) = listen(chain(&[clip(0.5)]), &[1.0]);
+        let quiet = echoes_still_to_come(struck, 1);
+        let (_, quiet) = listen(quiet, &[0.0; 3]);
+        assert!(!quiet.is_ringing());
+    }
+}

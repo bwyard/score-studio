@@ -73,9 +73,9 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Level | Multiplied. It takes at most 5 ms to jump the whole way, so a square wave does not click |
 | Pan | Added to the pan of the track, with the same loudness everywhere |
 | Pitch | In semitones, on the synth, sax, 303 and theremin |
-| Filter | In octaves from where it is set, on the synth, sax and 303 |
+| Filter | In octaves from where it is set. In every note of the synth, sax and 303, else in the first effect |
 
-Notes that are sounding move too. Drums and sound files have no pitch or filter that moves yet, and the engine says so.
+Notes that are sounding move too. Drums and sound files have no pitch that moves yet, and the engine says so. Their filter is an effect, which moves too.
 
 ## Sound files
 
@@ -91,7 +91,7 @@ Sound is stereo from the instrument on. The other instruments are the same on bo
 
 ## Effects
 
-`distortion` and `delay`, in the order the song lists them. A track's volume comes after its effects, so turning it down does not change how it sounds. In the original, the `gain` of a synth also set how hard it was distorted.
+All of these work in the order the song lists them. A track's volume comes after its effects, so turning it down does not change how it sounds. In the original, the `gain` of a synth also set how hard it was distorted.
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
@@ -99,15 +99,41 @@ Sound is stereo from the instrument on. The other instruments are the same on bo
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 
+| Effect | How it works |
+|---|---|
+| `distortion`, `saturation` | A curve that bends the sound |
+| `filter`, `eq` | Filters that keep their shape up to the highest sounds and can move without clicking. The EQ has a shelf at 320 Hz, a bell at 1 kHz and a shelf at 3.2 kHz |
+| `compressor` | Louder than `threshold` gets turned down by `ratio`. Both sides together, so the sound stays in its place. `makeup` turns the result up |
+| `limiter` | Turns down the moment the ceiling is passed. Adds no delay |
+| `gate` | Turns down what is quieter than `threshold` |
+| `chorus`, `flanger`, `phaser`, `autopan` | Go back and forth with the time in the song, so they are the same every time |
+| `reverb` | Eight echoes that feed each other (a feedback delay network). `decay` is the time until it is 60 dB quieter |
+| `stereo-widener` | Makes the difference between the sides larger, and adds one to a sound that has none. In mono nothing changes |
+| `bitcrusher` | Rounds to fewer levels |
+
+They are new, not ported. In the original the bitcrusher did nothing, chorus, flanger and phaser stood still, and the reverb was six echoes.
+
+## Buses
+
+A bus is a track that plays no notes. Others play into it, or send it a share of their sound.
+
+- **A sample takes no time to get through.** The engine works out every track first and then the buses, in the order of the bar plan. A bus must come after everything that plays into it, which the resolver takes care of. One that does not is named, and the sound goes to the output.
+- **A send is taken after the level and ducking of the track.** A track has at most four.
+- **A removed bus rings out**, and a track that rings out stays in its bus.
+- **A bus can do what a track can**: duck, move, fade, and send to other buses.
+
 ## Load
 
 `cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, 32 tracks take this much of real time:
 
 | Tracks | Load |
 |---|---|
-| Kicks, hi-hats and basses, every bass moving in all four ways | 19% |
-| The same, every track moving in every way it can | 20 to 21% |
-| Only basses with distortion and delay, not moving | 25% |
-| The same basses, moving in all four ways | 27 to 28% |
+| Kicks, hi-hats and basses, every bass moving in all four ways | 20% |
+| The same in two groups with a compressor and an EQ, all sent to one hall | 22% |
+| The first, every track moving in every way it can | 22% |
+| The first, with a reverb of its own on every track instead of the bass effects | 28% |
+| Only basses with distortion and delay, moving in all four ways | 30% |
+
+So share a room with `.send('room')` rather than giving every track its own.
 
 ADR 032 allows 25% for 32 tracks of kick, hi-hat and bass.

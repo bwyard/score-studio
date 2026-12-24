@@ -103,14 +103,14 @@ export const Distortion = (props?: DistortionProps): EffectDescriptor => makeDes
 /**
  * Create a Limiter descriptor — pure data, no AudioContext required.
  * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Uses look-ahead gain reduction — no waveform clipping. Place last in the mastering chain.
+ * Turns the level down the moment it would pass the ceiling. Adds no delay. Place last.
  *
  * @param props - Effect configuration. See {@link LimiterProps} for all options.
  * @returns An {@link EffectDescriptor} for use in song files.
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [Limiter({ ceiling: -0.3, lookahead: 0.005 })] })
+ * const lead = Synth({ effects: [Limiter({ ceiling: -0.3, release: 0.1 })] })
  * ```
  */
 export const Limiter = (props?: LimiterProps):   EffectDescriptor => makeDescriptor('limiter',    props ?? {})
@@ -138,7 +138,7 @@ export const BitCrusher = (props?: BitCrusherProps): EffectDescriptor => makeDes
  *
  * @example
  * ```ts
- * const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.004, mix: 0.5 })] })
+ * const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.6, mix: 0.5 })] })
  * ```
  */
 export const Chorus = (props?: ChorusProps): EffectDescriptor => makeDescriptor('chorus',     props ?? {})
@@ -166,7 +166,7 @@ export const Phaser = (props?: PhaserProps): EffectDescriptor => makeDescriptor(
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [Flanger({ depth: 0.003, feedback: 0.6, mix: 0.4 })] })
+ * const lead = Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
  * ```
  */
 export const Flanger = (props?: FlangerProps): EffectDescriptor => makeDescriptor('flanger',    props ?? {})

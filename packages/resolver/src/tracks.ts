@@ -2,6 +2,7 @@ import { ScoreError } from '@score/core'
 import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
+import { withReadyBuses } from './buses.js'
 import { withChance } from './random.js'
 import { partInBar } from './steps.js'
 import type { Moment } from './steps.js'
@@ -55,7 +56,8 @@ const earliest = (part: PartDescriptor): number => withChance('lead', () =>
  * List a song's tracks with ids that survive a reload: the track's name or instrument,
  * plus its position among tracks that share it.
  */
-export const sourceTracks = (song: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
+export const sourceTracks = (written: SongDefinition, bar: number): ReadonlyArray<SourceTrack> => {
+  const song = withReadyBuses(written, written.tracks.map(partOf))
   const parts = song.tracks.map(partOf)
   const labels = parts.map(part => part._name ?? part.instrumentType)
   // A note cannot play before its bar, so all others wait for the earliest track.

@@ -1,7 +1,7 @@
-use crate::bar::{Bar, Event, MAX_TRACKS, Mix, Track, pan};
+use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Track, pan};
 use crate::convert::{approximate, exact, narrow};
 use crate::duck::Ducking;
-use crate::effects::Chain;
+use crate::effects::{self, Chain, Time};
 use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
 use crate::voices::{Instrument, Voice};
@@ -55,6 +55,21 @@ impl Sounding {
     }
 }
 
+/// Slot of a bus.
+#[derive(Clone, Copy, Debug)]
+struct Bus {
+    id: u64,
+    place: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Sending {
+    bus: Bus,
+    amount: f32,
+    /// On its way to `amount`, so an edit does not click.
+    level: f32,
+}
+
 /// What one track is playing. Outlives the bar it came from.
 #[derive(Clone, Copy, Debug)]
 struct Slot {
@@ -67,8 +82,21 @@ struct Slot {
     /// Stays as it was when the track leaves the bar.
     motion: Moving,
     gain: [f32; 2],
+    is_bus: bool,
+    /// The bus it plays into, instead of the output.
+    out: Option<Bus>,
+    sends: [Option<Sending>; MAX_SENDS],
     notes: u32,
     voices: [Option<Sounding>; VOICES],
+}
+
+impl Bus {
+    fn find(id: u64, slots: &[Slot]) -> Option<Self> {
+        let place = slots
+            .iter()
+            .position(|slot| slot.id == id && slot.is_bus && slot.track.is_some())?;
+        Some(Self { id, place })
+    }
 }
 
 impl Slot {
@@ -85,6 +113,9 @@ impl Slot {
         ducking: Ducking::NONE,
         motion: Moving::STILL,
         gain: [0.0; 2],
+        is_bus: false,
+        out: None,
+        sends: [None; MAX_SENDS],
         notes: 0,
         voices: [None; VOICES],
     };
@@ -116,10 +147,49 @@ impl Slot {
             mix: track.mix,
             motion: kept.motion.renewed(),
             choke_group: track.choke_group,
+            is_bus: track.instrument == Instrument::Bus,
             ducking: kept
                 .ducking
                 .enter_bar(track.duck, same_track, now.sample, now.sample_rate),
+            // A track takes its level with its first note, but a bus has none.
+            gain: if track.instrument == Instrument::Bus && !same_track {
+                track.mix.level.map(|level| level * track.mix.fade[0])
+            } else {
+                kept.gain
+            },
             ..kept
+        }
+    }
+
+    /// Point it at the buses its track plays into. Without a track, its last sound still goes where it went, as long as
+    /// that is there.
+    fn connect(self, track: Option<&Track>, slots: &[Self]) -> Self {
+        let Some(track) = track else {
+            return Self {
+                out: self.out.and_then(|bus| Bus::find(bus.id, slots)),
+                sends: self.sends.map(|sending| {
+                    let sending = sending?;
+                    let bus = Bus::find(sending.bus.id, slots)?;
+                    Some(Sending { bus, ..sending })
+                }),
+                ..self
+            };
+        };
+        let mut wanted = track.sends.iter();
+        Self {
+            out: track.out.and_then(|id| Bus::find(id, slots)),
+            sends: [(); MAX_SENDS].map(|()| {
+                let Send { to, amount } = *wanted.next()?;
+                let bus = Bus::find(to, slots)?;
+                let before = self.sends.iter().flatten().find(|sent| sent.bus.id == to);
+                let start = if self.is_silent() { amount } else { 0.0 };
+                Some(Sending {
+                    bus,
+                    amount,
+                    level: before.map_or(start, |sent| sent.level),
+                })
+            }),
+            ..self
         }
     }
 
@@ -176,6 +246,9 @@ impl Slot {
 
     /// `idle` when nothing of the track can be heard, echoes included.
     fn start(self, event: &Event, instrument: &Instrument, moment: Moment, idle: bool) -> Self {
+        let Some(voice) = instrument.start(event.note) else {
+            return self;
+        };
         let order = self.notes.wrapping_add(1);
         let keep = if instrument.one_note_at_a_time() {
             1
@@ -192,7 +265,7 @@ impl Slot {
             .min_by_key(|(_, voice)| voice.map_or(0, |voice| voice.order))
             .map_or(0, |(place, _)| place);
         let new = Sounding {
-            voice: instrument.start(event.note),
+            voice,
             order,
             level: 1.0,
             cut: false,
@@ -212,6 +285,7 @@ impl Slot {
         movements: &[Movement],
         moment: Moment,
         now: Now,
+        input: Frame,
     ) -> Frame {
         let Now {
             sample,
@@ -226,7 +300,10 @@ impl Slot {
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
         }
-        let mut frame = [0.0; 2];
+        for sending in self.sends.iter_mut().flatten() {
+            sending.level += (sending.amount - sending.level).clamp(-most, most);
+        }
+        let mut frame = input;
         for place in &mut self.voices {
             if let Some(voice) = place {
                 let (heard, goes_on) = voice.advance(sample_rate, motion);
@@ -244,7 +321,16 @@ impl Slot {
         {
             self.voices = [None; VOICES];
         }
-        let (frame, next) = std::mem::take(chain).step(frame, sample_rate);
+        let (frame, next) = std::mem::take(chain).step(
+            frame,
+            effects::Moment {
+                time: Time {
+                    sample,
+                    sample_rate,
+                },
+                filter: motion.filter,
+            },
+        );
         *chain = next;
         let level = self.ducking.level(sample);
         multiply(self.gain.map(|gain| gain * level), frame)
@@ -274,6 +360,10 @@ pub struct Engine {
     sounding: u128,
     /// Slot of each track in the bar.
     places: Box<[Option<usize>]>,
+    /// What each bus has been sent in this sample.
+    inputs: Box<[Frame]>,
+    /// Slots of the buses, each after the ones that play into it.
+    buses: Box<[Option<usize>]>,
 }
 
 impl Engine {
@@ -292,6 +382,8 @@ impl Engine {
             chains: vec![Chain::default(); SLOTS].into(),
             sounding: 0,
             places: vec![None; MAX_TRACKS].into(),
+            inputs: vec![[0.0; 2]; SLOTS].into(),
+            buses: vec![None; SLOTS].into(),
         }
         .enter_bar()
     }
@@ -353,6 +445,10 @@ impl Engine {
         for slot in &mut self.slots {
             *slot = slot.leave_bar();
         }
+        // The last bar may have had more tracks.
+        for place in &mut self.places {
+            *place = None;
+        }
         for (index, (place, track)) in self.places.iter_mut().zip(&mut self.bar.tracks).enumerate()
         {
             *place = self.slots.iter().position(|slot| slot.id == track.id);
@@ -390,6 +486,32 @@ impl Engine {
                     false,
                     now,
                 );
+            }
+        }
+        self.connect()
+    }
+
+    /// Find the slots of the buses, and point every track at the ones it plays into.
+    fn connect(mut self) -> Self {
+        let playing = self.places.iter().copied().flatten();
+        let ringing = (0..SLOTS).filter(|place| {
+            let slot = self.slots.get(*place);
+            slot.is_some_and(|slot| slot.track.is_none())
+        });
+        let is_bus = |place: &usize| self.slots.get(*place).is_some_and(|slot| slot.is_bus);
+        let mut buses = playing.chain(ringing).filter(is_bus);
+        for place in &mut self.buses {
+            *place = buses.next();
+        }
+        drop(buses);
+        for place in 0..SLOTS {
+            let Some(slot) = self.slots.get(place).copied() else {
+                continue;
+            };
+            let track = slot.track.and_then(|track| self.bar.tracks.get(track));
+            let connected = slot.connect(track, &self.slots);
+            if let Some(slot) = self.slots.get_mut(place) {
+                *slot = connected;
             }
         }
         self
@@ -462,12 +584,30 @@ impl Engine {
             else {
                 continue;
             };
+            if slot.is_bus {
+                continue;
+            }
             let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
             let movements = track.map_or(&[][..], |track| &track.movements);
-            mixed = add(mixed, slot.advance(chain, movements, moment, now));
+            let heard = slot.advance(chain, movements, moment, now, [0.0; 2]);
+            mixed = add(mixed, give(&mut engine.inputs, slot, heard));
             if slot.is_silent() && !chain.is_ringing() {
                 engine.sounding &= !(1 << place);
             }
+        }
+        for place in engine.buses.iter().copied().map_while(|place| place) {
+            let (Some(slot), Some(chain), Some(input)) = (
+                engine.slots.get_mut(place),
+                engine.chains.get_mut(place),
+                engine.inputs.get_mut(place),
+            ) else {
+                continue;
+            };
+            let input = std::mem::take(input);
+            let track = slot.track.and_then(|track| engine.bar.tracks.get(track));
+            let movements = track.map_or(&[][..], |track| &track.movements);
+            let heard = slot.advance(chain, movements, moment, now, input);
+            mixed = add(mixed, give(&mut engine.inputs, slot, heard));
         }
         engine.sample += 1;
         (mixed.map(|sample| limit(sample * MASTER_LEVEL)), engine)
@@ -498,6 +638,22 @@ fn enter(
         *slot = slot.enter_bar(index, track, now);
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
+    }
+}
+
+/// Hand the sound of a track to its buses, and return what goes straight to the output.
+fn give(inputs: &mut [Frame], slot: &Slot, sound: Frame) -> Frame {
+    for Sending { bus, level, .. } in slot.sends.iter().flatten() {
+        if let Some(input) = inputs.get_mut(bus.place) {
+            *input = add(*input, sound.map(|x| x * level));
+        }
+    }
+    match slot.out.and_then(|bus| inputs.get_mut(bus.place)) {
+        Some(input) => {
+            *input = add(*input, sound);
+            [0.0; 2]
+        }
+        None => sound,
     }
 }
 

@@ -56,7 +56,7 @@ describe('immutability', () => {
 describe('.reverb()', () => {
   it('appends reverb effect', () => {
     const fx = singleFx(part().reverb(0.3), 'reverb')
-    expect(fx.props).toMatchObject({ wet: 0.3 })
+    expect(fx.props).toMatchObject({ mix: 0.3 })
   })
 
   it('accumulates when called twice', () => {
@@ -113,7 +113,7 @@ describe('.saturate()', () => {
 describe('.widen()', () => {
   it('appends stereo-widener effect', () => {
     const fx = singleFx(part().widen(0.8), 'stereo-widener')
-    expect(fx.props).toMatchObject({ width: 0.8 })
+    expect(fx.props).toMatchObject({ width: 1.8 })
   })
 })
 
@@ -212,9 +212,8 @@ describe('.filter()', () => {
 })
 
 describe('.eq()', () => {
-  it('sets _eq with low/mid/high', () => {
-    const p = part().eq(3, -2, 1)
-    expect(p._eq).toMatchObject({ lo: 3, mid: -2, hi: 1 })
+  it('appends an equaliser', () => {
+    expect(singleFx(part().eq(3, -2, 1), 'eq').props).toEqual({ low: 3, mid: -2, high: 1 })
   })
 })
 

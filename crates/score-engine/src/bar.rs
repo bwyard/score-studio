@@ -13,6 +13,8 @@ use thiserror::Error;
 
 /// The most tracks one bar can hold.
 pub const MAX_TRACKS: usize = 64;
+/// The most buses one track can send to.
+pub(crate) const MAX_SENDS: usize = 4;
 
 const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
 const MOST_SECONDS: f64 = 600.0;
@@ -46,6 +48,15 @@ pub(crate) struct Track {
     pub duck: Option<Duck>,
     pub movements: Box<[Movement]>,
     pub effects: Wanted,
+    pub out: Option<u64>,
+    pub sends: Box<[Send]>,
+}
+
+/// Some of the sound of a track, for a bus with this id.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Send {
+    pub to: u64,
+    pub amount: f32,
 }
 
 /// One bar, ready to play.
@@ -103,6 +114,13 @@ pub enum Skipped {
         /// The setting.
         name: String,
     },
+    /// A bus that cannot be played into: it does not exist, comes too early, or is one too many.
+    Bus {
+        /// The track that asked for it.
+        track: String,
+        /// The bus.
+        name: String,
+    },
     /// A setting that cannot move on its instrument.
     Movement {
         /// The track that asked for it.
@@ -131,6 +149,9 @@ impl fmt::Display for Skipped {
                     f,
                     "{track}: '{name}' does nothing on the '{effect}' effect yet"
                 );
+            }
+            Self::Bus { track, name } => {
+                return write!(f, "{track}: cannot play into '{name}'");
             }
             Self::Movement { track, name } => {
                 return write!(f, "{track}: this instrument has no {name} to move yet");
@@ -223,7 +244,12 @@ pub fn prepare(
                     let ids = playable.iter().map(|(track, _)| track.id.as_str());
                     let duck = track.duck.as_ref();
                     let duck = duck.map(|duck| Duck::read(duck, ids, sample_rate));
-                    read_track(track, *instrument, duck, sample_rate)
+                    let buses = buses_after(plan, &track.id);
+                    Track {
+                        out: out(track, &buses),
+                        sends: sends(track, &buses).map(|send| send.1).collect(),
+                        ..read_track(track, *instrument, duck, sample_rate)
+                    }
                 })
                 .collect(),
             events: in_order(events.collect()).into(),
@@ -232,7 +258,10 @@ pub fn prepare(
         skipped: plan
             .tracks
             .iter()
-            .flat_map(|track| skipped(track, sounds))
+            .flat_map(|track| {
+                let buses = skipped_buses(track, &buses_after(plan, &track.id));
+                skipped(track, sounds).into_iter().chain(buses)
+            })
             .collect(),
     })
 }
@@ -353,6 +382,52 @@ fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
         .collect()
 }
 
+/// Ids of the buses a track can play into. They come after it, so the sound reaches them in the same sample, and
+/// can never go round in a circle.
+fn buses_after<'a>(plan: &'a BarPlan, track: &str) -> Vec<&'a str> {
+    plan.tracks
+        .iter()
+        .skip_while(|other| other.id.as_str() != track)
+        .skip(1)
+        .filter(|other| &*other.instrument == "bus")
+        .map(|other| other.id.as_str())
+        .collect()
+}
+
+fn out(track: &TrackPlan, buses: &[&str]) -> Option<u64> {
+    let out = track.out.as_ref()?.as_str();
+    buses.contains(&out).then(|| hash(0, out.as_bytes()))
+}
+
+/// Each send that works, with its place in the plan.
+fn sends<'a>(track: &'a TrackPlan, buses: &'a [&str]) -> impl Iterator<Item = (usize, Send)> + 'a {
+    track
+        .sends
+        .iter()
+        .enumerate()
+        .filter(|(_, send)| buses.contains(&send.to.as_str()))
+        .take(MAX_SENDS)
+        .map(|(place, send)| {
+            let to = hash(0, send.to.as_bytes());
+            let amount = narrow(send.amount).clamp(0.0, 1.0);
+            (place, Send { to, amount })
+        })
+}
+
+fn skipped_buses(track: &TrackPlan, buses: &[&str]) -> Vec<Skipped> {
+    let used: Vec<usize> = sends(track, buses).map(|(place, _)| place).collect();
+    let sends = track.sends.iter().enumerate();
+    let unused = sends.filter(|(place, _)| !used.contains(place));
+    let out = track.out.iter().filter(|_| out(track, buses).is_none());
+    out.map(|out| out.to_string())
+        .chain(unused.map(|(_, send)| send.to.to_string()))
+        .map(|name| Skipped::Bus {
+            track: track.id.to_string(),
+            name,
+        })
+        .collect()
+}
+
 fn read_track(
     track: &TrackPlan,
     instrument: Instrument,
@@ -368,7 +443,10 @@ fn read_track(
     };
     let gain = if track.muted { 0.0 } else { gain };
     let place = narrow(track.pan.unwrap_or(0.0));
+    let effects = read_effects(track, sample_rate);
     Track {
+        out: None,
+        sends: Box::default(),
         id: hash(0, track.id.as_bytes()),
         instrument,
         mix: Mix {
@@ -387,18 +465,10 @@ fn read_track(
         movements: track
             .movement
             .iter()
-            .filter(|movement| can_move(movement.setting, instrument))
+            .filter(|movement| can_move(movement.setting, instrument, &effects))
             .map(Movement::read)
             .collect(),
-        effects: Wanted::new(
-            track
-                .effects
-                .iter()
-                .filter_map(|effect| {
-                    Settings::read(&effect.effect, Params::new(&effect.params), sample_rate)
-                })
-                .collect(),
-        ),
+        effects: Wanted::new(effects, sample_rate),
     }
 }
 
@@ -445,7 +515,7 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
     let movements = track
         .movement
         .iter()
-        .filter(|movement| !can_move(movement.setting, instrument))
+        .filter(|movement| !can_move(movement.setting, instrument, &read_effects(track, 1.0)))
         .map(|movement| Skipped::Movement {
             track: id.clone(),
             name: movement.setting.to_string(),
@@ -453,11 +523,23 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
     settings.chain(effects).chain(movements).collect()
 }
 
-fn can_move(setting: MovementSetting, instrument: Instrument) -> bool {
+fn read_effects(track: &TrackPlan, sample_rate: f32) -> Vec<Settings> {
+    track
+        .effects
+        .iter()
+        .filter_map(|effect| {
+            Settings::read(&effect.effect, Params::new(&effect.params), sample_rate)
+        })
+        .collect()
+}
+
+fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Settings]) -> bool {
     match setting {
         MovementSetting::Level | MovementSetting::Pan => true,
         MovementSetting::Pitch => instrument.can_bend(),
-        MovementSetting::Filter => instrument.has_filter(),
+        MovementSetting::Filter => {
+            instrument.has_filter() || effects.iter().any(Settings::has_moving_filter)
+        }
     }
 }
 

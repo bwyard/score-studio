@@ -1,5 +1,6 @@
 import type { Fade, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { busesAfter } from './buses.js'
 import { fadeInKey } from './starts.js'
 import type { Starts } from './starts.js'
 import { partOf } from './tracks.js'
@@ -38,11 +39,16 @@ export const comesIn = ({ arrangement }: SongDefinition, { id, _fromBar: from = 
 export const mutedTracks = (song: SongDefinition, tracks: ReadonlyArray<SourceTrack>, bar: number): ReadonlyArray<boolean> => {
   const anySolo = tracks.some(isSoloed)
   const section = partsInSection(song, bar)
-  return tracks.map(track =>
-    isMuted(track)
-    || (anySolo && !isSoloed(track))
-    || !inBarRange(track.part, bar)
-    || section?.has(track.part.id) === false)
+  // Solo on a bus is solo for everything that gets there.
+  const isHeardAlone = (track: SourceTrack): boolean => isSoloed(track) || busesAfter(track, tracks).some(isSoloed)
+  return tracks.map(track => {
+    // What plays into a bus decides when it sounds, not the bus.
+    const isBus = track.part.instrumentType === 'bus'
+    return isMuted(track)
+      || (!isBus && anySolo && !isHeardAlone(track))
+      || !inBarRange(track.part, bar)
+      || (!isBus && section?.has(track.part.id) === false)
+  })
 }
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value))

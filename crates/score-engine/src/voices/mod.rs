@@ -59,6 +59,8 @@ pub enum Instrument {
     Sax(SynthSettings),
     Theremin(ThereminSettings),
     Sample(SampleSettings),
+    /// Plays no notes. What other tracks send here goes through its effects.
+    Bus,
 }
 
 impl Instrument {
@@ -79,6 +81,7 @@ impl Instrument {
             "bass-303" => Ok(Self::Bass303(Bass303Settings::read(params))),
             "sax" => Ok(Self::Sax(SynthSettings::sax(params))),
             "theremin" => Ok(Self::Theremin(ThereminSettings::read(params))),
+            "bus" => Ok(Self::Bus),
             "sample" => {
                 sound(params).map(|sound| Self::Sample(SampleSettings::read(params, sound)))
             }
@@ -94,7 +97,7 @@ impl Instrument {
             Self::Hihat(_) | Self::Synth(_) => 0.25,
             Self::Hihat808(_) | Self::Bass303(_) => 0.7,
             Self::Sax(_) | Self::Theremin(_) => 0.4,
-            Self::Sample(_) => 1.0,
+            Self::Sample(_) | Self::Bus => 1.0,
         }
     }
 
@@ -138,8 +141,9 @@ impl Instrument {
         matches!(self, Self::Sample(settings) if settings.looped)
     }
 
-    pub fn start(&self, note: Note) -> Voice {
-        match self {
+    /// The voice of a note, unless this plays none.
+    pub fn start(&self, note: Note) -> Option<Voice> {
+        Some(match self {
             Self::Kick(settings) => Voice::Kick(Kick::start(*settings)),
             Self::Kick909(settings) => Voice::Kick909(Kick909::start(*settings, note.seed)),
             Self::Snare(settings) => Voice::Snare(Snare::start(*settings, note.seed)),
@@ -151,7 +155,8 @@ impl Instrument {
             Self::Bass303(settings) => Voice::Bass303(Bass303::start(*settings, note)),
             Self::Theremin(settings) => Voice::Theremin(Theremin::start(*settings, note)),
             Self::Sample(settings) => Voice::Sample(Sample::start(*settings, note)),
-        }
+            Self::Bus => return None,
+        })
     }
 }
 

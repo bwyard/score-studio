@@ -40,8 +40,12 @@ export type DelayProps = {
  * Longer decay creates larger perceived spaces — from tight rooms to vast halls.
  */
 export type ReverbProps = {
-  /** Reverb decay time in seconds. Longer = bigger room. Default `2.0`. */
+  /** Seconds until the sound is 60 dB quieter. Follows from `size` by default. */
   readonly decay?: number
+  /** Size of the room, `0–1`. */
+  readonly size?: number
+  /** How much faster the highs fade, `0–1`. */
+  readonly damp?: number
   /** Wet/dry mix `0–1`. `0` = dry, `1` = fully wet. Default `0.3`. */
   readonly mix?: number
   /**
@@ -61,10 +65,12 @@ export type ReverbProps = {
 export type CompressorProps = {
   /** Threshold in dBFS. Compression starts above this level. Default `-24`. */
   readonly threshold?: number
-  /** Compression ratio. `4` means 4:1 — 4dB above threshold produces only 1dB output increase. Default `12`. */
+  /** Compression ratio. `4` means 4:1 — 4dB above threshold produces only 1dB output increase. Default `4`. */
   readonly ratio?: number
-  /** Knee width in dB. Larger values create a softer, more gradual onset. Default `30`. */
+  /** Knee width in dB. Larger values create a softer, more gradual onset. Default `6`. */
   readonly knee?: number
+  /** How much louder it gets afterwards, in dB. Default `0`. */
+  readonly makeup?: number
   /** Attack time in seconds. How quickly compression engages. Default `0.003` (3ms). */
   readonly attack?: number
   /** Release time in seconds. How quickly compression disengages. Default `0.25`. */
@@ -120,8 +126,6 @@ export type DistortionProps = {
 export type LimiterProps = {
   /** Output ceiling in dBFS. Default `-0.3` (leaves -0.3dB headroom for inter-sample peaks). */
   readonly ceiling?: number
-  /** Lookahead delay in seconds. Helps catch transients before they clip. Default `0.005` (5ms). */
-  readonly lookahead?: number
   /** Release time in seconds. Default `0.1` (100ms). */
   readonly release?: number
 }
@@ -145,8 +149,10 @@ export type StereoWidenerProps = {
  * Implemented via extreme-ratio compression as a gate approximation.
  */
 export type GateProps = {
-  /** Gate threshold in dBFS. Signal below this level is gated (silenced). Default `-40`. */
+  /** Gate threshold in dBFS. Sound below this level is turned down. Default `-40`. */
   readonly threshold?: number
+  /** How many dB quieter for each dB below the threshold. Default `10`. */
+  readonly ratio?: number
   /** Attack time in seconds — how quickly the gate opens when signal exceeds threshold. Default `0.001` (1ms). */
   readonly attack?: number
   /** Release time in seconds — how quickly the gate closes after the signal drops. Default `0.05`. */
@@ -164,9 +170,9 @@ export type GateProps = {
  * Phase 8b will upgrade to true LFO-modulated chorus.
  */
 export type ChorusProps = {
-  /** LFO modulation rate in Hz. Not yet active — reserved for Phase 8b. Default `0.5`. */
+  /** How often it goes back and forth, in Hz. Default `0.8`. */
   readonly rate?: number
-  /** Voice delay depth in seconds `0–0.02`. Controls the spread between voices. Default `0.002`. */
+  /** How far the voices drift, `0–1`. Default `0.5`. */
   readonly depth?: number
   /** Wet/dry mix `0–1`. Default `0.5`. */
   readonly mix?: number
@@ -185,9 +191,9 @@ export type ChorusProps = {
  * Phase 8b will introduce LFO modulation for the classic time-varying sweep.
  */
 export type FlangerProps = {
-  /** LFO modulation rate in Hz. Reserved for Phase 8b. Default `0.5`. */
+  /** How often it goes back and forth, in Hz. Default `0.25`. */
   readonly rate?: number
-  /** Delay depth in seconds `0–0.01`. Controls the comb-filter notch spacing. Default `0.002`. */
+  /** How far the copy drifts, `0–1`. Default `0.5`. */
   readonly depth?: number
   /** Feedback amount `0–0.95`. Higher values = sharper, more metallic resonance. Default `0.5`. */
   readonly feedback?: number
@@ -206,9 +212,9 @@ export type FlangerProps = {
  * Phase 8b will introduce true LFO modulation for the classic swooping sweep.
  */
 export type PhaserProps = {
-  /** LFO rate in Hz. Reserved for Phase 8b modulation. Default `0.5`. */
+  /** How often it goes back and forth, in Hz. Default `1`. */
   readonly rate?: number
-  /** LFO depth `0–1`. Reserved for Phase 8b modulation. Default `0.5`. */
+  /** How far the notches move, `0–1`. Default `0.5`. */
   readonly depth?: number
   /** Number of allpass filter stages `2–12`. More stages = deeper notches. Default `4`. */
   readonly stages?: number

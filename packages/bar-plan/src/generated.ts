@@ -52,6 +52,14 @@ export type TrackPlan = {
  */
   readonly movement?: ReadonlyArray<Movement>
 /**
+ * Id of the bus this track plays into. Absent means straight to the output. A bus is a track with the instrument `bus`, after all the tracks that play into it.
+ */
+  readonly out?: string
+/**
+ * Buses that also get some of the sound, after the level of the track.
+ */
+  readonly sends?: ReadonlyArray<Send>
+/**
  * Instrument settings, passed through as the song wrote them.
  */
   readonly params: {
@@ -132,6 +140,19 @@ export type Curve = {
  * 0 is `low` and 1 is `high`.
  */
   readonly points: ReadonlyArray<number>
+}
+/**
+ * Some of the sound of a track, for a bus.
+ */
+export type Send = {
+/**
+ * Id of the bus.
+ */
+  readonly to: string
+/**
+ * 1 is as loud as the track itself.
+ */
+  readonly amount: number
 }
 /**
  * One effect and its settings.
@@ -272,6 +293,18 @@ export const barPlanSchema: object = {
             "$ref": "#/definitions/Movement"
           }
         },
+        "out": {
+          "description": "Id of the bus this track plays into. Absent means straight to the output. A bus is a track with the instrument `bus`, after all the tracks that play into it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "sends": {
+          "description": "Buses that also get some of the sound, after the level of the track.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Send"
+          }
+        },
         "params": {
           "description": "Instrument settings, passed through as the song wrote them.",
           "type": "object",
@@ -289,6 +322,28 @@ export const barPlanSchema: object = {
           "items": {
             "$ref": "#/definitions/NotePlan"
           }
+        }
+      }
+    },
+    "Send": {
+      "description": "Some of the sound of a track, for a bus.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "amount"
+      ],
+      "properties": {
+        "to": {
+          "description": "Id of the bus.",
+          "type": "string",
+          "minLength": 1
+        },
+        "amount": {
+          "description": "1 is as loud as the track itself.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

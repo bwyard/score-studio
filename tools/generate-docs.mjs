@@ -17,7 +17,7 @@ const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
 export const SCOPE = { ...Object.fromEntries(Object.entries(dsl.LIVE_INSTRUMENTS).map(([name, { make }]) => [name, make])), ...effects, ...math, ...pattern, ...dsl }
 
 const COMMANDS = [
-  ['Song', 'dsl', ['song', 'track', 'sections']],
+  ['Song', 'dsl', ['song', 'track', 'sections', 'bus']],
   ['Drums and samples', 'dsl', ['percussion']],
   ['Melodic instruments', 'dsl', ['melodic']],
 ]
@@ -148,8 +148,9 @@ export const runExample = code => {
   return Function(...Object.keys(SCOPE), 'check', `const made = []; { ${js}\n} return made`)(...Object.values(SCOPE), check)
 }
 
-/** The track an example follows, because ducking under a track the song does not have does nothing. */
-const followedBy = ({ _sidechain: { source } = {} }) => typeof source === 'string' ? [dsl.LIVE_INSTRUMENTS[source].make('x')] : []
+/** The track an example follows or plays into, because without one the command does nothing. */
+const followedBy = ({ _sidechain: { source } = {}, _out: bus }) =>
+  [...(typeof source === 'string' ? [dsl.LIVE_INSTRUMENTS[source].make('x')] : []), ...(bus === undefined ? [] : [dsl.Bus().name(bus)])]
 
 const songOf = made => {
   if (made?._type === 'SongDefinition') return { ...made, seed: 1 }
@@ -305,6 +306,34 @@ synth('a3 ~').use(dark)
 \`\`\`js
 bass('a2*8').modulate('cut', ramp(16))
 hat('x*16').modulate('pan', ou())
+\`\`\`
+
+### Mixing
+
+Effects work in the order they are written. For the usual jobs there is one word:
+
+\`\`\`js
+kick('x*4').punch()
+bass('a2*8').warm().smooth()
+hat('x*8').bright().lowcut(3000)
+\`\`\`
+
+\`.room()\`, \`.hall()\` and \`.echo()\` put a track in a space of its own. To share one between tracks, send some of each to it. These three are always there:
+
+\`\`\`js
+snare('- x - x').send('room', .3)
+synth('a4 c5').send('room', .2).send('echo', .4)
+\`\`\`
+
+A \`bus\` is a line that tracks go through. Give it the names of the tracks to make a group, with one level and one set of effects:
+
+\`\`\`js
+kick('x*4')
+hat('x*8')
+drums = bus('kick hat').punch().vol(.9)
+
+space = bus().hall().lowcut(300)
+synth('a4 c5').send('space', .4)
 \`\`\`
 
 ### Sections

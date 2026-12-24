@@ -634,8 +634,6 @@ const lead = Synth({ effects: [Delay({ time: 0.375, feedback: 0.4, mix: 0.3 })] 
 
 ### `Reverb(props?)`
 
-*Does nothing yet.*
-
 Create a Reverb descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
 Longer `decay` values simulate larger acoustic spaces — rooms to cathedrals.
@@ -649,8 +647,6 @@ const pad = Synth({ effects: [Reverb({ decay: 4.0, mix: 0.4 })] })
 ```
 
 ### `Filter(props?)`
-
-*Does nothing yet.*
 
 Create a Filter descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
@@ -666,8 +662,6 @@ const bass = Synth({ effects: [Filter({ type: 'lowpass', frequency: 800, Q: 2 })
 
 ### `Compressor(props?)`
 
-*Does nothing yet.*
-
 Create a Compressor descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
 Controls dynamic range — glue compression at 4:1, aggressive limiting at 20:1+.
@@ -681,8 +675,6 @@ const drums = Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack
 ```
 
 ### `EQ(props?)`
-
-*Does nothing yet.*
 
 Create an EQ descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
@@ -712,23 +704,19 @@ const kick = Kick({ effects: [Distortion({ amount: 0.3, mode: 'soft', mix: 0.4 }
 
 ### `Limiter(props?)`
 
-*Does nothing yet.*
-
 Create a Limiter descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
-Uses look-ahead gain reduction — no waveform clipping. Place last in the mastering chain.
+Turns the level down the moment it would pass the ceiling. Adds no delay. Place last.
 
 - `props`: Effect configuration. See `LimiterProps` for all options.
 
 Returns: An `EffectDescriptor` for use in song files.
 
 ```js
-const lead = Synth({ effects: [Limiter({ ceiling: -0.3, lookahead: 0.005 })] })
+const lead = Synth({ effects: [Limiter({ ceiling: -0.3, release: 0.1 })] })
 ```
 
 ### `BitCrusher(props?)`
-
-*Does nothing yet.*
 
 Create a BitCrusher descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
@@ -744,8 +732,6 @@ const drums = Snare909({ effects: [BitCrusher({ bits: 8, mix: 0.6 })] })
 
 ### `Chorus(props?)`
 
-*Does nothing yet.*
-
 Create a Chorus descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
 Thickens a signal by layering multiple slightly-delayed copies — ensemble character.
@@ -755,12 +741,10 @@ Thickens a signal by layering multiple slightly-delayed copies — ensemble char
 Returns: An `EffectDescriptor` for use in song files.
 
 ```js
-const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.004, mix: 0.5 })] })
+const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.6, mix: 0.5 })] })
 ```
 
 ### `Phaser(props?)`
-
-*Does nothing yet.*
 
 Create a Phaser descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
@@ -776,8 +760,6 @@ const chord = Synth({ effects: [Phaser({ stages: 4, feedback: 0.5 })] })
 
 ### `Flanger(props?)`
 
-*Does nothing yet.*
-
 Create a Flanger descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
 Comb-filter sweeps with metallic character — from subtle jet-plane shimmer to industrial resonance.
@@ -787,12 +769,10 @@ Comb-filter sweeps with metallic character — from subtle jet-plane shimmer to 
 Returns: An `EffectDescriptor` for use in song files.
 
 ```js
-const lead = Synth({ effects: [Flanger({ depth: 0.003, feedback: 0.6, mix: 0.4 })] })
+const lead = Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
 ```
 
 ### `StereoWidener(props?)`
-
-*Does nothing yet.*
 
 Create a StereoWidener descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
@@ -808,8 +788,6 @@ const pad = Synth({ effects: [StereoWidener({ width: 1.8 })] })
 
 ### `Gate(props?)`
 
-*Does nothing yet.*
-
 Create a Gate descriptor — pure data, no AudioContext required.
 Pass to {@link Song } tracks' `effects` array; the engine hydrates it at play time.
 Silences signal below the threshold — essential for noise floors and creative rhythmic gating.
@@ -824,8 +802,6 @@ const drums = Snare909({ effects: [Gate({ threshold: -50, attack: 0.002, release
 
 ### `Saturation(props?)`
 
-*Does nothing yet.*
-
 Create a Saturation descriptor — pure data, no AudioContext required.
 Adds musical harmonic warmth via a tanh soft-clip transfer curve.
 Lower `drive` (0.1–0.3) for subtle analog warmth; higher (0.6–0.9) for heavy saturation.
@@ -839,8 +815,6 @@ const bass = Synth({ effects: [Saturation({ drive: 0.3, mix: 0.5 })] })
 ```
 
 ### `AutoPan(props?)`
-
-*Does nothing yet.*
 
 Create an AutoPan descriptor — pure data, no AudioContext required.
 LFO-driven stereo panning — creates rhythmic left/right movement.

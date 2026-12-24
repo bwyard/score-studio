@@ -53,6 +53,7 @@ export const INSTRUMENTS = {
   'pluck':         { kind: 'plucked', pattern: MELODY },
   'arp':           { kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
   'theremin':      { kind: 'drone' },
+  'bus':           { kind: 'drum', pattern: [0] },
 } as const satisfies Readonly<Record<string, InstrumentEntry>>
 
 /** Name of an instrument the engine plays. */

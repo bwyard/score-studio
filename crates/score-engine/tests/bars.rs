@@ -205,7 +205,7 @@ fn late_notes_still_play_in_their_own_bar() {
 #[test]
 fn reports_what_it_cannot_play_and_plays_the_rest() {
     let mut kick = kick(json!({}));
-    kick["effects"] = json!([{ "effect": "reverb", "params": {} }]);
+    kick["effects"] = json!([{ "effect": "shimmer", "params": {} }]);
     let horn = track("horn", "horn", json!({}), json!([]));
     let plan = score_plan::read_plan(&plan(0, vec![kick, horn]).to_string()).expect("a valid plan");
     let prepared = prepare(&plan, SAMPLE_RATE, &Sounds::new()).expect("a playable plan");
@@ -213,7 +213,7 @@ fn reports_what_it_cannot_play_and_plays_the_rest() {
     assert_eq!(
         skipped,
         [
-            "kick: the engine has no 'reverb' effect yet",
+            "kick: the engine has no 'shimmer' effect yet",
             "horn: the engine has no 'horn' instrument yet"
         ]
     );

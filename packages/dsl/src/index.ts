@@ -1,6 +1,7 @@
 export { Song, newSeed } from './song.js'
 export { Intro, Buildup, Drop, Breakdown, Outro } from './sections.js'
 export { Track } from './track.js'
+export { Bus } from './bus.js'
 export { Sequence } from './sequence.js'
 export { Kick, Snare, HiHat, Kick808, Kick909, Hihat808, HihatOpen808, Snare909, Clap909, Cowbell808, KickHardstyle, KickHardcore } from './percussion.js'
 export { Synth, Sample, Theremin, Sax, Arp, Bass303, SubSynth, FMSynth, Pad, Pluck, Stab, Rhodes, Wurlitzer, Hammond, Clavinet, DX7Lead, WavetableSynth, SuperSaw, WobbleBass, KarplusSynth, Guitar, AcousticGuitar, BassGuitar, Trumpet, Trombone, FrenchHorn, Flugelhorn } from './melodic.js'

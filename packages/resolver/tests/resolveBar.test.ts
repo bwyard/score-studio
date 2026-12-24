@@ -264,7 +264,7 @@ describe('tracks', () => {
     expect(track.params).toEqual({ cutoff: 600, resonance: 2, glide: 0.05, envelope: { decay: 0.3 } })
     expect(track.effects).toEqual([
       { effect: 'saturation', params: { drive: 0.4 } },
-      { effect: 'reverb', params: { wet: 0.2 } },
+      { effect: 'reverb', params: { mix: 0.2 } },
     ])
   })
 

@@ -40,6 +40,7 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `keys` | an electric piano. *Makes no sound yet* |
 | `sax` | a saxophone |
 | `theremin` | one voice that glides from note to note |
+| `bus` | plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()` |
 | `arp` | plays the notes you give it one after another. *Makes no sound yet* |
 
 ### What goes between the quotes
@@ -87,6 +88,34 @@ synth('a3 ~').use(dark)
 ```js
 bass('a2*8').modulate('cut', ramp(16))
 hat('x*16').modulate('pan', ou())
+```
+
+### Mixing
+
+Effects work in the order they are written. For the usual jobs there is one word:
+
+```js
+kick('x*4').punch()
+bass('a2*8').warm().smooth()
+hat('x*8').bright().lowcut(3000)
+```
+
+`.room()`, `.hall()` and `.echo()` put a track in a space of its own. To share one between tracks, send some of each to it. These three are always there:
+
+```js
+snare('- x - x').send('room', .3)
+synth('a4 c5').send('room', .2).send('echo', .4)
+```
+
+A `bus` is a line that tracks go through. Give it the names of the tracks to make a group, with one level and one set of effects:
+
+```js
+kick('x*4')
+hat('x*8')
+drums = bus('kick hat').punch().vol(.9)
+
+space = bus().hall().lowcut(300)
+synth('a4 c5').send('space', .4)
 ```
 
 ### Sections
@@ -273,6 +302,25 @@ const kick = Kick({ pattern: [1, 0, 0, 0] })
 const kickTrack = Track(kick, { volume: 0.9, pan: -0.1 })
 
 export default Song({ bpm: 128, tracks: [kickTrack] })
+```
+
+### `Bus(tracks?)`
+
+*Does nothing yet.*
+
+One place for several tracks to go through, with its own level and effects. It takes in the tracks you name.
+Others can go there with `.to()`, or send some of their sound with `.send()`.
+
+- `tracks`: The tracks that play into it, by name. None without it.
+
+Returns: A part that plays no notes of its own.
+
+```js
+const kick = Kick('x*4').name('kick')
+const hat = HiHat('x*8').name('hat')
+const drums = Bus('kick hat').punch()
+
+export default Song(128, [kick, hat, drums])
 ```
 
 ## Drums and samples
@@ -839,8 +887,6 @@ kick('x*4').crunch(0.4)
 
 ### `.crush(bits?)`
 
-*Does nothing yet.*
-
 Make the sound rough by keeping fewer digits of it.
 
 - `bits`: 16 is clean, 4 is harsh. 8 without it.
@@ -851,19 +897,85 @@ hat('x*8').crush(6)
 
 ### `.room(amount?)`
 
-*Does nothing yet.*
+Put the sound in a small room.
 
-Put the sound in a room.
-
-- `amount`: How much of the room you hear, from 0 to 1. 0.3 without it.
+- `amount`: How much of the room to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.
 
 ```js
-snare('~ x').room(0.3)
+snare(2).room(0.4)
+```
+
+### `.hall(amount?)`
+
+Put the sound in a large hall.
+
+- `amount`: How much of the hall to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.
+
+```js
+sax('a3').hall(0.4)
+```
+
+### `.warm(amount?)`
+
+More body and less of the highs.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+synth('c3').warm()
+```
+
+### `.thin(amount?)`
+
+Less body.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+synth('c3').thin()
+```
+
+### `.bright(amount?)`
+
+More highs.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+hat(8).bright()
+```
+
+### `.punch(amount?)`
+
+Make every hit stand out, by holding down what comes after its front.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+snare(2).punch()
+```
+
+### `.smooth(amount?)`
+
+Even out loud and quiet notes.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+bass('a2*8').smooth()
+```
+
+### `.soft(amount?)`
+
+Take only the peaks down, gently.
+
+- `amount`: From 0 to 1. 0.5 without it.
+
+```js
+snare(2).soft()
 ```
 
 ### `.wide(amount?)`
-
-*Does nothing yet.*
 
 Spread the sound over left and right.
 
@@ -1499,11 +1611,19 @@ Set the main frequency of a snare's noise.
 snare(2).tone(4000)
 ```
 
+### `.lowcut(hz)`
+
+Take away everything below a frequency, to make room for a bass or kick.
+
+- `hz`: In Hz, from 20 to 20000.
+
+```js
+synth('c3').lowcut(200)
+```
+
 ### `.eq(low, mid, high)`
 
-*Does nothing yet.*
-
-Make lows, mids and highs louder or quieter.
+Make lows (below 320 Hz), mids (around 1000 Hz) and highs (above 3200 Hz) louder or quieter.
 
 - `low`: In dB, from -40 to 40.
 - `mid`: In dB, from -40 to 40.
@@ -1525,8 +1645,6 @@ bass('a2').distortion(0.4)
 
 ### `.saturate(amount)`
 
-*Does nothing yet.*
-
 Add warmth by overdriving softly.
 
 - `amount`: From 0 to 1.
@@ -1536,8 +1654,6 @@ bass('a2').saturate(0.4)
 ```
 
 ### `.bit(bits)`
-
-*Does nothing yet.*
 
 Make the sound rougher by storing it with fewer bits.
 
@@ -1561,12 +1677,10 @@ tri('a3 - c4 -').delay(0.3)
 
 ### `.reverb(wet, opts?)`
 
-*Does nothing yet.*
-
-Put the sound in a room.
+Put the sound in a room of any size.
 
 - `wet`: How much of the room to hear, from 0 to 1.
-- `opts`: More settings of the reverb, e.g. `{ decay: 4 }`.
+- `opts`: `size` and `damp` from 0 to 1, and `decay` and `preDelay` in seconds.
 
 ```js
 sax('a3').reverb(0.4)
@@ -1574,9 +1688,7 @@ sax('a3').reverb(0.4)
 
 ### `.chorus(depth?)`
 
-*Does nothing yet.*
-
-Thicken the sound with detuned copies.
+Thicken and widen the sound with slightly detuned copies.
 
 - `depth`: From 0 to 1. 0.5 without it.
 
@@ -1585,8 +1697,6 @@ sax('a3').chorus(0.6)
 ```
 
 ### `.flange(depth?)`
-
-*Does nothing yet.*
 
 Sweep a comb filter through the sound, like a jet.
 
@@ -1597,8 +1707,6 @@ sax('a3').flange(0.5)
 ```
 
 ### `.phaser(depth?, rate?)`
-
-*Does nothing yet.*
 
 Sweep notches through the sound.
 
@@ -1611,8 +1719,6 @@ sax('a3').phaser(0.5, 0.3)
 
 ### `.compressor(threshold?, ratio?)`
 
-*Does nothing yet.*
-
 Make the loud parts quieter.
 
 - `threshold`: The level in dB above which it works. -24 without it.
@@ -1624,8 +1730,6 @@ snare(2).compressor(-20, 4)
 
 ### `.limiter(ceiling?)`
 
-*Does nothing yet.*
-
 Never let the sound get louder than a level.
 
 - `ceiling`: In dB. -1 without it.
@@ -1635,8 +1739,6 @@ bass('a2').limiter(-3)
 ```
 
 ### `.gate(threshold?, ratio?)`
-
-*Does nothing yet.*
 
 Silence the sound while it is quieter than a level.
 
@@ -1649,11 +1751,9 @@ snare(2).gate(-30)
 
 ### `.widen(amount)`
 
-*Does nothing yet.*
+Widen the sound between the speakers. In mono it stays the same.
 
-Widen the sound between the speakers.
-
-- `amount`: From 0 to 1.
+- `amount`: From 0, as it is, to 1, as wide as it gets.
 
 ```js
 sax('a3').widen(0.8)
@@ -1661,15 +1761,24 @@ sax('a3').widen(0.8)
 
 ### `.send(bus, amount?)`
 
-*Does nothing yet.*
+Also send some of the sound to a bus, to share its effects. `room`, `hall` and `echo` are always there. Others are
+lines of their own, such as `space = bus().hall()`.
 
-Send some of the sound to an effect that parts share.
-
-- `bus`: The name of the shared effect.
+- `bus`: The bus, or its name.
 - `amount`: From 0 to 1. 1 without it.
 
 ```js
 snare(2).send('room', 0.3)
+```
+
+### `.to(bus)`
+
+Play into a bus instead of straight to the output.
+
+- `bus`: The bus, or its name.
+
+```js
+snare(2).to('drums')
 ```
 
 ### `.layer(...parts)`

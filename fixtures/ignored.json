@@ -1,66 +1,12 @@
 {
-  ".bit": [
-    "snare-1: the engine has no 'bitcrusher' effect yet"
-  ],
-  ".chorus": [
-    "sax-1: the engine has no 'chorus' effect yet"
-  ],
-  ".compressor": [
-    "snare-1: the engine has no 'compressor' effect yet"
-  ],
-  ".crush": [
-    "hihat-1: the engine has no 'bitcrusher' effect yet"
-  ],
-  ".flange": [
-    "sax-1: the engine has no 'flanger' effect yet"
-  ],
-  ".gate": [
-    "snare-1: the engine has no 'gate' effect yet"
-  ],
-  ".limiter": [
-    "bass-303-1: the engine has no 'limiter' effect yet"
-  ],
-  ".phaser": [
-    "sax-1: the engine has no 'phaser' effect yet"
-  ],
-  ".reverb": [
-    "sax-1: the engine has no 'reverb' effect yet"
-  ],
-  ".room": [
-    "snare-1: the engine has no 'reverb' effect yet"
-  ],
-  ".saturate": [
-    "bass-303-1: the engine has no 'saturation' effect yet"
-  ],
-  ".wide": [
-    "synth-1: the engine has no 'stereo-widener' effect yet"
-  ],
-  ".widen": [
-    "sax-1: the engine has no 'stereo-widener' effect yet"
-  ],
   "Arp": [
     "arp-1: the engine has no 'arp' instrument yet"
-  ],
-  "AutoPan": [
-    "kick-1: the engine has no 'autopan' effect yet"
-  ],
-  "BitCrusher": [
-    "kick-1: the engine has no 'bitcrusher' effect yet"
-  ],
-  "Chorus": [
-    "kick-1: the engine has no 'chorus' effect yet"
   ],
   "Clap909": [
     "clap909-1: the engine has no 'clap909' instrument yet"
   ],
-  "Compressor": [
-    "kick-1: the engine has no 'compressor' effect yet"
-  ],
   "Cowbell808": [
     "cowbell808-1: the engine has no 'cowbell808' instrument yet"
-  ],
-  "EQ": [
-    "kick-1: the engine has no 'eq' effect yet"
   ],
   "FMSynth": [
     "fmsynth-1: the engine has no 'fmsynth' instrument yet",
@@ -75,15 +21,6 @@
   "FMSynth.ratio": [
     "fmsynth-1: the engine has no 'fmsynth' instrument yet"
   ],
-  "Filter": [
-    "kick-1: the engine has no 'filter' effect yet"
-  ],
-  "Flanger": [
-    "kick-1: the engine has no 'flanger' effect yet"
-  ],
-  "Gate": [
-    "kick-1: the engine has no 'gate' effect yet"
-  ],
   "Kick808": [
     "kick808-1: the engine has no 'kick808' instrument yet",
     "kick808-1: the engine has no 'kick808' instrument yet"
@@ -94,32 +31,17 @@
   "KickHardstyle": [
     "kickHardstyle-1: the engine has no 'kickHardstyle' instrument yet"
   ],
-  "Limiter": [
-    "kick-1: the engine has no 'limiter' effect yet"
-  ],
   "Pad": [
     "pad-1: the engine has no 'pad' instrument yet"
-  ],
-  "Phaser": [
-    "kick-1: the engine has no 'phaser' effect yet"
   ],
   "Pluck": [
     "pluck-1: the engine has no 'pluck' instrument yet"
   ],
-  "Reverb": [
-    "kick-1: the engine has no 'reverb' effect yet"
-  ],
   "Rhodes": [
     "rhodes-1: the engine has no 'rhodes' instrument yet"
   ],
-  "Saturation": [
-    "kick-1: the engine has no 'saturation' effect yet"
-  ],
   "Snare909": [
     "snare909-1: the engine has no 'snare909' instrument yet"
-  ],
-  "StereoWidener": [
-    "kick-1: the engine has no 'stereo-widener' effect yet"
   ],
   "SubSynth": [
     "subsynth-1: the engine has no 'subsynth' instrument yet"

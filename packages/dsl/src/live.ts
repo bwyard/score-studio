@@ -2,6 +2,7 @@ import { lfo, logistic, lorenz, ou, ramp } from './modulation.js'
 import { ScoreError } from '@score/core'
 import type { PatternInput } from '@score/pattern'
 import type { ChainablePart } from './chain.types.js'
+import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import { Arp, Bass303, FMSynth, Pad, Pluck, Rhodes, Sample, Sax, SubSynth, SuperSaw, Synth, Theremin } from './melodic.js'
 import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick909, Snare } from './percussion.js'
@@ -44,6 +45,7 @@ export const LIVE_INSTRUMENTS = {
   keys:     instrument('an electric piano', playing(() => Rhodes())),
   sax:      instrument('a saxophone', playing(() => Sax())),
   theremin: instrument('one voice that glides from note to note', playing(() => Theremin())),
+  bus:      instrument('plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()`', (tracks?: string) => Bus(tracks)),
   arp:      instrument('plays the notes you give it one after another', (notes: string | (string | number)[], what?: Played) => playing(() => Arp(notes))(what)),
 } as const
 
