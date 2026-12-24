@@ -36,7 +36,7 @@ pub const USAGE: &str = "usage: cargo xtask <task>
   snapshots             regenerate UI and text snapshots, list what changed
   fuzz <target> <secs>  fuzz one target
   fuzz-smoke [secs]     fuzz every target briefly (default 30s)
-  mutants               mutation testing on the core crates (diff only when XTASK_BASE_REF is set)
+  mutants               mutation testing on the core crates (diff only when XTASK_BASE_REF is set, a share of it with XTASK_SHARD=0/10)
   deps                  advisories + outdated dependencies
   tools                 install the pinned tool versions from xtask/tools.toml
   hooks                 use the committed .githooks (pre-commit runs `cargo xtask check`)
