@@ -178,7 +178,7 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 | The first, every track moving in every way it can | 23% | 7% | 44% | 9% |
 | The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% |
 | Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% |
-| Nothing but chords of four notes, a new one on every beat | 77% | 14% | 147% | 21% |
+| Nothing but chords of four notes, a new one on every beat | 88% | 16% | 170% | 26% |
 | An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% |
 
 `pnpm play` and `pnpm render` use all cores. With only a few tracks the work stays on one, because waking the others costs more than it saves.
