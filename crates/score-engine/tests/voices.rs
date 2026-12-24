@@ -53,6 +53,30 @@ fn kick_ends_after_its_decay() {
 }
 
 #[test]
+fn a_large_chord_rings_into_the_next_one() {
+    let chord = |beat: f32, root: f32| {
+        (0..8).map(move |n| json!({ "beat": beat, "frequency": root * (1.0 + 0.25 * n as f32), "seconds": 0.4 }))
+    };
+    let play = |notes: Vec<Value>| {
+        let envelope = json!({ "attack": 0.01, "sustain": 0.8, "release": 1.0 });
+        let params = json!({ "wave": "sine", "envelope": envelope });
+        let mut track = track("a", "synth", params, json!(notes));
+        // Quiet enough for the limiter to leave it alone.
+        track["gain"] = json!(0.05);
+        sound(track, 1.5)
+    };
+    let (first, second) = (
+        play(chord(0.0, 220.0).collect()),
+        play(chord(1.0, 247.0).collect()),
+    );
+    let both = play(chord(0.0, 220.0).chain(chord(1.0, 247.0)).collect());
+    assert!(peak(&first[at(0.6)..at(0.8)]) > 0.01);
+    for (n, heard) in both.iter().enumerate() {
+        assert!((heard - first[n] - second[n]).abs() < 1e-5, "sample {n}");
+    }
+}
+
+#[test]
 fn hihat_sits_above_the_other_drums() {
     let hat = hit("hihat808", json!({}));
     let low = (1..20).map(|n| level(&hat[..at(0.05)], 100.0 * n as f32));

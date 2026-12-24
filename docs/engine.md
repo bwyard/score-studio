@@ -65,7 +65,7 @@ What differs from the original:
 - **Oscillators are band-limited**, so high notes have far fewer false tones.
 - **The 303 plays one note at a time.** A new note cuts the last one off in 3 ms, and a slide glides without starting the envelopes again. The original started a new voice for every note, and slides did not reach it.
 - **Accents are audible by default.** `accentAmount` defaults to 1.5. In the original it was 1, which made an accented note slightly quieter.
-- **At most four hits of a drum overlap, and eight notes of anything else.** One more cuts off the oldest. Eight leave room for a chord to ring into the next. The 303, sax, theremin and sound files play one note at a time.
+- **At most four hits of a drum overlap, and sixteen notes of anything else.** One more cuts off the oldest. Sixteen leave room for a chord of eight to ring into the next. The 303, sax, theremin and sound files play one note at a time.
 - **The output is limited per sample** instead of by a compressor: untouched up to 0.8, then bent so it never passes 1.
 
 - **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them. `frequency` is the pitch it settles on, 50 Hz unless the song says otherwise. It starts two octaves higher.
@@ -178,8 +178,8 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 | The first, every track moving in every way it can | 23% | 7% | 44% | 9% | |
 | The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% | 21% |
 | Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% | |
-| Nothing but chords of four notes, a new one on every beat | 77% | 14% | 147% | 21% | 37% |
-| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% | 28% |
+| Nothing but chords of four notes, a new one on every beat | 85% | 16% | 162% | 23% | 41% |
+| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 46% | 14% | 85% | 18% | 28% |
 
 A bar holds at most 128 tracks. The engine has twice as many places, so tracks that an edit takes out ring out beside the new ones.
 
@@ -196,6 +196,7 @@ So share a room with `.send('room')` rather than giving every track its own.
 | Device | Time | Busy threads | Ahead | Gaps |
 |---|---|---|---|---|
 | Simulated | 11 min | 16 | 80 ms | None |
+| Simulated, 120 tracks | 3 min | 16 | 80 ms | None |
 | Speakers | 3 min | 16 | 80 ms | None |
 | Simulated | 7.5 min | 16 | 40 ms | 2, together 7 ms |
 | Speakers | 2 min | 16 | 40 ms | None |

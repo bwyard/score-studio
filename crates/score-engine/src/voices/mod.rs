@@ -48,7 +48,7 @@ use synth::{Synth, SynthSettings};
 use theremin::{Theremin, ThereminSettings};
 
 /// The most notes any instrument plays at once.
-pub const MOST_NOTES: u32 = 8;
+pub const MOST_NOTES: u32 = 16;
 
 /// What a note asks of an instrument.
 #[derive(Clone, Copy, Debug, PartialEq)]

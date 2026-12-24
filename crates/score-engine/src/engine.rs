@@ -15,7 +15,7 @@ const WORTH_SHARING: usize = 6 * BLOCK;
 /// share the work between cores.
 pub const BLOCK: usize = 256;
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
-const VOICES: usize = 16;
+const VOICES: usize = 32;
 const _: () = assert!(MOST_NOTES as usize * 2 == VOICES);
 /// Seconds to cut a voice off without a click.
 const CUT_SECONDS: f32 = 0.003;
