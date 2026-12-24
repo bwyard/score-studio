@@ -637,3 +637,22 @@ fn hash(start: u64, bytes: &[u8]) -> u64 {
             (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_filter_moves_by_the_same_number_of_octaves_up_and_down_and_stops_where_it_should() {
+        let at = |filter: f32| Touch {
+            filter,
+            ..Touch::PLAIN
+        };
+        let octaves = |from: f32, to: f32| at(from).towards(at(to), 0.01).filter.log2();
+        for (from, to, moved) in [(1.0, 32.0, 0.1), (1.0, 0.03, -0.1), (4.0, 0.03, 1.9)] {
+            assert!((octaves(from, to) - moved).abs() < 1e-5, "{from} to {to}");
+        }
+        assert_eq!(at(1.0).towards(at(1.05), 0.01), at(1.05));
+        assert_eq!(at(1.0).towards(at(0.95), 0.01), at(0.95));
+    }
+}
