@@ -383,7 +383,7 @@ impl Slot {
     }
 
     /// Updated in place because copying every track for every sample costs more than the sound does.
-    /// Only [`Engine::step`] calls this, on an engine it owns.
+    /// Only [`Slot::fill`] calls this, for an engine that [`Engine::render`] owns.
     fn advance(
         &mut self,
         chain: &mut Chain,
@@ -633,23 +633,6 @@ impl Engine {
         let order = in_order(&waiting, &self.slots);
         for (place, bus) in self.buses.iter_mut().zip(order) {
             *place = bus;
-        }
-        // Only an edit that turns the way between two buses round leaves one that goes back.
-        for (n, place) in order.iter().enumerate() {
-            let comes_later = |bus: Bus| {
-                order
-                    .iter()
-                    .skip(n + 1)
-                    .any(|later| *later == Some(bus.place))
-            };
-            if let Some(slot) = place.and_then(|place| self.slots.get_mut(place)) {
-                let kept = *slot;
-                *slot = kept.with_routes(
-                    kept.routes()
-                        .copied()
-                        .filter(|route| route.to.is_none_or(comes_later)),
-                );
-            }
         }
         self
     }

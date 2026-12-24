@@ -1,5 +1,5 @@
 //! How much of real time the engine needs. Run with `cargo run --release -p score-engine --example load`.
-//! Add `-- Mixed 32` for one load and one number of tracks.
+//! Add `-- Mixed 32` for one load and one number of tracks, and `one-core` to leave out the measurement with all cores.
 
 #![allow(
     clippy::expect_used,
@@ -142,19 +142,23 @@ fn main() {
             .any(|tracks| wanted.contains(&tracks.to_string()));
         for tracks in sizes {
             if !one_size || wanted.contains(&tracks.to_string()) {
-                measure(tracks, load);
+                measure(tracks, load, wanted.contains(&"one-core".to_string()));
             }
         }
     }
 }
 
-fn measure(tracks: usize, load: Load) {
+fn measure(tracks: usize, load: Load, only_one_core: bool) {
     let (mut feed, mut player) = player(bar(0, tracks, load), SAMPLE_RATE);
     for number in 1..BARS {
         assert!(feed.send(bar(number, tracks, load)).is_ok());
     }
     let mut buffer = [0.0; BLOCK * 2];
     let one = timed(|| player.fill(&mut buffer, 2));
+    if only_one_core {
+        println!("{tracks:>2} tracks: one core {one}");
+        return;
+    }
 
     let mut engine = Some(Engine::new(bar(0, tracks, load), SAMPLE_RATE));
     let mut frames = [[0.0; 2]; BLOCK];

@@ -16,7 +16,10 @@ app thread                    all cores        audio thread, may not allocate or
 - Notes keep the settings they started with. An edit changes the next note, and a note that is already playing carries over the bar line untouched.
 - A removed track rings out. A muted one goes quiet in 5 ms.
 - **Tracks share the work between all cores**, 256 samples at a time, and are then added up in the same order as on one core. So the sound is the same bit for bit, whatever the number of cores.
-- **The audio thread only copies.** `score-device` works 80 ms ahead, or as far as `pnpm play song.js --ahead 40` says. Its threads go before those of other programs, if the operating system allows it. On Windows that is its service for sound. When the computer cannot keep up there is a gap, and `pnpm play` says so.
+- **The audio thread only copies.** `score-device` works 80 ms ahead, or as far as `pnpm play song.js --ahead 40` says. On Windows and macOS its threads go before those of other programs, on Windows through its service for sound. On Linux they do not, because that needs D-Bus. When the computer cannot keep up there is a gap, and `pnpm play` says so.
+- **A late bar is waited for** until 40 ms of sound are left, or half of the time ahead when that is less. Then the last bar plays again.
+- **The first buffer of a device is silent.** It can be longer than the time ahead, which would leave a gap in the first moment of the sound.
+- **When the device is gone, playing stops** and says so. It does not move to another device.
 - `Feed::next_played` reports every bar line, when it is worked out. That log and the bars that were sent reproduce a live set sample for sample.
 
 ## Instruments
@@ -160,7 +163,7 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 - **A sample takes no time to get through.** The engine works out every track first and then the buses, in the order of the bar plan. A bus must come after everything that plays into it, which the resolver takes care of. One that does not is named, and the sound goes to the output.
 - **A send is taken after the level and ducking of the track.** A track has at most four.
 - **A removed bus rings out**, and a track that rings out stays in its bus, also when both go at once.
-- **Changes of route do not click.** The way a sound no longer goes fades out while the new one fades in.
+- **Changes of route do not click.** The way a sound no longer goes fades out while the new one fades in. The exception is an edit that turns the way between two buses round: the old way stops at once.
 - **A quiet bus costs nothing.** Its effects wait until something comes in.
 - **A bus can do what a track can**: duck, move, fade, and send to other buses.
 

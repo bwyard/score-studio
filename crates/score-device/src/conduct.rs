@@ -8,6 +8,15 @@ use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(5);
 
+/// What plays the sound, for as long as it is held.
+pub trait Output {
+    /// What went wrong since the last call, to show to somebody.
+    ///
+    /// # Errors
+    /// When it plays no more.
+    fn check(&mut self) -> Result<Vec<String>, Failure>;
+}
+
 /// Play bar plans, one line of JSON each.
 ///
 /// A bar can be sent again to change it, as long as it has not started. Writes one line of JSON to
@@ -18,12 +27,12 @@ const POLL: Duration = Duration::from_millis(5);
 /// the first bar that plays it. One that failed is tried again with every bar, so a file can be added
 /// while the song plays. Bars wait while a file is read, so a long one can make a bar repeat.
 ///
-/// `start` connects the player to a device, which plays until what it returns is dropped. That is given back at the end,
+/// `start` connects the player to a device, which plays until the [`Output`] it returns is dropped. That is given back at the end,
 /// because the last bar line can be worked out before it is heard.
 ///
 /// # Errors
-/// When the first plan cannot be played, the device does not start, or `bar_lines` is closed.
-pub fn conduct<P>(
+/// When the first plan cannot be played, the device does not start or plays no more, or `bar_lines` is closed.
+pub fn conduct<P: Output>(
     plans: impl BufRead + Send + 'static,
     bar_lines: &mut impl Write,
     problems: &mut impl Write,
@@ -36,14 +45,17 @@ pub fn conduct<P>(
     let first = lines.recv().map_err(|_| "no bars to play")??;
     let (mut last, bar) = bars.read(&first)?;
     let (mut feed, player) = player(bar, sample_rate);
-    let playing = start(player)?;
+    let mut playing = start(player)?;
 
     loop {
         report(&mut feed, bar_lines)?;
+        for problem in playing.check()? {
+            bars.say(&problem);
+        }
         match lines.recv_timeout(POLL) {
             Ok(line) => match bars.read(&line?) {
                 Ok((plan, bar)) => {
-                    send(&mut feed, bar, bar_lines)?;
+                    send(&mut feed, bar, bar_lines, &mut playing)?;
                     last = plan;
                 }
                 Err(problem) => bars.say_once(format!("Bar not played: {problem}")),
@@ -55,8 +67,11 @@ pub fn conduct<P>(
 
     // An empty bar lets the last notes ring out. The bar after it is the first repeat.
     last = silence_after(&last);
-    send(&mut feed, bars.prepare(&last)?, bar_lines)?;
+    send(&mut feed, bars.prepare(&last)?, bar_lines, &mut playing)?;
     while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
+        for problem in playing.check()? {
+            bars.say(&problem);
+        }
         sleep(POLL);
     }
     Ok(playing)
@@ -75,10 +90,17 @@ fn read_lines(input: impl BufRead + Send + 'static) -> Receiver<io::Result<Strin
     received
 }
 
-fn send(feed: &mut Feed, bar: Box<Bar>, bar_lines: &mut impl Write) -> Result<(), Failure> {
+fn send(
+    feed: &mut Feed,
+    bar: Box<Bar>,
+    bar_lines: &mut impl Write,
+    playing: &mut impl Output,
+) -> Result<(), Failure> {
     let mut waiting = feed.send(bar);
     while let Err(bar) = waiting {
         report(feed, bar_lines)?;
+        // Without a device the queue would stay full. Small problems were worth saying a moment ago.
+        playing.check()?;
         sleep(POLL);
         waiting = feed.send(bar);
     }

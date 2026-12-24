@@ -514,3 +514,42 @@ fn the_way_between_two_buses_can_turn_round_while_they_ring() {
     assert!(heard.iter().all(|x| x.is_finite() && x.abs() < 1.0));
     assert!(peak(&heard[at(5.5)..]) < 0.5 * peak(&heard[..at(2.0)]));
 }
+
+#[test]
+fn buses_that_played_into_each_other_make_room_again() {
+    let bus = |id: String, out: Option<String>| {
+        let mut bus = track(&id, "bus", json!({}), json!([]));
+        if let Some(out) = out {
+            bus["out"] = json!(out);
+        }
+        bus
+    };
+    let fast = |number: u64, tracks: Vec<Value>| {
+        let mut plan = plan(number, tracks);
+        plan["bpm"] = json!(960);
+        bar(&plan)
+    };
+    let (a, b) = (|n: u64| format!("a{n}"), |n: u64| format!("b{n}"));
+    // Every time two new ones, whose way is turned round, and then both are gone.
+    let mut bars = (0..100).flat_map(|n| {
+        [
+            vec![bus(a(n), Some(b(n))), bus(b(n), None)],
+            vec![bus(b(n), Some(a(n))), bus(a(n), None)],
+            vec![],
+        ]
+    });
+    let mut engine = Engine::new(fast(0, bars.next().unwrap()), SAMPLE_RATE);
+    for (number, tracks) in (1..).zip(bars) {
+        engine = frames(engine, 12_000).1;
+        engine = engine.next_bar(Some(fast(number, tracks))).0;
+    }
+    engine = frames(engine, 12_000).1;
+    let kick = track("kick", "kick909", json!({}), json!([{ "beat": 0 }]));
+    engine = engine.next_bar(Some(fast(300, vec![kick]))).0;
+    assert!(
+        frames(engine, 2_000)
+            .0
+            .iter()
+            .any(|frame| frame[0].abs() > 0.1)
+    );
+}

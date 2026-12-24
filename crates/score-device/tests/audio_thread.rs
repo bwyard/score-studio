@@ -40,8 +40,8 @@ fn taking_frames_never_allocates_or_frees_even_when_there_are_none() {
     let plan = score_plan::read_plan(plan).unwrap();
     let bar = prepare(&plan, 48_000, &Sounds::new()).unwrap().bar;
     let (_feed, player) = player(bar, 48_000);
-    let mut early = ahead(player, 48_000, AHEAD, |_| {}).unwrap();
-    let mut block = [0.0; 1_024];
+    let (mut early, _watch) = ahead(player, 48_000, AHEAD).unwrap();
+    let mut block = [0.0_f32; 1_024];
     let before = CALLS.with(Cell::get);
     // Much faster than the sound is worked out, so some of it is missing.
     (0..2_000).for_each(|_| early.fill(&mut block, 2));

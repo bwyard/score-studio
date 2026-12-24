@@ -8,7 +8,7 @@
     reason = "a failure here is a failed test"
 )]
 
-use score_device::{Failure, conduct};
+use score_device::{Failure, Output, conduct};
 use score_engine::{Player, Sound};
 use std::io::Cursor;
 use std::sync::Arc;
@@ -21,6 +21,12 @@ const RATE: u32 = 8_000;
 struct Device {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+}
+
+impl Output for Device {
+    fn check(&mut self) -> Result<Vec<String>, Failure> {
+        Ok(Vec::new())
+    }
 }
 
 impl Drop for Device {
@@ -146,4 +152,43 @@ fn reads_a_sound_file_once_and_tries_again_when_it_failed() {
     result.unwrap();
     assert_eq!(asked, vec![("clap.wav".to_string(), RATE); 2]);
     assert_eq!(problems, "kick-1: cannot play 'clap.wav': not there yet\n");
+}
+
+/// Holds the player and never asks it for anything. Says one thing, then is gone.
+struct Unplugged {
+    _player: Player,
+    left: u32,
+}
+
+impl Output for Unplugged {
+    fn check(&mut self) -> Result<Vec<String>, Failure> {
+        self.left = self.left.checked_sub(1).ok_or("the audio device is gone")?;
+        Ok(vec![format!("{} left", self.left)])
+    }
+}
+
+#[test]
+fn stops_when_the_device_is_gone_even_with_a_full_queue() {
+    for count in [1, 200] {
+        let lines: Vec<String> = (0..count).map(|number| plan(number, "{}")).collect();
+        let mut problems = Vec::new();
+        let result = conduct(
+            Cursor::new(lines.join("\n")),
+            &mut Vec::new(),
+            &mut problems,
+            RATE,
+            |_, _| Err("no files here".to_string()),
+            |player| {
+                Ok(Unplugged {
+                    _player: player,
+                    left: 2,
+                })
+            },
+        );
+        assert_eq!(
+            result.map(drop).unwrap_err().to_string(),
+            "the audio device is gone"
+        );
+        assert!(String::from_utf8(problems).unwrap().starts_with("1 left\n"));
+    }
 }

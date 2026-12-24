@@ -7,6 +7,7 @@
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
+    clippy::expect_used,
     clippy::indexing_slicing,
     clippy::unnecessary_box_returns,
     clippy::unwrap_used,
@@ -14,12 +15,12 @@
 )]
 
 use audio_thread_priority::promote_current_thread_to_real_time;
-use score_device::{Ahead, Speakers, ahead};
+use score_device::{Ahead, Output, Speakers, Watch, ahead};
 use score_engine::{Bar, Player, Sounds, player, prepare};
 use std::hint::black_box;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{JoinHandle, sleep, spawn};
 use std::time::{Duration, Instant};
 
@@ -34,11 +35,10 @@ fn bar(number: u64, tracks: usize, sample_rate: u32) -> Box<Bar> {
     prepare(&plan, sample_rate, &Sounds::new()).unwrap().bar
 }
 
-/// The least that was ready when the device asked, the longest it took to hand it over, and the gaps.
+/// The least that was ready when the device asked, and the longest it took to hand it over.
 struct Seen {
     least: usize,
     longest: Duration,
-    missing: u64,
 }
 
 /// Asks at fixed times, as a device does, however long the last answer took.
@@ -51,7 +51,6 @@ fn device(mut early: Ahead, sample_rate: u32, stop: Arc<AtomicBool>) -> JoinHand
         let mut seen = Seen {
             least: usize::MAX,
             longest: Duration::ZERO,
-            missing: 0,
         };
         while !stop.load(Ordering::Relaxed) {
             seen.least = seen.least.min(early.ready());
@@ -61,7 +60,6 @@ fn device(mut early: Ahead, sample_rate: u32, stop: Arc<AtomicBool>) -> JoinHand
             next += PERIOD;
             sleep(next.saturating_duration_since(Instant::now()));
         }
-        seen.missing = early.missing();
         seen
     })
 }
@@ -69,8 +67,10 @@ fn device(mut early: Ahead, sample_rate: u32, stop: Arc<AtomicBool>) -> JoinHand
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let number = |place: usize, usual: u64| {
-        args.get(place)
-            .map_or(usual, |text| text.parse().unwrap_or(usual))
+        args.get(place).map_or(usual, |text| {
+            text.parse()
+                .expect("whole numbers, then perhaps `speakers`")
+        })
     };
     let (tracks, seconds) = (number(0, 60) as usize, number(1, 60));
     let (hogs, delay) = (number(2, 0), Duration::from_millis(number(3, 80)));
@@ -92,21 +92,17 @@ fn main() -> ExitCode {
     }
 
     let (mut feed, stage): (_, Player) = player(bar(0, tracks, sample_rate), sample_rate);
-    let problems = Arc::new(AtomicU64::new(0));
     let started = Instant::now();
-    let heard = Arc::clone(&problems);
-    let report = move |problem: String| {
-        heard.fetch_add(1, Ordering::Relaxed);
-        eprintln!("{:.1} s: {problem}", started.elapsed().as_secs_f64());
-    };
-    let mut early = None;
-    let mut playing = None;
-    if let Some(speakers) = &speakers {
-        playing = Some(speakers.play(stage, delay, report).unwrap());
+    let mut simulated = None;
+    let mut playing: Box<dyn FnMut() -> Vec<String>> = if let Some(speakers) = &speakers {
+        let mut playing = speakers.play(stage, delay).unwrap();
+        Box::new(move || playing.check().unwrap())
     } else {
-        let ready = ahead(stage, sample_rate, delay, report).unwrap();
-        early = Some(device(ready, sample_rate, Arc::clone(&stop)));
-    }
+        let (early, mut watch): (_, Watch) = ahead(stage, sample_rate, delay).unwrap();
+        simulated = Some(device(early, sample_rate, Arc::clone(&stop)));
+        Box::new(move || watch.check().unwrap())
+    };
+    let mut gaps = 0;
 
     let (mut next, mut late, mut waiting) = (1, 0, None);
     while started.elapsed() < Duration::from_secs(seconds) {
@@ -123,24 +119,24 @@ fn main() -> ExitCode {
         while let Some(played) = feed.next_played() {
             late += u64::from(played.repeated);
         }
+        for problem in playing() {
+            gaps += 1;
+            eprintln!("{:.1} s: {problem}", started.elapsed().as_secs_f64());
+        }
     }
     stop.store(true, Ordering::Relaxed);
-    drop(playing);
-    let gaps = problems.load(Ordering::Relaxed);
     println!(
         "{tracks} tracks, {seconds} s, {hogs} busy threads, {delay:?} ahead: {gaps} gap reports, {late} late bars"
     );
-    let missing = early.map_or(0, |device| {
+    if let Some(device) = simulated {
         let seen = device.join().unwrap();
         println!(
-            "  least ready {:.1} ms, longest hand-over {:.3} ms, {} frames missing",
+            "  least ready {:.1} ms, longest hand-over {:.3} ms",
             seen.least as f64 * 1_000.0 / f64::from(sample_rate),
-            seen.longest.as_secs_f64() * 1_000.0,
-            seen.missing
+            seen.longest.as_secs_f64() * 1_000.0
         );
-        seen.missing
-    });
-    if gaps + late + missing == 0 {
+    }
+    if gaps + late == 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
