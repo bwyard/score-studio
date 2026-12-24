@@ -6,7 +6,7 @@ A step is done when it can be heard from a song and a test proves it. Code that 
 
 ## Where things stand
 
-Songs, seeds and live editing work. The engine plays eleven of the 25 instruments the resolver knows, and every effect. Anything a song asks for that does nothing is named when it plays.
+Songs, seeds and live editing work. The engine plays all 39 instruments and every effect. Anything a song asks for that does nothing is named when it plays.
 
 | Step | What you can do after it | Status |
 |---|---|---|
@@ -15,7 +15,7 @@ Songs, seeds and live editing work. The engine plays eleven of the 25 instrument
 | 3. Mixing | Use the remaining effects, sends, groups and EQ | Done |
 | 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
 | 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | |
-| 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | |
+| 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | All instruments play. Recording a set is still to come |
 | 7. On stage | Control Score with MIDI hardware and sample live. Then play the first real set | |
 
 Later: DJ decks, clips, the Produce mode, plugins, playing together.
@@ -51,7 +51,7 @@ SuperCollider has been the reference for this kind of work for over twenty years
 
 | | SuperCollider | Score |
 |---|---|---|
-| Sounds available | Hundreds of building blocks | Eleven instruments today |
+| Sounds available | Hundreds of building blocks | 39 instruments today |
 | Making a new sound | Written in the same language as the music | Needs Rust today |
 | Sound routing | Buses and ordered groups | Buses and sends, ordered by the resolver |
 | Cost of slow-moving signals | Worked out once per block of 64 samples | Movement is worked out for every 16th sample |

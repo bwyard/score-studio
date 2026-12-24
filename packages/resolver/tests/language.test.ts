@@ -1,4 +1,4 @@
-import { Arp, Bass303, HiHat, Kick, Kick909, noteHz, Snare, Song, SubSynth, Synth, Theremin } from '@score/dsl'
+import { Arp, Bass303, Guitar, HiHat, Kick, Kick909, noteHz, Pluck, Snare, Song, SubSynth, SuperSaw, Synth, Theremin } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { Delay } from '@score/effects'
 import { fast, rev, slow } from '@score/pattern'
@@ -295,6 +295,24 @@ describe('feel', () => {
     expect(filter(Synth('a2').res(5).cut(500))).toEqual({ frequency: 500, Q: 5 })
     expect(filter(Synth('a2').cut(500).res(5))).toEqual({ frequency: 500, Q: 5 })
     expect(trackIn(Bass303('a2').cut(500).res(5), 0).params).toMatchObject({ cutoff: 500, resonance: 5 })
+  })
+
+  it('leaves a filter where the instrument has it when only the resonance is set', () => {
+    const filter = (part: Built) => trackIn(part, 0).params['filter']
+    expect(filter(SuperSaw('a2').res(5))).toEqual({ Q: 5 })
+    expect(trackIn(Bass303('a2').res(5), 0).params).toMatchObject({ resonance: 5 })
+    expect(trackIn(Bass303('a2').res(5), 0).params).not.toHaveProperty('cutoff')
+    // These have none of their own, so it needs a place.
+    expect(filter(Synth('a2').res(5))).toEqual({ frequency: 1000, Q: 5 })
+    expect(trackIn(Pluck('a2').res(5), 0).effects).toEqual([{ effect: 'filter', params: { frequency: 1000, Q: 5, moves: true } }])
+  })
+
+  it('lets a plucked string ring, unless the song says when or how it stops', () => {
+    const seconds = (part: Built) => trackIn(part, 0).notes[0]?.seconds
+    expect(seconds(Guitar('a3 c4'))).toBeUndefined()
+    expect(seconds(Guitar('a3 c4').dur(0.1))).toBe(0.1)
+    expect(seconds(Guitar('a3 c4').release(0.05))).toBe(1)
+    expect(seconds(Guitar().notes(['a3']).release(0.02))).toBeCloseTo(0.44)
   })
 })
 

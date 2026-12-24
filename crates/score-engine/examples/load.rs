@@ -40,19 +40,29 @@ enum Load {
     Buses,
     /// The first, with a reverb of its own on every track.
     Reverbs,
+    /// A chord of four notes on every beat, each track with another instrument.
+    Chords,
 }
+
+const CHORDS: [&str; 8] = [
+    "supersaw", "pad", "guitar", "fmsynth", "hammond", "trumpet", "rhodes", "subsynth",
+];
 
 /// Every track plays on every 16th note at 140 BPM. A load, not music.
 fn bar(number: u64, tracks: usize, load: Load) -> Box<Bar> {
     let tracks: Vec<_> = (0..tracks)
         .map(|n| {
             let kind = if matches!(load, Load::Basses) { 2 } else { n % 4 };
-            let instrument = ["kick909", "hihat808", "bass-303", "hihat"][kind];
+            let instrument = match load {
+                Load::Chords => CHORDS[n % CHORDS.len()],
+                _ => ["kick909", "hihat808", "bass-303", "hihat"][kind],
+            };
             let effects = json!([
                 { "effect": "distortion", "params": { "amount": 0.2 } },
                 { "effect": "delay", "params": { "time": 0.375 } }
             ]);
             let effects = match load {
+                Load::Chords => json!([]),
                 Load::Reverbs => json!([{ "effect": "reverb", "params": {} }]),
                 _ if kind == 2 => effects,
                 _ => json!([]),
@@ -65,7 +75,10 @@ fn bar(number: u64, tracks: usize, load: Load) -> Box<Bar> {
                 .map(|setting| json!({ "setting": setting, "low": 0, "high": 1, "source": { "shape": "sine", "phase": 0, "turns": 4 } }))
                 .collect();
             let notes: Vec<_> = (0..16)
-                .map(|step| json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }))
+                .map(|step| match load {
+                    Load::Chords => json!({ "beat": step / 4, "frequency": 220 + 55 * (step % 4), "seconds": 0.4 }),
+                    _ => json!({ "beat": f64::from(step) / 4.0, "frequency": 110, "seconds": 0.1 }),
+                })
                 .collect();
             let mut track = json!({ "id": n.to_string(), "instrument": instrument, "muted": false, "params": {}, "effects": effects, "movement": movement, "notes": notes });
             if grouped {
@@ -105,6 +118,7 @@ fn main() {
         Load::Basses,
         Load::Buses,
         Load::Reverbs,
+        Load::Chords,
     ];
     for load in loads
         .into_iter()

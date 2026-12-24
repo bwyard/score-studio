@@ -22,6 +22,8 @@ pub struct Ctx {
     /// What to build the fuzz targets for. The published `cargo-fuzz` otherwise picks musl, which is rarely installed.
     pub fuzz_host: String,
     pub base_ref: Option<String>,
+    /// The share of the mutations to test, as `0/10` for the first of ten.
+    pub shard: Option<String>,
     pub source_date_epoch: Option<String>,
 }
 
@@ -114,6 +116,11 @@ fn packages(flag: &str, names: &[&str]) -> Vec<String> {
 fn mutants(ctx: &Ctx) -> Vec<Step> {
     let run = Cmd::cargo(&["mutants", "--test-tool", "nextest", "--cargo-arg=--locked"])
         .args(packages("--package", MUTATION_PACKAGES))
+        .args(
+            ctx.shard
+                .iter()
+                .flat_map(|shard| ["--shard".to_owned(), shard.clone()]),
+        )
         .report_only();
     match &ctx.base_ref {
         Some(base) => vec![
@@ -427,6 +434,23 @@ mod tests {
                 "cargo +nightly fuzz run --target x86_64-unknown-linux-gnu render -- -max_total_time=7",
             ]
         );
+    }
+
+    #[test]
+    fn given_a_shard_when_mutants_run_then_only_that_share_is_tested() {
+        let shared = |shard: Option<&str>, base_ref: Option<&str>| {
+            let ctx = Ctx {
+                shard: shard.map(str::to_owned),
+                base_ref: base_ref.map(str::to_owned),
+                ..Ctx::default()
+            };
+            mutants(&ctx)
+                .iter()
+                .any(|step| format!("{step:?}").contains("\"--shard\", \"3/10\""))
+        };
+        assert!(shared(Some("3/10"), None));
+        assert!(shared(Some("3/10"), Some("origin/main")));
+        assert!(!shared(None, Some("origin/main")));
     }
 
     #[test]

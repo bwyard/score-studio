@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BarPlan } from '@score/bar-plan'
-import { LIVE_INSTRUMENTS } from '@score/dsl'
+import { Bass303, LIVE_INSTRUMENTS } from '@score/dsl'
 import { resolveBar, unheard } from '@score/resolver'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readLiveSong, readSongFile } from '../src/song-file.js'
@@ -31,6 +31,13 @@ describe('a live song', () => {
   it.each(Object.keys(LIVE_INSTRUMENTS).filter(name => name !== 'bus'))('has an instrument called %s that can be planned', name => {
     const code = name === 'sample' ? "sample('a.wav', 'x*2')" : `${name}('a4 c5')`
     expect(planOf(code).tracks[0]?.notes.length).toBeGreaterThan(0)
+  })
+
+  it('never gives an instrument the name of a command', () => {
+    const part = Bass303() as unknown as Readonly<Record<string, unknown>>
+    expect(Object.keys(LIVE_INSTRUMENTS).filter(name => typeof part[name] === 'function')).toEqual([])
+    expect(planOf("deep = wobble(8)\nbass('a2*8').use(deep)").tracks[0]?.movement?.[0]?.setting).toBe('filter')
+    expect(ids("wub = wobble(8)\nbass('a2*8').every(4, wub)")).toEqual(['bass-1'])
   })
 
   it('is silent, not broken, when every line is commented out', () => { expect(ids("// kick('x*4')")).toEqual([]) })

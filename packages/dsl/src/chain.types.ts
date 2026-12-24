@@ -114,7 +114,7 @@ export type PartDescriptor = {
   /** Bandpass filter centre frequency in Hz (Hz). Used by Snare, Snare909. */
   readonly _tone?:   number
   // ── Tone ───────────────────────────────────────────────────────────────────
-  readonly _filter?: { readonly frequency: number; readonly Q?: number }
+  readonly _filter?: { readonly frequency?: number; readonly Q?: number }
   // ── Effects chain ──────────────────────────────────────────────────────────
   readonly _effects?:       ReadonlyArray<EffectDescriptor>
   // ── Routing ────────────────────────────────────────────────────────────────

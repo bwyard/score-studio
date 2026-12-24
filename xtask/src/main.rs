@@ -81,6 +81,7 @@ fn context(root: &Path) -> Ctx {
             }
         ),
         base_ref: non_empty("XTASK_BASE_REF"),
+        shard: non_empty("XTASK_SHARD"),
         source_date_epoch: non_empty("SOURCE_DATE_EPOCH").or_else(|| last_commit_time(root)),
     }
 }

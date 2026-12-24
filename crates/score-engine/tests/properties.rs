@@ -30,6 +30,21 @@ const INSTRUMENTS: &[&str] = &[
     "theremin",
     "sample",
     "bus",
+    "kick808",
+    "kickHardcore",
+    "snare909",
+    "clap909",
+    "cowbell808",
+    "arp",
+    "subsynth",
+    "wavetable",
+    "trumpet",
+    "pad",
+    "fmsynth",
+    "rhodes",
+    "guitar",
+    "clavinet",
+    "hammond",
     "kazoo",
 ];
 const EFFECTS: &[&str] = &[
@@ -100,8 +115,23 @@ const SETTINGS: &[&str] = &[
     "vibratoDepth",
     "vibratoRate",
     "wave",
+    "modRatio",
+    "modIndex",
+    "unison",
+    "detune",
+    "toneDecay",
+    "noiseDecay",
+    "toneNoiseRatio",
+    "q",
 ];
-const GROUPS: &[&str] = &["ampAdsr", "envelope", "filter", "filterAdsr", "synth"];
+const GROUPS: &[&str] = &[
+    "ampAdsr",
+    "envelope",
+    "filter",
+    "filterAdsr",
+    "synth",
+    "modAdsr",
+];
 const WORDS: &[&str] = &[
     "sine", "triangle", "square", "sawtooth", "lowpass", "bandpass", "highpass", "soft", "hard",
     "foldback", "",
@@ -151,7 +181,13 @@ fn settings() -> impl Strategy<Value = Value> {
             let groups = groups
                 .into_iter()
                 .map(|(name, inner)| (name.to_string(), Value::Object(inner)));
-            Value::Object(flat.into_iter().chain(groups).collect())
+            let mut all: Map<String, Value> = flat.into_iter().chain(groups).collect();
+            // The one group inside another: how a filter opens.
+            let opens = all.get("envelope").cloned();
+            if let (Some(Value::Object(filter)), Some(opens)) = (all.get_mut("filter"), opens) {
+                filter.insert("adsr".to_string(), opens);
+            }
+            Value::Object(all)
         })
 }
 

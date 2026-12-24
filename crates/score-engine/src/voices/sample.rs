@@ -121,6 +121,7 @@ mod tests {
             accent: false,
             slide: false,
             seed: 0,
+            time: 0.0,
         };
         let mut voice = Some(Sample::start(settings, note));
         (0..steps)

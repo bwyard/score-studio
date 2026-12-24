@@ -1,4 +1,5 @@
 import type { Curve, Movement, TrackPlan, Wave } from '@score/bar-plan'
+import { WobbleBass } from '@score/dsl'
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
 import { logisticSequence, lorenzStep } from '@score/math'
 import type { LorenzState } from '@score/math'
@@ -146,12 +147,18 @@ const planned = ({ param, source }: Written, { bar, bpm, since, seed }: Place): 
   }
 }
 
+/** A wobble bass wobbles twice a beat, unless the song moves its filter in another way. */
+const WOBBLING = WobbleBass().wobble(8)._modulations ?? []
+
+const movementsOf = ({ instrumentType, _modulations: written = [] }: PartDescriptor): ReadonlyArray<Written> =>
+  instrumentType === 'wobble' && !written.some(({ param }) => param === 'filter') ? [...written, ...WOBBLING] : written
+
 /** The settings of a track that move by themselves in this bar. */
 export const movementOf = (
   source: SourceTrack, tracks: ReadonlyArray<SourceTrack>, song: SongDefinition, starts: Starts,
 ): Pick<TrackPlan, 'movement'> => {
   const { part, moment } = source
-  const written = part._modulations ?? []
+  const written = movementsOf(part)
   if (written.length === 0) return {}
   const { bar, bpm, track, seed } = moment
   const keys = rampKeys(track, part)

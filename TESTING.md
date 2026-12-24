@@ -14,6 +14,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | An instrument or effect that does not do what its settings say | `voices.rs`, `basic_voices.rs`, `effects.rs`, and the tests in each file of `src/effects` |
 | Sound that gets lost, doubled or late on its way through a bus | `buses.rs` in the engine, `buses.test.ts` in the resolver |
 | A drum that no longer sounds like its machine | `real_drums.rs` compares it with numbers measured from recordings |
+| An instrument whose tone changes without anybody meaning it | `timbres.rs` compares ten frequency bands of every instrument, from the front of a note to its end, with `fixtures/timbres.json` |
 | A sound file that plays wrong, or is damaged | `files.rs` writes its own files and damages them at random. `samples.rs` plays them through the engine |
 | A setting that does nothing, without a word | `basic_voices.rs`, `effects.rs`, `conduct.rs` |
 | An example song that no longer plays in full | `examples.rs` |
@@ -51,6 +52,6 @@ CI runs the same commands. Once a week it fuzzes for half an hour and mutates ev
 
 When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test commands`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 
-After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test songs` and read the diff in `fixtures/balance.json`. It is in decibels per frequency band.
+After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test songs --test timbres` and read the diff in `fixtures/balance.json` and `fixtures/timbres.json`. They are in decibels per frequency band.
 
 A random plan that failed is stored in `properties.proptest-regressions` and tried first from then on. Commit it. A plan that crashed the fuzz target becomes a test.

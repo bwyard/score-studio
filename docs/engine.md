@@ -19,14 +19,48 @@ app thread, may allocate      audio thread, may not
 
 ## Instruments
 
-`kick`, `snare`, `hihat`, `synth`, `sax`, `theremin`, `kick909`, `hihat808`, `hihatopen808`, `bass-303` and `sample`. Settings follow the original. Sounds follow the machines, see below. Other instruments are left out of the sound for now. `prepare` lists them, along with any setting or word that does nothing on its instrument.
+Every instrument of the song language has a voice. Settings follow the original. `prepare` lists every setting or word that does nothing on its instrument, and an instrument that does not exist.
+
+| How it is made | Instruments |
+|---|---|
+| Fitted to recordings of the machine | `kick808`, `kick909`, `snare909`, `clap909`, `cowbell808`, `hihat808`, `hihatopen808` |
+| The same sine as the 808 kick, pressed into a distortion | `kickHardstyle`, `kickHardcore` |
+| Curves of our own | `kick`, `snare`, `hihat` |
+| One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
+| Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable` |
+| 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
+| A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
+| A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
+| A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
+| Sines at the pitches of the drawbars | `hammond` |
+| A sound file | `sample` |
+
+The brass and electric pianos are formulas with numbers fitted to recordings:
+
+- **Brass** follows the curve of Fletcher and Tarnopolsky, ["Blowing pressure, power, and spectrum in trumpet playing"](https://www.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf) (1999): overtones get louder up to a pitch that belongs to the instrument, 1.4 to 1.6 kHz on a trumpet, and quieter above it. The numbers come from the [University of Iowa recordings](https://theremin.music.uiowa.edu/MIS.html). The flugelhorn had no recordings and is a guess between trumpet and horn.
+- **Electric pianos** use the field of a small magnet. Six other formulas were tried, some with more settings, and none was clearly better on keys it had not been fitted to. The numbers come from [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman and the [Wurlitzer EP200](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, both CC BY. No sound of theirs is in this repository.
+- **The clavinet** has the missing overtones its pickup causes, after [a study of the instrument](https://aaltodoc.aalto.fi/items/55f52afb-f5f2-43d4-8c18-617bef3e9eba). The acoustic guitar fades as slowly as the Iowa recordings. The other strings, the organ and the synths follow no recording.
+
+The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
+
+| | Earlier | Now | Two recordings |
+|---|---|---|---|
+| Trumpet, 4 notes | 4.7 dB | 1.6 dB | 1.0 dB |
+| Trombone, 4 notes | 5.4 dB | 2.9 dB | |
+| French horn, 5 notes | 6.6 dB | 3.3 dB | |
+| Rhodes, 5 notes | 9.8 dB | 7.5 dB | 5.8 dB |
+| Wurlitzer, 4 notes | 12.9 dB | 6.7 dB | 5.7 dB |
+
+One of the 22 got worse, the G below middle C on the Rhodes: on the recorded piano that bar sits differently from its neighbours. This compares held notes and how they fade, not the first milliseconds.
+
+`tests/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
 
 What differs from the original:
 
 - **Oscillators are band-limited**, so high notes have far fewer false tones.
 - **The 303 plays one note at a time.** A new note cuts the last one off in 3 ms, and a slide glides without starting the envelopes again. The original started a new voice for every note, and slides did not reach it.
 - **Accents are audible by default.** `accentAmount` defaults to 1.5. In the original it was 1, which made an accented note slightly quieter.
-- **At most four hits of a drum overlap.** A fifth cuts off the oldest.
+- **At most four hits of a drum overlap, and eight notes of anything else.** One more cuts off the oldest. Eight leave room for a chord to ring into the next. The 303, sax, theremin and sound files play one note at a time.
 - **The output is limited per sample** instead of by a compressor: untouched up to 0.8, then bent so it never passes 1.
 
 - **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them. `frequency` is the pitch it settles on, 50 Hz unless the song says otherwise. It starts two octaves higher.
@@ -44,6 +78,10 @@ The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of
 |---|---|---|
 | `kick909` | `56 + 234 × e^(-t / 30 ms)` Hz, overtones at -25 and -28 dB | full for 65 ms, then loses two thirds every 90 ms. A click of a few milliseconds |
 | `hihat808` | six square waves at the pitches [Werner, Abel and Smith](http://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf) give for the TR-808, filtered to within 2 dB of the recordings from 3 to 16 kHz | closed: a curve. Open: almost a straight line, as in the machine |
+| `kick808` | `49.6 + 20.4 × e^(-t / 34 ms)` Hz, a plain sine | loses 2 dB every 50 ms |
+| `snare909` | tones that fall to 190 and 285 Hz in 15 ms | the tones are gone in 0.1 s, under noise around 6.5 kHz that takes 0.3 s |
+| `clap909` | noise around 1.1 kHz | four bursts, 10.7 ms apart, and a room that loses two thirds every 120 ms |
+| `cowbell808` | square waves at 540 and 800 Hz through one filter | drops in 30 ms, then loses two thirds every 110 ms |
 | `snare` | two steady tones at 182 and 330 Hz | gone in 0.1 s, under noise that lasts for `decay` |
 
 `kick` and `hihat` have no machine to follow. They use the same kinds of curve.
@@ -72,8 +110,8 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 |---|---|
 | Level | Multiplied. It takes at most 5 ms to jump the whole way, so a square wave does not click |
 | Pan | Added to the pan of the track, with the same loudness everywhere |
-| Pitch | In semitones, on the synth, sax, 303 and theremin |
-| Filter | In octaves from where it is set. In every note of the synth, sax and 303, else in the first effect |
+| Pitch | In semitones, on everything but drums and sound files |
+| Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 
 Notes that are sounding move too. Drums and sound files have no pitch that moves yet, and the engine says so. Their filter is an effect, which moves too.
 
@@ -135,6 +173,8 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 | The first, every track moving in every way it can | 22% |
 | The first, with a reverb of its own on every track instead of the bass effects | 28% |
 | Only basses with distortion and delay, moving in all four ways | 30% |
+
+A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25%. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
 
 So share a room with `.send('room')` rather than giving every track its own.
 

@@ -12,23 +12,32 @@ type Params = TrackPlan['params']
 const defined = (params: Params): Params =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
 
-/** Where the filter is that a synth gets when it has none and has to move it, in Hz. */
+/** Where a filter is that the song adds without saying where, in Hz. */
 const HALF_OPEN = 1000
 
 /** Instruments with a filter in every note. For the others it comes first of the effects. */
-const OWN_FILTER: ReadonlySet<string> = new Set(['synth', 'sax', 'bass-303'])
+const OWN_FILTER: ReadonlySet<string> = new Set([
+  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable',
+])
+
+/** Of those, the ones that have it only when the song says so. */
+const WITHOUT_FILTER: ReadonlySet<string> = new Set(['synth', 'arp'])
 
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
 /** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
 const everMovesFilter = (written: PartDescriptor): boolean => variantsOf(written).some(movesFilter)
 
+const acidFilter = ({ props, _filter: filter = {} }: PartDescriptor): Params =>
+  ({ cutoff: filter.frequency ?? props['cutoff'], resonance: filter.Q ?? props['resonance'] })
+
 const filterParams = ({ part, written }: SourceTrack): Params => {
   const { instrumentType, props, _filter } = part
-  const filter = _filter ?? (instrumentType === 'synth' && props['filter'] === undefined && everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
-  if (filter === undefined || !OWN_FILTER.has(instrumentType)) return {}
-  if (instrumentType === 'bass-303') return { cutoff: filter.frequency, resonance: filter.Q ?? props['resonance'] }
-  return { filter: { ...(props['filter'] as object | undefined), ...filter } }
+  if (instrumentType === 'bass-303') return acidFilter(part)
+  if (!OWN_FILTER.has(instrumentType)) return {}
+  const usual = WITHOUT_FILTER.has(instrumentType) ? { frequency: HALF_OPEN } : {}
+  const isAsked = _filter !== undefined || (WITHOUT_FILTER.has(instrumentType) && everMovesFilter(written))
+  return isAsked ? { filter: { ...usual, ...(props['filter'] as object | undefined), ..._filter } } : {}
 }
 
 const envelopeParams = ({ part, instrument }: SourceTrack): Params =>
@@ -61,8 +70,8 @@ const atTempo = (params: Params, bpm: number): Params =>
 
 const filterEffect = ({ part, written }: SourceTrack): ReadonlyArray<EffectPlan> => {
   if (OWN_FILTER.has(part.instrumentType)) return []
-  const filter = part._filter ?? (everMovesFilter(written) ? { frequency: HALF_OPEN } : undefined)
-  return filter === undefined ? [] : [{ effect: 'filter', params: defined({ ...filter, moves: true }) }]
+  if (part._filter === undefined && !everMovesFilter(written)) return []
+  return [{ effect: 'filter', params: defined({ frequency: HALF_OPEN, ...part._filter, moves: true }) }]
 }
 
 const SPACES: ReadonlySet<string> = new Set(['reverb', 'delay'])

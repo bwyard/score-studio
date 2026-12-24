@@ -104,6 +104,7 @@ mod tests {
             accent: false,
             slide: false,
             seed: 0,
+            time: 0.0,
         };
         let voice = Theremin {
             vibrato: turn,
@@ -134,6 +135,7 @@ mod tests {
             accent: false,
             slide,
             seed: 0,
+            time: 0.0,
         }
     }
 

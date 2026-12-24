@@ -35,6 +35,13 @@ const secondsFor = (part: PartDescriptor, envelope: EnvelopeTimes): number => {
   return part._dur ?? attack + decay + release + RELEASE_MARGIN
 }
 
+/** A string that nobody touches. Once the song says how it stops, it is held about as long as other instruments. */
+const STRING: EnvelopeTimes = { attack: 0, decay: 0.4, release: 0.08 }
+
+/** A plucked string rings out, unless the song says when or how it is let go. */
+const heldFor = (part: PartDescriptor): Pick<NotePlan, 'seconds'> =>
+  part._dur === undefined && part._adsr?.release === undefined ? {} : { seconds: secondsFor(part, STRING) }
+
 const stepFlag = (part: PartDescriptor, prop: 'accentSteps' | 'slideSteps', step: number): boolean => {
   const steps = part.props[prop]
   return Array.isArray(steps) && steps.includes(step)
@@ -130,7 +137,7 @@ export const notesInBar = (track: SourceTrack): ReadonlyArray<NotePlan> => {
   const pattern = patternOf(part, instrument.pattern)
   switch (instrument.kind) {
     case 'drum':     return drumNotes(part, pattern, moment)
-    case 'plucked':  return pitchedNotes({ part, pattern, length: {} }, moment)
+    case 'plucked':  return pitchedNotes({ part, pattern, length: heldFor(part) }, moment)
     case 'pitched':  return pitchedNotes({ part, pattern, length: { seconds: secondsFor(part, instrument.envelope) } }, moment)
     // Counted from the start of the song on purpose: the position is then a function of the bar alone.
     case 'arpeggio': return arpeggioNotes({ part, pattern, length: { seconds: secondsFor(part, instrument.envelope) } }, moment, hitsBefore(track, instrument.pattern))

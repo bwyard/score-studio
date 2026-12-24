@@ -1,9 +1,11 @@
 use super::strike::CURVED;
 use super::{Note, has_ended, moved, resonance};
+use crate::convert::narrow;
 use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{
-    AdsrParams, AdsrState, adsr_curve_step, lfo_sine, osc_step, pulse_step, saw_step, triangle_step,
+    AdsrParams, AdsrState, adsr_curve_step, lfo_sine, lfo_triangle, osc_step, pulse_step, saw_step,
+    triangle_step,
 };
 use prime_signal::{SvfState, svf_step};
 
@@ -21,15 +23,49 @@ const SAX: AdsrParams = AdsrParams {
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Wave {
+pub enum Wave {
     Sine,
     Triangle,
     Square,
     Saw,
+    /// Between triangle, saw and square, and always on its way to the next.
+    Morph,
+    /// Some of one wave and the rest of another.
+    Mixed(MixedWave),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MixedWave {
+    triangle: f32,
+    saw: f32,
+    square: f32,
+}
+
+/// Seconds a morphing wave takes to come back to where it started.
+const MORPH_SECONDS: f32 = 6.0;
+
 impl Wave {
-    fn read(params: Params) -> Self {
+    /// Where a morphing wave is at a time of the song, in seconds. It goes on from note to note.
+    pub fn place(time: f64) -> f32 {
+        narrow(time.rem_euclid(f64::from(MORPH_SECONDS)))
+    }
+
+    /// The wave at some place on its way, in seconds.
+    pub fn at(self, age: f32) -> Self {
+        if self != Self::Morph {
+            return self;
+        }
+        // Up and down between 0 (triangle), 1 (saw) and 2 (square).
+        let place = 1.0 + lfo_triangle((age / MORPH_SECONDS).fract());
+        Self::Mixed(MixedWave {
+            triangle: (1.0 - place).max(0.0),
+            saw: 1.0 - (1.0 - place).abs(),
+            // As loud as the others: a square has the most of any wave as high as this.
+            square: 0.6 * (place - 1.0).max(0.0),
+        })
+    }
+
+    pub fn read(params: Params) -> Self {
         params
             .one_of(
                 "wave",
@@ -43,33 +79,43 @@ impl Wave {
             .unwrap_or(Self::Saw)
     }
 
-    fn step(self, phase: f32, hz: f32, sample_rate: f32) -> (f32, f32) {
+    pub fn step(self, phase: f32, hz: f32, sample_rate: f32) -> (f32, f32) {
         match self {
+            Self::Mixed(mixed) => {
+                let (saw, next) = saw_step(phase, hz, sample_rate);
+                // Never both, so there is no need to work out all three.
+                let other = if mixed.triangle > 0.0 {
+                    triangle_step(phase, hz, sample_rate).0 * mixed.triangle
+                } else {
+                    pulse_step(phase, hz, sample_rate, 0.5).0 * mixed.square
+                };
+                (saw * mixed.saw + other, next)
+            }
             Self::Sine => osc_step(phase, hz, sample_rate, lfo_sine),
             Self::Triangle => triangle_step(phase, hz, sample_rate),
             Self::Square => pulse_step(phase, hz, sample_rate, 0.5),
-            Self::Saw => saw_step(phase, hz, sample_rate),
+            Self::Saw | Self::Morph => saw_step(phase, hz, sample_rate),
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Keep {
+pub enum Keep {
     Low,
     Band,
     High,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Filter {
-    keep: Keep,
-    hz: f32,
-    q: f32,
+pub struct Filter {
+    pub keep: Keep,
+    pub hz: f32,
+    pub q: f32,
 }
 
 impl Filter {
     /// `Q` is in decibels for low-pass and high-pass, and a plain ratio for band-pass, as in Web Audio.
-    fn read(params: Params) -> Self {
+    pub fn read(params: Params) -> Self {
         let keep = params
             .one_of(
                 "type",
@@ -93,7 +139,30 @@ impl Filter {
         }
     }
 
-    fn step(&self, state: SvfState, input: f32, hz: f32, sample_rate: f32) -> (f32, SvfState) {
+    /// How far a filter at `hz` is open, for [`Self::step_open`].
+    pub fn opening(hz: f32, sample_rate: f32) -> f32 {
+        (std::f32::consts::PI * (hz / sample_rate).min(0.49)).tan()
+    }
+
+    /// The same as [`Self::step`], with the slow half of the sum done before.
+    pub fn step_open(&self, state: SvfState, input: f32, opening: f32) -> (f32, SvfState) {
+        let damping = 1.0 / self.q.max(0.01);
+        let band =
+            (state.band + opening * (input - state.low)) / (1.0 + opening * (opening + damping));
+        let low = state.low + opening * band;
+        let kept = match self.keep {
+            Keep::Low => low,
+            Keep::Band => band / self.q,
+            Keep::High => input - damping * band - low,
+        };
+        let next = SvfState {
+            band: 2.0 * band - state.band,
+            low: 2.0 * low - state.low,
+        };
+        (kept, next)
+    }
+
+    pub fn step(&self, state: SvfState, input: f32, hz: f32, sample_rate: f32) -> (f32, SvfState) {
         let (out, state) = svf_step(state, input, hz, self.q, sample_rate);
         let kept = match self.keep {
             Keep::Low => out.low,
@@ -122,6 +191,19 @@ impl SynthSettings {
             filter: params
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
+        }
+    }
+
+    /// The same synth with a triangle wave, and a filter only if the song asks for one.
+    pub fn arp(params: Params) -> Self {
+        let settings = Self::synth(params);
+        Self {
+            wave: if params.has("wave") {
+                settings.wave
+            } else {
+                Wave::Triangle
+            },
+            ..settings
         }
     }
 
@@ -190,5 +272,54 @@ impl Synth {
             ..self
         };
         (filtered * gain, (!has_ended(&level)).then_some(next))
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "small known numbers, and a failure here is a failed test"
+)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_filter_gives_the_same_when_its_opening_is_worked_out_before() {
+        for keep in [Keep::Low, Keep::Band, Keep::High] {
+            let filter = Filter {
+                keep,
+                hz: 900.0,
+                q: 3.0,
+            };
+            let mut states = [SvfState::REST; 2];
+            for n in 0..500_u16 {
+                let input = f32::from(n % 40) / 20.0 - 1.0;
+                let hz = 900.0 + f32::from(n) * 30.0;
+                let [a, b] = states;
+                let (whole, a) = filter.step(a, input, hz, 48_000.0);
+                let opening = Filter::opening(hz, 48_000.0);
+                let (split, b) = filter.step_open(b, input, opening);
+                assert!((whole - split).abs() < 1e-4, "{keep:?}: {whole}, {split}");
+                states = [a, b];
+            }
+        }
+    }
+
+    #[test]
+    fn a_morphing_wave_goes_through_all_three_and_comes_back() {
+        let mix = |age: f32| match Wave::Morph.at(age) {
+            Wave::Mixed(mix) => [mix.triangle, mix.saw, mix.square],
+            other => panic!("{other:?} does not morph"),
+        };
+        let places: Vec<_> = (0..=60_u8).map(|n| mix(f32::from(n) / 10.0)).collect();
+        for wave in 0..3 {
+            assert!(places.iter().any(|mix| mix[wave] > 0.55), "{wave}");
+        }
+        assert!(places.iter().all(|mix| mix[0] == 0.0 || mix[2] == 0.0));
+        assert_eq!(Wave::Saw.at(3.0), Wave::Saw);
     }
 }

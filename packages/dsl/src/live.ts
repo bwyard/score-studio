@@ -4,8 +4,11 @@ import type { PatternInput } from '@score/pattern'
 import type { ChainablePart } from './chain.types.js'
 import { Bus } from './bus.js'
 import { isPart } from './every.js'
-import { Arp, Bass303, FMSynth, Pad, Pluck, Rhodes, Sample, Sax, SubSynth, SuperSaw, Synth, Theremin } from './melodic.js'
-import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick909, Snare } from './percussion.js'
+import {
+  AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
+  Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
+} from './melodic.js'
+import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick808, Kick909, KickHardcore, KickHardstyle, Snare, Snare909 } from './percussion.js'
 import { Song } from './song.js'
 import { chord } from './theory.js'
 import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
@@ -26,7 +29,11 @@ const SOURCES = { lfo, ramp, lorenz, ou, logistic }
 export const LIVE_INSTRUMENTS = {
   kick:     instrument('a short, round kick', playing(() => Kick())),
   kick909:  instrument('a hard kick with a click, like a TR-909', playing(() => Kick909())),
+  kick808:  instrument('a deep kick that rings, like a TR-808', playing(() => Kick808())),
+  hardstyle: instrument('a distorted kick with a long tail', playing(() => KickHardstyle())),
+  hardcore: instrument('a harder, shorter one', playing(() => KickHardcore())),
   snare:    instrument('a snare', playing(() => Snare())),
+  snare909: instrument('a snare with a lot of rattle, like a TR-909', playing(() => Snare909())),
   clap:     instrument('a clap', playing(() => Clap909())),
   hat:      instrument('a closed hi-hat', playing(() => HiHat())),
   hat808:   instrument('a closed hi-hat like a TR-808', playing(() => Hihat808())),
@@ -43,7 +50,22 @@ export const LIVE_INSTRUMENTS = {
   supersaw: instrument('a wide stack of saws', playing(() => SuperSaw())),
   pad:      instrument('slow, soft chords', playing(() => Pad())),
   pluck:    instrument('a plucked string', playing(() => Pluck())),
-  keys:     instrument('an electric piano', playing(() => Rhodes())),
+  wub:      instrument('a bass whose filter goes up and down, twice a beat', playing(() => WobbleBass())),
+  stab:     instrument('a short, bright chord sound', playing(() => Stab())),
+  morph:    instrument('a wave that slowly turns into others', playing(() => WavetableSynth())),
+  lead:     instrument('a hard digital lead', playing(() => DX7Lead())),
+  keys:     instrument('an electric piano, like a Rhodes', playing(() => Rhodes())),
+  wurli:    instrument('one with more bite, like a Wurlitzer', playing(() => Wurlitzer())),
+  clav:     instrument('a funky string keyboard, like a Clavinet', playing(() => Clavinet())),
+  organ:    instrument('an organ with drawbars, like a Hammond', playing(() => Hammond())),
+  string:   instrument('a string plucked in the middle: soft', playing(() => KarplusSynth())),
+  guitar:   instrument('an electric guitar', playing(() => Guitar())),
+  acoustic: instrument('an acoustic guitar', playing(() => AcousticGuitar())),
+  bassguitar: instrument('a bass guitar', playing(() => BassGuitar())),
+  trumpet:  instrument('a trumpet', playing(() => Trumpet())),
+  trombone: instrument('a trombone', playing(() => Trombone())),
+  horn:     instrument('a French horn', playing(() => FrenchHorn())),
+  flugel:   instrument('a flugelhorn: a softer trumpet', playing(() => Flugelhorn())),
   sax:      instrument('a saxophone', playing(() => Sax())),
   theremin: instrument('one voice that glides from note to note', playing(() => Theremin())),
   bus:      instrument('plays nothing by itself. Tracks go through it: the ones you name, and those with `.to()` or `.send()`', Bus, Infinity),

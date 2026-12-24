@@ -111,13 +111,13 @@ export type SaxDSLProps = {
 export type Kick808DSLProps = {
   readonly pattern?: number[]
   readonly volume?: number
-  /** Initial pitch of the sine body in Hz. Default `60`. */
+  /** Initial pitch of the sine body in Hz. Default `70`. */
   readonly startFreq?: number
-  /** Final pitch after fall in Hz. Default `45`. */
+  /** Final pitch after fall in Hz. Default `49.6`. */
   readonly endFreq?: number
-  /** Duration of pitch fall in seconds. Default `0.15`. */
+  /** Duration of pitch fall in seconds. Default `0.1`. */
   readonly pitchFall?: number
-  /** Amplitude decay in seconds. Default `0.7`. */
+  /** Amplitude decay in seconds. Default `1.4`. */
   readonly decay?: number
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
@@ -165,11 +165,11 @@ export type HihatOpen808DSLProps = {
 export type Snare909DSLProps = {
   readonly pattern?: number[]
   readonly volume?: number
-  /** Triangle oscillator decay in seconds. Default `0.2`. */
+  /** Decay of the tone in seconds. Default `0.18`. */
   readonly toneDecay?: number
-  /** Noise component decay in seconds. Default `0.3`. */
+  /** Noise component decay in seconds. Default `0.28`. */
   readonly noiseDecay?: number
-  /** Tone-to-noise ratio (0–1). Default `0.4`. */
+  /** Tone-to-noise ratio (0–1). Default `0.5`. */
   readonly toneNoiseRatio?: number
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
@@ -247,7 +247,7 @@ export type FMSynthDSLProps = {
     readonly sustain?: number
     readonly release?: number
   }
-  /** Output gain 0–1. Default `0.7`. */
+  /** Output gain 0–1. Default `0.25`. */
   readonly gain?: number
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
@@ -262,7 +262,7 @@ export type ArpDSLProps = {
   readonly rate?: number
   /** Oscillator wave type. Default: `'triangle'`. */
   readonly wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
-  /** Peak output gain 0–1. Default: `0.3`. */
+  /** Peak output gain 0–1. Default: `0.25`. */
   readonly gain?: number
   /** ADSR envelope. */
   readonly envelope?: {

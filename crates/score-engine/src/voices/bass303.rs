@@ -168,6 +168,7 @@ mod tests {
             accent: false,
             slide,
             seed: 0,
+            time: 0.0,
         }
     }
 

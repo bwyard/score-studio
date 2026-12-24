@@ -52,7 +52,7 @@ The second group is a choice:
 - **`.send()` and `.eq()` work.** The original ignored them. A send takes the sound after the volume, pan and ducking of its track.
 - **Tracks can go through a bus**, with `Bus('kick hat')` or `.to('drums')`. `.to()` goes before the names a bus lists, and a track goes to the first bus that names it. `unheard(song)` names the ones that go elsewhere. A section that names a bus plays every track that goes through it. A bus itself plays in every section, also next to a solo, because what plays into it already decides when it is heard. Solo on a bus is solo for everything that plays into it or sends to it. `room`, `hall` and `echo` are there without a line, unless the song has its own. A bus is only found by its own name.
 - **A room or echo on a bus that only gets sends is all room or echo**, because the sound itself is heard where it comes from. Anywhere else, half of an echo and 0.3 of a room are heard unless the song says otherwise.
-- **`.filter()` and `.cut()` work on every track.** Synth, sax and 303 have a filter in each note. The others get one in front of their effects.
+- **`.filter()` and `.cut()` work on every track.** The synths and the 303 have a filter in each note. The others get one in front of their effects.
 - **`.widen()` only widens.** In the original, `.widen(0.5)` asked for half the width. What it did was pan the same sound to both sides.
 
 ## Not in the plan yet
