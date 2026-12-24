@@ -1,5 +1,5 @@
+use crate::Failure;
 use crate::preparer::{Preparer, silence_after};
-use crate::{AHEAD, Failure};
 use score_engine::{Bar, Feed, Played, Player, Sound, player};
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -18,7 +18,8 @@ const POLL: Duration = Duration::from_millis(5);
 /// the first bar that plays it. One that failed is tried again with every bar, so a file can be added
 /// while the song plays. Bars wait while a file is read, so a long one can make a bar repeat.
 ///
-/// `start` connects the player to a device, which plays until what it returns is dropped.
+/// `start` connects the player to a device, which plays until what it returns is dropped. That is given back at the end,
+/// because the last bar line can be worked out before it is heard.
 ///
 /// # Errors
 /// When the first plan cannot be played, the device does not start, or `bar_lines` is closed.
@@ -29,13 +30,13 @@ pub fn conduct<P>(
     sample_rate: u32,
     load: impl FnMut(&str, u32) -> Result<Sound, String>,
     start: impl FnOnce(Player) -> Result<P, Failure>,
-) -> Result<(), Failure> {
+) -> Result<P, Failure> {
     let mut bars = Preparer::new(sample_rate, load, problems);
     let lines = read_lines(plans);
     let first = lines.recv().map_err(|_| "no bars to play")??;
     let (mut last, bar) = bars.read(&first)?;
     let (mut feed, player) = player(bar, sample_rate);
-    let _playing = start(player)?;
+    let playing = start(player)?;
 
     loop {
         report(&mut feed, bar_lines)?;
@@ -58,9 +59,7 @@ pub fn conduct<P>(
     while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
         sleep(POLL);
     }
-    // The bar lines are worked out before they are heard.
-    sleep(AHEAD);
-    Ok(())
+    Ok(playing)
 }
 
 /// Reading waits for input, so it gets a thread of its own.

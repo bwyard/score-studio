@@ -17,13 +17,18 @@ name = "score-render"
 path = "src/bin/score-render.rs"
 
 [dependencies]
+audio_thread_priority.workspace = true
 cpal.workspace = true
 hound.workspace = true
+rayon.workspace = true
 rtrb.workspace = true
 score-engine.workspace = true
 score-plan.workspace = true
 score-samples.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

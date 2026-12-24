@@ -29,7 +29,8 @@ export type EngineProcess = {
 export type Surroundings = {
   /** Import a song file. `version` differs each time, so an edit is not taken from a cache. */
   readonly importSong: (path: string, version: number) => Promise<unknown>
-  readonly startEngine: () => EngineProcess
+  /** `args` are for the engine. */
+  readonly startEngine: (args: ReadonlyArray<string>) => EngineProcess
   readonly input: Readable
   readonly say: (message: string) => void
 }
@@ -56,7 +57,7 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
 
   // The engine starts with the first bar, so a song that cannot be played never starts one.
   const running: { engine?: EngineProcess } = {}
-  const engine = (): EngineProcess => running.engine ??= startEngine()
+  const engine = (): EngineProcess => running.engine ??= startEngine(options.ahead === undefined ? [] : ['--ahead', String(options.ahead)])
   const withFiles = withFilesFrom(dirname(path))
   const performance = await perform({
     load: createLoader(version => readSongFile(path, () => importSong(path, version))),

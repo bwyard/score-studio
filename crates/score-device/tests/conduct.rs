@@ -69,7 +69,7 @@ fn play_with(
     let input = Cursor::new(lines.join("\n"));
     let result = conduct(input, &mut bar_lines, &mut problems, RATE, load, device);
     let text = |bytes| String::from_utf8(bytes).unwrap();
-    (result, text(bar_lines), text(problems))
+    (result.map(drop), text(bar_lines), text(problems))
 }
 
 #[test]

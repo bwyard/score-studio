@@ -88,6 +88,22 @@ jobs:
           path: fuzz/artifacts
           if-no-files-found: ignore
 
+  # Fails when the engine got a quarter slower than on main.
+  speed:
+    name: Rust speed
+    if: >-
+      (github.event_name == 'push' && github.ref != 'refs/heads/main')
+      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/rust
+      - run: node tools/speed.mjs origin/main
+
   # Breaks the code in small ways and lists the breaks no test noticed. Reports, never fails.
   # Each machine takes its share. On one it took five hours.
   mutations:

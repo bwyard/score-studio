@@ -8,7 +8,7 @@
     reason = "exact comparisons on purpose, and a failure here is a failed test"
 )]
 
-use score_device::ahead;
+use score_device::{AHEAD, ahead};
 use score_engine::{Bar, Feed, Player, Sounds, player, prepare};
 use std::sync::mpsc::channel;
 use std::thread::sleep;
@@ -51,7 +51,7 @@ fn it_is_the_same_sound_on_any_number_of_cores_and_in_blocks_of_any_size() {
     assert!(expected.iter().any(|x| x.abs() > 0.1));
 
     let (_feed, stage) = playing();
-    let mut early = ahead(stage, RATE, |problem| panic!("{problem}"));
+    let mut early = ahead(stage, RATE, AHEAD, |problem| panic!("{problem}")).unwrap();
     let mut heard = Vec::new();
     for size in [64, 441, 7, 480, 1_024].iter().cycle() {
         let mut block = vec![0.0; 2 * size];
@@ -73,14 +73,28 @@ fn it_is_the_same_sound_on_any_number_of_cores_and_in_blocks_of_any_size() {
 fn a_device_that_is_too_fast_gets_silence_and_a_word_about_it() {
     let (_feed, stage) = playing();
     let (tell, told) = channel();
-    let mut early = ahead(stage, RATE, move |problem| {
+    let mut early = ahead(stage, RATE, AHEAD, move |problem| {
         // Nobody listens any more after the first one.
         let _ = tell.send(problem);
-    });
+    })
+    .unwrap();
     let ready = early.ready();
     let mut block = vec![9.0; 2 * (ready + 48_000)];
     early.fill(&mut block, 2);
     assert_eq!(block.last(), Some(&0.0));
     let problem = told.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(problem.contains("could not keep up"), "{problem}");
+}
+
+#[test]
+fn it_works_as_far_ahead_as_it_is_told() {
+    let ready = |milliseconds: u64| {
+        let (_feed, stage) = playing();
+        let delay = Duration::from_millis(milliseconds);
+        ahead(stage, RATE, delay, |_| {}).unwrap().ready()
+    };
+    // In blocks of 256 frames, so there can be one less.
+    assert!((1_920 - 256..=1_920).contains(&ready(40)));
+    assert!((9_600 - 256..=9_600).contains(&ready(200)));
+    assert!(ready(0) > 0);
 }

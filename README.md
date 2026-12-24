@@ -74,6 +74,8 @@ pnpm play song.js
 
 [`examples/new-song.js`](examples/new-song.js) is a song to start from.
 
+The sound is worked out 80 ms ahead, so a busy computer is not heard. `--ahead 40` reacts faster, and `--ahead 200` survives more.
+
 Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
 
 ### Writing it to a file
