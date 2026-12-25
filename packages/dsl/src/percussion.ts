@@ -17,7 +17,7 @@ const drum = (instrumentType: string, hits: number | string | object | undefined
   createPart({
     instrumentType,
     ...(typeof hits === 'object' ? fromProps(hits) : {}),
-    ...(typeof hits === 'string' ? patternFields(hits) : {}),
+    ...(typeof hits === 'string' ? patternFields(hits, instrumentType) : {}),
     ...(typeof hits === 'number' ? { _pattern: euclidean(hits, 16) } : {}),
   })
 

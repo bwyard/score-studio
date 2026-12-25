@@ -70,14 +70,18 @@ Text fills one bar, however many steps it has.
 |---|---|
 | `x ~ x ~` | a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-` |
 | `a2 c#3 eb3` | notes, each a third of the bar |
+| `am f c g` | chords, moving to the next by small steps. `c` is major, `cm` minor, and `cmaj7`, `cm7`, `cdom7`, `csus4`, `cdim` and more work too. A bass or a horn plays the root |
+| `0 2 4 7` | steps of the scale that `key()` sets, from 0 for its root. `-1` is the one below. Text with only `0` and `1` is rests and hits, and next to those `10` and `11` are steps |
 | `x*4` | four in the time of one |
 | `a2 [c3 e3]` | two in the time of one |
 | `<a2 c3>` | one in each bar, in turn |
-| `[a2,c3,e3]` | all at once: a chord |
+| `[a2,c3,e3]` | all at once |
 | `a2 _ _ c3` | hold the note. `a2@3 c3` is the same |
 | `a2!3 c3` | the same step three times |
 | `x(3,8)` | three hits spread over eight steps |
 | `x*8?` | each hit plays half of the time. `?0.2` leaves out one in five |
+
+`key('a minor')` sets the key for notes written as numbers. Any scale works, such as `key('f# dorian')`, and without one it is C major. `.scale('minor', 'e')` gives one track another.
 
 For drums a number also works: `kick(4)` spreads four hits over the bar.
 
@@ -91,6 +95,26 @@ dark = cut(400).res(5)
 bass('a2*8').use(dark)
 synth('a3 ~').use(dark)
 ```
+
+### Playing live
+
+Write one of these on a line of its own and take it away again:
+
+| Line | What it does |
+|---|---|
+| `mute('kick hat')` | silences those tracks |
+| `solo('lead')` | silences all others |
+| `hush()` | silences everything |
+
+### Changing now and then
+
+```js
+kick('x*4').every(4, fast(2))
+snare('- x - x').fill(8, stutter(2))
+hat('x*8').sometimes(rev)
+```
+
+`.every(4)` is the first of four bars and `.fill(4)` the last. `.often()`, `.sometimes()` and `.rarely()` pick bars by chance, the same ones each time with the same seed.
 
 ### Moving settings
 
@@ -324,8 +348,6 @@ export default Song({ bpm: 128, tracks: [kickTrack] })
 ```
 
 ### `Bus(...tracks)`
-
-*Does nothing yet.*
 
 One place for several tracks to go through, with its own level and effects. It takes in the tracks you name.
 Others can go there with `.to()`, or send some of their sound with `.send()`.
@@ -788,22 +810,35 @@ hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 
 ### `.vol(level)`
 
-Set how loud it is.
+Set how loud it is. Text gives every note the level of its place in the bar.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that.
+- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
 
 ```js
 hat('x*8').vol(0.3)
+hat('x*16').vol('.8 .3 .5 .3')
+```
+
+### `.vel(level)`
+
+Set how hard notes are played, on top of the volume.
+
+- `level`: A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
+
+```js
+hat('x*8').vol(0.5).vel('[1 .6]*4')
 ```
 
 ### `.cut(hz)`
 
 Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
 
-- `hz`: Low is dark, high is open. From 20 to 20000.
+- `hz`: Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2*8').cut(500)
+bass('a2*8').cut('<400 900> 1500')
+bass('a2*8').cut(500).cut(lfo(1))
 ```
 
 ### `.res(amount)`
@@ -1118,6 +1153,62 @@ bass('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))
 hat(8).every(4, rev)
 ```
 
+### `.fill(n, change)`
+
+Change the part in the last bar of every `n`, to lead into the next ones. Otherwise the same as `.every()`.
+
+- `n`: Bars from one fill to the next.
+- `change`: What to do with the part in those bars.
+
+```js
+snare('- x - x').fill(4, p => p.fast(2))
+```
+
+### `.often(change)`
+
+Change the part in about three of four bars, picked at random. The seed decides which.
+
+- `change`: What to do with the part in those bars.
+
+```js
+hat('x*8').often(p => p.fast(2))
+```
+
+### `.sometimes(change)`
+
+Change the part in about half of the bars.
+
+- `change`: What to do with the part in those bars.
+
+```js
+synth('a4 c5 e5').sometimes(rev)
+```
+
+### `.rarely(change)`
+
+Change the part in about one of four bars.
+
+- `change`: What to do with the part in those bars.
+
+```js
+kick('x*4').rarely(p => p.stutter(2))
+```
+
+### `.chunk(pieces, change)`
+
+Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
+
+It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
+well. Effects belong to the whole bar, so they do nothing here.
+
+- `pieces`: How many pieces the bar has.
+- `change`: What to do with the part in that piece.
+
+```js
+hat('x*8').chunk(4, p => p.fast(2))
+synth('a3 c4 e4 g4').chunk(4, p => p.octave(1))
+```
+
 ### `.apply(change)`
 
 Change the list of steps with your own function. It runs in every bar.
@@ -1381,10 +1472,11 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 
 Move every note up or down.
 
-- `semitones`: Semitones. 12 is an octave, negative goes down.
+- `semitones`: Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2').pitch(-5)
+bass('a2*8').pitch('<0 0 5 7>')
 ```
 
 ### `.octave(octaves)`
@@ -1421,7 +1513,7 @@ synth('c3').hits(0, 8).dur(0.6)
 
 Change the list of notes with your own function. It runs in every bar.
 
-- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes.
+- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
 
 ```js
 synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
@@ -1435,7 +1527,7 @@ Loudness, and how each note starts and ends.
 
 Set how loud the part is.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most.
+- `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
 
 ```js
 hat(8).volume(0.4)
@@ -1445,10 +1537,11 @@ hat(8).volume(0.4)
 
 Place the part between the speakers.
 
-- `position`: From -1, left, to 1, right.
+- `position`: From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.
 
 ```js
 hat(8).pan(0.3)
+hat('x*8').pan('-.5 .5')
 ```
 
 ### `.attack(seconds)`
@@ -1493,7 +1586,8 @@ sax('a3').release(2)
 
 ### `.chokeGroup(name)`
 
-Cut off the other parts of a group with every hit, like an open and a closed hi-hat.
+Cut off the other parts of a group with every hit, like an open and a closed hi-hat. Parts that hit at the same
+moment sound together. On a part with layers it is about its own sound only, so give it to the layers as well.
 
 - `name`: Any name. Parts with the same one cut each other off.
 
@@ -1743,16 +1837,21 @@ Play into a bus instead of straight to the output.
 snare(2).to('drums')
 ```
 
-### `.layer(...parts)`
+### `.layer(...layers)`
 
-*Does nothing yet.*
+Play other sounds along with this one, as one instrument. The volume, pan, effects, ducking and bars of the part
+then work on all of them together, wherever they are written.
 
-Play other parts along with this one, as one instrument.
+A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
+the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
-- `parts`: The other parts.
+- `layers`: Other parts, or functions that change a copy of this one.
 
 ```js
+supersaw('a3 c4 e4 c4').layer(sub().octave(-1))
 kick909(4).layer(snare(2).volume(0.5))
+synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ```
 
 ## Movement
@@ -1999,7 +2098,7 @@ Bass303('a2 - - a2').cutoff(800)
 Set cutoff and resonance together.
 
 - `freq`: The cutoff in Hz.
-- `q`: The resonance, from 0 to 30.
+- `q`: The resonance, from 0.1 to 30.
 
 ```js
 Bass303('a2 - - a2').filter(800, 15)
@@ -2009,7 +2108,7 @@ Bass303('a2 - - a2').filter(800, 15)
 
 Set how much the filter squeals at its cutoff.
 
-- `q`: From 0 to 30. 12 without it.
+- `q`: From 0.1 to 30. 12 without it.
 
 ```js
 Bass303('a2 - - a2').resonance(18)

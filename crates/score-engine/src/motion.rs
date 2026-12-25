@@ -150,7 +150,8 @@ impl Moving {
     }
 }
 
-fn ratio(octaves: f32) -> f32 {
+/// How many times higher a number of octaves is.
+pub fn ratio(octaves: f32) -> f32 {
     octaves.clamp(-MOST_OCTAVES, MOST_OCTAVES).exp2()
 }
 

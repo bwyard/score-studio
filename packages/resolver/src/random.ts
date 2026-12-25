@@ -1,6 +1,6 @@
 const STEP = 0x6D2B79F5
 
-/** Mulberry32's nth value for a seed, computed directly instead of by stepping through the ones before it. */
+/** The nth random number of a seed (close to Mulberry32), computed directly instead of by stepping through the ones before it. */
 export const roll = (seed: number, n = 0): number => {
   const s = (seed + Math.imul(n + 1, STEP)) >>> 0
   const mixed = Math.imul(s ^ (s >>> 15), 1 | s)

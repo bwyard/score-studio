@@ -83,7 +83,7 @@ export type ThereminDSLProps = {
   readonly vibratoRate?: number
   /** Vibrato depth in Hz. Default: 8. */
   readonly vibratoDepth?: number
-  /** Output gain 0–1. Default: 0.4. */
+  /** Output gain 0–1. Default: 0.17. */
   readonly gain?: number
   /** Volume of the track 0–2, on top of `gain`. */
   readonly volume?: number
@@ -95,7 +95,7 @@ export type ThereminDSLProps = {
 export type SaxDSLProps = {
   /** Initial note name (e.g. `'A4'`). Default: `'A4'`. */
   readonly note?: string
-  /** Peak output gain 0–1. Default: 0.4. */
+  /** Peak output gain 0–1. Default: 0.8. */
   readonly gain?: number
   /** Volume of the track 0–2, on top of `gain`. */
   readonly volume?: number
@@ -335,6 +335,7 @@ export type InstrumentDescriptor = {
  */
 export type SongProps = {
   readonly bpm: number
+  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'Am'`. C major without it. */
   readonly key?: string
   readonly genre?: string
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
@@ -373,6 +374,8 @@ export type SongProps = {
 export type SongDefinition = {
   readonly _type: 'SongDefinition'
   readonly bpm: number
+  /** Names that `mute()` or `solo()` of a live song ask for and no track has. */
+  readonly missing?: ReadonlyArray<string>
   readonly key?: string
   readonly genre?: string
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
@@ -407,6 +410,8 @@ export type SectionDefinition = {
   readonly tracks: TrackComponent[]
   /** Names the song asks for here that no track has. */
   readonly missing?: ReadonlyArray<string>
+  /** Names the song asks for here that are a layer of another track. */
+  readonly layers?: ReadonlyArray<{ readonly name: string; readonly of: string }>
 }
 
 /**

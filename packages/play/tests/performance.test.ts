@@ -108,10 +108,10 @@ describe('saving', () => {
     expect(said.filter(line => line.startsWith('Edit'))).toHaveLength(1)
   })
 
-  it('names what does nothing yet, once', async () => {
-    const { said, save } = await setup(() => songOf([Kick909(4).layer(Kick909(2))]))
-    expect(said.at(-1)).toBe('kick909-1: .layer() does nothing yet')
-    expect((await save(() => songOf([Kick909(4).layer(Kick909(3)).send('verb')]))).said)
+  it('names what does nothing, once', async () => {
+    const { said, save } = await setup(() => songOf([Kick909(4).to('drums')]))
+    expect(said.at(-1)).toBe("kick909-1: there is no bus called 'drums'")
+    expect((await save(() => songOf([Kick909(3).to('drums').send('verb')]))).said)
       .toEqual(['Edit plays from bar 2.', "kick909-1: there is no bus called 'verb'"])
   })
 })

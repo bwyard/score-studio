@@ -62,11 +62,12 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no 
 bpm(128)
 
 kick('x*4')
-hat('x*8').vol(.3).swing(.2)
-bass('a2 ~ c3 [a2 e3]').cut(500).every(4, fast(2))
+hat('x*8').vol('.4 .2').swing(.2)
+pad('<am f c g>').vol(.4)
+bass('a2 ~ c3 [a2 e3]').cut('<500 900>').every(4, fast(2))
 ```
 
-Every line is a track. Text in quotes fills one bar: `x*4` is four hits, `~` a rest, `[a2 e3]` two notes in the time of one. Put `//` in front of a line to stop it. [Commands](docs/commands.md) explains the rest.
+Every line is a track. Text in quotes fills one bar: `x*4` is four hits, `~` a rest, `[a2 e3]` two notes in the time of one, and `<am f c g>` a chord for each bar. Settings take text too: `.vol('.4 .2')` plays the first half of the bar louder, and `.cut('<500 900>')` opens the filter in every second bar. `.layer(sub().oct(-1))` adds a second sound that plays the same notes. Put `//` in front of a line to stop it. [Commands](docs/commands.md) explains the rest.
 
 ```
 pnpm play song.js

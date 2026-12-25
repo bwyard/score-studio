@@ -16,14 +16,16 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
+import { STEPS_PER_BAR }                          from '@score/instruments'
 import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
-import type { MovingSetting }                      from './validators.js'
 import { applied, variation }                     from './every.js'
+import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
+import { moving, setTo, valuesFrom, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateBend,         validateBus,         validateMovement,
@@ -55,7 +57,7 @@ export type {
   ChainablePart,
 } from './chain.types.js'
 
-import type { PartDescriptor, ChainablePart, ChainMethods } from './chain.types.js'
+import type { Bars, PartDescriptor, ChainablePart, ChainMethods, SidechainDescriptor, Variation } from './chain.types.js'
 
 // ── Simple effect chain methods — data-driven ─────────────────────────────────
 //
@@ -83,8 +85,6 @@ const maskIn = (phrase: Phrase): PatternInput => {
   const open = stepsWithin(phrase)
   return (step, bar) => open[(bar * STEPS_PER_BAR + step) % open.length] ?? 0
 }
-
-const STEPS_PER_BAR = 16
 
 /** In a live song `kick` is the instrument itself, and `room` a command. Here they mean the track with that name. */
 const trackOf = (source: Parameters<ChainMethods<ChainablePart>['duck']>[0]): string | ChainablePart => {
@@ -116,6 +116,8 @@ const appendFx = (desc: PartDescriptor, effect: EffectDescriptor): Partial<PartD
   _effects: [...(desc._effects ?? []), effect],
 })
 
+type Ducking = { readonly [Name in Exclude<keyof SidechainDescriptor, 'source'>]?: SidechainDescriptor[Name] | undefined }
+
 /** A filter for each change to the sound. */
 type Band = { readonly type: 'peaking' | 'lowshelf' | 'highshelf'; readonly frequency: number; readonly gain: number; readonly Q?: number }
 
@@ -146,14 +148,6 @@ const softened = (amount: number): EffectDescriptor =>
 /** Without an amount the resolver decides: all of it on a bus that tracks send to, else 0.3. */
 const wetness = (amount: number | undefined, method: string): number | undefined =>
   amount === undefined ? undefined : validateSoundAmount(amount, method)
-
-const appendMod = (
-  desc:   PartDescriptor,
-  param:  MovingSetting,
-  source: ModulationDescriptor,
-): Partial<PartDescriptor> => ({
-  _modulations: [...(desc._modulations ?? []), { param, source }],
-})
 
 // ── createPart ────────────────────────────────────────────────────────────────
 
@@ -208,6 +202,15 @@ export const createPart = (
   const cp = (next: Partial<PartDescriptor> & { readonly instrumentType: string }): ChainablePart =>
     buildExtensions(createPart(next, buildExtensions))
 
+  const changing = (method: string, change: unknown): Variation['change'] =>
+    variation(change, buildExtensions(part), { rebuild: cp, method })
+
+  const ducking = (method: string, source: string | ChainablePart, { amount = 0.8, attack = 0.001, release = 0.3, mode = 'duck' }: Ducking = {}): ChainablePart =>
+    cp({ ...desc, _sidechain: { source: validateSource(source, method), amount, attack, release, mode } })
+
+  const inBars = (method: string, bars: Bars, change: unknown): ChainablePart =>
+    cp({ ...desc, _every: [...(desc._every ?? []), { bars, change: changing(method, change) }] })
+
   const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
 
   // New notes replace those written in the text, and keep its rhythm.
@@ -219,10 +222,23 @@ export const createPart = (
     disconnect: () => part,
     dispose:    () => undefined,
 
+    _as: fields => cp({ ...desc, ...fields }),
+
     // ── Short names ──────────────────────────────────────────────────────────
     play:   what => typeof what === 'number' ? part.euclidean(what) : part.pattern(what),
     vol:    level => part.volume(level),
-    cut:    hz => cp({ ...desc, _filter: { ...desc._filter, frequency: validateCut(hz) } }),
+    cut:    hz => {
+      const fixed = (frequency: number): Partial<PartDescriptor> => ({ _filter: { ...desc._filter, frequency } })
+      const changed = setTo(desc, hz, { setting: 'filter', check: validateCut, fixed })
+      // Notes without a value have the filter where it was, else at the first one.
+      const first = typeof hz === 'string' ? changed._values?.filter?.events[0]?.value : undefined
+      return cp({ ...desc, ...changed, ...(typeof first === 'number' && desc._filter?.frequency === undefined ? fixed(first) : {}) })
+    },
+    vel:    level => {
+      const check = (value: unknown): number => validateVolume(value, 'vel')
+      const text = typeof level === 'string' ? level : String(check(level))
+      return cp({ ...desc, ...valuesFrom(desc, 'velocity', text, check).fields })
+    },
     res:    amount => cp({ ...desc, _filter: { ...desc._filter, Q: validateRes(amount) } }),
     oct:    octaves => part.octave(octaves),
     echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
@@ -256,7 +272,7 @@ export const createPart = (
     diminish:    (n = 2) => cp({ ...desc, ...faster(validateFast(n, 'diminish')) }),
     repeat:      (n)     => cp({ ...desc, ...faster(validateRepeat(n)) }),
     rev:         ()      => cp({ ...desc, ...reversed(desc) }),
-    retrograde:  ()      => cp({ ...desc, ...reversed(desc) }),
+    retrograde:  ()      => part.rev(),
     euclidean: (hits, steps = 16) => {
       const validated = validateEuclidean(hits, steps)
       return cp({ ...desc, ...keptNotes(desc), _pattern: euclidean(validated.hits, validated.steps) })
@@ -279,10 +295,12 @@ export const createPart = (
     degrade:    (p) => cp({ ...desc, _degrade:   validateDegrade(p) }),
     humanize:   (amt) => cp({ ...desc, _humanize: validateHumanize(amt) }),
     swing:      (amount) => cp({ ...desc, _swing:   validateSwing(amount) }),
-    every: (n, change) => cp({ ...desc, _every: [
-      ...(desc._every ?? []),
-      { n: validateEvery(n), change: variation(change, buildExtensions(part), cp) },
-    ] }),
+    every:      (n, change) => inBars('every', { n: validateEvery(n) }, change),
+    fill:       (n, change) => inBars('fill', { n: validateEvery(n, 'fill'), last: true }, change),
+    often:      change => inBars('often', { chance: 0.75 }, change),
+    sometimes:  change => inBars('sometimes', { chance: 0.5 }, change),
+    rarely:     change => inBars('rarely', { chance: 0.25 }, change),
+    chunk:      (pieces, change) => cp({ ...desc, _chunks: [...(desc._chunks ?? []), { n: validateEvery(pieces, 'chunk'), change: changing('chunk', change) }] }),
     apply:      (fn) => cp({ ...desc, _applyFn: fn }),
     hits: (...args) => {
       const opts  = args.find((a): a is { of: number } => typeof a === 'object' && 'of' in (a as object))
@@ -290,7 +308,7 @@ export const createPart = (
       const total = opts?.of ?? 16
       return cp({ ...desc, ...keptNotes(desc), _pattern: Array.from({ length: total }, (_, i) => steps.includes(i) ? 1 : 0) })
     },
-    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat) }),
+    pattern: (pat) => cp({ ...desc, ...keptNotes(desc), ...patternFields(pat, desc.instrumentType) }),
     stepProb:   (probs)  => cp({ ...desc, _stepProb: validateStepProb(probs) }),
     stretch:    (bars)   => cp({ ...desc, _stretch:  validateStretch(bars) }),
     phase:      (amount) => cp({ ...desc, _phase:    validatePhase(amount) }),
@@ -303,7 +321,7 @@ export const createPart = (
     note:       (pitch)      => cp({ ...desc, ...rhythmOnly, _notes: [validateNote(pitch)] }),
     notes:      (arr)        => cp({ ...desc, ...rhythmOnly, _notes: validateNotes(arr) }),
     scale:      (name, root) => cp({ ...desc, _scale:       validateScale(name, root) }),
-    pitch:      (semitones)  => cp({ ...desc, _pitchOffset: validatePitch(semitones) }),
+    pitch:      semitones    => cp({ ...desc, ...setTo(desc, semitones, { setting: 'pitch', check: validatePitch, fixed: _pitchOffset => ({ _pitchOffset }) }) }),
     octave:     (n)          => cp({ ...desc, _octave:      validateOctave(n) }),
     glide:      (time)       => cp({ ...desc, _glide:       validateGlide(time) }),
     dur:        (time)       => cp({ ...desc, _dur:         validateDur(time) }),
@@ -315,49 +333,25 @@ export const createPart = (
     tone:    (hz) => cp({ ...desc, _tone: validateTone(hz) }),
 
     // ── Amplitude ─────────────────────────────────────────────────────────────
-    volume:  (v) => cp({ ...desc, _volume: validateVolume(v) }),
+    volume:  level => cp({ ...desc, ...setTo(desc, level, { setting: 'volume', check: validateVolume, fixed: _volume => ({ _volume }) }) }),
     attack:  (s) => cp({ ...desc, _adsr: { ...desc._adsr, attack:  validateAdsrTime(s, 'attack') } }),
     decay:   (s) => cp({ ...desc, _adsr: { ...desc._adsr, decay:   validateAdsrTime(s, 'decay') } }),
     sustain: (v) => cp({ ...desc, _adsr: { ...desc._adsr, sustain: validateSustain(v) } }),
     release: (s) => cp({ ...desc, _adsr: { ...desc._adsr, release: validateAdsrTime(s, 'release') } }),
-    duckWith: (source, opts) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'duckWith'),
-      amount:  opts?.amount  ?? 0.8,
-      attack:  opts?.attack  ?? 0.001,
-      release: opts?.release ?? 0.3,
-      mode:    'duck',
-    } }),
-    pumpWith: (source, release = 0.3) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'pumpWith'),
-      amount:  0.8,
-      attack:  0.001,
-      release,
-      mode:    'duck',
-    } }),
-    swellWith: (source) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'swellWith'),
-      amount:  0.8,
-      attack:  0.001,
-      release: 0.3,
-      mode:    'reverse',
-    } }),
-    sidechain: (source, opts) => cp({ ...desc, _sidechain: {
-      source:  validateSource(source, 'sidechain'),
-      amount:  opts?.amount  ?? 0.8,
-      attack:  opts?.attack  ?? 0.001,
-      release: opts?.release ?? 0.3,
-      mode:    opts?.mode    ?? 'duck',
-    } }),
+    duckWith:  (source, { amount, attack, release } = {}) => ducking('duckWith', source, { amount, attack, release }),
+    pumpWith:  (source, release) => ducking('pumpWith', source, { release }),
+    swellWith: source => ducking('swellWith', source, { mode: 'reverse' }),
+    sidechain: (source, opts) => ducking('sidechain', source, opts),
 
     // ── Tone ──────────────────────────────────────────────────────────────────
-    filter:   (freq, q)          => cp({ ...desc, _filter: validateFilter(freq, q) }),
+    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
     lowcut:   hz                 => cp({ ...desc, ...appendFx(desc, makeFx('filter', { type: 'highpass', frequency: validateCut(hz, 'lowcut') })) }),
     eq:       (low, mid, high)   => cp({ ...desc, ...appendFx(desc, makeFx('eq', validateEq(low, mid, high))) }),
     bit:      (bits)             => cp({ ...desc, ...appendFx(desc, makeFx('bitcrusher',  { bits:  validateBit(bits) })) }),
     saturate: (amt)              => cp({ ...desc, ...appendFx(desc, makeFx('saturation',  { drive: validateSaturate(amt) })) }),
 
     // ── Space ─────────────────────────────────────────────────────────────────
-    pan:    (v)          => cp({ ...desc, _pan: validatePan(v) }),
+    pan:    position     => cp({ ...desc, ...setTo(desc, position, { setting: 'pan', check: validatePan, fixed: _pan => ({ _pan }) }) }),
     widen:  (amt)        => cp({ ...desc, ...appendFx(desc, makeFx('stereo-widener', { width: 1 + validateWiden(amt) })) }),
     reverb: (wet, opts = {}) => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: validateReverbWet(wet), ...opts })) }),
     delay:  (time, feedback) => {
@@ -385,20 +379,20 @@ export const createPart = (
     mute:       () => cp({ ...desc, _mute:       true }),
     solo:       () => cp({ ...desc, _solo:       true }),
     chokeGroup: (name)       => cp({ ...desc, _chokeGroup: validateChokeGroup(name) }),
-    layer:      (...parts)   => cp({ ...desc, _layers:     [...(desc._layers ?? []), ...(parts as PartDescriptor[])] }),
+    layer:      (...layers) => cp({ ...desc, _layers: [...(desc._layers ?? []), ...layersFrom(desc, layers, () => cp(copyOf(desc)))] }),
 
     // ── Modulation ────────────────────────────────────────────────────────────
-    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'), FROM_THE_TOP)) }),
-    vibrato: (rate, depth = 0.3) => cp({ ...desc, ...appendMod(desc, 'pitch',  lfo(validateLfoRate(rate, 'vibrato'), validateBend(depth, 'vibrato', '.vibrato(5, 0.3)'))) }),
-    wobble:  (rate, depth = 1)   => cp({ ...desc, ...appendMod(desc, 'filter', perBar(validatePerBar(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
-    autopan: (rate, depth = 0.8) => cp({ ...desc, ...appendMod(desc, 'pan',    perBar(validatePerBar(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
-    flutter: (rate = 12)         => cp({ ...desc, ...appendMod(desc, 'volume', sine(validateLfoRate(rate, 'flutter'), 0.5, FROM_THE_TOP * 2 * Math.PI)) }),
-    breathe: (rate = 0.5)        => cp({ ...desc, ...appendMod(desc, 'volume', perBar(validatePerBar(rate, 'breathe'), 0.4, FROM_THE_TOP)) }),
-    drift:   (amt = 0.3)         => cp({ ...desc, ...appendMod(desc, 'pitch',  ou(LAZY, validateBend(amt, 'drift', '.drift(0.3)'))) }),
-    swell:   (bars)              => cp({ ...desc, ...appendMod(desc, 'volume', ramp(validateSwell(bars))) }),
+    tremolo: (rate, depth = 0.8) => cp({ ...desc, ...moving(desc, 'volume', perBar(validatePerBar(rate, 'tremolo'), validateModDepth(depth, 'tremolo'), FROM_THE_TOP)) }),
+    vibrato: (rate, depth = 0.3) => cp({ ...desc, ...moving(desc, 'pitch',  lfo(validateLfoRate(rate, 'vibrato'), validateBend(depth, 'vibrato', '.vibrato(5, 0.3)'))) }),
+    wobble:  (rate, depth = 1)   => cp({ ...desc, ...moving(desc, 'filter', perBar(validatePerBar(rate, 'wobble'),  validateModDepth(depth, 'wobble'))) }),
+    autopan: (rate, depth = 0.8) => cp({ ...desc, ...moving(desc, 'pan',    perBar(validatePerBar(rate, 'autopan'), validateModDepth(depth, 'autopan'))) }),
+    flutter: (rate = 12)         => cp({ ...desc, ...moving(desc, 'volume', sine(validateLfoRate(rate, 'flutter'), 0.5, FROM_THE_TOP * 2 * Math.PI)) }),
+    breathe: (rate = 0.5)        => cp({ ...desc, ...moving(desc, 'volume', perBar(validatePerBar(rate, 'breathe'), 0.4, FROM_THE_TOP)) }),
+    drift:   (amt = 0.3)         => cp({ ...desc, ...moving(desc, 'pitch',  ou(LAZY, validateBend(amt, 'drift', '.drift(0.3)'))) }),
+    swell:   (bars)              => cp({ ...desc, ...moving(desc, 'volume', ramp(validateSwell(bars))) }),
     modulate: (param, source) => {
       const validatedParam = validateModulateParam(param)
-      return cp({ ...desc, ...appendMod(desc, validatedParam, validateMovement(validatedParam, source)) })
+      return cp({ ...desc, ...moving(desc, validatedParam, validateMovement(validatedParam, source)) })
     },
 
     // ── Meta ──────────────────────────────────────────────────────────────────

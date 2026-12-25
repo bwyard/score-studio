@@ -1,7 +1,10 @@
 //! Making room: a track's level as a function of the time since another track started a note.
 
+use crate::bar::MAX_TRACKS;
 use crate::convert::{exact, narrow};
 use score_plan::DuckPlan;
+
+const _: () = assert!(MAX_TRACKS <= u128::BITS as usize);
 
 /// The longest attack and release.
 const MOST_SECONDS: f64 = 60.0;
@@ -12,7 +15,7 @@ const EDIT_SECONDS: f32 = 0.005;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Duck {
     /// One bit for each track of the bar that it follows.
-    pub sources: u64,
+    pub sources: u128,
     amount: f32,
     /// In samples, as is `release`. At least one.
     attack: f32,
@@ -28,9 +31,9 @@ impl Duck {
             (narrow(seconds) * sample_rate).max(1.0)
         };
         let sources = ids
-            .zip(0_u32..u64::BITS)
+            .zip(0_u32..u128::BITS)
             .filter(|(id, _)| plan.sources.iter().any(|source| source.as_str() == *id))
-            .fold(0, |sources, (_, place)| sources | 1 << place);
+            .fold(0, |sources, (_, place)| sources | 1_u128 << place);
         Self {
             sources,
             amount: narrow(plan.amount).clamp(0.0, 1.0),
@@ -175,9 +178,9 @@ mod tests {
     }
 
     #[test]
-    fn follows_up_to_64_tracks() {
+    fn follows_the_last_track_of_a_bar() {
         let last = Duck {
-            sources: 1 << 63,
+            sources: 1 << 127,
             amount: 1.0,
             attack: 1.0,
             release: 1.0,
@@ -185,7 +188,7 @@ mod tests {
         };
         let ducking = Ducking::NONE.enter_bar(Some(last), false, 0, 48_000.0);
         let followed: Vec<usize> = (0..200).filter(|track| ducking.follows(*track)).collect();
-        assert_eq!(followed, [63]);
-        assert!(!ducking.leave_bar().follows(63));
+        assert_eq!(followed, [MAX_TRACKS - 1]);
+        assert!(!ducking.leave_bar().follows(MAX_TRACKS - 1));
     }
 }

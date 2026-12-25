@@ -90,6 +90,31 @@ fn a_track_sounds_the_same_through_a_bus_that_does_nothing() {
     assert_same(&through, &direct);
 }
 
+/// A song moves the settings of a part to a bus when the part gets a layer.
+#[test]
+fn settings_sound_the_same_on_a_track_and_on_a_bus_it_plays_into() {
+    let settings = json!({
+        "gain": 0.3,
+        "pan": -0.4,
+        "fade": { "from": 0.2, "to": 0.9 },
+        "effects": [
+            { "effect": "distortion", "params": { "amount": 0.5 } },
+            { "effect": "delay", "params": { "time": 0.3, "feedback": 0.4, "mix": 0.5 } },
+        ],
+        "movement": [{
+            "setting": "level", "low": 0.2, "high": 1,
+            "source": { "shape": "sine", "phase": 0.25, "turns": 4 },
+        }],
+    });
+    let direct = song(vec![vec![blip("a", settings.clone())]]);
+    let through = song(vec![vec![
+        blip("a", json!({ "out": "all", "gain": 1 })),
+        bus("all", settings),
+    ]]);
+    assert!(peak(&direct) > 0.05);
+    assert_same(&through, &direct);
+}
+
 #[test]
 fn a_send_adds_to_the_track_after_its_level() {
     let direct = song(vec![vec![blip("a", json!({}))]]);

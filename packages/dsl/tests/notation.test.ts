@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evenly, inverted, mirroredPhrase, readPhrase, reversedPhrase, shiftedPhrase, stepsOf, withSteps } from '../src/notation.js'
+import { evenly, inverted, mirroredPhrase, readPhrase, readValues, reversedPhrase, shiftedPhrase, stepsOf, withSteps } from '../src/notation.js'
 
 /** Each event as `value@start+length` in 16ths. */
 const read = (text: string): string =>
@@ -137,4 +137,19 @@ describe('withSteps', () => {
 describe('the number after ?', () => {
   it.each([['x?1', 0], ['x?0', 1]])('%s', (text, chance) => { expect(readPhrase(text).events[0]?.chance ?? 1).toBe(chance) })
   it.each(['x?1.5', 'x?2', 'x?1.2.3'])('refuses %s', text => { expect(() => readPhrase(text)).toThrow('from 0 to 1') })
+})
+
+describe('numbers', () => {
+  it('are steps of the scale once one is below 0', () => {
+    expect(readPhrase('0 -1').events.map(({ value }) => value)).toEqual(['0', '-1'])
+    expect(readPhrase('0 1').events.map(({ value }) => value)).toEqual([1])
+    expect(readPhrase('0 1 10 11').events.map(({ value }) => value)).toEqual(['0', '1', '10', '11'])
+    expect(readPhrase('1010 11').events.map(({ value }) => value)).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('mistakes in the text of a setting', () => {
+  it.each(['1?', '1 .5?0.2', '1 loud', '[1 2'])('%s is explained as a setting', text => {
+    expect(() => readValues(text)).toThrow(/^values — .*Text for a setting/)
+  })
 })

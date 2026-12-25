@@ -18,8 +18,8 @@
 
 mod common;
 
-use common::{SAMPLE_RATE, at, bar, frames, plan, track};
-use score_engine::Engine;
+use common::{SAMPLE_RATE, at, bar, frames, peak, plan, track};
+use score_engine::{Engine, MAX_TRACKS};
 use serde_json::{Value, json};
 
 const BAR: usize = 96_000;
@@ -250,4 +250,21 @@ fn an_edit_moves_to_the_new_level_without_a_click() {
         assert_level(&levels, 2.01, soon);
         assert_level(&levels, 3.9, late);
     }
+}
+
+#[test]
+fn the_last_track_a_bar_can_hold_is_followed_as_well() {
+    let silent = |place: usize| track(&format!("other{place}"), "hihat", json!({}), json!([]));
+    let heard = |beats: &[f64]| {
+        let fill = (2..MAX_TRACKS).map(silent);
+        let tracks: Vec<Value> = std::iter::once(tone(duck(1.0, 0.001, 1.0, false)))
+            .chain(fill)
+            .chain(std::iter::once(kick(beats)))
+            .collect();
+        assert_eq!(tracks.len(), MAX_TRACKS);
+        // Once the attack is over.
+        peak(&render(vec![tracks])[BAR / 4 + 100..BAR / 4 + 4_800])
+    };
+    let (ducked, free) = (heard(&[1.0]), heard(&[]));
+    assert!(ducked < free / 4.0, "{ducked} beside {free}");
 }

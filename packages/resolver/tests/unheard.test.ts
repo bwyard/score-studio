@@ -31,7 +31,8 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
   tremolo: [bass, [4]], vibrato: [bass, [4]], wobble: [bass, [4]], autopan: [bass, [4]], flutter: [bass, []], breathe: [bass, []],
   drift: [bass, []], swell: [bass, [4]], modulate: [bass, ['filter', lfo(1)]],
   seed: [bass.degrade(0.5), [9]], name: [bass, ['lead']], model: [dsl.Kick(4), ['909']], open: [dsl.HiHat(4).model('808'), []],
-  play: [bass, ['a2 c3']], vol: [bass, [0.3]], cut: [bass, [900]], res: [bass, [4]], oct: [bass, [1]], echo: [bass, []], crunch: [bass, []],
+  fill: [bass, [4, flip]], often: [bass, [flip]], sometimes: [bass, [flip]], chunk: [bass, [4, flip]], rarely: [bass.seed(1), [flip]],
+  play: [bass, ['a2 c3']], vol: [bass, [0.3]], vel: [bass, ['1 .5']], cut: [bass, [900]], res: [bass, [4]], oct: [bass, [1]], echo: [bass, []], crunch: [bass, []],
   crush: [bass, []], room: [bass, []], hall: [bass, []], warm: [bass, []], thin: [bass, []], bright: [bass, []], punch: [bass, []],
   smooth: [bass, []], soft: [bass, []], lowcut: [bass, [200]], wide: [bass, []], duck: [bass, ['kick']], push: [bass, []], lay: [bass, []],
   use: [bass, [(part: ChainablePart) => part.volume(0.3)]],
@@ -63,11 +64,10 @@ describe('every chain method', () => {
 
 describe('unheard', () => {
   it('names the track and what is missing', () => {
-    const song = songOf(bass.eq(3, 0, 0).layer(Kick909(4)).send('verb').duckWith('snare'))
+    const song = songOf(bass.eq(3, 0, 0).send('verb').duckWith('snare'))
     expect(unheard(song)).toEqual([
       "bass-303-1: there is no 'snare' track to follow, so it does not duck",
       "bass-303-1: there is no bus called 'verb'",
-      'bass-303-1: .layer() does nothing yet',
     ])
   })
 

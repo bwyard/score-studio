@@ -1,7 +1,7 @@
 import { lfo, logistic, lorenz, ou, ramp } from './modulation.js'
 import { ScoreError } from '@score/core'
 import type { PatternInput } from '@score/pattern'
-import type { ChainablePart } from './chain.types.js'
+import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import {
@@ -10,7 +10,7 @@ import {
 } from './melodic.js'
 import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick808, Kick909, KickHardcore, KickHardstyle, Snare, Snare909 } from './percussion.js'
 import { Song } from './song.js'
-import { chord } from './theory.js'
+import { chord, readKey } from './theory.js'
 import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
 
 /** What an instrument plays: text, evenly spread hits, a list of 16ths, or a function. */
@@ -144,7 +144,13 @@ export type Stage = {
   readonly song: () => SongDefinition
 }
 
-type Track = { readonly name: string; readonly part: ChainablePart; readonly variable?: string }
+type Track = {
+  readonly name: string
+  readonly part: ChainablePart
+  readonly variable?: string
+  /** The part after each line that changed it. */
+  readonly versions: ReadonlyArray<PartDescriptor>
+}
 type Section = { readonly sectionType: SectionType; readonly bars: number; readonly names: ReadonlyArray<string> | undefined }
 
 const SECTIONS = { intro: 'intro', build: 'buildup', drop: 'drop', breakdown: 'breakdown', outro: 'outro' } as const satisfies Readonly<Record<string, SectionType>>
@@ -155,19 +161,82 @@ const namesIn = (value: unknown): ReadonlyArray<string> => {
   return typeof name === 'string' ? [name] : refuse('A section needs the names of its tracks', 'Write them as text, e.g. drop(16, "kick bass").')
 }
 
+/** Tracks that a line silences, or lets play alone. */
+type Hold = { readonly action: 'mute' | 'solo'; readonly names: ReadonlyArray<string> }
+
+const isTrackName = (value: unknown): boolean => typeof value === 'string' || isMarked(value, 'Instrument')
+
+/** `mute('kick')` is about a track, `mute(lead)` and `.every(4, mute)` are the command. */
+const holding = (action: Hold['action'], hold: (names: ReadonlyArray<string>) => void): unknown =>
+  new Proxy(sound([{ name: action, args: [] }]), {
+    apply: (command, _this, args: ReadonlyArray<unknown>) => {
+      if (args.length === 0 || !args.every(isTrackName)) return Reflect.apply(command, undefined, args) as unknown
+      hold(args.flatMap(namesIn))
+      return undefined
+    },
+  })
+
+const held = (holds: ReadonlyArray<Hold>) => (track: Track): Track => {
+  const isHeld = (wanted: Hold['action']): boolean => holds.some(({ action, names }) => action === wanted && names.includes(track.name))
+  const quiet = isHeld('mute') ? track.part.mute() : track.part
+  return { ...track, part: isHeld('solo') ? quiet.solo() : quiet }
+}
+
+const layersIn = (part: PartDescriptor): ReadonlyArray<PartDescriptor> => part._layers ?? []
+
+/** Also the layers that only some bars have, and those inside a layer that is no track itself. */
+const everyLayerIn = (part: PartDescriptor, isTrack: (layer: PartDescriptor) => boolean): ReadonlyArray<PartDescriptor> =>
+  [...layersIn(part), ...(part._every ?? []).flatMap(({ change }) => layersIn(change(part)))]
+    .flatMap(layer => isTrack(layer) ? [layer] : [layer, ...everyLayerIn(layer, isTrack)])
+
+/** The tracks that play by themselves, and for each of the others the name of the one it is a layer of. */
+type Layered = { readonly tracks: ReadonlyArray<Track>; readonly inside: ReadonlyMap<string, string> }
+
+/** A track that is given to `.layer()` plays there, as later lines leave it, and no longer by itself. */
+const withLayers = (tracks: ReadonlyArray<Track>): Layered => {
+  const trackOf = (layer: PartDescriptor): Track | undefined => tracks.find(({ versions }) => versions.includes(layer))
+  // A track may be a layer of itself, as it was before.
+  const usedBy = new Map(tracks.map(track => [track, new Set(everyLayerIn(track.part, layer => trackOf(layer) !== undefined).map(trackOf).filter(other => other !== undefined && other !== track))]))
+  const holds = (track: Track, wanted: Track, seen: ReadonlyArray<Track> = []): boolean =>
+    [...usedBy.get(track) ?? []].some(other => other === wanted || (other !== undefined && !seen.includes(other) && holds(other, wanted, [...seen, other])))
+  const round = tracks.find(track => holds(track, track))
+  if (round !== undefined) refuse(`${round.name} is a layer of its own layer`, 'Only one of two tracks can have the other as a layer.')
+
+  const latest = (part: PartDescriptor, inside: Track): PartDescriptor => {
+    const layers = layersIn(part).map(layer => {
+      const track = trackOf(layer)
+      if (track === undefined) return latest(layer, inside)
+      return track === inside ? layer : latest(track.part, track)
+    })
+    const later = part._every?.map(variation => ({ ...variation, change: (now: PartDescriptor) => latest(variation.change(now), inside) }))
+    const isPlain = usedBy.get(inside)?.size === 0
+    return isPlain ? part : part._as?.({ ...(layers.length === 0 ? {} : { _layers: layers }), ...(later === undefined ? {} : { _every: later }) }) ?? part
+  }
+  const taken = new Set([...usedBy.values()].flatMap(used => [...used]))
+  return {
+    tracks: tracks.filter(track => !taken.has(track)).map(track => ({ ...track, part: latest(track.part, track) as ChainablePart })),
+    inside: new Map([...usedBy].flatMap(([track, used]) => [...used].flatMap(layer => layer === undefined ? [] : [[layer.name, track.name] as const]))),
+  }
+}
+
 const sectionOf = (sectionType: SectionType, bars: unknown, tracks: ReadonlyArray<unknown>): Section =>
   Number.isInteger(bars) && Number(bars) > 0
     ? { sectionType, bars: Number(bars), names: tracks.length === 0 ? undefined : tracks.flatMap(namesIn) }
     : refuse('A section needs its length in bars', 'Write a whole number first, e.g. drop(16, "kick bass").')
 
-const arranged = (tracks: ReadonlyArray<Track>) => ({ sectionType, bars, names }: Section): SectionDefinition => {
+const arranged = ({ tracks, inside }: Layered) => ({ sectionType, bars, names }: Section): SectionDefinition => {
+  const layers = (names ?? []).flatMap(name => {
+    const of = tracks.some(track => track.name === name) ? undefined : inside.get(name)
+    return of === undefined ? [] : [{ name, of }]
+  })
   const playing = names === undefined ? tracks : tracks.filter(({ name }) => names.includes(name))
   return {
     _type: 'SectionDefinition',
     sectionType,
     bars,
     tracks: playing.map(({ part }) => part) as unknown as SectionDefinition['tracks'],
-    missing: (names ?? []).filter(name => !tracks.some(track => track.name === name)),
+    missing: (names ?? []).filter(name => !inside.has(name) && !tracks.some(track => track.name === name)),
+    ...(layers.length === 0 ? {} : { layers }),
   }
 }
 
@@ -177,10 +246,16 @@ const tempoFrom = (tempo: unknown): number =>
 const seedFrom = (seed: unknown): number =>
   Number.isSafeInteger(seed) && Number(seed) >= 0 ? Number(seed) : refuse('seed needs a whole number of 0 or more', 'Write e.g. seed(42).')
 
+const keyFrom = (key: unknown): string => {
+  if (typeof key !== 'string') return refuse('key needs a note and a scale', "Write them as text, e.g. key('a minor').")
+  readKey(key)
+  return key
+}
+
 /** A line that goes on with a track, such as `lead.vol(0.5)`, changes it. Any other makes a new one. */
 const withTrack = (tracks: ReadonlyArray<Track>, track: Track): ReadonlyArray<Track> =>
   tracks.some(({ part }) => part.id === track.part.id)
-    ? tracks.map(known => known.part.id === track.part.id ? { ...known, ...track } : known)
+    ? tracks.map(known => known.part.id === track.part.id ? { ...known, ...track, versions: [...known.versions, ...track.versions] } : known)
     : [...tracks, track]
 
 const explainStray = (value: unknown): void => {
@@ -199,8 +274,8 @@ const explainStray = (value: unknown): void => {
  * @returns A stage with nothing on it, at 120 BPM.
  */
 export const createStage = (): Stage => {
-  const state: { bpm: number; seed?: number; tracks: ReadonlyArray<Track>; sections: ReadonlyArray<Section> } =
-    { bpm: 120, tracks: [], sections: [] }
+  const state: { bpm: number; seed?: number; key?: string; tracks: ReadonlyArray<Track>; sections: ReadonlyArray<Section>; holds: ReadonlyArray<Hold>; isHushed: boolean } =
+    { bpm: 120, tracks: [], sections: [], holds: [], isHushed: false }
 
   const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make, most }]) => [trackName, Object.assign(
     (...args: ReadonlyArray<unknown>) => args.length > most
@@ -213,15 +288,18 @@ export const createStage = (): Stage => {
     state.sections = [...state.sections, sectionOf(sectionType, bars, tracks)]
   })] as const)
 
+  const holds = (['mute', 'solo'] as const).map(action => [action, holding(action, names => { state.holds = [...state.holds, { action, names }] })] as const)
+
   const settings: Readonly<Record<string, (value: unknown) => void>> = {
     bpm: word('bpm', tempo => { state.bpm = tempoFrom(tempo) }),
     seed: word('seed', seed => { state.seed = seedFrom(seed) }),
+    key: word('key', key => { state.key = keyFrom(key) }),
   }
 
   const addPart = (made: ChainablePart, name?: string): ChainablePart => {
     const part = name === undefined || made._name === name ? made : made.name(name)
     const others = state.tracks.filter(({ variable }) => name === undefined || variable !== name)
-    state.tracks = withTrack(others, { name: part._name ?? part.instrumentType, part, ...(name === undefined ? {} : { variable: name }) })
+    state.tracks = withTrack(others, { name: part._name ?? part.instrumentType, part, versions: [part], ...(name === undefined ? {} : { variable: name }) })
     return part
   }
 
@@ -239,7 +317,8 @@ export const createStage = (): Stage => {
   return {
     scope: {
       ...Object.fromEntries([...COMMANDS].map(name => [name, freeCommand(name)])),
-      ...Object.fromEntries([...instruments, ...sections]),
+      ...Object.fromEntries([...instruments, ...sections, ...holds]),
+      hush: word('hush', () => { state.isHushed = true }),
       ...settings,
       chord,
       ...SOURCES,
@@ -253,11 +332,14 @@ export const createStage = (): Stage => {
     },
 
     song: () => {
-      const { bpm, seed, tracks } = state
-      const parts = tracks.map(({ part }) => part) as unknown as SongProps['tracks']
+      const { bpm, seed, key } = state
+      const known = state.tracks.map(held(state.isHushed ? [{ action: 'mute', names: state.tracks.map(({ name }) => name) }] : state.holds))
+      const missing = [...new Set(state.holds.flatMap(({ names }) => names))].filter(name => !known.some(track => track.name === name))
+      const layered = withLayers(known)
+      const parts = layered.tracks.map(({ part }) => part) as unknown as SongProps['tracks']
       // With every line commented out there is a song all the same: a silent one.
-      const song = Song({ bpm, tracks: parts.length > 0 ? parts : [Kick()] as unknown as SongProps['tracks'], ...(seed === undefined ? {} : { seed }) })
-      return { ...song, tracks: parts, arrangement: state.sections.map(arranged(tracks)) }
+      const song = Song({ bpm, tracks: parts.length > 0 ? parts : [Kick()] as unknown as SongProps['tracks'], ...(seed === undefined ? {} : { seed }), ...(key === undefined ? {} : { key }) })
+      return { ...song, tracks: parts, arrangement: state.sections.map(arranged(layered)), ...(missing.length === 0 ? {} : { missing }) }
     },
   }
 }

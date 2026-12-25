@@ -1,3 +1,5 @@
+export { NEARLY, STEPS_PER_BAR } from './grid.js'
+
 /** Default envelope times in seconds. They decide how long a note lasts when the song gives no duration. */
 export type EnvelopeTimes = { readonly attack: number; readonly decay: number; readonly release: number }
 
@@ -9,7 +11,16 @@ export type EnvelopeTimes = { readonly attack: number; readonly decay: number; r
  * - `arpeggio`: each hit takes the next note of a chord
  * - `drone`: sounds continuously
  */
-export type InstrumentEntry =
+export type InstrumentEntry = InstrumentKind & {
+  /** How loud it is when a song gives no volume. The engine has the same numbers. */
+  readonly gain: number
+  /** The octave its scale steps and chords start in. 3 without it. */
+  readonly octave?: number
+  /** It has one voice, so of a chord it plays the root. */
+  readonly single?: boolean
+}
+
+type InstrumentKind =
   | { readonly kind: 'drum'; readonly pattern: ReadonlyArray<number> }
   | { readonly kind: 'pitched' | 'arpeggio'; readonly pattern: ReadonlyArray<number>; readonly envelope: EnvelopeTimes }
   | { readonly kind: 'plucked'; readonly pattern: ReadonlyArray<number> }
@@ -29,46 +40,46 @@ const OSCILLATOR = { attack: 0.005, decay: 0.08, release: 0.05 } as const
 
 /** Every instrument the engine plays, by the name songs use for it. */
 export const INSTRUMENTS = {
-  'kick':          { kind: 'drum', pattern: KICK },
-  'kick808':       { kind: 'drum', pattern: KICK },
-  'kick909':       { kind: 'drum', pattern: KICK },
-  'kickHardstyle': { kind: 'drum', pattern: KICK },
-  'kickHardcore':  { kind: 'drum', pattern: KICK },
-  'snare':         { kind: 'drum', pattern: SNARE },
-  'snare909':      { kind: 'drum', pattern: SNARE },
-  'clap909':       { kind: 'drum', pattern: SNARE },
-  'hihat':         { kind: 'drum', pattern: HIHAT },
-  'hihat808':      { kind: 'drum', pattern: HIHAT },
-  'hihatopen808':  { kind: 'drum', pattern: HIHAT },
-  'cowbell808':    { kind: 'drum', pattern: HIHAT },
-  'sample':        { kind: 'drum', pattern: ONCE },
-  'synth':         { kind: 'pitched', pattern: MELODY, envelope: OSCILLATOR },
-  'subsynth':      { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'fmsynth':       { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'supersaw':      { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'wobble':        { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'pad':           { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
-  'rhodes':        { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
-  'bass-303':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 } },
-  'sax':           { kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 } },
-  'pluck':         { kind: 'plucked', pattern: MELODY },
-  'karplus':       { kind: 'plucked', pattern: MELODY },
-  'guitar':        { kind: 'plucked', pattern: MELODY },
-  'acoustic-guitar': { kind: 'plucked', pattern: MELODY },
-  'bass-guitar':   { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.4, release: 0.08 } },
-  'clavinet':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.2, release: 0.03 } },
-  'stab':          { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.25, release: 0.08 } },
-  'wurlitzer':     { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.2, release: 0.15 } },
-  'hammond':       { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'dx7-lead':      { kind: 'pitched', pattern: MELODY, envelope: { attack: 0.004, decay: 0.2, release: 0.15 } },
-  'wavetable':     { kind: 'pitched', pattern: MELODY, envelope: VOICE },
-  'trumpet':       { kind: 'pitched', pattern: SAX, envelope: brass(0.025) },
-  'trombone':      { kind: 'pitched', pattern: SAX, envelope: brass(0.045) },
-  'french-horn':   { kind: 'pitched', pattern: SAX, envelope: brass(0.06) },
-  'flugelhorn':    { kind: 'pitched', pattern: SAX, envelope: brass(0.04) },
-  'arp':           { kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
-  'theremin':      { kind: 'drone' },
-  'bus':           { kind: 'drum', pattern: [0] },
+  'kick':          { gain: 0.85, kind: 'drum', pattern: KICK },
+  'kick808':       { gain: 0.9, kind: 'drum', pattern: KICK },
+  'kick909':       { gain: 0.9, kind: 'drum', pattern: KICK },
+  'kickHardstyle': { gain: 0.9, kind: 'drum', pattern: KICK },
+  'kickHardcore':  { gain: 0.9, kind: 'drum', pattern: KICK },
+  'snare':         { gain: 0.5, kind: 'drum', pattern: SNARE },
+  'snare909':      { gain: 0.5, kind: 'drum', pattern: SNARE },
+  'clap909':       { gain: 0.5, kind: 'drum', pattern: SNARE },
+  'hihat':         { gain: 0.25, kind: 'drum', pattern: HIHAT },
+  'hihat808':      { gain: 0.7, kind: 'drum', pattern: HIHAT },
+  'hihatopen808':  { gain: 0.7, kind: 'drum', pattern: HIHAT },
+  'cowbell808':    { gain: 0.7, kind: 'drum', pattern: HIHAT },
+  'sample':        { gain: 1, kind: 'drum', pattern: ONCE },
+  'synth':         { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: OSCILLATOR },
+  'subsynth':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'fmsynth':       { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'supersaw':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'wobble':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE, octave: 2, single: true },
+  'pad':           { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
+  'rhodes':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
+  'bass-303':      { gain: 0.7, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 }, octave: 2, single: true },
+  'sax':           { gain: 0.8, kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 }, single: true },
+  'pluck':         { gain: 0.27, kind: 'plucked', pattern: MELODY },
+  'karplus':       { gain: 0.25, kind: 'plucked', pattern: MELODY },
+  'guitar':        { gain: 0.25, kind: 'plucked', pattern: MELODY },
+  'acoustic-guitar': { gain: 0.25, kind: 'plucked', pattern: MELODY },
+  'bass-guitar':   { gain: 0.3, kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.4, release: 0.08 }, octave: 2, single: true },
+  'clavinet':      { gain: 0.28, kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 0.2, release: 0.03 } },
+  'stab':          { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.25, release: 0.08 } },
+  'wurlitzer':     { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.2, release: 0.15 } },
+  'hammond':       { gain: 0.22, kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'dx7-lead':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.004, decay: 0.2, release: 0.15 } },
+  'wavetable':     { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
+  'trumpet':       { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.025), single: true },
+  'trombone':      { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.045), single: true },
+  'french-horn':   { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.06), single: true },
+  'flugelhorn':    { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.04), single: true },
+  'arp':           { gain: 0.25, kind: 'arpeggio', pattern: EVERY_STEP, envelope: OSCILLATOR },
+  'theremin':      { gain: 0.17, kind: 'drone', single: true },
+  'bus':           { gain: 1, kind: 'drum', pattern: [0] },
 } as const satisfies Readonly<Record<string, InstrumentEntry>>
 
 /** Name of an instrument the engine plays. */

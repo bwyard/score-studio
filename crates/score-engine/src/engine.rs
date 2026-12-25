@@ -1,4 +1,4 @@
-use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Track, pan};
+use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Touch, Track, pan};
 use crate::convert::{approximate, exact, narrow};
 use crate::duck::Ducking;
 use crate::effects::{self, Chain, Time};
@@ -14,9 +14,8 @@ const WORTH_SHARING: usize = 6 * BLOCK;
 /// Samples worked out in one go. Each track does its own part of them before the next one starts, so the tracks can
 /// share the work between cores.
 pub const BLOCK: usize = 256;
-const _: () = assert!(SLOTS <= u128::BITS as usize);
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
-const VOICES: usize = 16;
+const VOICES: usize = 32;
 const _: () = assert!(MOST_NOTES as usize * 2 == VOICES);
 /// Seconds to cut a voice off without a click.
 const CUT_SECONDS: f32 = 0.003;
@@ -40,19 +39,35 @@ struct Sounding {
     voice: Voice,
     /// Counts up with every note of the track.
     order: u32,
+    /// The sample it started or glided at.
+    since: u64,
     level: f32,
     cut: bool,
+    touch: Touch,
+    /// Where its touch goes, when it glided into another note.
+    next_touch: Touch,
 }
 
 impl Sounding {
     /// The next frame, and whether there is more to come. In place, as [`Slot::advance`].
     fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
+        if self.touch != self.next_touch {
+            let most = 1.0 / (LEVEL_SECONDS * sample_rate);
+            self.touch = self.touch.towards(self.next_touch, most);
+        }
+        let motion = Motion {
+            filter: motion.filter * self.touch.filter,
+            ..motion
+        };
         let (frame, goes_on) = self.voice.advance(sample_rate, motion);
         let level = self.level;
         if self.cut {
             self.level -= 1.0 / (CUT_SECONDS * sample_rate);
         }
-        (frame.map(|x| x * level), goes_on && self.level > 0.0)
+        (
+            multiply(self.touch.level, frame).map(|x| x * level),
+            goes_on && self.level > 0.0,
+        )
     }
 
     fn cut(self) -> Self {
@@ -94,7 +109,12 @@ struct Slot {
     /// Stays as it was when the track leaves the bar.
     motion: Moving,
     gain: [f32; 2],
+    /// The touch of the last note, for a filter that all notes go through, and where it goes.
+    touch: Touch,
+    next_touch: Touch,
     is_bus: bool,
+    /// Whether there is anything to work out. A bus finds out by itself.
+    is_sounding: bool,
     /// The first `routed` are in use.
     routes: [Route; ROUTES],
     routed: usize,
@@ -149,7 +169,10 @@ impl Slot {
         ducking: Ducking::NONE,
         motion: Moving::STILL,
         gain: [0.0; 2],
+        touch: Touch::PLAIN,
+        next_touch: Touch::PLAIN,
         is_bus: false,
+        is_sounding: false,
         routes: [Route::NONE; ROUTES],
         routed: 0,
         lasted: 0,
@@ -267,9 +290,17 @@ impl Slot {
         level.map(|level| level * fade * motion.level)
     }
 
-    fn cut(self) -> Self {
+    /// Tracks of a choke group that hit together sound together.
+    fn cut_before(self, sample: u64) -> Self {
+        let cut = |voice: Sounding| {
+            if voice.since < sample {
+                voice.cut()
+            } else {
+                voice
+            }
+        };
         Self {
-            voices: self.voices.map(|voice| voice.map(Sounding::cut)),
+            voices: self.voices.map(|voice| voice.map(cut)),
             ..self
         }
     }
@@ -289,11 +320,19 @@ impl Slot {
     }
 
     /// Glide the held note into this one, if there is one.
-    fn slide(self, event: &Event, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
+    fn slide(self, event: &Event, instrument: &Instrument, now: Now) -> Option<Self> {
         let (place, glided) = self.voices.iter().enumerate().find_map(|(place, voice)| {
             let held = voice.filter(|voice| !voice.cut)?;
-            let voice = held.voice.slide_to(event.note, instrument, sample_rate)?;
-            Some((place, Sounding { voice, ..held }))
+            let voice = held
+                .voice
+                .slide_to(event.note, instrument, now.sample_rate)?;
+            let glided = Sounding {
+                voice,
+                since: now.sample,
+                next_touch: event.touch,
+                ..held
+            };
+            Some((place, glided))
         })?;
         Some(self.with_voice(place, &glided))
     }
@@ -307,7 +346,14 @@ impl Slot {
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
-    fn start(self, event: &Event, instrument: &Instrument, moment: Moment, idle: bool) -> Self {
+    fn start(
+        self,
+        event: &Event,
+        instrument: &Instrument,
+        moment: Moment,
+        now: Now,
+        idle: bool,
+    ) -> Self {
         let Some(voice) = instrument.start(event.note) else {
             return self;
         };
@@ -324,8 +370,11 @@ impl Slot {
         let new = Sounding {
             voice,
             order,
+            since: now.sample,
             level: 1.0,
             cut: false,
+            touch: event.touch,
+            next_touch: event.touch,
         };
         Self {
             gain,
@@ -423,6 +472,9 @@ impl Slot {
         {
             self.voices = [None; VOICES];
         }
+        if self.touch != self.next_touch {
+            self.touch = self.touch.towards(self.next_touch, most);
+        }
         let (frame, next) = std::mem::take(chain).step(
             frame,
             effects::Moment {
@@ -430,7 +482,7 @@ impl Slot {
                     sample,
                     sample_rate,
                 },
-                filter: motion.filter,
+                filter: motion.filter * self.touch.filter,
             },
         );
         *chain = next;
@@ -461,8 +513,6 @@ pub struct Engine {
     slots: Box<[Slot]>,
     /// Effects of each slot.
     chains: Box<[Chain]>,
-    /// One bit per slot, set while it sounds.
-    sounding: u128,
     /// Slot of each track in the bar.
     places: Box<[Option<usize>]>,
     /// What each slot made of this block. A bus finds there what it was sent.
@@ -485,7 +535,6 @@ impl Engine {
             next_event: 0,
             slots: vec![Slot::EMPTY; SLOTS].into(),
             chains: vec![Chain::default(); SLOTS].into(),
-            sounding: 0,
             places: vec![None; MAX_TRACKS].into(),
             blocks: vec![vec![[0.0; 2]; BLOCK].into(); SLOTS].into(),
             buses: vec![None; SLOTS].into(),
@@ -608,12 +657,13 @@ impl Engine {
             let idle = slot.routed == 0 || (is_quiet && !slot.is_bus);
             let track = slot.track.and_then(|track| self.bar.tracks.get(track));
             let connected = slot.connect(track, idle, &self.slots);
-            if let Some(slot) = self.slots.get_mut(place) {
-                *slot = connected;
-            }
             // One that was a bus before may still echo.
-            if !slot.is_bus && !is_quiet {
-                self.sounding |= 1 << place;
+            let is_sounding = slot.is_sounding || (!slot.is_bus && !is_quiet);
+            if let Some(slot) = self.slots.get_mut(place) {
+                *slot = Slot {
+                    is_sounding,
+                    ..connected
+                };
             }
         }
         // Those that ring out come first, in the order they had, because they may play into one that stays.
@@ -645,8 +695,8 @@ impl Engine {
             .is_some_and(|slot| slot.track.is_none());
         let rings = |place: usize| self.chains.get(place).is_some_and(Chain::is_ringing);
         let is_fed = || {
-            self.slots.iter().enumerate().any(|(from, slot)| {
-                (slot.is_bus || self.sounding & (1 << from) != 0)
+            self.slots.iter().any(|slot| {
+                (slot.is_bus || slot.is_sounding)
                     && slot
                         .routes()
                         .any(|route| route.to.is_some_and(|bus| bus.place == place))
@@ -664,11 +714,12 @@ impl Engine {
         else {
             return self;
         };
+        let now = self.now();
         if slot.choke_group.is_some() {
             self.slots
                 .iter_mut()
                 .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
-                .for_each(|other| *other = other.cut());
+                .for_each(|other| *other = other.cut_before(now.sample));
         }
         for other in &mut self.slots {
             if other.ducking.follows(event.track) {
@@ -683,13 +734,25 @@ impl Engine {
             ..slot
         };
         let idle = slot.is_silent() && !chain.is_ringing();
+        let next_touch = if track.instrument.has_filter() {
+            Touch::PLAIN
+        } else {
+            event.touch
+        };
+        let slot = Slot {
+            touch: if idle { next_touch } else { slot.touch },
+            next_touch,
+            ..slot
+        };
         let playing = slot
-            .slide(event, &track.instrument, self.sample_rate)
-            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, idle));
+            .slide(event, &track.instrument, now)
+            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, now, idle));
         if let Some(old) = self.slots.get_mut(place) {
-            *old = playing;
+            *old = Slot {
+                is_sounding: true,
+                ..playing
+            };
         }
-        self.sounding |= 1 << place;
         self
     }
 
@@ -788,10 +851,9 @@ impl Engine {
             let movements = track.map_or(&[][..], |track| &track.movements);
             slot.fill(chain, movements, moments, now, block);
         };
-        let sounding = self.sounding;
-        let is_track = |place: usize, slot: &Slot| sounding & (1 << place) != 0 && !slot.is_bus;
-        let play_track = |(place, ((slot, chain), block)): (usize, Part)| {
-            if is_track(place, slot) {
+        let is_track = |slot: &Slot| slot.is_sounding && !slot.is_bus;
+        let play_track = |((slot, chain), block): Part| {
+            if is_track(slot) {
                 block
                     .iter_mut()
                     .take(count)
@@ -799,13 +861,12 @@ impl Engine {
                 play(slot, chain, block);
             }
         };
-        let work = count * sounding.count_ones() as usize;
+        let work = count * self.slots.iter().filter(|slot| is_track(slot)).count();
         if all_cores && work >= WORTH_SHARING {
             self.slots
                 .par_iter_mut()
                 .zip(self.chains.par_iter_mut())
                 .zip(self.blocks.par_iter_mut())
-                .enumerate()
                 .with_max_len(1)
                 .for_each(play_track);
         } else {
@@ -813,13 +874,12 @@ impl Engine {
                 .iter_mut()
                 .zip(&mut self.chains)
                 .zip(&mut self.blocks)
-                .enumerate()
                 .for_each(play_track);
         }
 
         output.fill([0.0; 2]);
         for (place, (slot, chain)) in self.slots.iter_mut().zip(&self.chains).enumerate() {
-            if !is_track(place, slot) {
+            if !is_track(slot) {
                 continue;
             }
             let sound = self.blocks.get_mut(place).map_or_default(std::mem::take);
@@ -828,7 +888,7 @@ impl Engine {
                 *block = sound;
             }
             if slot.is_silent() && !chain.is_ringing() {
-                self.sounding &= !(1 << place);
+                slot.is_sounding = false;
             }
         }
         for place in self.buses.iter().map_while(|place| *place) {

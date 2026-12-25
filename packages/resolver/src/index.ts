@@ -1,21 +1,41 @@
-import { BAR_PLAN_VERSION, checkPlan } from '@score/bar-plan'
-import type { BarPlan } from '@score/bar-plan'
+import { BAR_PLAN_VERSION, checkPlan, MOST_TRACKS } from '@score/bar-plan'
+import type { BarPlan, TrackPlan } from '@score/bar-plan'
+import { ScoreError } from '@score/core'
 import type { SongDefinition } from '@score/dsl'
 import { inOrder, routesOf } from './buses.js'
 import { duckOf } from './duck.js'
-import { mixOf, mutedTracks } from './mix.js'
+import { levelAround, mixOf, mutedTracks } from './mix.js'
 import { movementOf } from './movement.js'
 import { notesInBar } from './notes.js'
 import { effectsOf, paramsOf } from './params.js'
 import { BEATS_PER_BAR } from './steps.js'
 import type { Starts } from './starts.js'
+import { settle } from './time.js'
 import { sourceTracks } from './tracks.js'
+import type { SourceTrack } from './tracks.js'
 
 export { chanceFrom } from './random.js'
 export type { Chance } from './random.js'
 export { startsAfter } from './starts.js'
 export type { Starts } from './starts.js'
 export { unheard } from './unheard.js'
+
+const checkCount = (tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<SourceTrack> => {
+  if (tracks.length <= MOST_TRACKS) return tracks
+  throw ScoreError(`This song has ${String(tracks.length)} tracks, and the engine plays at most ${String(MOST_TRACKS)}`, {
+    received: tracks.length,
+    fix: 'Use fewer tracks or layers. A part with layers takes one track for each sound, and one for all of them.',
+    docs: 'https://score.dev/docs/dsl/song',
+  })
+}
+
+/** Where a track goes. What a layer sends is as loud as the whole lets it be. */
+const routed = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: Starts): Pick<TrackPlan, 'out' | 'sends'> => {
+  const { sends, ...routes } = routesOf(track, tracks)
+  if (sends === undefined) return routes
+  const level = levelAround(track, tracks, starts)
+  return { ...routes, sends: sends.map(({ to, amount }) => ({ to, amount: settle(amount * level) })) }
+}
 
 /**
  * Work out everything a song plays in one bar.
@@ -37,7 +57,7 @@ export { unheard } from './unheard.js'
  * ```
  */
 export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {}): BarPlan => {
-  const tracks = sourceTracks(song, bar)
+  const tracks = checkCount(sourceTracks(song, bar))
   const muted = mutedTracks(song, tracks, bar)
   return checkPlan({
     version: BAR_PLAN_VERSION,
@@ -49,10 +69,10 @@ export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {
       id: track.id,
       instrument: track.part.instrumentType,
       muted: muted[index] ?? false,
-      ...mixOf(track, bar, starts),
+      ...mixOf(track, tracks, starts),
       ...duckOf(track, tracks),
       ...movementOf(track, tracks, song, starts),
-      ...routesOf(track, tracks),
+      ...routed(track, tracks, starts),
       params: paramsOf(track),
       effects: effectsOf(track, tracks),
       notes: notesInBar(track),

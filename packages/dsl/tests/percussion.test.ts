@@ -278,3 +278,11 @@ describe('percussion factory cross-checks', () => {
     expect(pattern.every(v => v === 0)).toBe(true)
   })
 })
+
+describe('a number in the text of a drum', () => {
+  it.each([['4'], ['x 4'], ['0 -1']])('%s is a slip', text => { expect(() => Kick(text)).toThrow(/does not have/) })
+  it('is refused in .play() too, and hits are not', () => {
+    expect(() => Kick().play('4')).toThrow(/kick\(4\)/)
+    expect(() => Kick('1 0')).not.toThrow()
+  })
+})

@@ -1,7 +1,7 @@
 use crate::convert::{approximate, exact, lower_half, narrow, whole};
 use crate::duck::Duck;
 use crate::effects::{Settings, Wanted};
-use crate::motion::Movement;
+use crate::motion::{Movement, ratio};
 use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
 use crate::voices::{Instrument, Missing, Note};
@@ -12,12 +12,16 @@ use std::fmt;
 use thiserror::Error;
 
 /// The most tracks one bar can hold.
-pub const MAX_TRACKS: usize = 64;
+pub const MAX_TRACKS: usize = 128;
 /// The most buses one track can send to.
 pub(crate) const MAX_SENDS: usize = 4;
 
 const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
 const MOST_SECONDS: f64 = 600.0;
+/// The group of a part with layers can need this to bring a quiet instrument up to a loud volume.
+const MOST_GAIN: f32 = 16.0;
+/// From 20 Hz to 20 kHz.
+const HEARD_OCTAVES: f32 = 10.0;
 /// How long a held note outlasts the start of the note it glides into.
 const SLIDE_OVERLAP: f64 = 0.01;
 
@@ -28,6 +32,50 @@ pub(crate) struct Event {
     pub at: f64,
     pub track: usize,
     pub note: Note,
+    pub touch: Touch,
+}
+
+/// What is different about one note of a track.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Touch {
+    /// Left and right.
+    pub level: [f32; 2],
+    /// Multiplies the frequency of the filter.
+    pub filter: f32,
+}
+
+impl Touch {
+    pub const PLAIN: Self = Self {
+        level: [1.0; 2],
+        filter: 1.0,
+    };
+
+    fn read(note: &NotePlan) -> Self {
+        let level = note
+            .level
+            .map_or(1.0, |level| narrow(level).clamp(0.0, MOST_GAIN));
+        let place = note.pan.map_or(0.0, narrow);
+        Self {
+            level: pan(place).map(|side| side * level),
+            filter: note.filter.map_or(1.0, |octaves| ratio(narrow(octaves))),
+        }
+    }
+
+    /// One sample closer to another touch. `most` is the furthest it goes, as a share of all the way: from silent to
+    /// full, or through everything that can be heard.
+    pub fn towards(self, other: Self, most: f32) -> Self {
+        let step = |now: f32, to: f32| now + (to - now).clamp(-most, most);
+        let furthest = ratio(most * HEARD_OCTAVES);
+        let [left, right] = self.level;
+        let [to_left, to_right] = other.level;
+        Self {
+            level: [step(left, to_left), step(right, to_right)],
+            // By as many octaves up as down, or closing would take much longer than opening.
+            filter: other
+                .filter
+                .clamp(self.filter / furthest, self.filter * furthest),
+        }
+    }
 }
 
 /// Level of a track: its gain, its place, both of them as left and right, and a straight-line fade across the bar.
@@ -335,6 +383,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
         Event {
             at: time.start(note.beat),
             track: index,
+            touch: Touch::read(note),
             note: Note {
                 frequency: frequency(note),
                 gate: gate(seconds * time.sample_rate, time),
@@ -410,7 +459,7 @@ fn sends<'a>(track: &'a TrackPlan, buses: &'a [&str]) -> impl Iterator<Item = (u
         .take(MAX_SENDS)
         .map(|(place, send)| {
             let to = hash(0, send.to.as_bytes());
-            let amount = narrow(send.amount).clamp(0.0, 1.0);
+            let amount = narrow(send.amount).clamp(0.0, MOST_GAIN);
             (place, Send { to, amount })
         })
 }
@@ -437,7 +486,7 @@ fn read_track(
 ) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
-        Some(gain) => narrow(gain).clamp(0.0, 4.0),
+        Some(gain) => narrow(gain).clamp(0.0, MOST_GAIN),
         None => params
             .number("gain", 0.0..=4.0)
             .unwrap_or(instrument.default_gain()),

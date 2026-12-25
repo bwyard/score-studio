@@ -40,6 +40,10 @@ describe('a live song', () => {
     expect(ids("wub = wobble(8)\nbass('a2*8').every(4, wub)")).toEqual(['bass-1'])
   })
 
+  it.each(['every', 'fill'])('names a command without its brackets in .%s()', method => {
+    expect(() => ids(`kick('x*4').${method}(4, fast)`)).toThrow(/fast needs brackets/)
+  })
+
   it('is silent, not broken, when every line is commented out', () => { expect(ids("// kick('x*4')")).toEqual([]) })
 
   it('keeps its seed', () => { expect(readLiveSong("seed(7)\nkick('x')").seed).toBe(7) })
@@ -239,5 +243,107 @@ describe('readSongFile', () => {
     const importSong = vi.fn(() => Promise.resolve())
     await expect(readSongFile(write('d.js', "bpm(99)\nkick('x')"), importSong)).resolves.toMatchObject({ bpm: 99 })
     expect(importSong).not.toHaveBeenCalled()
+  })
+})
+
+describe('the key', () => {
+  it('is set with brackets or =, on any line', () => {
+    const notes = (code: string) => resolveBar(readLiveSong(code), 0).tracks[0]?.notes.map(({ frequency }) => Math.round(frequency ?? 0))
+    expect(notes("synth('0 2 4')\nkey('a minor')")).toEqual([220, 262, 330])
+    expect(notes("key = 'a minor'\nsynth('0 2 4')")).toEqual([220, 262, 330])
+  })
+  it.each([["key('h')", /^line 1: .*is not a key/], ['key(3)', /^line 1: key needs a note and a scale/]])('%s is a mistake', (code, message) => {
+    expect(() => readLiveSong(code)).toThrow(message)
+  })
+})
+
+describe('mute, solo and hush', () => {
+  const band = "kick('x*4')\nhat('x*8')\nlead = synth('a4')\n"
+  const playing = (code: string) => resolveBar(readLiveSong(band + code), 0).tracks.filter(({ muted }) => !muted).map(({ id }) => id)
+
+  it.each([
+    ["mute('kick')",               ['hat-1', 'lead-1']],
+    ["mute('kick hat')",           ['lead-1']],
+    ["mute(kick, 'hat')",          ['lead-1']],
+    ['mute(lead)',                 ['kick-1', 'hat-1']],
+    ["solo('lead')",               ['lead-1']],
+    ["solo('lead')\nsolo('kick')", ['kick-1', 'lead-1']],
+    ["solo('kick')\nmute('kick')", []],
+    ['hush()',                     []],
+    ["mute('kick')\nkick('x')",    ['hat-1', 'lead-1']],
+  ])('%s', (code, expected) => { expect(playing(code)).toEqual(expected) })
+
+  it('still work as commands', () => {
+    expect(playing("hat('x').every(1, mute)")).toEqual(['kick-1', 'hat-1', 'lead-1'])
+  })
+  it('hold in a section', () => { expect(playing("mute('kick')\ndrop(4, 'kick hat')")).toEqual(['hat-1']) })
+  it('say when there is no such track', () => {
+    expect(unheard(readLiveSong("kick('x')\nmute('hat')"))).toEqual(['there is no track called hat'])
+  })
+})
+
+describe('layers', () => {
+  const tracks = (code: string) => resolveBar(readLiveSong(code), 0).tracks
+  const ids = (code: string) => tracks(code).map(({ id }) => id)
+  const LEAD = ['lead-1', 'lead-1/top-1', 'lead-1/all']
+
+  it('take an instrument, with or without brackets, and a command', () => {
+    const expected = ['supersaw-1', 'supersaw-1/sub-1', 'supersaw-1/all']
+    expect(ids("supersaw('a3').layer(sub())")).toEqual(expected)
+    expect(ids("supersaw('a3').layer(sub)")).toEqual(expected)
+    expect(tracks("supersaw('a3').layer(oct(1))").flatMap(({ notes }) => notes.map(({ frequency }) => frequency))).toEqual([220, 440])
+  })
+
+  it('that are lines of their own play in the layers only', () => {
+    expect(ids("top = sub()\nlead = supersaw('a3').layer(top)")).toEqual(LEAD)
+    expect(ids("top = sub()\nlead = supersaw('a3').layer(top.oct(1))")).toHaveLength(4)
+  })
+
+  it('follow later lines', () => {
+    const song = "top = sub()\nlead = supersaw('a3').layer(top)\n"
+    expect(tracks(`${song}top.vol(.2)`)).toMatchObject([{ id: LEAD[0] }, { id: LEAD[1], gain: 0.2 }, { id: LEAD[2] }])
+    expect(tracks(`${song}top.vol(.2)\ntop.oct(1)`)[1]?.notes[0]?.frequency).toBe(440)
+    expect(tracks(`${song}mute('top')`).map(({ muted }) => muted)).toEqual([false, true, false])
+    expect(unheard(readLiveSong(`${song}mute('top')`))).toEqual([])
+    expect(tracks(`${song}lead.vol(.5)`)[2]).toMatchObject({ gain: 2 })
+  })
+
+  it('play a line once however deep it is, as later lines leave it', () => {
+    const mutedIn = (code: string) => planOf(code).tracks.filter(({ id, muted }) => id.includes('low') && !muted)
+    const deep = "low = sub('a1')\nlead = synth('a3').layer(pluck().layer(low))\n"
+    expect(ids(deep).filter(id => id.includes('low'))).toEqual(['lead-1/pluck-1/low-1'])
+    expect(mutedIn(deep)).toHaveLength(1)
+    expect(mutedIn(`${deep}mute('low')`)).toEqual([])
+    const changed = "low = sub('a1')\nlead = synth('a3').layer(p => p.layer(low))\n"
+    expect(ids(changed).filter(id => id.includes('low'))).toHaveLength(1)
+    expect(mutedIn(`${changed}low.mute()`)).toEqual([])
+  })
+
+  it('say so when a section names one', () => {
+    const song = readLiveSong("low = sub()\nlead = synth('a3*4').layer(low)\ndrop(4, 'low')")
+    expect(unheard(song)).toEqual(['drop: low is a layer of lead, so only lead can be in a section'])
+  })
+
+  it('can have layers that are lines too', () => {
+    const song = "low = sine()\ntop = sub().layer(low)\nlead = supersaw('a3').layer(top)\nlow.vol(.1)"
+    expect(tracks(song).find(({ id }) => id === 'lead-1/top-1/low-1')).toMatchObject({ gain: 0.1 })
+    expect(ids(song).filter(id => !id.startsWith('lead-1'))).toEqual([])
+  })
+
+  it('cannot go round, but a track can play along with itself', () => {
+    expect(() => ids("a = kick('x')\nb = hat('x').layer(a)\na.layer(b)")).toThrow(/layer of its own layer/)
+    expect(ids("lead = supersaw('a3')\nlead.layer(lead)")).toEqual(['lead-1', 'lead-1/lead-1', 'lead-1/all'])
+  })
+
+  it('that only some bars have do not play by themselves as well, and follow later lines', () => {
+    const song = "snap = clap('x')\nkick('x*4').every(2, k => k.layer(snap))\n"
+    expect(ids(song)).toEqual(['kick-1', 'kick-1/snap-1', 'kick-1/all'])
+    expect(tracks(`${song}snap.vol(.1)`)[1]).toMatchObject({ gain: 0.1 })
+  })
+})
+
+describe('chunk', () => {
+  it('takes commands', () => {
+    expect(resolveBar(readLiveSong("hat('x*4').chunk(4, fast(2))"), 1).tracks[0]?.notes.map(({ beat }) => beat)).toEqual([0, 1, 1.5, 2, 3])
   })
 })

@@ -1,4 +1,5 @@
-import { findInstrument } from '@score/instruments'
+import { ScoreError } from '@score/core'
+import { findInstrument, STEPS_PER_BAR } from '@score/instruments'
 import { resolvePattern, rev, shift } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import type { PartDescriptor } from './chain.types.js'
@@ -6,7 +7,6 @@ import { isPhrase, mirroredPhrase, namesIn, readPhrase, reversedPhrase, shiftedP
 import type { Phrase } from './notation.js'
 import { validatePattern } from './validators.js'
 
-const STEPS_PER_BAR = 16
 const LAST_STEP = STEPS_PER_BAR - 1
 
 /** The pattern a part plays when the song gives none. */
@@ -63,10 +63,19 @@ export const keptNotes = ({ _pattern: pattern }: Partial<PartDescriptor>): Pick<
   return names.length === 0 ? {} : { _notes: names }
 }
 
+const DRUM_FIX = 'Write hits, e.g. "x*4" for four of them, or a number without quotes, e.g. kick(4).'
+
+/** A drum has no scale, so a number in its text is a slip: `kick('4')` would be a single hit. */
+const forInstrument = (phrase: Phrase, instrumentType: string): Phrase => {
+  const step = findInstrument(instrumentType)?.kind === 'drum' ? namesIn(phrase).find(name => /^-?\d+$/.test(name)) : undefined
+  if (step === undefined) return phrase
+  throw ScoreError(`pattern — "${step}" is a step of a scale, which a drum does not have. ${DRUM_FIX}`, { received: step, fix: DRUM_FIX, docs: '' })
+}
+
 /** What a written pattern sets: when to hit, and which notes to take in turn. */
-export const patternFields = (written: unknown): Pick<PartDescriptor, '_pattern' | '_notes'> => {
+export const patternFields = (written: unknown, instrumentType = ''): Pick<PartDescriptor, '_pattern' | '_notes'> => {
   if (typeof written === 'function') return { _pattern: written as PatternInput }
-  if (typeof written === 'string') return { _pattern: readPhrase(written) }
+  if (typeof written === 'string') return { _pattern: forInstrument(readPhrase(written), instrumentType) }
   const values = validatePattern(written)
   const notes = values.filter(value => value !== 0)
   return {

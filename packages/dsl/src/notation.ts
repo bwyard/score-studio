@@ -1,12 +1,14 @@
 import { ScoreError } from '@score/core'
+import { NEARLY, STEPS_PER_BAR } from '@score/instruments'
 import { euclidean } from '@score/pattern'
 import { noteName } from './notes.js'
+import { readChord } from './theory.js'
 
 /** Something that sounds in a {@link Phrase}. Times are in 16ths from the start of the phrase. */
 export type PhraseEvent = {
   readonly at: number
   readonly length: number
-  /** `1` for a hit, or a note name. */
+  /** `1` for a hit, or text: a note name, a chord such as `'Am'`, or a step of the scale such as `'4'`. */
   readonly value: number | string
   /** How often it plays, from 0 to 1. Always without it. */
   readonly chance?: number
@@ -15,7 +17,6 @@ export type PhraseEvent = {
 /** A pattern written as text, once it has been read. It loops after `bars`. */
 export type Phrase = { readonly bars: number; readonly events: ReadonlyArray<PhraseEvent> }
 
-const SIXTEENTHS = 16
 const MOST_EVENTS = 4096
 const MOST_BARS = 256
 const MOST_REPEATS = 64
@@ -115,8 +116,24 @@ const addMarks = (reading: Reading, marks: string): Reading => {
 const addWord = (reading: Reading, word: string): Reading => {
   if (MARKS.test(word)) return addMarks(reading, word)
   if (/^r$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
-  return append(reading, { piece: sound(noteName(word) ?? refuse(`"${word}" is not a step`, word)), weight: 1 })
+  return append(reading, { piece: sound(noteName(word) ?? chordName(word) ?? refuse(`"${word}" is not a step`, word)), weight: 1 })
 }
+
+const chordName = (word: string): string | undefined =>
+  readChord(word) === undefined ? undefined : word.charAt(0).toUpperCase() + word.slice(1)
+
+const WHOLE = /^-?\d+$/
+/**
+ * Numbers are steps of the scale once one of them is more than 1 or below 0. Before that they are rests and hits. `10`
+ * and `11` can be both: next to a `0` or `1` that stands alone they are steps.
+ */
+const hasSteps = (text: string): boolean => {
+  const numbers = (text.match(TOKEN) ?? []).filter(word => WHOLE.test(word))
+  return numbers.some(word => /^-|[2-9]/.test(word)) || (numbers.some(word => /^1[01]$/.test(word)) && numbers.some(word => word.length === 1))
+}
+
+const addStep = (reading: Reading, word: string): Reading =>
+  WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word))), weight: 1 }) : addWord(reading, word)
 
 /** Finish what is between two commas. */
 const layerOf = ({ open, items }: Frame): Piece => {
@@ -177,9 +194,9 @@ const READERS: Readonly<Record<string, Read>> = {
   '?': (reading, token) => changeLast(reading, token, item => [{ ...item, piece: sometimes(chanceIn(token), item.piece) }]),
 }
 
-const readToken: Read = (reading, token) => {
+const readToken = (readWord: Read): Read => (reading, token) => {
   if (token.trim() === '') return reading
-  return (READERS[token.charAt(0)] ?? addWord)(reading, token)
+  return (READERS[token.charAt(0)] ?? readWord)(reading, token)
 }
 
 const byTime = (a: PhraseEvent, b: PhraseEvent): number => a.at - b.at
@@ -188,10 +205,23 @@ const phraseOf = (bars: number, events: ReadonlyArray<PhraseEvent>): Phrase => (
 const lengthOf = (piece: Piece, text: string): number =>
   piece.period <= MOST_BARS ? piece.period : refuse(`"${text}" takes too many bars before it repeats`, text)
 
+const readText = (text: string, read: Read): Phrase => {
+  const { frame, outer } = (text.match(TOKEN) ?? []).reduce<Reading>(read, { frame: newFrame(''), outer: [] })
+  if (outer.length > 0) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}"`, text)
+  const piece = together([...frame.layers, layerOf(frame)])
+  const bars = lengthOf(piece, text)
+  const events = range(bars).reduce<ReadonlyArray<PhraseEvent>>((all, bar) => {
+    const more = [...all, ...piece.play(bar, { at: bar * STEPS_PER_BAR, length: STEPS_PER_BAR })]
+    return more.length <= MOST_EVENTS ? more : refuse(`"${text}" has too many notes`, text)
+  }, [])
+  return phraseOf(bars, events)
+}
+
 /**
  * Read a pattern written as text. It fills one bar, however many steps it has.
  *
- * `x` is a hit, `a2` a note, and `~`, `-`, `.` or `r` a rest. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+ * `x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
+ * unless there are only `0` and `1`, which are a rest and a hit. Next to one of those, `10` and `11` are steps too. `-1` is the step below. `[a2 c3]` fits two into one step, `<a2 c3>` plays
  * one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
  * gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
  * and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
@@ -206,16 +236,48 @@ const lengthOf = (piece: Piece, text: string): number =>
  * readPhrase('<a2 c3 e3>').bars   // → 3
  * ```
  */
-export const readPhrase = (text: string): Phrase => {
-  const { frame, outer } = (text.match(TOKEN) ?? []).reduce<Reading>(readToken, { frame: newFrame(''), outer: [] })
-  if (outer.length > 0) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}"`, text)
-  const piece = together([...frame.layers, layerOf(frame)])
-  const bars = lengthOf(piece, text)
-  const events = range(bars).reduce<ReadonlyArray<PhraseEvent>>((all, bar) => {
-    const more = [...all, ...piece.play(bar, { at: bar * SIXTEENTHS, length: SIXTEENTHS })]
-    return more.length <= MOST_EVENTS ? more : refuse(`"${text}" has too many notes`, text)
-  }, [])
-  return phraseOf(bars, events)
+export const readPhrase = (text: string): Phrase => readText(text, readToken(hasSteps(text) ? addStep : addWord))
+
+const HOW_TO_SET = 'Text for a setting has a number for each piece of the bar: ".5 1" is two halves, "<400 900>" one value for each bar, "~" leaves it as it is.'
+
+/** A setting always has one value, so a chance has no meaning, and neither have two at once. */
+const oneAtATime = (read: Read): Read => (reading, token) => {
+  if (token.startsWith('?')) return refuse(`"${token}" does not work for a setting, which always has a value`, token)
+  return token === ',' ? refuse('"," does not work for a setting, which has one value at a time', token) : read(reading, token)
+}
+
+/** The same mistakes, explained for settings. */
+const forSettings = (error: unknown, text: string): Error => {
+  const problem = error instanceof Error ? error.message.replace('pattern — ', 'values — ').replace(HOW_TO_WRITE, HOW_TO_SET) : String(error)
+  return ScoreError(problem, { received: text, fix: HOW_TO_SET, docs: '' })
+}
+
+const addNumber = (reading: Reading, word: string): Reading => {
+  if (word === '_') return longer(reading, word, weight => weight + 1)
+  if (/^[~r]$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
+  const value = Number(word)
+  return append(reading, { piece: sound(Number.isFinite(value) ? value : refuse(`"${word}" is not a number`, word)), weight: 1 })
+}
+
+/**
+ * Read values written as text, for a setting that changes from note to note. The same as {@link readPhrase}, with
+ * numbers for steps and without `?`. `~` leaves the setting as it is.
+ *
+ * @param text - The values, e.g. `'400 900'` or `'<1 .5>'`.
+ * @returns The values and when each one holds, in 16ths.
+ * @throws `ScoreError` when something in the text is not a number.
+ *
+ * @example
+ * ```ts
+ * readValues('.5 1').events // → [{ at: 0, length: 8, value: 0.5 }, { at: 8, length: 8, value: 1 }]
+ * ```
+ */
+export const readValues = (text: string): Phrase => {
+  try {
+    return readText(text, oneAtATime(readToken(addNumber)))
+  } catch (error) {
+    throw forSettings(error, text)
+  }
 }
 
 /**
@@ -238,8 +300,6 @@ export const isPitch = (text: string): boolean => noteName(text.trim()) !== unde
 
 // ── Changing a phrase ─────────────────────────────────────────────────────────
 
-const NEARLY = 1e-6
-
 /** Round the end of a loop. Rounding must not leave a note just before the start. */
 const around = (at: number, total: number): number => {
   const place = ((at % total) + total) % total
@@ -248,13 +308,13 @@ const around = (at: number, total: number): number => {
 
 /** Turn every bar round. A note starts where it used to end, so it stays on its beat. */
 export const reversedPhrase = ({ bars, events }: Phrase): Phrase => phraseOf(bars, events.map(event => {
-  const bar = Math.floor(event.at / SIXTEENTHS) * SIXTEENTHS
-  return { ...event, at: bar + around(bar - event.at - event.length, SIXTEENTHS) }
+  const bar = Math.floor(event.at / STEPS_PER_BAR) * STEPS_PER_BAR
+  return { ...event, at: bar + around(bar - event.at - event.length, STEPS_PER_BAR) }
 }))
 
 /** Forwards, then backwards. */
 export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => {
-  const total = bars * SIXTEENTHS
+  const total = bars * STEPS_PER_BAR
   return phraseOf(2 * bars, [...events, ...events.map(event => ({ ...event, at: total + around(-event.at - event.length, total) }))])
 }
 
@@ -272,22 +332,32 @@ export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => {
  */
 export const shiftedPhrase = (phrase: Phrase, by: number): Phrase => {
   const { bars, events } = phrase
-  const total = bars * SIXTEENTHS
+  const total = bars * STEPS_PER_BAR
   return phraseOf(bars, events.map(event => ({ ...event, at: around(event.at + by, total) })))
 }
 
 /** Hits where nothing started, in 16ths. */
 export const inverted = ({ bars, events }: Phrase): Phrase => {
   const taken = new Set(events.map(({ at }) => Math.floor(at)))
-  return phraseOf(bars, range(bars * SIXTEENTHS).filter(at => !taken.has(at)).map(at => ({ at, length: 1, value: 1 })))
+  return phraseOf(bars, range(bars * STEPS_PER_BAR).filter(at => !taken.has(at)).map(at => ({ at, length: 1, value: 1 })))
 }
 
-/** The note names in a phrase, in order. */
+/** The notes, chords and steps in a phrase, in order. */
 export const namesIn = ({ events }: Phrase): ReadonlyArray<string> =>
   events.flatMap(({ value }) => typeof value === 'string' ? [value] : [])
 
-/** The same rhythm as plain hits, for notes that come from somewhere else. */
-export const onlyHits = ({ bars, events }: Phrase): Phrase => ({ bars, events: events.map(event => ({ ...event, value: 1 })) })
+/**
+ * The same rhythm as plain hits, for notes that come from somewhere else.
+ *
+ * @param phrase - Text that has been read.
+ * @returns A phrase without pitches.
+ *
+ * @example
+ * ```ts
+ * onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
+ * ```
+ */
+export const onlyHits = (phrase: Phrase): Phrase => ({ bars: phrase.bars, events: phrase.events.map(event => ({ ...event, value: 1 })) })
 
 /** The most steps in a bar that a list can have. */
 const FINEST = 192
@@ -306,18 +376,18 @@ const FINEST = 192
 export const stepsOf = (phrase: Phrase): (number | string)[] => {
   const { bars, events } = phrase
   const isStep = (at: number, grid: number): boolean => {
-    const step = at * grid / SIXTEENTHS
+    const step = at * grid / STEPS_PER_BAR
     return Math.abs(step - Math.round(step)) < NEARLY
   }
   const fits = (grid: number): boolean => events.every(({ at, length }) => isStep(at, grid) && isStep(at + length, grid))
   const grid = range(FINEST).map(i => i + 1).find(fits) ?? FINEST
-  const values = new Map([...events].reverse().map(({ at, value }) => [Math.round(at * grid / SIXTEENTHS), value]))
+  const values = new Map([...events].reverse().map(({ at, value }) => [Math.round(at * grid / STEPS_PER_BAR), value]))
   return range(bars * grid).map(step => values.get(step) ?? 0)
 }
 
 /** For each 16th, whether something in the phrase sounds then. */
 export const stepsWithin = ({ bars, events }: Phrase): number[] =>
-  range(bars * SIXTEENTHS).map(step => events.some(({ at, length }) => step >= at - NEARLY && step < at + length - NEARLY) ? 1 : 0)
+  range(bars * STEPS_PER_BAR).map(step => events.some(({ at, length }) => step >= at - NEARLY && step < at + length - NEARLY) ? 1 : 0)
 
 /**
  * Fill a number of bars with steps of the same length.
@@ -332,7 +402,7 @@ export const stepsWithin = ({ bars, events }: Phrase): number[] =>
  * ```
  */
 export const evenly = (steps: ReadonlyArray<number | string>, bars: number): Phrase => {
-  const length = bars * SIXTEENTHS / steps.length
+  const length = bars * STEPS_PER_BAR / steps.length
   return phraseOf(bars, steps.flatMap((value, i) => value === 0 || value === '' ? [] : [{ at: i * length, length, value }]))
 }
 

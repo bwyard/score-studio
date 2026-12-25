@@ -63,7 +63,7 @@ pub fn everything(number: u64) -> Value {
     let beats = json!([{ "beat": 0 }, { "beat": 1 }, { "beat": 2 }, { "beat": 3 }]);
     let bass = json!([
         { "beat": 0.1, "frequency": 110, "seconds": 0.2, "slide": true },
-        { "beat": 1.1, "frequency": 220, "seconds": 0.2, "accent": true },
+        { "beat": 1.1, "frequency": 220, "seconds": 0.2, "accent": true, "level": 0.6, "pan": 0.4, "filter": 1 },
         { "beat": 3.3, "frequency": 110, "seconds": 0.2, "slide": true }
     ]);
     let drone = track(

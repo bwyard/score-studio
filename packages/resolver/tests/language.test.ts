@@ -1,4 +1,4 @@
-import { Arp, Bass303, Guitar, HiHat, Kick, Kick909, noteHz, Pluck, Snare, Song, SubSynth, SuperSaw, Synth, Theremin } from '@score/dsl'
+import { Arp, Bass303, Bus, Guitar, HiHat, Kick, Kick909, lfo, noteHz, Pluck, Snare, Song, SubSynth, SuperSaw, Synth, Theremin } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { Delay } from '@score/effects'
 import { fast, rev, slow } from '@score/pattern'
@@ -159,8 +159,8 @@ describe('every', () => {
     expect(() => Kick(4).every(4, 'rev' as never)).toThrow(/every\(\)/)
   })
 
-  it('names a command that does nothing yet when only some bars use it', () => {
-    expect(unheard(songOf(Kick909(4).every(4, p => p.layer(Kick909(2)))))).toEqual(['kick909-1: .layer() does nothing yet'])
+  it('names what does nothing when only some bars use it', () => {
+    expect(unheard(songOf(Kick909(4).every(4, p => p.send('verb'))))).toEqual(["kick909-1: there is no bus called 'verb'"])
   })
 
   it('keeps an arpeggio counting', () => {
@@ -297,6 +297,61 @@ describe('feel', () => {
     expect(trackIn(Bass303('a2').cut(500).res(5), 0).params).toMatchObject({ cutoff: 500, resonance: 5 })
   })
 
+  it('takes text for a setting, with a value for every note', () => {
+    const notes = (part: Built, bar = 0) => trackIn(part, bar).notes
+    expect(notes(HiHat('x*4').vol('1 .5')).map(({ level = 1 }) => level)).toEqual([1, 1, 0.5, 0.5])
+    // The track has the loudest value, and the notes count from there.
+    const turns = [0, 1].map(bar => trackIn(HiHat('x*2').vol('<.2 .4>'), bar))
+    expect(turns.map(({ gain, notes }) => [gain, ...notes.map(({ level = 1 }) => level)])).toEqual([[0.4, 0.5, 0.5], [0.4, 1, 1]])
+    expect(notes(HiHat('x*4').vol('1 .5').vel('[1 .5]*2')).map(({ level = 1 }) => level)).toEqual([1, 0.5, 0.5, 0.25])
+    expect(notes(HiHat('x*2').pan('-1 1')).map(({ pan }) => pan)).toEqual([-1, 1])
+    expect(notes(Synth('a4*2').pitch('0 12')).map(({ frequency }) => frequency)).toEqual([440, 880])
+    expect(notes(Synth('a4*2').vol(0.3).vol('~ 1')).map(({ level = 1 }) => level)).toEqual([0.3, 1])
+    expect(trackIn(Synth('a4*2').vol(0.3).vol('~ 1'), 0).gain).toBe(1)
+  })
+
+  it('plays the same whether one value is a number or text', () => {
+    const plan = (part: Built) => trackIn(part, 0)
+    expect(plan(Guitar('~ e3').vol('.1 .1'))).toEqual(plan(Guitar('~ e3').vol(0.1)))
+    expect(plan(Guitar('~ e3').vol('.1'))).toEqual(plan(Guitar('~ e3').vol(0.1)))
+    expect(plan(Guitar('~ e3').pan('-1 -1'))).toEqual(plan(Guitar('~ e3').pan(-1)))
+    expect(plan(Guitar('~ e3').vol('0 0'))).toEqual(plan(Guitar('~ e3').vol(0)))
+  })
+
+  it('leaves what still rings alone when text takes the place of a number', () => {
+    const bars = (part: Built) => [0, 1, 2].map(bar => trackIn(part, bar)).map(({ gain, pan }) => [gain, pan])
+    expect(bars(Guitar('~ ~ ~ e3').vol(0.1).pan(-1).every(2, part => part.vol('.1 .1').pan('-1 -1')))).toEqual([[0.1, -1], [0.1, -1], [0.1, -1]])
+  })
+
+  it('has the filter at the first value, and moves it from there in octaves', () => {
+    const bass = trackIn(Bass303('a2*4').cut('400 800 200 ~').res(8), 0)
+    expect(bass.params).toMatchObject({ cutoff: 400, resonance: 8 })
+    expect(bass.notes.map(({ filter = 0 }) => filter)).toEqual([0, 1, -1, 0])
+    const guitar = trackIn(Guitar('a3*2').cut('500 1000'), 0)
+    expect(guitar.effects).toEqual([{ effect: 'filter', params: { frequency: 500, moves: true } }])
+    expect(guitar.notes.map(({ filter = 0 }) => filter)).toEqual([0, 1])
+  })
+
+  it('goes back to one value, or adds a movement', () => {
+    const plain = trackIn(Bass303('a2*4').cut('400 800').cut(500).vol('1 .5').vol(0.7), 0)
+    expect(plain.params).toMatchObject({ cutoff: 500 })
+    expect(plain.gain).toBe(0.7)
+    expect(plain.notes.every(({ level, filter }) => level === undefined && filter === undefined)).toBe(true)
+    const moving = trackIn(Bass303('a2*4').cut(500).cut(lfo(1)).pan(lfo(2)), 0)
+    expect(moving.movement?.map(({ setting }) => setting)).toEqual(['filter', 'pan'])
+  })
+
+  it('explains values that cannot be', () => {
+    expect(() => HiHat('x').vol('loud')).toThrow(/"loud" is not a number/)
+    expect(() => HiHat('x').vol('1 7')).toThrow(/0–2/)
+    expect(() => HiHat('x*4').vol('[.5,.8]')).toThrow(/one value at a time/)
+    expect(() => HiHat('x*4').vol('.5 , .2')).toThrow(/one value at a time/)
+    expect(() => HiHat('x').vel(lfo(1) as unknown as number)).toThrow(/vel.*0–2/s)
+    expect(() => HiHat('x').vel(undefined as unknown as number)).toThrow(/vel.*0–2/s)
+    expect(() => Bass303('a2').cut('5')).toThrow(/20 to 20000/)
+    expect(unheard(Song(120, [Bus('kick').vol('1 .5'), Kick('x')])).join()).toContain('text for a setting of a bus')
+  })
+
   it('leaves a filter where the instrument has it when only the resonance is set', () => {
     const filter = (part: Built) => trackIn(part, 0).params['filter']
     expect(filter(SuperSaw('a2').res(5))).toEqual({ Q: 5 })
@@ -416,5 +471,113 @@ describe('playing early', () => {
     }), bar).tracks.map(({ notes }) => Number(notes[0]?.beat.toFixed(6)))
     expect(late(0)).toEqual([0.1, 0])
     expect(late(1)).toEqual([0.1, 0.1])
+  })
+})
+
+describe('chords by name', () => {
+  const names = (part: Built, bar = 0) => pitches(part, bar)
+  const notes = (...written: ReadonlyArray<string>) => written.map(hz)
+
+  it('plays all notes of a chord at once, close to the chord before it', () => {
+    const chords = Synth('<am f c g>')
+    expect(names(chords, 0)).toEqual(notes('A3', 'C4', 'E4'))
+    expect(names(chords, 1)).toEqual(notes('F3', 'A3', 'C4'))
+    expect(names(chords, 2)).toEqual(notes('G3', 'C4', 'E4'))
+    expect(names(chords, 3)).toEqual(notes('G3', 'B3', 'D4'))
+    expect(new Set(trackIn(chords, 0).notes.map(({ beat }) => beat)).size).toBe(1)
+  })
+  it('keeps a ninth on top', () => {
+    expect(names(Synth('cm9'))).toEqual(notes('G3', 'A#3', 'C4', 'D#4', 'D5'))
+  })
+  it.each([
+    ['a bass', Bass303('<am f>'), 'A2'],
+    ['a theremin', Theremin('<am f>'), 'A3'],
+  ])('%s plays the root', (_name, part, root) => {
+    expect(names(part)).toEqual(notes(root))
+  })
+  it('moves with .oct() and .pitch()', () => {
+    expect(names(Synth('am').octave(1))).toEqual(notes('A4', 'C5', 'E5'))
+    expect(names(Synth('am').pitch(2))).toEqual(notes('B3', 'D4', 'F#4'))
+  })
+  it('is played note by note by an arpeggio', () => {
+    expect(names(Arp('am').play('x*4'))).toEqual(notes('A3', 'C4', 'E4', 'A3'))
+  })
+  it('keeps the chords when the part gets another rhythm', () => {
+    expect(names(Synth('am f').play('x x'))).toEqual(notes('A3', 'C4', 'E4', 'F3', 'A3', 'C4'))
+  })
+})
+
+describe('steps of a scale', () => {
+  const inKey = (part: Built, key?: string) =>
+    resolveBar(Song({ bpm: 120, seed: 7, ...(key === undefined ? {} : { key }), tracks: [part] as unknown as SongProps['tracks'] }), 0)
+      .tracks[0]?.notes.map(({ frequency }) => frequency)
+  const notes = (...written: ReadonlyArray<string>) => written.map(hz)
+
+  it('counts from 0, up and down, in the key of the song', () => {
+    expect(inKey(Synth('0 2 4 7 -1'), 'a minor')).toEqual(notes('A3', 'C4', 'E4', 'A4', 'G3'))
+    expect(inKey(Synth('0 2 4 7 -1'), 'Am')).toEqual(notes('A3', 'C4', 'E4', 'A4', 'G3'))
+  })
+  it('is C major without a key', () => {
+    expect(inKey(Synth('0 1 2'))).toEqual(notes('C3', 'D3', 'E3'))
+  })
+  it('follows the scale of the track before that of the song', () => {
+    expect(inKey(Synth('0 1 2').scale('phrygian', 'e'), 'a minor')).toEqual(notes('E3', 'F3', 'G3'))
+  })
+  it('counts through scales of any length', () => {
+    expect(inKey(Synth('0 5 -5'), 'a minor pentatonic')).toEqual(notes('A3', 'A4', 'A2'))
+  })
+  it('starts an octave lower on a bass', () => {
+    expect(inKey(Bass303('0 4'), 'a minor')).toEqual(notes('A2', 'E3'))
+  })
+  it('leaves note names alone', () => {
+    expect(inKey(Synth('c#4 2'), 'a minor')).toEqual(notes('C#4', 'C4'))
+  })
+  it('is rests and hits with only 0 and 1', () => {
+    expect(inKey(Synth('0 1 0 1'), 'a minor')).toHaveLength(2)
+  })
+})
+
+describe('changes in some bars', () => {
+  const twice = (part: ChainablePart) => part.fast(2)
+  const bars = Array.from({ length: 400 }, (_, bar) => bar)
+  const changed = (part: Built): ReadonlyArray<number> => bars.filter(bar => trackIn(part, bar).notes.length === 8)
+
+  it('fill() is for the last bar of every n', () => {
+    expect(changed(Kick(4).fill(4, twice)).slice(0, 3)).toEqual([3, 7, 11])
+  })
+  it.each([
+    ['often', Kick(4).often(twice), 0.75],
+    ['sometimes', Kick(4).sometimes(twice), 0.5],
+    ['rarely', Kick(4).rarely(twice), 0.25],
+  ])('%s() is for its share of the bars, the same ones every time', (_name, part, share) => {
+    const found = changed(part)
+    expect(Math.abs(found.length / bars.length - share)).toBeLessThan(0.08)
+    expect(changed(part)).toEqual(found)
+  })
+  it('gives two changes of one part their own chances', () => {
+    const both = Kick(4).sometimes(twice).sometimes(part => part.volume(0.5))
+    const quiet = bars.filter(bar => trackIn(both, bar).gain === 0.5)
+    expect(quiet).not.toEqual(changed(both))
+  })
+  it.each([
+    ['a rhythm', SubSynth().notes(['a3']).hits(0, 4)],
+    ['notes alone', SubSynth().notes(['a3'])],
+    ['text', SubSynth('a3 c4')],
+    ['an arpeggio', Arp(['a3']).hits(0, 4)],
+    ['a drone', Theremin('a4').notes(['a3'])],
+  ])('mapNotes() that gives no notes is a rest: %s', (_name, part) => {
+    const silent = part.mapNotes((notes, { bar }) => bar === 0 ? [] : notes)
+    expect(trackIn(silent, 0).notes).toEqual([])
+    expect(trackIn(silent, 1).notes.length).toBeGreaterThan(0)
+  })
+  it.each([
+    ['.apply()', Kick(4).apply(() => undefined as never)],
+    ['.apply()', Kick('x . x .').apply(() => undefined as never)],
+    ['.mapNotes()', SubSynth('a3').mapNotes(() => undefined as never)],
+  ])('%s says so when its function gives no list', (word, part) => {
+    expect(() => trackIn(part, 0)).toThrow(`${word} has to give back a list, and gave undefined`)
+  })
+  it('names the command when its function is wrong', () => {
+    expect(() => Kick(4).often(3 as never)).toThrow(/^often\(\) — that is not a function/)
   })
 })

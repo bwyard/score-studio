@@ -6,6 +6,7 @@
 // types without pulling in the full createPart() factory and all validators.
 // =============================================================================
 
+import type { Movable, NoteSetting, Values } from './setting.js'
 import type { AudioComponent, EffectDescriptor } from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import type { PatternInput }                       from '@score/pattern'
@@ -38,11 +39,25 @@ export type SidechainDescriptor = {
   readonly mode:    'duck' | 'reverse'
 }
 
-/** A change that only some bars play: bar 0 and every `n`th one after it. */
+/** Which bars a change is for: the first or the last of every `n`, or any bar with some chance. */
+export type Bars =
+  | { readonly n: number; readonly last?: boolean }
+  | { readonly chance: number }
+
+/** A change that only some bars play. */
 export type Variation = {
-  readonly n: number
+  readonly bars: Bars
   readonly change: (part: PartDescriptor) => PartDescriptor
 }
+
+/** A change that plays in one of `n` pieces of the bar, and in the next piece in the next bar. */
+export type Chunk = {
+  readonly n: number
+  readonly change: Variation['change']
+}
+
+/** A change for `.every()` and the like: a function of the part, or of its steps. */
+export type Change<T> = (it: T & number[]) => PartDescriptor | PatternInput
 
 // ── PartDescriptor — pure data shape carrying all chain state ─────────────────
 
@@ -87,6 +102,7 @@ export type PartDescriptor = {
   readonly _applyFn?:       (p: number[], ctx: PatternCtx) => number[]
   readonly _mapNotesFn?:    (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]
   readonly _every?:         ReadonlyArray<Variation>
+  readonly _chunks?:        ReadonlyArray<Chunk>
   readonly _stretch?:       number
   readonly _phase?:         number
   readonly _fromBar?:       number
@@ -100,6 +116,8 @@ export type PartDescriptor = {
   readonly _octave?:        number
   readonly _glide?:         number
   readonly _dur?:           number
+  /** Settings written as text, with a value for each piece of the bar. */
+  readonly _values?:        Readonly<Partial<Record<NoteSetting, Phrase>>>
   // ── Amplitude ──────────────────────────────────────────────────────────────
   readonly _volume?:        number
   readonly _pan?:           number
@@ -126,6 +144,11 @@ export type PartDescriptor = {
   readonly _mute?:          boolean
   readonly _solo?:          boolean
   readonly _chokeGroup?:    string
+  /** Set on a copy that `.layer()` made: it has what it plays, also when that is what its instrument plays by itself. */
+  readonly _isCopy?:        boolean
+  /** On a layer that only some bars have: which change adds it. */
+  readonly _origin?:        string
+  /** Parts that play along, as one instrument with this one. */
   readonly _layers?:        ReadonlyArray<PartDescriptor>
   // ── Modulations ────────────────────────────────────────────────────────────
   readonly _modulations?:   ReadonlyArray<{
@@ -146,6 +169,8 @@ export type PartDescriptor = {
   }
   // ── Props — for engine backwards compat during transition ──────────────────
   readonly props: Record<string, unknown>
+  /** The same part with some fields replaced, and its commands working on those. */
+  readonly _as?: (fields: Partial<PartDescriptor>) => PartDescriptor
   // ── AudioComponent stubs — satisfied by createPart(), replaced by engine ───
   readonly connect:    (destination: BackendNode) => AudioComponent
   readonly disconnect: () => AudioComponent
@@ -168,19 +193,29 @@ export type ShortMethods<T> = {
    */
   readonly play:        (what: string | number | PatternInput<string | number> | (string | number)[]) => T
   /**
-   * Set how loud it is.
+   * Set how loud it is. Text gives every note the level of its place in the bar.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is made, 2 is twice that.
+   * @param level - 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
    * @example `hat('x*8').vol(0.3)`
+   * @example `hat('x*16').vol('.8 .3 .5 .3')`
    */
-  readonly vol:         (level: number) => T
+  readonly vol:         (level: Movable) => T
+  /**
+   * Set how hard notes are played, on top of the volume.
+   *
+   * @param level - A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
+   * @example `hat('x*8').vol(0.5).vel('[1 .6]*4')`
+   */
+  readonly vel:         (level: Values) => T
   /**
    * Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
    *
-   * @param hz - Low is dark, high is open. From 20 to 20000.
+   * @param hz - Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
    * @example `bass('a2*8').cut(500)`
+   * @example `bass('a2*8').cut('<400 900> 1500')`
+   * @example `bass('a2*8').cut(500).cut(lfo(1))`
    */
-  readonly cut:         (hz: number) => T
+  readonly cut:         (hz: Movable) => T
   /**
    * Set the resonance: how much the filter sings at its cutoff.
    *
@@ -406,7 +441,48 @@ export type RhythmMethods<T> = {
    * @example `bass('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))`
    * @example `hat(8).every(4, rev)`
    */
-  readonly every:       (n: number, change: (it: T & number[]) => PartDescriptor | PatternInput) => T
+  readonly every:       (n: number, change: Change<T>) => T
+  /**
+   * Change the part in the last bar of every `n`, to lead into the next ones. Otherwise the same as `.every()`.
+   *
+   * @param n - Bars from one fill to the next.
+   * @param change - What to do with the part in those bars.
+   * @example `snare('- x - x').fill(4, p => p.fast(2))`
+   */
+  readonly fill:        (n: number, change: Change<T>) => T
+  /**
+   * Change the part in about three of four bars, picked at random. The seed decides which.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `hat('x*8').often(p => p.fast(2))`
+   */
+  readonly often:       (change: Change<T>) => T
+  /**
+   * Change the part in about half of the bars.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `synth('a4 c5 e5').sometimes(rev)`
+   */
+  readonly sometimes:   (change: Change<T>) => T
+  /**
+   * Change the part in about one of four bars.
+   *
+   * @param change - What to do with the part in those bars.
+   * @example `kick('x*4').rarely(p => p.stutter(2))`
+   */
+  readonly rarely:      (change: Change<T>) => T
+  /**
+   * Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
+   *
+   * It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
+   * well. Effects belong to the whole bar, so they do nothing here.
+   *
+   * @param pieces - How many pieces the bar has.
+   * @param change - What to do with the part in that piece.
+   * @example `hat('x*8').chunk(4, p => p.fast(2))`
+   * @example `synth('a3 c4 e4 g4').chunk(4, p => p.octave(1))`
+   */
+  readonly chunk:       (pieces: number, change: Change<T>) => T
   /**
    * Change the list of steps with your own function. It runs in every bar.
    *
@@ -599,10 +675,11 @@ export type PitchMethods<T> = {
   /**
    * Move every note up or down.
    *
-   * @param semitones - Semitones. 12 is an octave, negative goes down.
+   * @param semitones - Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
+   * @example `bass('a2*8').pitch('<0 0 5 7>')`
    */
-  readonly pitch:       (semitones: number) => T
+  readonly pitch:       (semitones: Movable) => T
   /**
    * Move every note by whole octaves.
    *
@@ -627,7 +704,7 @@ export type PitchMethods<T> = {
   /**
    * Change the list of notes with your own function. It runs in every bar.
    *
-   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes.
+   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
    * @example `synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)`
    */
   readonly mapNotes:    (change: (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]) => T
@@ -638,17 +715,18 @@ export type LevelMethods<T> = {
   /**
    * Set how loud the part is.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most.
+   * @param level - 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
    * @example `hat(8).volume(0.4)`
    */
-  readonly volume:      (level: number) => T
+  readonly volume:      (level: Movable) => T
   /**
    * Place the part between the speakers.
    *
-   * @param position - From -1, left, to 1, right.
+   * @param position - From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.
    * @example `hat(8).pan(0.3)`
+   * @example `hat('x*8').pan('-.5 .5')`
    */
-  readonly pan:         (position: number) => T
+  readonly pan:         (position: Movable) => T
   /**
    * Set how long a note takes to reach full level.
    *
@@ -678,7 +756,8 @@ export type LevelMethods<T> = {
    */
   readonly release:     (seconds: number) => T
   /**
-   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat.
+   * Cut off the other parts of a group with every hit, like an open and a closed hi-hat. Parts that hit at the same
+   * moment sound together. On a part with layers it is about its own sound only, so give it to the layers as well.
    *
    * @param name - Any name. Parts with the same one cut each other off.
    * @example `ohat().hits(14).chokeGroup('hats')`
@@ -861,12 +940,19 @@ export type SoundMethods<T> = {
    */
   readonly to:          (bus: string | ChainablePart | ((...args: never[]) => unknown)) => T
   /**
-   * Play other parts along with this one, as one instrument.
+   * Play other sounds along with this one, as one instrument. The volume, pan, effects, ducking and bars of the part
+   * then work on all of them together, wherever they are written.
    *
-   * @param parts - The other parts.
+   * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
+   * the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+   * copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
+   *
+   * @param layers - Other parts, or functions that change a copy of this one.
+   * @example `supersaw('a3 c4 e4 c4').layer(sub().octave(-1))`
    * @example `kick909(4).layer(snare(2).volume(0.5))`
+   * @example `synth('a3 c4').layer(p => p.octave(1).pan(0.5))`
    */
-  readonly layer:       (...parts: ChainablePart[]) => T
+  readonly layer:       (...layers: ReadonlyArray<PartDescriptor | ((copy: T) => PartDescriptor)>) => T
 }
 
 /**

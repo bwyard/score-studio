@@ -250,6 +250,31 @@ chord('A3', 'minor7')    // → ['A3', 'C4', 'E4', 'G4']
 chord('F#4', 'dominant9') // → ['F#4', 'A#4', 'C#5', 'E5', 'G#5']
 ```
 
+### `readChord(text)`
+
+Read the name of a chord: its root without an octave, then its kind.
+
+- `text`: `'c'` and `'cmaj'` are major, `'cm'` is minor. Also `dim`, `aug`, `sus2`, `sus4`, `maj7`, `m7`, `dom7`, `m7b5`, `dim7`, `mmaj7`, `maj9`, `m9`, `dom9`, `add9`, `m11` and `maj13`.
+
+Returns: The chord, or `undefined` when it is not one. `'c7'` is a note.
+
+```js
+readChord('am') // → { root: 9, intervals: [0, 3, 7] }
+readChord('a2') // → undefined
+```
+
+### `readKey(text)`
+
+Read a key: a root, then its scale.
+
+- `text`: Such as `'a minor'`, `'f# dorian'` or `'eb'`, which is major. `'am'` is short for `'a minor'`.
+
+Returns: The scale and its root.
+
+```js
+readKey('a minor') // → { name: 'minor', root: 'a' }
+```
+
 ### `scale(name, root, opts?)`
 
 Build a scale from a name and root note.
@@ -279,7 +304,7 @@ Accepts Roman numeral symbols (`'I'`, `'IV'`, `'V'`, `'vi'`) or Nashville number
 - `key`: Key root, e.g. `'C'`, `'G'`, `'F#'`. Minor keys: `'Am'`, `'Gm'`.
 - `ext`: Optional chord extension applied to all chords, e.g. `'7'`, `'maj7'`.
 
-Returns: Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'G7']`.
+Returns: Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'Gdom7']`.
 
 ```js
 progression(['I', 'V', 'vi', 'IV'], 'C')
@@ -289,7 +314,7 @@ progression(['i', 'VI', 'III', 'VII'], 'Am')
 // → ['Am', 'F', 'C', 'G']
 
 progression(['I', 'IV', 'V'], 'G', '7')
-// → ['Gmaj7', 'Cmaj7', 'D7']
+// → ['Gmaj7', 'Cmaj7', 'Ddom7']
 ```
 
 ### `pitchClasses(name, root)`
@@ -393,11 +418,24 @@ isPhrase(readPhrase('x*4')) // → true
 isPhrase([1, 0, 0, 0])      // → false
 ```
 
+### `onlyHits(phrase)`
+
+The same rhythm as plain hits, for notes that come from somewhere else.
+
+- `phrase`: Text that has been read.
+
+Returns: A phrase without pitches.
+
+```js
+onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
+```
+
 ### `readPhrase(text)`
 
 Read a pattern written as text. It fills one bar, however many steps it has.
 
-`x` is a hit, `a2` a note, and `~`, `-`, `.` or `r` a rest. `[a2 c3]` fits two into one step, `<a2 c3>` plays
+`x` is a hit, `a2` a note, `am` a chord, and `~`, `-`, `.` or `r` a rest. Numbers are steps of the scale from `0`,
+unless there are only `0` and `1`, which are a rest and a hit. Next to one of those, `10` and `11` are steps too. `-1` is the step below. `[a2 c3]` fits two into one step, `<a2 c3>` plays
 one in each bar in turn, and `[a2,c3]` both at once. After a step, `*2` plays it twice in the same time, `!2`
 gives it two steps, `@2` one step twice as long, `_` holds it, `(3,8)` spreads three hits over eight steps
 and `?` plays it half of the time. Hits can stand together, so `'x--x'` has four steps. `|` is only for reading.
@@ -409,6 +447,19 @@ Returns: What sounds and when, in 16ths.
 ```js
 readPhrase('x ~').events        // → [{ at: 0, length: 8, value: 1 }]
 readPhrase('<a2 c3 e3>').bars   // → 3
+```
+
+### `readValues(text)`
+
+Read values written as text, for a setting that changes from note to note. The same as `readPhrase`, with
+numbers for steps and without `?`. `~` leaves the setting as it is.
+
+- `text`: The values, e.g. `'400 900'` or `'<1 .5>'`.
+
+Returns: The values and when each one holds, in 16ths.
+
+```js
+readValues('.5 1').events // → [{ at: 0, length: 8, value: 0.5 }, { at: 8, length: 8, value: 1 }]
 ```
 
 ### `shiftedPhrase(phrase, by)`

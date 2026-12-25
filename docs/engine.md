@@ -65,7 +65,7 @@ What differs from the original:
 - **Oscillators are band-limited**, so high notes have far fewer false tones.
 - **The 303 plays one note at a time.** A new note cuts the last one off in 3 ms, and a slide glides without starting the envelopes again. The original started a new voice for every note, and slides did not reach it.
 - **Accents are audible by default.** `accentAmount` defaults to 1.5. In the original it was 1, which made an accented note slightly quieter.
-- **At most four hits of a drum overlap, and eight notes of anything else.** One more cuts off the oldest. Eight leave room for a chord to ring into the next. The 303, sax, theremin and sound files play one note at a time.
+- **At most four hits of a drum overlap, and sixteen notes of anything else.** One more cuts off the oldest. Sixteen leave room for a chord of eight to ring into the next. The 303, sax, theremin and sound files play one note at a time.
 - **The output is limited per sample** instead of by a compressor: untouched up to 0.8, then bent so it never passes 1.
 
 - **`Kick` reads `synth: { frequency, pitchDrop }`.** The original took these settings and ignored them. `frequency` is the pitch it settles on, 50 Hz unless the song says otherwise. It starts two octaves higher.
@@ -73,6 +73,7 @@ What differs from the original:
 - **A slide takes the accent of the note it leads to.** In the first version of this engine it kept the old one.
 - **`Kick` volume is applied once.** The original applied it twice, so 0.5 came out as 0.25.
 - **A `Synth` note is one release longer.** Its release starts when the note ends. In the original it finished there.
+- **A sax and a theremin are as loud as the other lead sounds.** At the original level of 0.4 the theremin was 7 dB louder and the sax 7 dB quieter. A song that sets their level is not affected.
 - **A theremin glides between notes** in 50 ms, or in its `glide` time. New vibrato settings are heard from the next bar.
 
 ## Where the drum sounds come from
@@ -171,19 +172,21 @@ A bus is a track that plays no notes. Others play into it, or send it a share of
 
 `cargo run --release -p score-engine --example load` measures it with every track on every 16th note at 140 BPM, which is heavier than a song. On the development PC, this much of real time:
 
-| Tracks | 32, one core | 32, all cores | 60, one core | 60, all cores |
-|---|---|---|---|---|
-| Kicks, hi-hats and basses, every bass moving in all four ways | 22% | 7% | 41% | 9% |
-| The same in two groups with a compressor and an EQ, all sent to one hall | 23% | 8% | 42% | 12% |
-| The first, every track moving in every way it can | 23% | 7% | 44% | 9% |
-| The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% |
-| Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% |
-| Nothing but chords of four notes, a new one on every beat | 88% | 16% | 170% | 26% |
-| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 43% | 13% | 80% | 17% |
+| Tracks | 32, one core | 32, all cores | 60, one core | 60, all cores | 120, all cores |
+|---|---|---|---|---|---|
+| Kicks, hi-hats and basses, every bass moving in all four ways | 22% | 7% | 41% | 9% | 15% |
+| The same in two groups with a compressor and an EQ, all sent to one hall | 23% | 8% | 42% | 12% | 19% |
+| The first, every track moving in every way it can | 23% | 7% | 44% | 9% | |
+| The first, with a reverb of its own on every track instead of the bass effects | 27% | 9% | 51% | 12% | 21% |
+| Only basses with distortion and delay, moving in all four ways | 30% | 8% | 54% | 11% | |
+| Nothing but chords of four notes, a new one on every beat | 97% | 17% | 187% | 27% | 47% |
+| An EDM drop: drums, layered basses, stacked supersaws, pads, arps and leads, ducked, in three groups with a hall | 46% | 14% | 85% | 18% | 28% |
+
+A bar holds at most 128 tracks. The engine has twice as many places, so tracks that an edit takes out ring out beside the new ones.
 
 `pnpm play` and `pnpm render` use all cores. With only a few tracks the work stays on one, because waking the others costs more than it saves.
 
-A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take about 25% of one core. To keep that down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
+A chord costs more than a drum. Eight tracks that each play a new chord of four notes on every beat, on the supersaw, pad, guitar, FM synth, organ, trumpet, Rhodes and subsynth, take almost 30% of one core. Part of that is the sixteen notes a track can hold, so that one chord rings into the next. To keep it down, envelopes and filters of instruments with many parts are worked out for every 16th sample, with straight lines in between.
 
 So share a room with `.send('room')` rather than giving every track its own.
 
@@ -194,6 +197,7 @@ So share a room with `.send('room')` rather than giving every track its own.
 | Device | Time | Busy threads | Ahead | Gaps |
 |---|---|---|---|---|
 | Simulated | 11 min | 16 | 80 ms | None |
+| Simulated, 120 tracks | 3 min | 16 | 80 ms | None |
 | Speakers | 3 min | 16 | 80 ms | None |
 | Simulated | 7.5 min | 16 | 40 ms | 2, together 7 ms |
 | Speakers | 2 min | 16 | 40 ms | None |

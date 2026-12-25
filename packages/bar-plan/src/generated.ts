@@ -184,10 +184,25 @@ export type NotePlan = {
  */
   readonly accent?: boolean
 /**
+ * Loudness of this note, on top of the level of the track. Absent means 1.
+ */
+  readonly level?: number
+/**
+ * Where this note is, on top of the place of the track. -1 is left, 1 is right. Absent means centre.
+ */
+  readonly pan?: number
+/**
+ * How many octaves the filter is above where the track has it, for this note. Absent means 0.
+ */
+  readonly filter?: number
+/**
  * Hold this note and glide into the next one on the track.
  */
   readonly slide?: boolean
 }
+
+/** The most tracks one bar can hold. */
+export const MOST_TRACKS = 128
 
 /** The schema itself, to check plans against. */
 export const barPlanSchema: object = {
@@ -232,7 +247,7 @@ export const barPlanSchema: object = {
     },
     "tracks": {
       "type": "array",
-      "maxItems": 64,
+      "maxItems": 128,
       "items": {
         "$ref": "#/definitions/TrackPlan"
       }
@@ -343,7 +358,7 @@ export const barPlanSchema: object = {
           "description": "1 is as loud as the track itself.",
           "type": "number",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 16
         }
       }
     },
@@ -547,6 +562,21 @@ export const barPlanSchema: object = {
         "accent": {
           "description": "Play this note harder.",
           "type": "boolean"
+        },
+        "level": {
+          "description": "Loudness of this note, on top of the level of the track. Absent means 1.",
+          "type": "number",
+          "minimum": 0
+        },
+        "pan": {
+          "description": "Where this note is, on top of the place of the track. -1 is left, 1 is right. Absent means centre.",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "filter": {
+          "description": "How many octaves the filter is above where the track has it, for this note. Absent means 0.",
+          "type": "number"
         },
         "slide": {
           "description": "Hold this note and glide into the next one on the track.",

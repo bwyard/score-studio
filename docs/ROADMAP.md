@@ -13,7 +13,7 @@ Songs, seeds and live editing work. The engine plays all 39 instruments and ever
 | 1. Basic sounds | Play all ten example songs: kick, snare, hi-hat, synth, samples, theremin, sax, distortion, delay | Done |
 | 2. Movement | Sweep any setting over time, and duck the bass under the kick | Done |
 | 3. Mixing | Use the remaining effects, sends, groups and EQ | Done |
-| 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | |
+| 4. Richer songs | Play chords and layers in one part, run several patterns at once, and use live commands such as mute and solo | Done |
 | 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | |
 | 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | All instruments play. Recording a set is still to come |
 | 7. On stage | Control Score with MIDI hardware and sample live. Then play the first real set | |
