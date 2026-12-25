@@ -1,4 +1,5 @@
 import type { NotePlan } from '@score/bar-plan'
+import { FM6, FMSynth, lfo } from '@score/dsl'
 import { resolveBar } from '@score/resolver'
 import { describe, expect, it } from 'vitest'
 import { readLiveSong } from '../src/index.js'
@@ -33,6 +34,25 @@ describe('fm6', () => {
     expect(() => trackOf("fm6('a2').op(2, { ratio: 99 })")).toThrow('from 0 to 32')
     expect(() => trackOf("fm6('a2').op(2, { speed: 1 })")).toThrow('op2.speed')
     expect(() => trackOf("fm6('a2').sound('tuba')")).toThrow("'epiano', 'bell', 'bass', 'organ', 'brass', 'pluck'")
+  })
+
+  it('goes by the ratio or by the fixed pitch, whichever is written last', () => {
+    expect(trackOf("fm6('a2').op(2, { fixed: 100, level: .5 }).op(2, { ratio: 3 })").params).toEqual({ op2: { level: 0.5, ratio: 3 } })
+    expect(trackOf("fm6('a2').op2Ratio(3).op2Fixed(100)").params).toEqual({ op2: { fixed: 100 } })
+    expect(notesOf("fm6('a2*2').op2Fixed(100).op2Ratio('~ 3')").map(({ params }) => params)).toEqual([{ op2: { fixed: 100 } }, undefined])
+    expect(trackOf("fm6('a2*2').op2Fixed(100).op2Ratio('~ 3')").params).toEqual({ op2: { ratio: 3 } })
+  })
+
+  it('has no half algorithms and no operator without something to change', () => {
+    expect(() => trackOf("fm6('a2').algorithm(5.5)")).toThrow('Use a whole number from 1 to 32')
+    expect(() => trackOf("fm6('a2').algorithm('5 6.5')")).toThrow('Use a whole number from 1 to 32')
+    for (const nothing of ['2', '2, {}', '2, 3']) expect(() => trackOf(`fm6('a2').op(${nothing})`), nothing).toThrow('Write what to change')
+  })
+
+  it('has every command in its type', () => {
+    const part = FM6('a3').sound('bell').algorithm(3).modIndex(lfo(1)).feedback(1.5).touch(1).pitchFrom(12).pitchFall(0.1).op2Ratio('1 3').op6Wave('half')
+    expect(part.props).toMatchObject({ sound: 'bell', algorithm: 3, feedback: 1.5, touch: 1, pitchFrom: 12, pitchFall: 0.1, op6: { wave: 'half' } })
+    expect(FMSynth('a3').modIndex(lfo(1)).touch(0).props).toMatchObject({ touch: 0 })
   })
 
   it('gives every note or bar an operator of its own', () => {

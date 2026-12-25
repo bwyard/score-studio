@@ -4,7 +4,7 @@
 use super::fm::{HIGHEST, turned};
 use super::line::{EVERY, Line};
 use super::strike::{CURVED, fall};
-use super::{Note, has_ended, moved};
+use super::{Note, has_ended};
 use crate::convert::approximate;
 use crate::motion::Motion;
 use crate::params::Params;
@@ -323,6 +323,10 @@ impl Fm6Settings {
             }
             *operator = operator.read(own);
             *wave = own.one_of("wave", &WAVES).unwrap_or(*wave);
+            // Where it stands still, the others are not centred.
+            if operator.pitch <= 0.0 {
+                *wave = Wave::Sine;
+            }
         }
         Self {
             level: params.group("envelope").envelope(usual.level),
@@ -332,7 +336,7 @@ impl Fm6Settings {
             fixed,
             index: params.number("modIndex", 0.0..=40.0).unwrap_or(usual.index),
             feedback: params
-                .number("feedback", 0.0..=1.0)
+                .number("feedback", 0.0..=7.0)
                 .unwrap_or(usual.feedback),
             touch: params.number("touch", 0.0..=1.0).unwrap_or(usual.touch),
             pitch_from: params
@@ -461,7 +465,7 @@ impl Fm6 {
 
         // The turns are for the note where it was written, and the pitches for where it is now.
         let written = settings.pitches(self.hz, motion.detune);
-        let above = moved(self.hz, motion.pitch * self.pitch.now()) / self.hz;
+        let above = motion.pitch * self.pitch.now();
         let mut pitches = written;
         for (pitch, place) in pitches.iter_mut().zip(0..) {
             *pitch *= if has(settings.fixed, place) {
@@ -495,7 +499,9 @@ impl Fm6 {
         let bending = Bending {
             layout,
             pitches,
-            bends: depths.map(|depth| depth * index),
+            waves: &settings.waves,
+            depths,
+            index,
             itself,
         };
         let part = bending.fitting(highest);
@@ -508,12 +514,7 @@ impl Fm6 {
             });
         }
         self.itself = self.itself.towards(itself * part / TAU);
-        let others = pitches
-            .iter()
-            .zip(&settings.waves)
-            .filter(|(_, wave)| **wave != Wave::Sine);
-        let top = others.fold(0.0_f32, |top, (pitch, _)| top.max(*pitch));
-        self.shape = overtones(top, highest);
+        self.shape = shape(bending.reach(part, highest).of_waves, highest);
 
         let (gain, level) = adsr_curve_step(self.level, &settings.level, CURVED, held, dt);
         self.level = level;
@@ -581,62 +582,112 @@ fn overtones(hz: f32, highest: f32) -> f32 {
     (highest / (16.0 * hz.max(1.0))).min(1.0)
 }
 
+/// How much of a wave there is room for when it reaches up to `hz` as a sine.
+///
+/// Its overtones fall with the square of their number: from the tenth they are more than 40 dB down.
+fn shape(hz: f32, highest: f32) -> f32 {
+    (highest / (10.0 * hz.max(1.0))).powi(2).min(1.0)
+}
+
+/// How much further the overtones of a wave reach that bends itself by `itself` radians.
+fn steeper(itself: f32) -> f32 {
+    if itself <= 1.0 {
+        1.0 / (1.0 - 0.8 * itself)
+    } else {
+        // From here on it goes on as steep as it was at 1.
+        5.0 + 20.0 * (itself - 1.0)
+    }
+}
+
+/// Whether something this loud, or bending by this many radians, counts. All of it from the lowest hundredths on, so
+/// that nothing jumps when it fades.
+fn counts(amount: f32) -> f32 {
+    (50.0 * amount).min(1.0)
+}
+
 /// What the operators do to each other at one moment.
 struct Bending<'a> {
     layout: &'a Layout,
     pitches: Each,
-    /// How far each bends others, in radians.
-    bends: Each,
+    waves: &'a [Wave; OPERATORS],
+    /// How loud each is, or how far it bends others as a share of `index`.
+    depths: Each,
+    index: f32,
     /// How far the loop bends.
     itself: f32,
 }
 
+/// The highest pitches in a sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Reach {
+    of_all: f32,
+    /// Only of what has an operator in it that is not a sine.
+    of_waves: f32,
+}
+
 impl Bending<'_> {
-    /// About the highest pitch in the sound, when `part` of the bending is left.
+    /// About the highest pitches in the sound, when `part` of the bending is left.
     ///
     /// Bending by `index` with a sine spreads a sound over about `index + 1` multiples of its pitch. One that is
     /// bent itself does the same with the highest pitch it has.
-    fn widest(&self, part: f32) -> f32 {
+    /// An operator that is heard but silent does not count, and one that nothing bends fades out by itself when it is
+    /// too high.
+    fn reach(&self, part: f32, highest: f32) -> Reach {
         // How much wider each operator makes one that it bends.
         let mut spreads = [0.0; OPERATORS];
-        let mut widest = 0.0_f32;
+        let mut waved = 0_u8;
+        let mut found = Reach {
+            of_all: 0.0,
+            of_waves: 0.0,
+        };
         let all = (0_u8..6).zip(
             self.pitches
                 .iter()
-                .zip(&self.bends)
+                .zip(&self.depths)
+                .zip(self.waves)
                 .zip(&self.layout.bent_by),
         );
-        for (place, ((pitch, bend), bent_by)) in all.rev() {
-            // A loop makes a wave steeper by up to `1 / (1 - itself)`, and its overtones reach about as much further.
+        for (place, (((pitch, depth), wave), bent_by)) in all.rev() {
             let steeper = if place == self.layout.to {
-                1.0 / (1.0 - 0.8 * self.itself * part)
+                steeper(self.itself * part)
             } else {
                 1.0
             };
             let reach = pitch * steeper + sum(&spreads, *bent_by);
+            let has_wave = *wave != Wave::Sine || waved & bent_by != 0;
             if has(self.layout.heard, place) {
-                widest = widest.max(reach);
+                let alone = pitch.min(highest);
+                let reach = alone + counts(*depth) * (reach - alone).max(0.0);
+                found.of_all = found.of_all.max(reach);
+                if has_wave && *depth > 0.0 {
+                    found.of_waves = found.of_waves.max(reach);
+                }
+                continue;
             }
-            let bend = bend * part;
+            // The first pair of side bands is there at once, but too quiet to hear in the lowest hundredths.
+            let bend = depth * self.index * part;
             if let Some(spread) = spreads.get_mut(usize::from(place)) {
-                // The first pair of side bands is there at once, but too quiet to hear in the lowest hundredths.
-                *spread = (bend + (50.0 * bend).min(1.0)) * reach;
+                *spread = (bend + counts(bend)) * reach;
+            }
+            if has_wave && bend > 0.0 {
+                waved |= 1 << place;
             }
         }
-        widest
+        found
     }
 
     /// How much of the bending there is room for below `highest`.
     fn fitting(&self, highest: f32) -> f32 {
-        if self.widest(1.0) <= highest {
+        let fits = |part| self.reach(part, highest).of_all <= highest;
+        if fits(1.0) {
             return 1.0;
         }
-        let halved = (0..12).fold((0.0_f32, 1.0), |(fits, too_much), _| {
-            let middle = fits.midpoint(too_much);
-            if self.widest(middle) <= highest {
+        let halved = (0..12).fold((0.0_f32, 1.0), |(fitting, too_much), _| {
+            let middle = fitting.midpoint(too_much);
+            if fits(middle) {
                 (middle, too_much)
             } else {
-                (fits, middle)
+                (fitting, middle)
             }
         });
         halved.0
@@ -716,29 +767,90 @@ mod tests {
         assert!((Wave::Triangle.at(0.125, 1.0) - 0.5).abs() < 1e-3);
     }
 
+    fn bending(layout: &Layout, pitches: Each, bends: Each) -> Bending<'_> {
+        Bending {
+            layout,
+            pitches,
+            waves: &[Wave::Sine; 6],
+            depths: bends,
+            index: 1.0,
+            itself: 0.0,
+        }
+    }
+
+    const TOP: f32 = 21_600.0;
+
     #[test]
     fn bending_that_fits_stays_and_more_is_taken_back_until_it_does() {
-        let of = |layout, pitch, bends| Bending {
-            layout,
-            pitches: [pitch; 6],
-            bends,
-            itself: 0.0,
-        };
-        let pairs = of(&LAYOUTS[4], 440.0, [0.0, 3.0, 0.0, 3.0, 0.0, 3.0]);
-        assert!((pairs.widest(1.0) - 440.0 * 5.0).abs() < 0.1);
-        assert_eq!(pairs.fitting(21_600.0), 1.0);
+        let widest = |of: &Bending<'_>| of.reach(1.0, TOP).of_all;
+        let pairs = bending(&LAYOUTS[4], [440.0; 6], [1.0, 3.0, 1.0, 3.0, 1.0, 3.0]);
+        assert!((widest(&pairs) - 440.0 * 5.0).abs() < 0.1);
+        assert_eq!(pairs.fitting(TOP), 1.0);
         let part = pairs.fitting(1_320.0);
         assert!((part * 3.0 - 1.0).abs() < 0.01, "{part}");
         // In a stack, one that is bent itself reaches further.
-        let stack = of(&LAYOUTS[2], 100.0, [0.0, 1.0, 1.0, 0.0, 0.0, 0.0]);
-        let reach = stack.widest(1.0);
-        assert!((reach - (100.0 + 2.0 * (100.0 + 2.0 * 100.0))).abs() < 0.1);
+        let stack = bending(&LAYOUTS[2], [100.0; 6], [1.0, 1.0, 1.0, 0.0, 0.0, 0.0]);
+        assert!((widest(&stack) - (100.0 + 2.0 * (100.0 + 2.0 * 100.0))).abs() < 0.1);
         // And so does one that bends itself.
         let looped = Bending {
             itself: 1.0,
             ..pairs
         };
-        assert!((looped.widest(1.0) - 440.0 * (1.0 + 4.0 * 5.0)).abs() < 0.1);
+        assert!((widest(&looped) - 440.0 * (1.0 + 4.0 * 5.0)).abs() < 0.1);
+    }
+
+    #[test]
+    fn one_that_is_too_high_or_silent_leaves_the_bending_of_the_others() {
+        let mut pitches = [440.0; 6];
+        pitches[2] = 23_000.0;
+        pitches[3] = 2_000.0;
+        let bends = [1.0, 3.0, 0.0, 3.0, 1.0, 3.0];
+        assert_eq!(bending(&LAYOUTS[4], pitches, bends).fitting(TOP), 1.0);
+        // While it fades in there is no jump.
+        let parts = [0.0, 0.001, 0.01, 0.02, 1.0].map(|depth| {
+            pitches[2] = 20_000.0;
+            let mut bends = bends;
+            bends[2] = depth;
+            bending(&LAYOUTS[4], pitches, bends).fitting(TOP)
+        });
+        assert_eq!(parts[0], 1.0);
+        assert!(parts.is_sorted_by(|a, b| a >= b), "{parts:?}");
+        assert!(parts[1] > 0.3 && parts[4] < 0.05, "{parts:?}");
+    }
+
+    #[test]
+    fn a_loop_reaches_further_the_more_it_bends_without_a_jump() {
+        assert_eq!(steeper(0.0), 1.0);
+        assert!((steeper(1.0) - 5.0).abs() < 1e-3);
+        let all = (0..=700_u16).map(|n| steeper(f32::from(n) / 100.0));
+        let all: Vec<f32> = all.collect();
+        assert!(
+            all.windows(2)
+                .all(|two| (0.0..0.3).contains(&(two[1] - two[0])))
+        );
+    }
+
+    #[test]
+    fn only_what_has_a_wave_in_it_decides_how_much_of_the_wave_is_left() {
+        let mut waves = [Wave::Sine; 6];
+        let pitches = [100.0, 200.0, 5_000.0, 300.0, 100.0, 400.0];
+        let depths = [1.0; 6];
+        let of = |waves: &[Wave; 6]| {
+            let all = Bending {
+                waves,
+                ..bending(&LAYOUTS[4], pitches, depths)
+            };
+            all.reach(1.0, TOP).of_waves
+        };
+        assert_eq!(of(&waves), 0.0);
+        waves[0] = Wave::Half;
+        assert!((of(&waves) - 500.0).abs() < 0.1);
+        waves[5] = Wave::Half;
+        assert!((of(&waves) - 900.0).abs() < 0.1);
+        waves[3] = Wave::Half;
+        assert!((of(&waves) - 5_600.0).abs() < 0.1);
+        assert_eq!(shape(2_160.0, TOP), 1.0);
+        assert!((shape(4_320.0, TOP) - 0.25).abs() < 1e-3);
     }
 
     #[test]

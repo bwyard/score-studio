@@ -1100,7 +1100,7 @@ Its options. Write them after the notes, or use the command.
 | `sound` | `.sound()` | The sound to start from. It decides what every other option is without it. | `'epiano'` |
 | `algorithm` | `.algorithm()` | How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. From 1 to 32. A whole number. | `5` |
 | `modIndex` | `.modIndex()` | How far a wave at `level` 1 bends another, so how bright all of it is. From 0 to 40. | `5` |
-| `feedback` | `.feedback()` | How much one wave bends itself, which makes it rough. From 0 to 1. | `0` |
+| `feedback` | `.feedback()` | How far one wave bends itself. From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise. | `0` |
 | `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
 | `pitchFrom` | `.pitchFrom()` | How far from its pitch a note starts, in semitones. From -48 to 48. | `0` |
 | `pitchFall` | `.pitchFall()` | Seconds it takes to get to its pitch from there. From 0 to 60. | `0.05` |
@@ -1116,7 +1116,7 @@ Its options. Write them after the notes, or use the command.
 | `op1.release` | `.op1Release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
 | `op1.ratio` | `.op1Ratio()` | Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal. | `1` |
 | `op1.detune` | `.op1Detune()` | How far it is out of tune, in hundredths of a semitone. From -1200 to 1200. | `0` |
-| `op1.fixed` | `.op1Fixed()` | A pitch in Hz that stays the same for every note, instead of `ratio`. From 0.1 to 20000. Without it, its pitch follows the note. |  |
+| `op1.fixed` | `.op1Fixed()` | A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000. Without it, its pitch follows the note. |  |
 | `op1.level` | `.op1Level()` | How loud it is, or how far it bends the ones it is connected to. From 0 to 1. | `1` |
 | `op1.wave` | `.op1Wave()` | Its shape: `'half'` is a sine with silence in place of its lower half, `'full'` one with that half turned up. | `'sine'` |
 | `op2` | `.op(2, …)` | Operator 2, with the same options as `op1`. |  |
@@ -1449,7 +1449,8 @@ hat('x*16').vol('.8 .3 .5 .3')
 
 ### `.vel(level)`
 
-Set how hard notes are played, on top of the volume.
+Set how hard notes are played, on top of the volume. On `fm`, `fm6` and `lead` a soft note is also less bright, unless
+they have `.touch(0)`.
 
 - `level`: A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
 
@@ -2211,7 +2212,7 @@ sax('a3').attack(0.8)
 
 Set how long a note takes to fall from full level to its sustain level.
 
-Does nothing on `fm6`, `organ` and `theremin`.
+Does nothing on `fm6`, `organ` and `theremin`. On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`.
 
 - `seconds`: Time in seconds. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
 
@@ -2749,7 +2750,87 @@ Roughen the sound by feeding it back into itself.
 fm('a3').feedback(0.3)
 ```
 
+### `.touch(amount)`
+
+Set how much brighter a hard note is than a soft one.
+
+- `amount`: From 0 to 1. With 0, `.vel()` only makes it louder. 0.5 without it.
+
+```js
+fm('a2*4').vel('1 .4 .7 .4').touch(1)
+```
+
 ## Only on fm6 (FM6)
+
+### `.sound(name)`
+
+Pick the sound to start from. It decides what every other option is without it.
+
+- `name`: `'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`. Or text: `'<bell bass>'` has one for each bar.
+
+```js
+fm6('a3 - c4 -').sound('bell')
+```
+
+### `.algorithm(number)`
+
+Set how the six are connected.
+
+- `number`: A whole number from 1 to 32, as on a DX7: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. 5 without it.
+
+```js
+fm6('a2').algorithm(1)
+```
+
+### `.modIndex(n)`
+
+Set how bright all of it is.
+
+- `n`: How far a wave at `level` 1 bends another, from 0 to 40. Or a movement such as `lfo(1)`. 5 without it.
+
+```js
+fm6('a2').modIndex(lfo(1))
+```
+
+### `.feedback(n)`
+
+Set how far one wave bends itself.
+
+- `n`: From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise. 0 without it.
+
+```js
+fm6('a2').feedback(1.5)
+```
+
+### `.touch(amount)`
+
+Set how much brighter a hard note is than a soft one.
+
+- `amount`: From 0 to 1. With 0, `.vel()` only makes it louder. 0.5 without it.
+
+```js
+fm6('a2*4').vel('1 .4 .7 .4').touch(1)
+```
+
+### `.pitchFrom(semitones)`
+
+Start every note at another pitch.
+
+- `semitones`: How far from its own, from -48 to 48. 0 without it.
+
+```js
+fm6('a2*4').pitchFrom(12)
+```
+
+### `.pitchFall(seconds)`
+
+Set how fast a note gets to its own pitch.
+
+- `seconds`: From 0 to 60. 0.05 without it.
+
+```js
+fm6('a2*4').pitchFrom(12).pitchFall(0.2)
+```
 
 ### `.op(number, options)`
 

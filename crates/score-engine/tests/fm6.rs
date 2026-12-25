@@ -106,7 +106,7 @@ fn side_bands_are_as_loud_as_the_formula_says() {
 type Known = (u32, &'static str, &'static [usize], (usize, usize));
 
 /// Which operators bend which, which are heard, and the loop, as the front of the synthesizer shows them.
-const WELL_KNOWN: [Known; 14] = [
+const WELL_KNOWN: [Known; 32] = [
     (1, "2>1 6>5 5>4 4>3", &[1, 3], (6, 6)),
     (2, "2>1 6>5 5>4 4>3", &[1, 3], (2, 2)),
     (3, "3>2 2>1 6>5 5>4", &[1, 4], (6, 6)),
@@ -115,11 +115,29 @@ const WELL_KNOWN: [Known; 14] = [
     (6, "2>1 4>3 6>5", &[1, 3, 5], (5, 6)),
     (7, "2>1 6>5 4>3 5>3", &[1, 3], (6, 6)),
     (8, "2>1 6>5 4>3 5>3", &[1, 3], (4, 4)),
+    (9, "2>1 6>5 4>3 5>3", &[1, 3], (2, 2)),
+    (10, "3>2 2>1 5>4 6>4", &[1, 4], (3, 3)),
+    (11, "3>2 2>1 5>4 6>4", &[1, 4], (6, 6)),
+    (12, "2>1 4>3 5>3 6>3", &[1, 3], (2, 2)),
+    (13, "2>1 4>3 5>3 6>3", &[1, 3], (6, 6)),
+    (14, "2>1 5>4 6>4 4>3", &[1, 3], (6, 6)),
+    (15, "2>1 5>4 6>4 4>3", &[1, 3], (2, 2)),
     (16, "4>3 6>5 2>1 3>1 5>1", &[1], (6, 6)),
+    (17, "4>3 6>5 2>1 3>1 5>1", &[1], (2, 2)),
     (18, "6>5 5>4 2>1 3>1 4>1", &[1], (3, 3)),
     (19, "3>2 2>1 6>4 6>5", &[1, 4, 5], (6, 6)),
+    (20, "3>1 3>2 5>4 6>4", &[1, 2, 4], (3, 3)),
+    (21, "3>1 3>2 6>4 6>5", &[1, 2, 4, 5], (3, 3)),
     (22, "2>1 6>3 6>4 6>5", &[1, 3, 4, 5], (6, 6)),
+    (23, "3>2 6>4 6>5", &[1, 2, 4, 5], (6, 6)),
+    (24, "6>3 6>4 6>5", &[1, 2, 3, 4, 5], (6, 6)),
+    (25, "6>4 6>5", &[1, 2, 3, 4, 5], (6, 6)),
+    (26, "3>2 5>4 6>4", &[1, 2, 4], (6, 6)),
+    (27, "3>2 5>4 6>4", &[1, 2, 4], (3, 3)),
     (28, "2>1 5>4 4>3", &[1, 3, 6], (5, 5)),
+    (29, "4>3 6>5", &[1, 2, 3, 5], (6, 6)),
+    (30, "5>4 4>3", &[1, 2, 3, 6], (5, 5)),
+    (31, "6>5", &[1, 2, 3, 4, 5], (6, 6)),
     (32, "", &[1, 2, 3, 4, 5, 6], (6, 6)),
 ];
 
@@ -212,6 +230,9 @@ fn high_notes_bring_no_false_tones() {
         (16, 3.0, 0.5),
         (18, 40.0, 1.0),
         (4, 2.0, 1.0),
+        (32, 0.0, 1.6),
+        (32, 0.0, 3.2),
+        (5, 3.0, 6.3),
     ] {
         for hz in [1_760.0, 3_520.0] {
             let heard = play(steady(algorithm, index, feedback, full), hz, 0.6);
@@ -471,4 +492,102 @@ fn a_high_sine_leaves_the_overtones_of_a_low_wave_alone() {
     };
     assert!(of(0.0) > 0.05);
     assert!((of(0.5) / of(0.0) - 1.0).abs() < 1e-3);
+}
+
+/// All silent but the given ones.
+fn some(all: &[(usize, (f64, f64))]) -> [(f64, f64); 6] {
+    let mut operators = [SILENT; 6];
+    for (number, operator) in all {
+        operators[number - 1] = *operator;
+    }
+    operators
+}
+
+#[test]
+fn an_operator_that_cannot_be_heard_does_not_change_the_others() {
+    let pair = [(1, (1.0, 1.0)), (2, (1.0, 0.6))];
+    let of = |third: (f64, f64)| {
+        let operators = some(&[pair[0], pair[1], (3, third)]);
+        play(steady(5, 5.0, 0.0, operators), 880.0, 0.5)
+    };
+    let alone = of(SILENT);
+    assert!(brightness(&alone[at(0.1)..], 880.0) > 1.0);
+    // Too high to be heard. The other is half as loud, because there is room for two.
+    let apart = |(both, alone): (&f32, &f32)| (2.0 * both - alone).abs();
+    let too_high = of((32.0, 1.0));
+    assert!(too_high.iter().zip(&alone).map(apart).fold(0.0, f32::max) < 1e-4);
+    assert_eq!(of((20.0, 0.0)), alone);
+}
+
+#[test]
+fn waves_that_bend_or_are_bent_bring_no_false_tones() {
+    for wave in ["half", "full", "triangle"] {
+        for (number, index) in [(1, 2.0), (2, 2.0), (2, 5.0)] {
+            for hz in [880.0, 1_760.0, 3_520.0] {
+                let operators = some(&[(1, (1.0, 1.0)), (2, (1.0, 1.0))]);
+                let mut params = steady(5, index, 0.0, operators);
+                params[format!("op{number}")]["wave"] = json!(wave);
+                let heard = play(params, hz, 0.6);
+                let below = false_tones(&heard[at(0.1)..], hz as f32);
+                assert!(
+                    below < -40.0,
+                    "{wave} as {number}, index {index} at {hz} Hz: {below} dB"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wave_that_bends_a_low_note_is_all_there() {
+    let of = |wave: &str| {
+        let operators = some(&[(1, (1.0, 1.0)), (2, (1.0, 1.0))]);
+        let mut params = steady(5, 3.0, 0.0, operators);
+        params["op2"]["wave"] = json!(wave);
+        play(params, 220.0, 0.4)
+    };
+    let (sine, half) = (of("sine"), of("half"));
+    let apart: f32 = sine.iter().zip(&half).map(|(a, b)| (a - b).abs()).sum();
+    assert!(apart / sine.len() as f32 > 0.2);
+}
+
+#[test]
+fn a_loop_goes_from_a_sine_over_a_saw_to_noise() {
+    let of = |feedback: f64| {
+        let operators = some(&[(6, (1.0, 1.0))]);
+        play(alone(feedback, operators), 110.0, 0.6)[at(0.1)..].to_vec()
+    };
+    let nth = |heard: &[f32], n: f32| level(heard, 110.0 * n) / level(heard, 110.0);
+    assert!(nth(&of(0.0), 2.0) < 1e-3);
+    // The overtones of a saw are 1/2 and 1/3 as loud.
+    let saw = of(1.6);
+    assert!((nth(&saw, 2.0) - 0.5).abs() < 0.12, "{}", nth(&saw, 2.0));
+    assert!((nth(&saw, 3.0) - 0.33).abs() < 0.12, "{}", nth(&saw, 3.0));
+    let between = |heard: &[f32]| {
+        (20..80)
+            .map(|n| level(heard, 110.0 * (n as f32 + 0.5)))
+            .fold(0.0, f64::max)
+    };
+    assert!(between(&of(6.3)) > 20.0 * between(&saw));
+}
+
+#[test]
+fn a_high_note_that_starts_even_higher_brings_no_false_tones() {
+    let mut params = alone(0.0, some(&[(1, (1.0, 1.0))]));
+    params["pitchFrom"] = json!(36);
+    params["pitchFall"] = json!(60);
+    // It is at about 30 kHz, which would come back at 18 kHz.
+    let heard = play(params, 4_000.0, 0.2);
+    assert!(peak(&heard[at(0.02)..]) < 1e-3);
+}
+
+#[test]
+fn an_operator_that_stands_still_does_not_push_the_speaker() {
+    for wave in ["sine", "half", "full", "triangle"] {
+        let mut params = alone(0.0, some(&[(1, (0.0, 1.0)), (2, (1.0, 0.1))]));
+        params["op1"]["wave"] = json!(wave);
+        let heard = play(params, 220.0, 0.6);
+        let mean = heard[at(0.1)..at(0.5)].iter().sum::<f32>() / at(0.4) as f32;
+        assert!(mean.abs() < 1e-3, "{wave}: {mean}");
+    }
 }

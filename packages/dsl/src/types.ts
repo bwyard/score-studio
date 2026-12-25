@@ -535,12 +535,12 @@ export type SubSynthDSLProps = Melodic & {
 }
 
 /** One of the six waves of {@link FM6}. */
-type Operator = Envelope & {
+export type Operator = Envelope & {
   /** Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal. */
   readonly ratio?: number
   /** How far it is out of tune, in hundredths of a semitone. From -1200 to 1200. */
   readonly detune?: number
-  /** A pitch in Hz that stays the same for every note, instead of `ratio`. From 0.1 to 20000. Without it, its pitch follows the note. */
+  /** A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000. Without it, its pitch follows the note. */
   readonly fixed?: number
   /** How loud it is, or how far it bends the ones it is connected to. From 0 to 1. */
   readonly level?: number
@@ -569,7 +569,7 @@ export type FM6Props = Melodic & {
    */
   readonly modIndex?: number
   /**
-   * How much one wave bends itself, which makes it rough. From 0 to 1.
+   * How far one wave bends itself. From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise.
    *
    * @defaultValue 0
    */

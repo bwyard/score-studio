@@ -49,8 +49,8 @@ enum Load {
     Edm,
 }
 
-const CHORDS: [&str; 8] = [
-    "supersaw", "pad", "guitar", "fmsynth", "hammond", "trumpet", "rhodes", "subsynth",
+const CHORDS: [&str; 9] = [
+    "supersaw", "pad", "guitar", "fmsynth", "fm6", "hammond", "trumpet", "rhodes", "subsynth",
 ];
 
 /// Every track plays on every 16th note at 140 BPM. A load, not music.

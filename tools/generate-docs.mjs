@@ -457,6 +457,9 @@ const instrumentTrials = () => Object.fromEntries(played.map(name => [name, Obje
 
 const inWords = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
+/** When a command does work on an instrument that it changes nothing on at first. */
+const UNTIL = { decay: " On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`." }
+
 /** On which instruments a command changes something, when not on all. */
 const worksOn = command => {
   const unmoved = JSON.parse(readFileSync(inRepo('fixtures/unmoved.json'), 'utf8'))[SAME_AS[command] ?? command] ?? []
@@ -466,7 +469,7 @@ const worksOn = command => {
     ...names.filter(name => !drums.every(drum => names.includes(drum)) || !drums.includes(name)).map(name => `\`${name}\``),
   ])
   const moved = played.filter(name => !unmoved.includes(name))
-  return [moved.length < 8 ? `Works on ${list(moved)}.` : `Does nothing on ${list(unmoved)}.`]
+  return [moved.length < 8 ? `Works on ${list(moved)}.` : `Does nothing on ${list(unmoved)}.${UNTIL[command] ?? ''}`]
 }
 
 /** The defaults of every effect, by the name the engine has for it. */

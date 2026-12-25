@@ -8,13 +8,13 @@ import { ScoreError } from '@score/core'
 import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
-import { problem } from './options.js'
+import { isOptions, problem } from './options.js'
 import type { Movable, Values } from './setting.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
 import { readChord } from './theory.js'
 import type {
-  SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props,
+  SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
 } from './types.js'
@@ -130,7 +130,7 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
    * @param n - 0 is a plain sine, 10 is harsh. 3 without it.
    * @example `fm('a3').modIndex(6)`
    */
-  readonly modIndex: (n: Values) => FMSynthPart
+  readonly modIndex: (n: Movable) => FMSynthPart
   /**
    * Roughen the sound by feeding it back into itself.
    *
@@ -138,6 +138,13 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
    * @example `fm('a3').feedback(0.3)`
    */
   readonly feedback: (n: Values) => FMSynthPart
+  /**
+   * Set how much brighter a hard note is than a soft one.
+   *
+   * @param amount - From 0 to 1. With 0, `.vel()` only makes it louder. 0.5 without it.
+   * @example `fm('a2*4').vel('1 .4 .7 .4').touch(1)`
+   */
+  readonly touch: (amount: Values) => FMSynthPart
 }
 
 const makeFMSynth = (base: ChainablePart): FMSynthPart => ({
@@ -166,8 +173,60 @@ export const FMSynth = (pitch?: string | FMSynthDSLProps): FMSynthPart =>
 
 // ── FM6 ───────────────────────────────────────────────────────────────────────
 
-/** A part with the command that only {@link FM6} has. */
-export interface FM6Part extends PartDescriptor, ChainMethods<FM6Part> {
+/** A command for each option of each operator, such as `.op2Ratio(14)`. */
+type OperatorCommands<T> = Readonly<Record<`op${1 | 2 | 3 | 4 | 5 | 6}${Capitalize<keyof Operator>}`, (value: Values) => T>>
+
+/** A part with the commands that only {@link FM6} has. */
+export interface FM6Part extends PartDescriptor, ChainMethods<FM6Part>, OperatorCommands<FM6Part> {
+  /**
+   * Pick the sound to start from. It decides what every other option is without it.
+   *
+   * @param name - `'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`. Or text: `'<bell bass>'` has one for each bar.
+   * @example `fm6('a3 - c4 -').sound('bell')`
+   */
+  readonly sound: (name: string) => FM6Part
+  /**
+   * Set how the six are connected.
+   *
+   * @param number - A whole number from 1 to 32, as on a DX7: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. 5 without it.
+   * @example `fm6('a2').algorithm(1)`
+   */
+  readonly algorithm: (number: Values) => FM6Part
+  /**
+   * Set how bright all of it is.
+   *
+   * @param n - How far a wave at `level` 1 bends another, from 0 to 40. Or a movement such as `lfo(1)`. 5 without it.
+   * @example `fm6('a2').modIndex(lfo(1))`
+   */
+  readonly modIndex: (n: Movable) => FM6Part
+  /**
+   * Set how far one wave bends itself.
+   *
+   * @param n - From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise. 0 without it.
+   * @example `fm6('a2').feedback(1.5)`
+   */
+  readonly feedback: (n: Values) => FM6Part
+  /**
+   * Set how much brighter a hard note is than a soft one.
+   *
+   * @param amount - From 0 to 1. With 0, `.vel()` only makes it louder. 0.5 without it.
+   * @example `fm6('a2*4').vel('1 .4 .7 .4').touch(1)`
+   */
+  readonly touch: (amount: Values) => FM6Part
+  /**
+   * Start every note at another pitch.
+   *
+   * @param semitones - How far from its own, from -48 to 48. 0 without it.
+   * @example `fm6('a2*4').pitchFrom(12)`
+   */
+  readonly pitchFrom: (semitones: Values) => FM6Part
+  /**
+   * Set how fast a note gets to its own pitch.
+   *
+   * @param seconds - From 0 to 60. 0.05 without it.
+   * @example `fm6('a2*4').pitchFrom(12).pitchFall(0.2)`
+   */
+  readonly pitchFall: (seconds: Values) => FM6Part
   /**
    * Change one of the six waves. Each option also has a command, such as `.op2Ratio(14)`.
    *
@@ -175,16 +234,18 @@ export interface FM6Part extends PartDescriptor, ChainMethods<FM6Part> {
    * @param options - Any of `ratio`, `detune`, `fixed`, `level`, `attack`, `decay`, `sustain`, `release` and `wave`.
    * @example `fm6('c4 e4').op(2, { ratio: 3, level: .6 })`
    */
-  readonly op: (number: number, options: NonNullable<FM6Props['op1']>) => FM6Part
+  readonly op: (number: number, options: Operator) => FM6Part
 }
 
 const OPERATORS: ReadonlyArray<unknown> = [1, 2, 3, 4, 5, 6]
 
 const makeFM6 = (base: ChainablePart): FM6Part => ({
   ...(base as unknown as FM6Part),
-  op: (number, options) => OPERATORS.includes(number)
-    ? base.set({ [`op${String(number)}`]: options }) as unknown as FM6Part
-    : problem('op', number, 'Use a number from 1 to 6, and then its options, e.g. .op(2, { ratio: 3 }).'),
+  op: (number, options) => {
+    if (!OPERATORS.includes(number)) return problem('op', number, 'Use a number from 1 to 6, and then its options, e.g. .op(2, { ratio: 3 }).')
+    if (!isOptions(options) || Object.keys(options).length === 0) return problem('op', options, 'Write what to change after the number, e.g. .op(2, { ratio: 3 }).')
+    return base.set({ [`op${String(number)}`]: options }) as unknown as FM6Part
+  },
 })
 
 /**

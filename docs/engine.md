@@ -52,13 +52,13 @@ The brass and electric pianos are formulas with numbers fitted to recordings:
 `fm6` is built like a DX7, but is no copy of one:
 
 - **The 32 layouts** are the same, with the same numbers. They were checked against the table in Google's [music synthesizer for Android](https://github.com/google/music-synthesizer-for-android), whose authors measured a real one.
-- **The loop** of an operator that bends itself uses the mean of its last two samples, as [the hardware does](https://github.com/google/music-synthesizer-for-android/blob/master/wiki/Dx7Hardware.wiki). At 1 it bends by one radian, close to a sawtooth. A DX7 goes on to about three, where it turns into noise.
+- **The loop** of an operator that bends itself uses the mean of its last two samples, as [the hardware does](https://github.com/google/music-synthesizer-for-android/blob/master/wiki/Dx7Hardware.wiki). `feedback` is in radians: 1.5 is close to a sawtooth, and from about 3 on it turns into noise. The steps 1 to 7 of a DX7 are 0.1, 0.2, 0.4, 0.8, 1.6, 3.1 and 6.3. The loop has the envelope of its operator but not its `level`, which on a DX7 makes it weaker too. In the layouts 4 and 6 it goes around several operators, and turns into noise earlier.
 - **`level` is a plain share**, and `modIndex` is how many radians a level of 1 bends. On a DX7 the level is in steps of 0.75 dB, so 8 steps less is half as far.
 - **Envelopes** have an attack, decay, sustain and release. A DX7 has four levels and four rates, and can make high notes shorter and softer, which this does not.
-- **High notes are bent less**, all operators by the same share, when their overtones would not fit below 45% of the sample rate and come back as false lower tones.
+- **High notes are bent less**, all operators by the same share, when their overtones would not fit below 45% of the sample rate and come back as false lower tones. Of a wave that is no sine, as many overtones are left as there is room for.
 - **The sounds** are our own settings, and follow no recording and no DX7 patch.
 
-A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by.
+A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by. Songs that use `.vel()` on `fm` or `lead` sound a little softer than before it was there. `.touch(0)` brings that back.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
@@ -146,7 +146,7 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 | Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
 | Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
-| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart |
+| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune |
 | Drive | Multiplied: how hard the 808 and hard kicks are pressed |
 
 The last four take at most 5 ms too, also into a bar where they do not move.
