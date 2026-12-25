@@ -1,10 +1,10 @@
 use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Touch, Track, pan};
-use crate::convert::{approximate, exact, narrow};
+use crate::convert::{approximate, exact, narrow, whole};
 use crate::duck::Ducking;
 use crate::effects::{self, Chain, Time};
 use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
-use crate::voices::{Instrument, MOST_NOTES, Voice};
+use crate::voices::{Instrument, MOST_NOTES, Note, Voice};
 use rayon::prelude::*;
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
@@ -33,6 +33,103 @@ struct Now {
     sample_rate: f32,
 }
 
+/// How many times higher a note sounds than its voice plays by itself, on its way from the pitch before it.
+#[derive(Clone, Copy, Debug)]
+struct Bend {
+    now: f32,
+    to: f32,
+    /// Multiplies it for every sample, so it moves by equal intervals.
+    step: f32,
+    samples_left: u32,
+}
+
+impl Bend {
+    /// `from` is how many times higher the note before was.
+    fn new(to: f32, from: Option<f32>, seconds: f32, sample_rate: f32) -> Self {
+        let samples = whole(f64::from(seconds * sample_rate));
+        let from = from.filter(|_| samples > 0).unwrap_or(1.0);
+        Self {
+            now: to * from,
+            to,
+            step: from.powf(-1.0 / approximate(samples.max(1))),
+            samples_left: samples,
+        }
+    }
+
+    fn step(self) -> Self {
+        match self.samples_left {
+            0 => self,
+            1 => Self {
+                now: self.to,
+                samples_left: 0,
+                ..self
+            },
+            left => Self {
+                now: self.now * self.step,
+                samples_left: left - 1,
+                ..self
+            },
+        }
+    }
+}
+
+/// How high the last notes of a track are, for the ones that slide from them. Notes that start together are a chord,
+/// and each note of the next one slides from its own.
+#[derive(Clone, Copy, Debug)]
+struct Heights {
+    since: u64,
+    now: [f32; MOST_NOTES as usize],
+    count: usize,
+    before: [f32; MOST_NOTES as usize],
+    counted: usize,
+}
+
+impl Heights {
+    const NONE: Self = Self {
+        since: 0,
+        now: [0.0; MOST_NOTES as usize],
+        count: 0,
+        before: [0.0; MOST_NOTES as usize],
+        counted: 0,
+    };
+
+    /// With one more note, and the height that it slides from.
+    fn with(self, height: f32, sample: u64) -> (Self, Option<f32>) {
+        let chord = if self.since == sample {
+            self
+        } else {
+            Self {
+                since: sample,
+                count: 0,
+                before: self.now,
+                counted: self.count,
+                ..self
+            }
+        };
+        let last = chord.counted.checked_sub(1);
+        let from = last.and_then(|last| chord.before.get(chord.count.min(last)).copied());
+        let mut now = chord.now;
+        let Some(place) = now.get_mut(chord.count) else {
+            return (chord, from);
+        };
+        *place = height;
+        let next = Self {
+            now,
+            count: chord.count + 1,
+            ..chord
+        };
+        (next, from)
+    }
+}
+
+/// How high a note is, compared with the others of its track. Unknown when an instrument plays its usual note.
+fn height(note: Note, instrument: &Instrument) -> Option<f32> {
+    match instrument.own_pitch() {
+        Some(_) => Some(note.bend),
+        None => note.frequency.map(|hz| hz * note.bend),
+    }
+}
+
 /// One sounding note, and how far it has been cut off.
 #[derive(Clone, Copy, Debug)]
 struct Sounding {
@@ -46,6 +143,7 @@ struct Sounding {
     touch: Touch,
     /// Where its touch goes, when it glided into another note.
     next_touch: Touch,
+    bend: Bend,
 }
 
 impl Sounding {
@@ -57,8 +155,10 @@ impl Sounding {
         }
         let motion = Motion {
             filter: motion.filter * self.touch.filter,
+            pitch: motion.pitch * self.bend.now,
             ..motion
         };
+        self.bend = self.bend.step();
         let (frame, goes_on) = self.voice.advance(sample_rate, motion);
         let level = self.level;
         if self.cut {
@@ -121,6 +221,7 @@ struct Slot {
     /// How much of the last block it sounded for.
     lasted: usize,
     notes: u32,
+    heights: Heights,
     voices: [Option<Sounding>; VOICES],
 }
 
@@ -177,6 +278,7 @@ impl Slot {
         routed: 0,
         lasted: 0,
         notes: 0,
+        heights: Heights::NONE,
         voices: [None; VOICES],
     };
 
@@ -346,17 +448,17 @@ impl Slot {
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
-    fn start(
-        self,
-        event: &Event,
-        instrument: &Instrument,
-        moment: Moment,
-        now: Now,
-        idle: bool,
-    ) -> Self {
+    fn start(self, event: &Event, track: &Track, moment: Moment, now: Now, idle: bool) -> Self {
+        let instrument = &track.instrument;
         let Some(voice) = instrument.start(event.note) else {
             return self;
         };
+        let height = height(event.note, instrument);
+        let (heights, before) = height.map_or((self.heights, None), |height| {
+            self.heights.with(height, now.sample)
+        });
+        let from = before.zip(height).map(|(before, height)| before / height);
+        let bend = Bend::new(event.note.bend, from, track.glide, now.sample_rate);
         let order = self.notes.wrapping_add(1);
         // A silent track takes its level at once, so the front of the note is not softened.
         let gain = if idle { self.target(moment) } else { self.gain };
@@ -375,9 +477,11 @@ impl Slot {
             cut: false,
             touch: event.touch,
             next_touch: event.touch,
+            bend,
         };
         Self {
             gain,
+            heights,
             notes: order,
             ..slot.with_voice(place, &new)
         }
@@ -746,7 +850,7 @@ impl Engine {
         };
         let playing = slot
             .slide(event, &track.instrument, now)
-            .unwrap_or_else(|| slot.start(event, &track.instrument, moment, now, idle));
+            .unwrap_or_else(|| slot.start(event, track, moment, now, idle));
         if let Some(old) = self.slots.get_mut(place) {
             *old = Slot {
                 is_sounding: true,

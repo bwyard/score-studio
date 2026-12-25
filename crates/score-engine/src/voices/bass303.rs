@@ -164,6 +164,7 @@ mod tests {
     fn note(frequency: f32, gate: u32, slide: bool) -> Note {
         Note {
             frequency: Some(frequency),
+            bend: 1.0,
             gate,
             accent: false,
             slide,

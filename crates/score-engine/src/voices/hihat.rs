@@ -1,6 +1,7 @@
 use super::strike::{CURVED, Strike};
-use super::{mean, resonance, white_noise};
+use super::{mean, resonance, tuned, white_noise};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_random::prng_range_f32;
 use prime_signal::{SvfState, svf_step};
@@ -60,8 +61,9 @@ impl Band {
         (band, seed)
     }
 
-    fn step(self, input: f32, sample_rate: f32) -> (f32, Self) {
-        let (out, state) = svf_step(self.state, input, self.centre, self.q, sample_rate);
+    fn step(self, input: f32, sample_rate: f32, motion: Motion) -> (f32, Self) {
+        let centre = tuned(self.centre, motion);
+        let (out, state) = svf_step(self.state, input, centre, self.q, sample_rate);
         (out.band / self.q, Self { state, ..self })
     }
 }
@@ -91,14 +93,14 @@ impl Hihat {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let (hiss, noise) = white_noise(self.noise);
-        let filtered = self.bands.map(|band| band.step(hiss, sample_rate));
+        let filtered = self.bands.map(|band| band.step(hiss, sample_rate, motion));
         let metal = mean(filtered.map(|(sample, _)| sample));
         let (sharp, high) = svf_step(
             self.high,
             metal,
-            HIGH_CUTOFF,
+            tuned(HIGH_CUTOFF, motion),
             self.settings.high_q,
             sample_rate,
         );

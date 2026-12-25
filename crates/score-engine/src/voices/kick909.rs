@@ -1,6 +1,7 @@
 use super::strike::{CURVED, Strike, fall};
-use super::white_noise;
+use super::{tuned, white_noise};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{lfo_sine, osc_step};
 use prime_signal::{SvfState, svf_step};
@@ -12,7 +13,7 @@ const CLICK_Q: f32 = 0.7;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kick909Settings {
     start_hz: f32,
-    end_hz: f32,
+    pub end_hz: f32,
     pitch_fall: f32,
     body: Strike,
     click: Strike,
@@ -63,7 +64,7 @@ impl Kick909 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let pitch = fall(
@@ -73,7 +74,12 @@ impl Kick909 {
             CURVED,
             age,
         );
-        let (tone, phase) = osc_step(self.phase, pitch, sample_rate, rounded_triangle);
+        let (tone, phase) = osc_step(
+            self.phase,
+            tuned(pitch, motion),
+            sample_rate,
+            rounded_triangle,
+        );
         let (click, clicked) = self.click(age, sample_rate);
         let next = Self {
             age: self.age.saturating_add(1),

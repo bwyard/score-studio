@@ -1,10 +1,14 @@
+use super::tuned;
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::pulse_step;
 use prime_signal::{SvfState, svf_step};
 
 /// The two squares of the TR-808 it shares with the hi-hat, from Werner, Abel and Smith (2014).
-const SQUARES: [f32; 2] = [540.0, 800.0];
+const SQUARES: [f32; 2] = [PITCH, 800.0];
+/// The pitch it is tuned to.
+pub const PITCH: f32 = 540.0;
 /// Centre and resonance of the filter, fitted to recordings of the machine.
 const BAND: (f32, f32) = (850.0, 4.5);
 /// It drops fast to a share of its level, and rings from there.
@@ -47,7 +51,7 @@ impl Cowbell808 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let mut phases = self.phases;
@@ -55,14 +59,20 @@ impl Cowbell808 {
             .iter_mut()
             .zip(SQUARES)
             .map(|(place, hz)| {
-                let (square, phase) = pulse_step(*place, hz, sample_rate, 0.5);
+                let (square, phase) = pulse_step(*place, tuned(hz, motion), sample_rate, 0.5);
                 *place = phase;
                 square
             })
             .sum();
         let ringing = RINGS * (-age / settings.fade.max(1e-3)).exp();
         let level = (1.0 - RINGS) * (-age / DROP_SECONDS).exp() + ringing;
-        let (out, filter) = svf_step(self.filter, squares, settings.tone, settings.q, sample_rate);
+        let (out, filter) = svf_step(
+            self.filter,
+            squares,
+            tuned(settings.tone, motion),
+            settings.q,
+            sample_rate,
+        );
         let next = Self {
             settings: self.settings,
             age: self.age.saturating_add(1),

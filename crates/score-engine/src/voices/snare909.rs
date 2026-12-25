@@ -1,12 +1,15 @@
 use super::strike::{CURVED, Strike};
-use super::white_noise;
+use super::{tuned, white_noise};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{lfo_sine, osc_step};
 use prime_signal::{SvfState, svf_step};
 
+/// The pitch it is tuned to.
+pub const PITCH: f32 = 190.0;
 /// The two tones of the skin, their levels, and how much higher they start. Fitted to a recording of the machine.
-const TONES: [(f32, f32); 2] = [(190.0, 0.8), (285.0, 0.45)];
+const TONES: [(f32, f32); 2] = [(PITCH, 0.8), (285.0, 0.45)];
 const HIGHER: f32 = 90.0;
 const FALL_SECONDS: f32 = 0.015;
 const HISS: (f32, f32) = (6_500.0, 0.6);
@@ -65,7 +68,7 @@ impl Snare909 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let higher = HIGHER * (-age / FALL_SECONDS).exp();
@@ -74,7 +77,8 @@ impl Snare909 {
             .iter_mut()
             .zip(TONES)
             .map(|(place, (hz, level))| {
-                let (sine, phase) = osc_step(*place, hz + higher, sample_rate, lfo_sine);
+                let (sine, phase) =
+                    osc_step(*place, tuned(hz + higher, motion), sample_rate, lfo_sine);
                 *place = phase;
                 sine * level
             })

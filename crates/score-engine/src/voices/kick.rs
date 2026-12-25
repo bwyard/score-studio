@@ -1,5 +1,7 @@
 use super::strike::{CURVED, Strike, fall};
+use super::tuned;
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{lfo_sine, osc_step};
 
@@ -10,7 +12,8 @@ const TAIL: f32 = 0.25;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KickSettings {
-    hz: f32,
+    /// The pitch it falls to.
+    pub hz: f32,
     drop_seconds: f32,
     level: Strike,
 }
@@ -28,7 +31,7 @@ impl KickSettings {
             level: Strike {
                 attack: 0.001,
                 hold: 0.15,
-                length: drop_seconds + TAIL,
+                length: params.seconds("decay").unwrap_or(drop_seconds + TAIL),
                 bend: CURVED,
             },
         }
@@ -52,7 +55,7 @@ impl Kick {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let KickSettings {
             hz,
             drop_seconds,
@@ -60,7 +63,7 @@ impl Kick {
         } = self.settings;
         let age = approximate(self.age) / sample_rate;
         let pitch = fall(START * hz, hz, drop_seconds, CURVED, age);
-        let (tone, phase) = osc_step(self.phase, pitch, sample_rate, lfo_sine);
+        let (tone, phase) = osc_step(self.phase, tuned(pitch, motion), sample_rate, lfo_sine);
         let next = Self {
             age: self.age.saturating_add(1),
             phase,

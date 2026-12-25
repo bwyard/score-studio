@@ -1,5 +1,6 @@
-use super::white_noise;
+use super::{tuned, white_noise};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_signal::{SvfState, svf_step};
 
@@ -49,7 +50,7 @@ impl Clap909 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let hand = (age / APART).floor().min(HANDS - 1.0);
@@ -61,17 +62,12 @@ impl Clap909 {
         };
         let bursts = (-since / fade).exp();
         let room = ROOM * (-age / settings.fade.max(1e-3)).exp() * (age / APART).min(1.0);
+        let tone = tuned(settings.tone, motion);
         let (hiss, noise) = white_noise(self.noise);
-        let (front, front_filter) =
-            svf_step(self.front, hiss * bursts, settings.tone, Q, sample_rate);
+        let (front, front_filter) = svf_step(self.front, hiss * bursts, tone, Q, sample_rate);
         // The room keeps the middle and loses the rest.
-        let (behind, room_filter) = svf_step(
-            self.room,
-            hiss * room,
-            settings.tone * 0.85,
-            2.0 * Q,
-            sample_rate,
-        );
+        let (behind, room_filter) =
+            svf_step(self.room, hiss * room, tone * 0.85, 2.0 * Q, sample_rate);
         let next = Self {
             settings: self.settings,
             age: self.age.saturating_add(1),

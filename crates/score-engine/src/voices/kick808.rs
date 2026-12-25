@@ -1,5 +1,7 @@
 use super::strike::Strike;
+use super::tuned;
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{lfo_sine, osc_step};
 
@@ -10,7 +12,7 @@ const FALLS: f32 = 3.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kick808Settings {
     start_hz: f32,
-    end_hz: f32,
+    pub end_hz: f32,
     pitch_fall: f32,
     body: Strike,
     /// How hard the sine is pressed against its limits. 0 is the plain sine of an 808.
@@ -72,12 +74,12 @@ impl Kick808 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let left = (-FALLS * age / settings.pitch_fall.max(1e-4)).exp();
         let hz = settings.end_hz + (settings.start_hz - settings.end_hz) * left;
-        let (sine, phase) = osc_step(self.phase, hz, sample_rate, lfo_sine);
+        let (sine, phase) = osc_step(self.phase, tuned(hz, motion), sample_rate, lfo_sine);
         let level = settings.body.level(age);
         let sound = if settings.drive > 0.0 {
             // Pressed after the fade, so it stays loud for longer and cleans up at the end.

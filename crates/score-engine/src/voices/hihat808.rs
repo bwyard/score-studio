@@ -1,7 +1,8 @@
 use super::hihat::{LEVEL, fade};
-use super::mean;
 use super::strike::Strike;
+use super::{mean, tuned};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::pulse_step;
 use prime_signal::{SvfState, svf_step};
@@ -33,8 +34,9 @@ struct Square {
 }
 
 impl Square {
-    fn step(self, sample_rate: f32) -> (f32, Self) {
-        let (sample, phase) = pulse_step(self.phase, self.hz, sample_rate, WIDTH);
+    fn step(self, sample_rate: f32, motion: Motion) -> (f32, Self) {
+        let hz = tuned(self.hz, motion);
+        let (sample, phase) = pulse_step(self.phase, hz, sample_rate, WIDTH);
         (sample, Self { phase, ..self })
     }
 }
@@ -60,19 +62,25 @@ impl Hihat808 {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let level = self.settings.level;
         let age = approximate(self.age) / sample_rate;
-        let steps = self.squares.map(|square| square.step(sample_rate));
+        let steps = self.squares.map(|square| square.step(sample_rate, motion));
         let metal = mean(steps.map(|(sample, _)| sample));
         let (band_hz, band_q) = BAND;
-        let (banded, band) = svf_step(self.band, metal, band_hz, band_q, sample_rate);
+        let (banded, band) = svf_step(
+            self.band,
+            metal,
+            tuned(band_hz, motion),
+            band_q,
+            sample_rate,
+        );
         // Divided by q so the band's centre passes at its own level, as in Web Audio.
         let (high_hz, high_q) = HIGH;
         let (sharp, high) = svf_step(
             self.high,
             banded.band / band_q,
-            high_hz,
+            tuned(high_hz, motion),
             high_q,
             sample_rate,
         );

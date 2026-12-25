@@ -676,7 +676,7 @@ export type ArrangementMethods<T> = {
 /** Which notes a part plays. `'a2'` and `'A2'` are the same note. */
 export type PitchMethods<T> = {
   /**
-   * Play one pitch on every hit.
+   * Play one pitch on every hit. It also tunes a drum or a sound file: a hi-hat, clap or file is as it always is at `c4`.
    *
    * @param pitch - A note name, e.g. `'c3'`, `'f#2'`, `'bb4'`.
    * @example `synth().note('c3').hits(0, 6, 12)`
@@ -698,11 +698,12 @@ export type PitchMethods<T> = {
    */
   readonly scale:       (name: string, root: string) => T
   /**
-   * Move every note up or down.
+   * Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
    *
    * @param semitones - Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
    * @example `bass('a2*8').pitch('<0 0 5 7>')`
+   * @example `kick808('x*4').pitch('0 0 3 5')`
    */
   readonly pitch:       (semitones: Movable) => T
   /**
@@ -713,10 +714,11 @@ export type PitchMethods<T> = {
    */
   readonly octave:      (octaves: number) => T
   /**
-   * Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
+   * Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
    *
-   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
+   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
+   * @example `kick808('c1*3 g1').glide(0.1)`
    */
   readonly glide:       (seconds: Values) => T
   /**

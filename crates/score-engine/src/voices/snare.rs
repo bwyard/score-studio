@@ -1,12 +1,15 @@
 use super::strike::{CURVED, Strike};
-use super::white_noise;
+use super::{tuned, white_noise};
 use crate::convert::approximate;
+use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{lfo_sine, osc_step};
 use prime_signal::{SvfState, svf_step};
 
 /// Pitch and level of the two tones of the drum's skin.
-const TONES: [(f32, f32); 2] = [(182.0, 0.6), (330.0, 0.2)];
+/// The pitch it is tuned to.
+pub const PITCH: f32 = 182.0;
+const TONES: [(f32, f32); 2] = [(PITCH, 0.6), (330.0, 0.2)];
 const BODY: Strike = Strike {
     attack: 0.0005,
     hold: 0.0,
@@ -57,13 +60,13 @@ impl Snare {
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (f32, Option<Self>) {
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;
         let [(low_hz, low_level), (high_hz, high_level)] = TONES;
         let [low, high] = self.phases;
-        let (low, low_phase) = osc_step(low, low_hz, sample_rate, lfo_sine);
-        let (high, high_phase) = osc_step(high, high_hz, sample_rate, lfo_sine);
+        let (low, low_phase) = osc_step(low, tuned(low_hz, motion), sample_rate, lfo_sine);
+        let (high, high_phase) = osc_step(high, tuned(high_hz, motion), sample_rate, lfo_sine);
         let body = low * low_level + high * high_level;
         let (hiss, noise) = white_noise(self.noise);
         let (filtered, filter) = svf_step(self.filter, hiss, settings.tone, RATTLE_Q, sample_rate);
@@ -93,9 +96,10 @@ mod tests {
     fn hit(decay: f32) -> Vec<f32> {
         let params = json!({ "decay": decay });
         let settings = SnareSettings::read(Params::new(params.as_object().expect("settings")));
-        std::iter::successors(Some(Snare::start(settings, 7).step(RATE)), |(_, voice)| {
-            voice.map(|voice| voice.step(RATE))
-        })
+        std::iter::successors(
+            Some(Snare::start(settings, 7).step(RATE, Motion::STILL)),
+            |(_, voice)| voice.map(|voice| voice.step(RATE, Motion::STILL)),
+        )
         .map(|(sample, _)| sample)
         .take(4_000)
         .collect()

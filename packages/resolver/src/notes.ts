@@ -7,11 +7,12 @@ import type { Voice } from './pitch.js'
 import { roll, withChance } from './random.js'
 import { BEATS_PER_BAR, chanceKey, chancesOf, hitsInBar, hitsUntil, isHit, listFrom, nudge } from './steps.js'
 import type { Hit, Moment, Piece, Source, StepValue } from './steps.js'
-import { NEARLY, STEPS_PER_BAR } from './time.js'
+import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 import type { SourceTrack } from './tracks.js'
 import { pitchAt, touchAt } from './values.js'
 
 const RELEASE_MARGIN = 0.02
+const SEMITONES = 12
 
 type Notes = ReadonlyArray<StepValue>
 
@@ -84,8 +85,26 @@ const withPitches = ({ bend }: Piece, voice: Voice, place: number, note: StepVal
 
 // ── One function per kind of instrument ───────────────────────────────────────
 
-const drumNotes = (playing: Playing, pattern: Source): ReadonlyArray<NotePlan> =>
-  hitsInBar(playing.piece.part, pattern, playing.moment).flatMap(hit => plan(playing, hit, {}))
+/** How a drum is tuned for a hit: to a note, or by semitones from the pitch it has by itself. */
+const tunedTo = ({ part, bend }: Piece, voice: Voice, { place, value, order }: Hit, notes: Notes): Pick<NotePlan, 'frequency' | 'pitch'> => {
+  const note = typeof value === 'string' && part._mapNotesFn === undefined ? value : notes[order % notes.length]
+  const offset = pitchAt(part, place) + bend(place)
+  const [frequency] = note === undefined || note === 1 ? [] : pitchesOf(note, voice, offset)
+  if (frequency !== undefined) return { frequency }
+  const pitch = settle(offset + (part._octave ?? 0) * SEMITONES)
+  return pitch === 0 ? {} : { pitch }
+}
+
+const drumNotes = (playing: Playing, instrument: InstrumentEntry, pattern: Source): ReadonlyArray<NotePlan> => {
+  const { piece, moment } = playing
+  const { part } = piece
+  const notes = notesOf(part, moment)
+  if (isEmptied(part, notes)) return []
+  // The others are over when they are over, but a sound file can go on for long.
+  const length = part.instrumentType === 'sample' && part._dur !== undefined ? { seconds: part._dur } : {}
+  return hitsInBar(part, pattern, moment).flatMap(hit =>
+    plan(playing, hit, { ...tunedTo(piece, voiceOf({ part, instrument }, moment), hit, notes), ...length }))
+}
 
 /** A note name in the pattern wins, then `.notes()`, then a pitch in Hz. A plain 1 only marks a hit. */
 const noteForHit = (part: PartDescriptor, { value, order }: Hit, notes: Notes): StepValue | undefined => {
@@ -204,7 +223,7 @@ const inPiece: Notate = ({ instrument, moment, part: main }, piece) => {
   const { part } = piece
   const pattern = patternOf(part, instrument.pattern)
   return instrument.kind === 'drum'
-    ? drumNotes(playing, pattern)
+    ? drumNotes(playing, instrument, pattern)
     : pitchedNotes({ playing, part, instrument, pattern, length: usualLength(part, instrument) })
 }
 
