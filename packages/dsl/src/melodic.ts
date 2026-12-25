@@ -8,7 +8,7 @@ import { ScoreError } from '@score/core'
 import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
-import type { Values } from './setting.js'
+import type { Movable, Values } from './setting.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
 import { readChord } from './theory.js'
@@ -82,7 +82,7 @@ export interface SubSynthPart extends PartDescriptor, ChainMethods<SubSynthPart>
    * @param cents - Hundredths of a semitone. 8 without it.
    * @example `sub('a2').unison(2).detune(15)`
    */
-  readonly detune: (cents: Values) => SubSynthPart
+  readonly detune: (cents: Movable) => SubSynthPart
 }
 
 const makeSubSynth = (base: ChainablePart): SubSynthPart => ({

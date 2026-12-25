@@ -108,9 +108,9 @@ export type Duck = {
  */
 export type Movement = {
 /**
- * `level` is multiplied, `pan` is added, `pitch` moves in semitones and `filter` in octaves.
+ * `pan` is added, `pitch` moves in semitones and `filter` in octaves. All others are multiplied, `resonance` in decibels.
  */
-  readonly setting: ("level" | "pan" | "pitch" | "filter")
+  readonly setting: ("level" | "pan" | "pitch" | "filter" | "resonance" | "index" | "detune" | "drive")
   readonly low: number
   readonly high: number
   readonly source: (Wave | Curve)
@@ -447,13 +447,17 @@ export const barPlanSchema: object = {
       ],
       "properties": {
         "setting": {
-          "description": "`level` is multiplied, `pan` is added, `pitch` moves in semitones and `filter` in octaves.",
+          "description": "`pan` is added, `pitch` moves in semitones and `filter` in octaves. All others are multiplied, `resonance` in decibels.",
           "type": "string",
           "enum": [
             "level",
             "pan",
             "pitch",
-            "filter"
+            "filter",
+            "resonance",
+            "index",
+            "detune",
+            "drive"
           ]
         },
         "low": {

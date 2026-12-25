@@ -76,7 +76,7 @@
       "additionalProperties": false,
       "required": ["setting", "low", "high", "source"],
       "properties": {
-        "setting": { "description": "`level` is multiplied, `pan` is added, `pitch` moves in semitones and `filter` in octaves.", "type": "string", "enum": ["level", "pan", "pitch", "filter"] },
+        "setting": { "description": "`pan` is added, `pitch` moves in semitones and `filter` in octaves. All others are multiplied, `resonance` in decibels.", "type": "string", "enum": ["level", "pan", "pitch", "filter", "resonance", "index", "detune", "drive"] },
         "low": { "type": "number" },
         "high": { "type": "number" },
         "source": { "oneOf": [{ "$ref": "#/definitions/Wave" }, { "$ref": "#/definitions/Curve" }] }

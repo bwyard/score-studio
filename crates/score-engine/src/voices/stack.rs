@@ -172,8 +172,8 @@ impl StackSettings {
         }
     }
 
-    /// How far apart oscillators are tuned, and where they stand from -1 (left) to 1.
-    fn places(&self) -> [(f32, f32); MOST] {
+    /// How far apart oscillators are tuned with `times` the detune, and where they stand from -1 (left) to 1.
+    fn places(&self, times: f32) -> [(f32, f32); MOST] {
         let last = approximate(u32::from(self.count).max(2) - 1);
         let mut number = 0_u32;
         [(); MOST].map(|()| {
@@ -181,7 +181,7 @@ impl StackSettings {
             // Neighbours in pitch stand on opposite sides.
             let side = if number.is_multiple_of(2) { -1.0 } else { 1.0 };
             number += 1;
-            let cents = self.detune * if place < 0.0 { place * UNEVEN } else { place };
+            let cents = times * self.detune * if place < 0.0 { place * UNEVEN } else { place };
             ((cents / CENTS).exp2(), side * self.spread * place.abs())
         })
     }
@@ -214,6 +214,8 @@ pub struct Stack {
     /// Where in its way a morphing wave is when the note starts, in seconds.
     began: f32,
     oscillators: [Oscillator; MOST],
+    /// How far a movement has their detune, as a share of the setting.
+    apart: f32,
     sub: f32,
     filters: [SvfState; 2],
     level: AdsrState,
@@ -222,6 +224,7 @@ pub struct Stack {
     wave: Wave,
     gain: Line,
     opening: Line,
+    q: Line,
     gate: u32,
 }
 
@@ -230,7 +233,7 @@ impl Stack {
         // As loud together as one alone.
         let share = approximate(u32::from(settings.count)).sqrt().recip();
         let mut seed = note.seed;
-        let places = settings.places();
+        let places = settings.places(1.0);
         Self {
             settings,
             hz: note.frequency.unwrap_or(settings.hz),
@@ -247,6 +250,7 @@ impl Stack {
                     sides: [share * (1.0 - side), share * (1.0 + side)],
                 }
             }),
+            apart: 1.0,
             sub: 0.0,
             filters: [SvfState::REST; 2],
             level: AdsrState::IDLE,
@@ -254,6 +258,7 @@ impl Stack {
             wave: settings.wave,
             gain: Line::at(0.0),
             opening: Line::at(0.0),
+            q: Line::at(settings.filter.q),
             gate: note.gate,
         }
     }
@@ -270,10 +275,11 @@ impl Stack {
             let hz = moved(settings.filter.hz, motion.filter * octaves);
             Filter::opening(hz, sample_rate)
         };
-        let before = if self.age == 0 {
-            Line::at(opening(0.0))
+        let q = settings.filter.resonating(motion.resonance).q;
+        let (before, q_before) = if self.age == 0 {
+            (Line::at(opening(0.0)), Line::at(q))
         } else {
-            self.opening
+            (self.opening, self.q)
         };
         Self {
             wave: settings
@@ -281,8 +287,24 @@ impl Stack {
                 .at(self.began + approximate(self.age) / sample_rate),
             gain: self.gain.towards(gain),
             opening: before.towards(opening(open)),
+            q: q_before.towards(q),
             level,
             open: opened,
+            ..self
+        }
+    }
+
+    fn detuned(self, times: f32) -> Self {
+        if (times - self.apart).abs() < f32::EPSILON {
+            return self;
+        }
+        let mut oscillators = self.oscillators;
+        for (oscillator, (ratio, _)) in oscillators.iter_mut().zip(self.settings.places(times)) {
+            oscillator.ratio = ratio;
+        }
+        Self {
+            oscillators,
+            apart: times,
             ..self
         }
     }
@@ -292,7 +314,7 @@ impl Stack {
             if self.age > 0 && has_ended(&self.level) {
                 return ([0.0; 2], None);
             }
-            self.look_ahead(sample_rate, motion)
+            self.look_ahead(sample_rate, motion).detuned(motion.detune)
         } else {
             self
         };
@@ -318,9 +340,13 @@ impl Stack {
         };
         let [a, b] = now.filters;
         let opening = now.opening.now();
-        let (left, a) = settings.filter.step_open(a, left, opening);
+        let filter = Filter {
+            q: now.q.now(),
+            ..settings.filter
+        };
+        let (left, a) = filter.step_open(a, left, opening);
         let (right, b) = if settings.spread > 0.0 {
-            settings.filter.step_open(b, right, opening)
+            filter.step_open(b, right, opening)
         } else {
             (left, b)
         };
@@ -332,6 +358,7 @@ impl Stack {
             filters: [a, b],
             gain: now.gain.next(),
             opening: now.opening.next(),
+            q: now.q.next(),
             gate: now.gate.saturating_sub(1),
             ..now
         };
@@ -355,7 +382,7 @@ mod tests {
     #[test]
     fn oscillators_reach_the_detune_on_both_sides_of_the_note_and_stand_left_and_right() {
         let settings = read("supersaw", &json!({ "detune": 100 }));
-        let places = settings.places();
+        let places = settings.places(1.0);
         let [first, .., last, _] = places;
         assert!((last.0 - (1.0_f32 / 12.0).exp2()).abs() < 1e-5);
         assert!((first.0 - (-0.0977_f32 / 1.2).exp2()).abs() < 1e-5);

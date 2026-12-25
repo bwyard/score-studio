@@ -5,10 +5,12 @@
 
 use crate::params::Params;
 use crate::sound::Frame;
+use crate::voices::louder;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 const LOWEST: f32 = 20.0;
 const HIGHEST: f32 = 20_000.0;
+const NARROWEST: f32 = 0.01;
 const MOST_DECIBELS: f32 = 40.0;
 
 /// Where the bands of the equaliser turn, in Hz.
@@ -100,10 +102,14 @@ impl Band {
         ]
     }
 
-    /// The same filter, `times` higher.
-    pub fn moved(self, times: f32) -> Self {
+    /// The same filter, `times` higher and with `resonance` times the decibels, or the ratio where it has one.
+    pub fn moved(self, times: f32, resonance: f32) -> Self {
         Self {
             hz: (self.hz * times).clamp(LOWEST, HIGHEST),
+            q: match self.kind {
+                Kind::LowPass | Kind::HighPass => louder(self.q, resonance),
+                _ => (self.q * resonance).max(NARROWEST),
+            },
             ..self
         }
     }
@@ -280,8 +286,8 @@ mod tests {
     #[test]
     fn a_moved_filter_is_the_same_filter_elsewhere() {
         let at = |hz: f32| band(json!({ "frequency": hz }));
-        assert_eq!(at(1_000.0).moved(2.0), at(2_000.0));
-        assert_eq!(at(1_000.0).moved(100.0), at(20_000.0));
+        assert_eq!(at(1_000.0).moved(2.0, 1.0), at(2_000.0));
+        assert_eq!(at(1_000.0).moved(100.0, 1.0), at(20_000.0));
     }
 
     #[test]

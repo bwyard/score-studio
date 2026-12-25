@@ -197,6 +197,8 @@ enum Memory {
 pub struct Moment {
     pub time: Time,
     pub filter: f32,
+    /// Multiplies its resonance, in decibels.
+    pub resonance: f32,
 }
 
 /// One effect.
@@ -282,7 +284,11 @@ fn pass_through(
     settings: &Settings,
     memory: &mut Memory,
     input: Frame,
-    Moment { time, filter }: Moment,
+    Moment {
+        time,
+        filter,
+        resonance,
+    }: Moment,
 ) -> Frame {
     match (settings, memory) {
         (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
@@ -293,7 +299,7 @@ fn pass_through(
         }
         (Settings::Filter { band, still, moves }, Memory::Filter(charge)) => {
             let now = if *moves {
-                band.moved(filter).at(time.sample_rate)
+                band.moved(filter, resonance).at(time.sample_rate)
             } else {
                 *still
             };
@@ -477,6 +483,7 @@ mod tests {
             sample_rate: RATE,
         },
         filter: 1.0,
+        resonance: 1.0,
     };
 
     fn delay(samples: usize) -> Settings {

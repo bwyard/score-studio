@@ -106,7 +106,8 @@ export const valuesFrom = ({ _values: values }: Desc, setting: NoteSetting, text
   return { fields: { _values: { ...values, [setting]: phrase } }, phrase }
 }
 
-const isMovement = (given: unknown): given is ModulationDescriptor =>
+/** Whether something a song wrote is a source of movement, such as `lfo(1)`. */
+export const isMovement = (given: unknown): given is ModulationDescriptor =>
   typeof given === 'object' && given !== null && (given as { _type?: unknown })._type === 'ModulationDescriptor'
 
 /** Add a movement of a setting to those a part has. */
@@ -114,7 +115,7 @@ export const moving = (desc: Desc, param: MovingSetting, source: ModulationDescr
   ({ _modulations: [...(desc._modulations ?? []), { param, source }] })
 
 type Kind = {
-  readonly setting: MovingSetting
+  readonly setting: MovingSetting & NoteSetting
   readonly check: (value: unknown) => number
   /** What one value for the whole part changes. */
   readonly fixed: (value: number) => Fields

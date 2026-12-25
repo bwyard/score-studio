@@ -26,7 +26,7 @@ import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notatio
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
 import { optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
-import { forNotes, inTurn, moving, setTo, valuesFrom, withoutText, withoutValues } from './setting.js'
+import { forNotes, inTurn, isMovement, moving, setTo, valuesFrom, withoutText, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateBend,         validateBus,         validateMovement,
@@ -254,7 +254,7 @@ export const createPart = (
       const text = typeof level === 'string' ? level : String(check(level))
       return cp({ ...desc, ...valuesFrom(desc, 'velocity', text, check).fields })
     },
-    res:    amount => setting('res', amount, ({ _filter }, value) => ({ _filter: { ..._filter, Q: validateRes(value) } })),
+    res:    amount => isMovement(amount) ? part.modulate('res', amount) : setting('res', amount, ({ _filter }, value) => ({ _filter: { ..._filter, Q: validateRes(value) } })),
     oct:    octaves => part.octave(octaves),
     echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
     crunch: amount => part.distortion(amount),

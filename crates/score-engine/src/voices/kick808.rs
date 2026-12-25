@@ -57,6 +57,18 @@ impl Kick808Settings {
     }
 }
 
+/// Pressed after the fade, so it stays loud for longer and cleans up at the end. Less than 1 is on the way to the plain
+/// sine.
+fn pressed(sine: f32, level: f32, drive: f32) -> f32 {
+    if drive >= 1.0 {
+        (sine * level * drive).tanh() * level.sqrt()
+    } else if drive > 0.0 {
+        (sine * level * drive).tanh() / drive * level.powf(0.5 * drive)
+    } else {
+        sine * level
+    }
+}
+
 /// A sine that falls in pitch and rings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kick808 {
@@ -81,12 +93,7 @@ impl Kick808 {
         let hz = settings.end_hz + (settings.start_hz - settings.end_hz) * left;
         let (sine, phase) = osc_step(self.phase, tuned(hz, motion), sample_rate, lfo_sine);
         let level = settings.body.level(age);
-        let sound = if settings.drive > 0.0 {
-            // Pressed after the fade, so it stays loud for longer and cleans up at the end.
-            (sine * level * settings.drive).tanh() * level.sqrt()
-        } else {
-            sine * level
-        };
+        let sound = pressed(sine, level, settings.drive * motion.drive);
         let next = Self {
             age: self.age.saturating_add(1),
             phase,

@@ -423,6 +423,16 @@ fn moved(hz: f32, ratio: f32) -> f32 {
     (hz * ratio).clamp(1.0, 20_000.0)
 }
 
+/// A resonance with `times` the decibels.
+pub(crate) fn louder(q: f32, times: f32) -> f32 {
+    // Most filters stay as they are, and a power costs a lot.
+    if (times - 1.0).abs() < f32::EPSILON {
+        q
+    } else {
+        q.powf(times)
+    }
+}
+
 fn has_ended(envelope: &AdsrState) -> bool {
     match envelope.stage {
         AdsrStage::Sustain => envelope.value <= 0.0,

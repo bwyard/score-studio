@@ -737,7 +737,10 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
     match setting {
         MovementSetting::Level | MovementSetting::Pan => true,
         MovementSetting::Pitch => instrument.can_bend(),
-        MovementSetting::Filter => {
+        MovementSetting::Index => matches!(instrument, Instrument::Fm(_)),
+        MovementSetting::Detune => matches!(instrument, Instrument::Stack(_)),
+        MovementSetting::Drive => matches!(instrument, Instrument::Kick808(_)),
+        MovementSetting::Filter | MovementSetting::Resonance => {
             instrument.has_filter() || effects.iter().any(Settings::has_moving_filter)
         }
     }

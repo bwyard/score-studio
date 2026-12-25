@@ -151,14 +151,14 @@ impl Fm {
     }
 
     /// Work out where the envelopes will be after the next [`EVERY`] samples.
-    fn look_ahead(self, sample_rate: f32, hz: f32) -> Self {
+    fn look_ahead(self, sample_rate: f32, hz: f32, index: f32) -> Self {
         let dt = approximate(EVERY) / sample_rate;
         let held = self.gate > 0;
         let mut bending = self.bending;
         for (state, pair) in bending.iter_mut().zip(&self.settings.pairs) {
             let (depth, next) = adsr_curve_step(state.depth, &pair.bends, CURVED, held, dt);
             let most = most_index(hz, pair.ratio, sample_rate);
-            let bend = most.min(pair.index * depth);
+            let bend = most.min(pair.index * index * depth);
             let itself = most_feedback(bend, most).min(self.settings.feedback);
             state.itself = state.itself.towards(itself / TAU);
             state.depth = next;
@@ -179,7 +179,7 @@ impl Fm {
             if self.age > 0 && has_ended(&self.level) {
                 return (0.0, None);
             }
-            self.look_ahead(sample_rate, hz)
+            self.look_ahead(sample_rate, hz, motion.index)
         } else {
             self
         };

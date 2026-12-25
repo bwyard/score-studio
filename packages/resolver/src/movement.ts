@@ -21,11 +21,15 @@ const POINTS = 16
 
 const OCTAVES_EACH_WAY = 2
 
-const LEVELS: Readonly<Record<Setting, Movement['setting']>> = { volume: 'level', pan: 'pan', pitch: 'pitch', filter: 'filter' }
+const LEVELS: Readonly<Record<Setting, Movement['setting']>> = {
+  volume: 'level', pan: 'pan', pitch: 'pitch', filter: 'filter', resonance: 'resonance', modIndex: 'index', detune: 'detune', drive: 'drive',
+}
 
-/** How far a source of some depth moves each setting. Volume only goes down, the others go both ways. */
+const down = (depth: number): Range => ({ low: Math.max(0, 1 - depth), high: 1 })
+
+/** How far a source of some depth moves each setting. Pan, pitch and filter go both ways, the others only down. */
 const RANGES: Readonly<Record<Setting, (depth: number) => Range>> = {
-  volume: depth => ({ low: Math.max(0, 1 - depth), high: 1 }),
+  volume: down, resonance: down, modIndex: down, detune: down, drive: down,
   pan:    depth => ({ low: -depth, high: depth }),
   pitch:  depth => ({ low: -depth, high: depth }),
   filter: depth => ({ low: -OCTAVES_EACH_WAY * depth, high: OCTAVES_EACH_WAY * depth }),
@@ -33,7 +37,7 @@ const RANGES: Readonly<Record<Setting, (depth: number) => Range>> = {
 
 /** A ramp ends where the setting was written. */
 const RAMPS: Readonly<Record<Setting, Range>> = {
-  volume: { low: 0, high: 1 },
+  volume: { low: 0, high: 1 }, resonance: { low: 0, high: 1 }, modIndex: { low: 0, high: 1 }, detune: { low: 0, high: 1 }, drive: { low: 0, high: 1 },
   pan:    { low: -1, high: 1 },
   pitch:  { low: -12, high: 0 },
   filter: { low: -2 * OCTAVES_EACH_WAY, high: 0 },

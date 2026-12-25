@@ -3,7 +3,9 @@
 
 import { ScoreError } from '@score/core'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
-import { forNotes, inTurn } from './setting.js'
+import { forNotes, inTurn, isMovement, moving } from './setting.js'
+import { validateMovement } from './validators.js'
+import type { MovingSetting } from './validators.js'
 
 /** A number, one of some words or numbers, or on and off. */
 export type Option =
@@ -148,12 +150,17 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   const command = commandFor(path)
   const option = own(OPTIONS[desc.instrumentType], path)
   if (option === undefined) return {}
+  const moves = own(MOVES, path)
+  if (moves !== undefined && isMovement(given)) return moving(desc, moves, validateMovement(moves, given))
   const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path)
   return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
     const value = checked(command, option, isForAll ? "'<…>' with one for each bar" : 'text with several', one)
     return isResonance(path) ? { _filter: { ...part._filter, Q: value as number } } : { props: replaced(part.props, path.split('.'), value) }
   })
 }
+
+/** Options that can move by themselves. */
+const MOVES: Readonly<Record<string, MovingSetting>> = { modIndex: 'modIndex', detune: 'detune', drive: 'drive', resonance: 'resonance', 'filter.Q': 'resonance' }
 
 /** The options of an instrument that have a command named after them, by that name. */
 export const optionCommands = (instrumentType: string): ReadonlyArray<readonly [command: string, path: string]> =>

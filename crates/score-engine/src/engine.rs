@@ -592,7 +592,7 @@ impl Slot {
         } = now;
         let most = 1.0 / (LEVEL_SECONDS * sample_rate);
         if self.track.is_some() {
-            self.motion = self.motion.step(movements, moment);
+            self.motion = self.motion.step(movements, moment, most);
         }
         let motion = Motion {
             tempo: moment.sample,
@@ -631,6 +631,7 @@ impl Slot {
                     sample_rate,
                 },
                 filter: motion.filter * self.touch.filter,
+                resonance: motion.resonance,
             },
         );
         *chain = next;
