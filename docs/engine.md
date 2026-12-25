@@ -130,6 +130,10 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Pan | Added to the pan of the track, with the same loudness everywhere |
 | Pitch | In semitones |
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
+| Resonance | Multiplied, in decibels. In a band-pass, the ratio is |
+| Index | Multiplied: how far one sine bends another in the FM sounds |
+| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart |
+| Drive | Multiplied: how hard the 808 and hard kicks are pressed |
 
 Notes that are sounding move too. A drum keeps its length when its pitch moves, and a sound file plays faster and slower. Their filter is an effect, which moves too.
 

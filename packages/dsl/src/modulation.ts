@@ -31,7 +31,7 @@ const DEPTH = [0, 24] as const
  * starts high, and a sawtooth rises from low.
  *
  * @param rate - Times a second. 1 without it.
- * @param depth - How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
+ * @param depth - How far it goes. In semitones for pitch, and from 0 to 1 for everything else. 1 without it.
  * @param shape - `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
  *
  * @example

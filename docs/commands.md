@@ -1420,7 +1420,7 @@ bass('a2*8').cut(500).cut(lfo(1))
 
 Set the resonance: how much the filter sings at its cutoff.
 
-- `amount`: From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance.
+- `amount`: From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance. Or a movement such as `lfo(1)`, which takes it down from there and back.
 
 ```js
 bass('a2*8').cut(500).res(15)
@@ -2470,7 +2470,7 @@ synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up, and those of the volume multiply.
+where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune and drive multiply.
 
 ### `.wobble(perBar, depth?)`
 
@@ -2559,9 +2559,9 @@ sax('a3').swell(8)
 
 ### `.modulate(param, source)`
 
-Move any setting with any source of movement.
+Move a setting with any source of movement.
 
-- `param`: `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
+- `param`: `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`, `'resonance'` or `'res'`, `'modIndex'`, `'detune'` or `'drive'`.
 - `source`: What moves it: `lfo(rate, depth)`, `ramp(bars)`, `lorenz()`, `ou()` or `logistic()`.
 
 ```js

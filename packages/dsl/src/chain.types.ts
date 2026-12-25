@@ -239,10 +239,10 @@ export type ShortMethods<T> = {
   /**
    * Set the resonance: how much the filter sings at its cutoff.
    *
-   * @param amount - From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance.
+   * @param amount - From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance. Or a movement such as `lfo(1)`, which takes it down from there and back.
    * @example `bass('a2*8').cut(500).res(15)`
    */
-  readonly res:         (amount: Values) => T
+  readonly res:         (amount: Movable) => T
   /**
    * Move the notes by octaves.
    *
@@ -1019,7 +1019,7 @@ export type SoundMethods<T> = {
 
 /**
  * Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
- * where they are in Hz. Several movements add up, and those of the volume multiply.
+ * where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune and drive multiply.
  */
 export type MovementMethods<T> = {
   /**
@@ -1084,13 +1084,13 @@ export type MovementMethods<T> = {
    */
   readonly swell:       (bars: number) => T
   /**
-   * Move any setting with any source of movement.
+   * Move a setting with any source of movement.
    *
-   * @param param - `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`.
+   * @param param - `'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`, `'resonance'` or `'res'`, `'modIndex'`, `'detune'` or `'drive'`.
    * @param source - What moves it: `lfo(rate, depth)`, `ramp(bars)`, `lorenz()`, `ou()` or `logistic()`.
    * @example `bass('a2').modulate('filter', lorenz({ speed: 0.02 }))`
    */
-  readonly modulate:    (param: MovingSetting | 'vol' | 'cut' | 'cutoff', source: ModulationDescriptor) => T
+  readonly modulate:    (param: MovingSetting | 'vol' | 'cut' | 'cutoff' | 'res', source: ModulationDescriptor) => T
 }
 
 /** Which model an instrument is, and how it looks on screen. */

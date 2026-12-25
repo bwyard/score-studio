@@ -29,7 +29,7 @@ describe('sources of movement', () => {
     ['a number as a source', () => Bass303('a2').modulate('cut', 4 as never), /needs a source of movement/],
     ['a part as a source', () => Bass303('a2').modulate('cut', Bass303('a2') as never), /Use lfo, ramp/],
     ['a bad source in every()', () => Bass303('a2').every(4, p => p.modulate('cut', 4 as never)), /source of movement/],
-    ['an unknown setting', () => Bass303('a2').modulate('frequency' as 'pan', lfo()), /volume, pan, pitch or filter/],
+    ['an unknown setting', () => Bass303('a2').modulate('frequency' as 'pan', lfo()), /volume, pan, pitch, cut, res, modIndex, detune or drive/],
   ])('refuse %s', (_name, make, message) => { expect(make).toThrow(message) })
 })
 

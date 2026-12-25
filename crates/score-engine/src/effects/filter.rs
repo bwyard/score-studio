@@ -5,6 +5,7 @@
 
 use crate::params::Params;
 use crate::sound::Frame;
+use crate::voices::louder;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 const LOWEST: f32 = 20.0;
@@ -100,10 +101,11 @@ impl Band {
         ]
     }
 
-    /// The same filter, `times` higher.
-    pub fn moved(self, times: f32) -> Self {
+    /// The same filter, `times` higher and with `resonance` times the decibels.
+    pub fn moved(self, times: f32, resonance: f32) -> Self {
         Self {
             hz: (self.hz * times).clamp(LOWEST, HIGHEST),
+            q: louder(self.q, resonance),
             ..self
         }
     }
@@ -280,8 +282,8 @@ mod tests {
     #[test]
     fn a_moved_filter_is_the_same_filter_elsewhere() {
         let at = |hz: f32| band(json!({ "frequency": hz }));
-        assert_eq!(at(1_000.0).moved(2.0), at(2_000.0));
-        assert_eq!(at(1_000.0).moved(100.0), at(20_000.0));
+        assert_eq!(at(1_000.0).moved(2.0, 1.0), at(2_000.0));
+        assert_eq!(at(1_000.0).moved(100.0, 1.0), at(20_000.0));
     }
 
     #[test]

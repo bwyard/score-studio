@@ -49,6 +49,14 @@ pub struct Motion {
     pub pitch: f32,
     /// Multiplies the frequency of the filter.
     pub filter: f32,
+    /// Multiplies the resonance of the filter, in decibels.
+    pub resonance: f32,
+    /// Multiplies how far one sine bends another.
+    pub index: f32,
+    /// Multiplies how far oscillators are out of tune.
+    pub detune: f32,
+    /// Multiplies how hard a drum is pressed.
+    pub drive: f32,
     /// How much of a bar one sample is, for a sound that follows the tempo.
     pub tempo: f64,
 }
@@ -59,6 +67,10 @@ impl Motion {
         pan: 0.0,
         pitch: 1.0,
         filter: 1.0,
+        resonance: 1.0,
+        index: 1.0,
+        detune: 1.0,
+        drive: 1.0,
         tempo: 0.0,
     };
 
@@ -82,6 +94,22 @@ impl Motion {
                     filter: within(motion.filter * ratio(value)),
                     ..motion
                 },
+                MovementSetting::Resonance => Self {
+                    resonance: motion.resonance * value,
+                    ..motion
+                },
+                MovementSetting::Index => Self {
+                    index: motion.index * value,
+                    ..motion
+                },
+                MovementSetting::Detune => Self {
+                    detune: motion.detune * value,
+                    ..motion
+                },
+                MovementSetting::Drive => Self {
+                    drive: motion.drive * value,
+                    ..motion
+                },
             }
         })
     }
@@ -103,6 +131,10 @@ impl Moving {
             pan: 0.0,
             pitch: 0.0,
             filter: 0.0,
+            resonance: 0.0,
+            index: 0.0,
+            detune: 0.0,
+            drive: 0.0,
             tempo: 0.0,
         },
         samples_left: 0,
@@ -123,6 +155,10 @@ impl Moving {
                 pan: part(now.pan, next.pan),
                 pitch: part(now.pitch, next.pitch),
                 filter: part(now.filter, next.filter),
+                resonance: part(now.resonance, next.resonance),
+                index: part(now.index, next.index),
+                detune: part(now.detune, next.detune),
+                drive: part(now.drive, next.drive),
                 tempo: 0.0,
             },
             samples_left: STRIDE,
@@ -148,6 +184,10 @@ impl Moving {
                 pan: now.pan + step.pan,
                 pitch: now.pitch + step.pitch,
                 filter: now.filter + step.filter,
+                resonance: now.resonance + step.resonance,
+                index: now.index + step.index,
+                detune: now.detune + step.detune,
+                drive: now.drive + step.drive,
                 ..now
             },
             samples_left: self.samples_left - 1,
@@ -189,7 +229,11 @@ impl Movement {
     pub fn read(plan: &MovementPlan) -> Self {
         let range = match plan.setting {
             // A level below 0 would turn the sound upside down.
-            MovementSetting::Level => 0.0..=4.0,
+            MovementSetting::Level
+            | MovementSetting::Resonance
+            | MovementSetting::Index
+            | MovementSetting::Detune
+            | MovementSetting::Drive => 0.0..=4.0,
             MovementSetting::Pan => -2.0..=2.0,
             MovementSetting::Pitch => -240.0..=240.0,
             MovementSetting::Filter => -20.0..=20.0,
@@ -258,12 +302,16 @@ mod tests {
         }
     }
 
-    fn rising(low: f32, high: f32) -> [Movement; 4] {
+    fn rising(low: f32, high: f32) -> [Movement; 8] {
         [
             MovementSetting::Level,
             MovementSetting::Pan,
             MovementSetting::Pitch,
             MovementSetting::Filter,
+            MovementSetting::Resonance,
+            MovementSetting::Index,
+            MovementSetting::Detune,
+            MovementSetting::Drive,
         ]
         .map(|setting| Movement {
             setting,
@@ -274,7 +322,18 @@ mod tests {
     }
 
     fn assert_near(motion: Motion, expected: Motion) {
-        let values = |motion: Motion| [motion.level, motion.pan, motion.pitch, motion.filter];
+        let values = |motion: Motion| {
+            [
+                motion.level,
+                motion.pan,
+                motion.pitch,
+                motion.filter,
+                motion.resonance,
+                motion.index,
+                motion.detune,
+                motion.drive,
+            ]
+        };
         for (value, expected) in values(motion).into_iter().zip(values(expected)) {
             assert!(
                 (value - expected).abs() < 1e-3,

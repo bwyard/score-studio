@@ -77,10 +77,13 @@ const schemaSendAmount      = z.number().min(0).max(1)
 const schemaChokeGroup      = z.string().min(1)
 
 /** A setting that can move by itself. */
-export type MovingSetting = 'volume' | 'pan' | 'pitch' | 'filter'
+export type MovingSetting = 'volume' | 'pan' | 'pitch' | 'filter' | 'resonance' | 'modIndex' | 'detune' | 'drive'
 
 /** Settings that can move, by every name a song may use. */
-const MOVING = { volume: 'volume', vol: 'volume', pan: 'pan', pitch: 'pitch', filter: 'filter', cut: 'filter', cutoff: 'filter' } as const satisfies Readonly<Record<string, MovingSetting>>
+const MOVING = {
+  volume: 'volume', vol: 'volume', pan: 'pan', pitch: 'pitch', filter: 'filter', cut: 'filter', cutoff: 'filter',
+  resonance: 'resonance', res: 'resonance', modIndex: 'modIndex', detune: 'detune', drive: 'drive',
+} as const satisfies Readonly<Record<string, MovingSetting>>
 
 const schemaModulationParam = z.enum(Object.keys(MOVING) as [keyof typeof MOVING, ...(keyof typeof MOVING)[]])
 
@@ -394,9 +397,9 @@ export const validateChokeGroup = (name: unknown): string =>
 
 // ── Modulation ────────────────────────────────────────────────────────────────
 
-/** `.modulate(param, source)` — param: volume, pan, pitch or filter. */
+/** `.modulate(param, source)` — param: a {@link MovingSetting}. */
 export const validateModulateParam = (param: unknown): MovingSetting =>
-  MOVING[parse(schemaModulationParam, param, 'modulate', 'Use volume, pan, pitch or filter, e.g. .modulate("filter", lfo(2)).')]
+  MOVING[parse(schemaModulationParam, param, 'modulate', 'Use volume, pan, pitch, cut, res, modIndex, detune or drive, e.g. .modulate("filter", lfo(2)).')]
 
 /** `.vibrato(rate, depth?)` / `.drift(amount?)` — 0–24 semitones. */
 export const validateBend = (depth: unknown, method: string, example: string): number =>

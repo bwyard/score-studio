@@ -1,5 +1,5 @@
 use super::strike::CURVED;
-use super::{Glide, Note, has_ended, moved, resonance};
+use super::{Glide, Note, has_ended, louder, moved, resonance};
 use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::{AdsrParams, AdsrState, adsr_curve_step, glide, pulse_step, saw_step};
@@ -136,7 +136,13 @@ impl Bass303 {
         let (open, filter_level) =
             adsr_curve_step(self.filter_level, &settings.filter, SWEEP_BEND, held, dt);
         let cutoff = moved(settings.cutoff(open, boost.now), motion.filter);
-        let (filtered, filter) = svf_step(self.filter, tone, cutoff, settings.q, sample_rate);
+        let (filtered, filter) = svf_step(
+            self.filter,
+            tone,
+            cutoff,
+            louder(settings.q, motion.resonance),
+            sample_rate,
+        );
         let (gain, amp_level) = adsr_curve_step(self.amp_level, &settings.amp, CURVED, held, dt);
         let next = Self {
             settings: self.settings,

@@ -603,7 +603,7 @@ A wave that goes up and down. It does not follow the tempo. A sine and a triangl
 starts high, and a sawtooth rises from low.
 
 - `rate`: Times a second. 1 without it.
-- `depth`: How far it goes. From 0 to 1 for volume, pan and filter, in semitones for pitch. 1 without it.
+- `depth`: How far it goes. In semitones for pitch, and from 0 to 1 for everything else. 1 without it.
 - `shape`: `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
 
 ```js

@@ -631,6 +631,7 @@ impl Slot {
                     sample_rate,
                 },
                 filter: motion.filter * self.touch.filter,
+                resonance: motion.resonance,
             },
         );
         *chain = next;

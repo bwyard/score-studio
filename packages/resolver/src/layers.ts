@@ -156,7 +156,7 @@ const melodyOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDes
 type Written = NonNullable<PartDescriptor['_modulations']>[number]
 
 /** Whether a movement is one that a layer takes from its whole. */
-const isShared = ({ param }: Written): boolean => param === 'filter' || param === 'pitch'
+const isShared = ({ param }: Written): boolean => param === 'filter' || param === 'pitch' || param === 'resonance'
 
 /** A drum has a pitch of its own, and only hands that of its whole on to its layers. */
 const taken = (layer: PartDescriptor, { param, source }: Written): Written =>

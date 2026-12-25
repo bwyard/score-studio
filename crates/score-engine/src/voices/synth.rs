@@ -1,5 +1,5 @@
 use super::strike::CURVED;
-use super::{Note, has_ended, moved, resonance};
+use super::{Note, has_ended, louder, moved, resonance};
 use crate::convert::narrow;
 use crate::motion::Motion;
 use crate::params::Params;
@@ -157,6 +157,17 @@ impl Filter {
         }
     }
 
+    /// The same filter with `times` the resonance.
+    pub fn resonating(self, times: f32) -> Self {
+        Self {
+            q: match self.keep {
+                Keep::Band => (self.q * times).max(0.01),
+                Keep::Low | Keep::High => louder(self.q, times),
+            },
+            ..self
+        }
+    }
+
     /// How far a filter at `hz` is open, for [`Self::step_open`].
     pub fn opening(hz: f32, sample_rate: f32) -> f32 {
         (std::f32::consts::PI * (hz / sample_rate).min(0.49)).tan()
@@ -280,7 +291,9 @@ impl Synth {
         let (filtered, filter) = match &settings.filter {
             Some(filter) => {
                 let hz = moved(filter.hz, motion.filter);
-                filter.step(self.filter, tone, hz, sample_rate)
+                filter
+                    .resonating(motion.resonance)
+                    .step(self.filter, tone, hz, sample_rate)
             }
             None => (tone, self.filter),
         };
