@@ -15,11 +15,23 @@ export type LorenzState = { x: number; y: number; z: number }
  * - `beta` is a geometric factor
  */
 export type LorenzParams = {
-  /** Prandtl number. Default `10`. */
+  /**
+   * How quickly it turns. From 0 to 100.
+   *
+   * @defaultValue 10
+   */
   readonly sigma?: number
-  /** Rayleigh number. Default `28`. */
+  /**
+   * How wild it is. Below 24.7 it settles in one place. From 0 to 100.
+   *
+   * @defaultValue 28
+   */
   readonly rho?: number
-  /** Geometric factor. Default `8/3`. */
+  /**
+   * How flat its loops are. From 0 to 10.
+   *
+   * @defaultValue 8 / 3
+   */
   readonly beta?: number
 }
 
@@ -30,7 +42,7 @@ type Lorenz = Required<LorenzParams>
  *
  * @param state - Where it is.
  * @param dt - How much time passes. Steps longer than about `0.03` fly apart.
- * @param params - The constants. 10, 28 and 8/3 without them.
+ * @param params - Its constants. Each has a default.
  * @returns Where it is after `dt`.
  *
  * @example
@@ -70,7 +82,7 @@ const towards = (from: LorenzState, by: LorenzState, dt: number): LorenzState =>
  * chaotic behaviour — extreme sensitivity to initial conditions — making it
  * useful as a source of complex, non-repeating modulation signals.
  *
- * @param params - Optional system parameters. All have musical defaults.
+ * @param params - Its constants. Each has a default.
  * @returns An object with `next(dt?)`, `reset()`, and a `state` getter.
  *
  * @example

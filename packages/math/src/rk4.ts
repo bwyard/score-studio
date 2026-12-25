@@ -41,9 +41,9 @@ export type ScaleFn<T> = (a: T, k: number) => T
  * @example
  * ```ts
  * // Solve dy/dt = y (exponential growth) starting at y=1
- * const deriv = (y: number, _t: number) => y
- * const add = (a: number, b: number) => a + b
- * const scale = (a: number, k: number) => a * k
+ * const deriv = y => y
+ * const add = (a, b) => a + b
+ * const scale = (a, k) => a * k
  * const y1 = rk4(1, 0, 0.1, deriv, add, scale) // ≈ 1.10517 (e^0.1)
  * ```
  */

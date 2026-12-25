@@ -9,103 +9,86 @@ const makeSection = (sectionType: SectionType) =>
   })
 
 /**
- * Define an intro section — the opening passage before the first drop.
+ * The first section.
  *
- * @param bars - Length of the section in bars.
- * @param tracks - Active tracks during this section.
- * @returns A {@link SectionDefinition} with `sectionType: 'intro'`.
+ * @param bars - How long it is.
+ * @param tracks - The parts that play.
+ * @returns A section, for the `arrangement` of {@link Song}.
  *
  * @example
  * ```ts
  * const kick = Kick909(4)
  * const hats = HiHat(8)
  *
- * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(4, [kick])] })
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(8, [kick]), Drop(16, [kick, hats])] })
  * ```
- *
- * @see {@link Song} — pass sections in the `arrangement` array
- * @see {@link Drop} — the high-energy section that typically follows
  */
 export const Intro     = makeSection('intro')
 
 /**
- * Define a buildup section — rising tension before a drop.
+ * A section that builds up to a drop. Like all five it only decides which parts play: the rise comes from commands such as `.swell()`.
  *
- * @param bars - Length of the section in bars.
- * @param tracks - Active tracks during this section.
- * @returns A {@link SectionDefinition} with `sectionType: 'buildup'`.
+ * @param bars - How long it is.
+ * @param tracks - The parts that play.
+ * @returns A section, for the `arrangement` of {@link Song}.
  *
  * @example
  * ```ts
  * const kick = Kick909(4)
  * const hats = HiHat(8)
  *
- * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Buildup(8, [kick, hats])] })
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Buildup(8, [hats]), Drop(16, [kick, hats])] })
  * ```
- *
- * @see {@link Drop} — the release that follows a buildup
- * @see {@link Breakdown} — a gentler, stripped-back contrast section
  */
 export const Buildup   = makeSection('buildup')
 
 /**
- * Define a drop section — the main high-energy, full-arrangement climax.
+ * The loudest section.
  *
- * @param bars - Length of the section in bars.
- * @param tracks - Active tracks during this section.
- * @returns A {@link SectionDefinition} with `sectionType: 'drop'`.
+ * @param bars - How long it is.
+ * @param tracks - The parts that play.
+ * @returns A section, for the `arrangement` of {@link Song}.
  *
  * @example
  * ```ts
  * const kick = Kick909(4)
  * const hats = HiHat(8)
  *
- * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats])] })
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(8, [kick]), Drop(16, [kick, hats])] })
  * ```
- *
- * @see {@link Buildup} — the rising tension that precedes a drop
- * @see {@link Breakdown} — a lighter section used for contrast after a drop
  */
 export const Drop      = makeSection('drop')
 
 /**
- * Define a breakdown section — a stripped-back, low-energy contrast passage.
+ * A quiet section after a drop.
  *
- * Typically follows a drop to provide rhythmic relief and re-build anticipation.
- *
- * @param bars - Length of the section in bars.
- * @param tracks - Active tracks during this section.
- * @returns A {@link SectionDefinition} with `sectionType: 'breakdown'`.
+ * @param bars - How long it is.
+ * @param tracks - The parts that play.
+ * @returns A section, for the `arrangement` of {@link Song}.
  *
  * @example
  * ```ts
  * const kick = Kick909(4)
  * const hats = HiHat(8)
  *
- * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Breakdown(8, [hats])] })
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats]), Breakdown(8, [hats])] })
  * ```
- *
- * @see {@link Buildup} — use after a breakdown to rebuild to the next drop
- * @see {@link Drop} — the high-energy counterpart
  */
 export const Breakdown = makeSection('breakdown')
 
 /**
- * Define an outro section — the closing passage that ends the song.
+ * The last section. After it the song starts again.
  *
- * @param bars - Length of the section in bars.
- * @param tracks - Active tracks during this section.
- * @returns A {@link SectionDefinition} with `sectionType: 'outro'`.
+ * @param bars - How long it is.
+ * @param tracks - The parts that play.
+ * @returns A section, for the `arrangement` of {@link Song}.
  *
  * @example
  * ```ts
  * const kick = Kick909(4)
  * const hats = HiHat(8)
  *
- * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Outro(4, [kick])] })
+ * export default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats]), Outro(8, [kick])] })
  * ```
- *
- * @see {@link Intro} — the opening counterpart
- * @see {@link Song} — pass sections in the `arrangement` array
  */
 export const Outro     = makeSection('outro')

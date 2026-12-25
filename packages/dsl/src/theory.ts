@@ -113,7 +113,11 @@ const intervalsOf = (name: string): readonly number[] | undefined => {
   return SCALE_INTERVALS[SCALE_ALIASES[key] ?? key]
 }
 
-const SCALE_NAMES = [...Object.keys(SCALE_ALIASES), ...Object.keys(SCALE_INTERVALS)]
+/** Every name `scale()`, `.scale()` and `key()` know. */
+export const SCALE_NAMES: ReadonlyArray<string> = [...Object.keys(SCALE_ALIASES), ...Object.keys(SCALE_INTERVALS)]
+
+/** Every type `chord()` knows. */
+export const CHORD_TYPES: ReadonlyArray<string> = Object.keys(CHORD_INTERVALS)
 
 // ── Diatonic chord quality tables ────────────────────────────────────────────
 
@@ -169,7 +173,7 @@ const seventh = (degree: string): string => {
  * Returns an array of note name strings in close voicing, ascending from the root.
  * Intervals \> an octave (9th, 11th, 13th) extend into the next octave.
  *
- * @param root - Root note with optional octave, e.g. `'C4'`, `'F#3'`, `'Bb'` (defaults to octave 4).
+ * @param root - Root note with optional octave, e.g. `'C4'`, `'F#3'`, `'Bb'`. Octave 4 without one.
  * @param type - Chord type key, e.g. `'major'`, `'minor7'`, `'dominant9'`.
  * @returns Array of note name strings, e.g. `['C4', 'E4', 'G4']`.
  * @throws `ScoreError` if root format is invalid or chord type is unknown.
@@ -281,7 +285,7 @@ export const pitchClasses = (name: string, root: string): ReadonlyArray<number> 
  *
  * @param name - Scale name, e.g. `'major'`, `'dorian'`, `'minor pentatonic'`.
  * @param root - Root note with optional octave, e.g. `'C4'`, `'A3'`.
- * @param opts - Optional `{ octaves?: number }` — number of octaves to generate (default 1).
+ * @param opts - `octaves`: how many of them. 1 without it.
  * @returns Array of note name strings.
  * @throws `ScoreError` if scale name or root format is invalid.
  *
@@ -330,7 +334,7 @@ export const scale = (
  *
  * @param chords - Array of Roman numeral or Nashville number symbols.
  * @param key    - Key root, e.g. `'C'`, `'G'`, `'F#'`. Minor keys: `'Am'`, `'Gm'`.
- * @param ext    - Optional chord extension applied to all chords, e.g. `'7'`, `'maj7'`.
+ * @param ext    - What to add to every chord, e.g. `'7'` or `'maj7'`. Plain chords without it.
  * @returns Array of chord symbol strings, e.g. `['Cmaj7', 'Am7', 'Fmaj7', 'Gdom7']`.
  * @throws `ScoreError` if a chord symbol is unrecognised.
  *

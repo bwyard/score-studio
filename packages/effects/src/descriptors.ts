@@ -1,9 +1,4 @@
-// Effect descriptor factories — pure data, no AudioContext required.
-// Use these in song files. The ScoreEngine hydrates them at play time.
-//
-// Song file usage:
-//   import { Delay, Reverb, Filter } from '@score/effects'
-//   const bass = Synth({ effects: [Delay({ time: 0.375 }), Reverb({ decay: 2 })] })
+// Effects for the `effects` list of an instrument. They are plain data: the engine makes the sound.
 
 import type { EffectDescriptor } from '@score/core'
 import type {
@@ -17,212 +12,196 @@ const makeDescriptor = (effectType: string, props: Record<string, unknown>): Eff
 })
 
 /**
- * Create a Delay descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Sync `time` to your BPM for musical echo — quarter note at 120 BPM = `0.5s`.
+ * Repeat the sound as an echo. The command is `.delay()`.
  *
- * @param props - Effect configuration. See {@link DelayProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [Delay({ time: 0.375, feedback: 0.4, mix: 0.3 })] })
+ * Synth({ effects: [Delay({ time: '8.', feedback: 0.4, mix: 0.3 })] })
  * ```
  */
-export const Delay  = (props?: DelayProps):      EffectDescriptor => makeDescriptor('delay',      props ?? {})
+export const Delay = (props?: DelayProps): EffectDescriptor => makeDescriptor('delay', props ?? {})
+
 /**
- * Create a Reverb descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Longer `decay` values simulate larger acoustic spaces — rooms to cathedrals.
+ * Put the sound in a room. The command is `.reverb()`.
  *
- * @param props - Effect configuration. See {@link ReverbProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const pad = Synth({ effects: [Reverb({ decay: 4.0, mix: 0.4 })] })
+ * Synth({ effects: [Reverb({ decay: 4, mix: 0.4 })] })
  * ```
  */
-export const Reverb = (props?: ReverbProps):     EffectDescriptor => makeDescriptor('reverb',     props ?? {})
+export const Reverb = (props?: ReverbProps): EffectDescriptor => makeDescriptor('reverb', props ?? {})
+
 /**
- * Create a Filter descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Covers lowpass, highpass, bandpass, notch, allpass, peaking, and shelf types.
+ * Keep some frequencies and take the others away. The command is `.filter()`, which only keeps the lows.
  *
- * @param props - Effect configuration. See {@link FilterProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const bass = Synth({ effects: [Filter({ type: 'lowpass', frequency: 800, Q: 2 })] })
+ * Synth({ effects: [Filter({ type: 'highpass', frequency: 800, Q: 2 })] })
  * ```
  */
-export const Filter = (props?: FilterProps):     EffectDescriptor => makeDescriptor('filter',     props ?? {})
+export const Filter = (props?: FilterProps): EffectDescriptor => makeDescriptor('filter', props ?? {})
+
 /**
- * Create a Compressor descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Controls dynamic range — glue compression at 4:1, aggressive limiting at 20:1+.
+ * Turn loud sounds down, so the track is more even. The command is `.compressor()`.
  *
- * @param props - Effect configuration. See {@link CompressorProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const drums = Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
+ * Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })
  * ```
  */
 export const Compressor = (props?: CompressorProps): EffectDescriptor => makeDescriptor('compressor', props ?? {})
+
 /**
- * Create an EQ descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Three fixed bands: low shelf at 320 Hz, peaking mid at 1 kHz, high shelf at 3.2 kHz.
+ * Make lows, mids and highs louder or quieter. The command is `.eq()`.
  *
- * @param props - Effect configuration. See {@link EQProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })
+ * Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })
  * ```
  */
-export const EQ     = (props?: EQProps):         EffectDescriptor => makeDescriptor('eq',         props ?? {})
+export const EQ = (props?: EQProps): EffectDescriptor => makeDescriptor('eq', props ?? {})
+
 /**
- * Create a Distortion descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Choose `'soft'` for tube warmth, `'hard'` for aggressive clipping, or `'foldback'` for industrial chaos.
+ * Make the sound rough and loud. The command is `.distortion()`.
  *
- * @param props - Effect configuration. See {@link DistortionProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const kick = Kick({ effects: [Distortion({ amount: 0.3, mode: 'soft', mix: 0.4 })] })
+ * Kick({ effects: [Distortion({ amount: 0.3, mode: 'hard', mix: 0.4 })] })
  * ```
  */
 export const Distortion = (props?: DistortionProps): EffectDescriptor => makeDescriptor('distortion', props ?? {})
+
 /**
- * Create a Limiter descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Turns the level down the moment it would pass the ceiling. Adds no delay. Place last.
+ * Stop the sound from getting louder than a ceiling. It works at once and adds no delay. Put it last. The command is `.limiter()`.
  *
- * @param props - Effect configuration. See {@link LimiterProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [Limiter({ ceiling: -0.3, release: 0.1 })] })
+ * Synth({ effects: [Limiter({ ceiling: -3, release: 0.1 })] })
  * ```
  */
-export const Limiter = (props?: LimiterProps):   EffectDescriptor => makeDescriptor('limiter',    props ?? {})
+export const Limiter = (props?: LimiterProps): EffectDescriptor => makeDescriptor('limiter', props ?? {})
+
 /**
- * Create a BitCrusher descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Reduces bit depth for vintage sampler crunch, game console aesthetics, or lo-fi noise.
+ * Store the sound with fewer bits, like an old sampler or game console. The command is `.bit()`.
  *
- * @param props - Effect configuration (`bits`, `mix`). See `BitCrusherProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const drums = Snare909({ effects: [BitCrusher({ bits: 8, mix: 0.6 })] })
+ * Snare909({ effects: [BitCrusher({ bits: 6, mix: 0.6 })] })
  * ```
  */
 export const BitCrusher = (props?: BitCrusherProps): EffectDescriptor => makeDescriptor('bitcrusher', props ?? {})
+
 /**
- * Create a Chorus descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Thickens a signal by layering multiple slightly-delayed copies — ensemble character.
+ * Add copies that are a little late and out of tune, like several players at once. The command is `.chorus()`.
  *
- * @param props - Effect configuration (`voices`, `depth`, `mix`). See `ChorusProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const pad = Synth({ effects: [Chorus({ voices: 3, depth: 0.6, mix: 0.5 })] })
+ * Synth({ effects: [Chorus({ voices: 4, depth: 0.6, mix: 0.5 })] })
  * ```
  */
-export const Chorus = (props?: ChorusProps): EffectDescriptor => makeDescriptor('chorus',     props ?? {})
+export const Chorus = (props?: ChorusProps): EffectDescriptor => makeDescriptor('chorus', props ?? {})
+
 /**
- * Create a Phaser descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Produces sweeping, whooshing phase notches — from subtle shimmer to dramatic sweeps.
+ * Sweep gaps up and down through the sound. The command is `.phaser()`.
  *
- * @param props - Effect configuration (`stages`, `feedback`). See `PhaserProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const chord = Synth({ effects: [Phaser({ stages: 4, feedback: 0.5 })] })
+ * Synth({ effects: [Phaser({ stages: 8, feedback: 0.5 })] })
  * ```
  */
-export const Phaser = (props?: PhaserProps): EffectDescriptor => makeDescriptor('phaser',     props ?? {})
+export const Phaser = (props?: PhaserProps): EffectDescriptor => makeDescriptor('phaser', props ?? {})
+
 /**
- * Create a Flanger descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Comb-filter sweeps with metallic character — from subtle jet-plane shimmer to industrial resonance.
+ * Mix the sound with a copy that is a moment late and moves, which sweeps through it like a jet. The command is `.flange()`.
  *
- * @param props - Effect configuration (`depth`, `feedback`, `mix`). See `FlangerProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const lead = Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
+ * Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
  * ```
  */
-export const Flanger = (props?: FlangerProps): EffectDescriptor => makeDescriptor('flanger',    props ?? {})
+export const Flanger = (props?: FlangerProps): EffectDescriptor => makeDescriptor('flanger', props ?? {})
+
 /**
- * Create a StereoWidener descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Controls stereo width via mid/side gain — `0` = mono, `1` = unity, `2` = extra wide.
+ * Make the sound wider or narrower between left and right. The command is `.widen()`.
  *
- * @param props - Effect configuration (`width`). See `StereoWidenerProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const pad = Synth({ effects: [StereoWidener({ width: 1.8 })] })
+ * Synth({ effects: [StereoWidener({ width: 1.8 })] })
  * ```
  */
 export const StereoWidener = (props?: StereoWidenerProps): EffectDescriptor => makeDescriptor('stereo-widener', props ?? {})
+
 /**
- * Create a Gate descriptor — pure data, no AudioContext required.
- * Pass to {@link Song} tracks' `effects` array; the engine hydrates it at play time.
- * Silences signal below the threshold — essential for noise floors and creative rhythmic gating.
+ * Turn the sound down whenever it gets quiet, which cuts off tails. The command is `.gate()`.
  *
- * @param props - Effect configuration (`threshold`, `attack`, `release`). See `GateProps` for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const drums = Snare909({ effects: [Gate({ threshold: -50, attack: 0.002, release: 0.1 })] })
+ * Snare909({ effects: [Gate({ threshold: -30, attack: 0.002, release: 0.1 })] })
  * ```
  */
-export const Gate   = (props?: GateProps): EffectDescriptor => makeDescriptor('gate',       props ?? {})
+export const Gate = (props?: GateProps): EffectDescriptor => makeDescriptor('gate', props ?? {})
+
 /**
- * Create a Saturation descriptor — pure data, no AudioContext required.
- * Adds musical harmonic warmth via a tanh soft-clip transfer curve.
- * Lower `drive` (0.1–0.3) for subtle analog warmth; higher (0.6–0.9) for heavy saturation.
+ * Make the sound warmer by pushing it gently, softer than {@link Distortion}. The command is `.saturate()`.
  *
- * @param props - Effect configuration. See {@link SaturationProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const bass = Synth({ effects: [Saturation({ drive: 0.3, mix: 0.5 })] })
+ * Synth({ effects: [Saturation({ drive: 0.6, mix: 0.5 })] })
  * ```
  */
 export const Saturation = (props?: SaturationProps): EffectDescriptor => makeDescriptor('saturation', props ?? {})
+
 /**
- * Create an AutoPan descriptor — pure data, no AudioContext required.
- * LFO-driven stereo panning — creates rhythmic left/right movement.
- * Sync `rate` to BPM for musical panning: 120 BPM = 2 Hz (1 cycle per bar).
+ * Move the sound from side to side. The command is `.autopan()`, which counts in times a bar.
  *
- * @param props - Effect configuration. See {@link AutoPanProps} for all options.
- * @returns An {@link EffectDescriptor} for use in song files.
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
  *
  * @example
  * ```ts
- * const lead = Arp({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'sine' })] })
+ * Synth({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'triangle' })] })
  * ```
  */
-export const AutoPan   = (props?: AutoPanProps): EffectDescriptor => makeDescriptor('autopan', props ?? {})
+export const AutoPan = (props?: AutoPanProps): EffectDescriptor => makeDescriptor('autopan', props ?? {})

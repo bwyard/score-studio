@@ -32,7 +32,7 @@ const applyRule = (rule: number, left: number, center: number, right: number): n
  * @param rule - Wolfram rule number in [0, 255].
  * @param width - Number of cells per row. Must be ≥ 1.
  * @param generations - Number of rows to generate (including the seed row). Must be ≥ 1.
- * @param seed - Initial cell state. Default: single `1` in the center cell.
+ * @param seed - Initial cell state. A single `1` in the center cell without it.
  * @returns 2D array `[generation][cell]` of `0`s and `1`s, with `generations` rows.
  * @throws `ScoreError` if `rule < 0`, `rule > 255`, `width < 1`, or `generations < 1`.
  *
@@ -101,8 +101,8 @@ export const wolframCA = (
  * width and a center seed. Rule 30 is Wolfram's canonical source of
  * pseudorandomness and is highly chaotic even from a single-cell seed.
  *
- * @param rule - Wolfram rule number in [0, 255]. Default `30`.
- * @param generation - Which generation row to extract (0-indexed). Default `0`.
+ * @param rule - Wolfram rule number in [0, 255]. `30` without it.
+ * @param generation - Which generation row to extract (0-indexed). `0` without it.
  * @returns Array of `64` cells (`0`s and `1`s) at the requested generation.
  *
  * @example

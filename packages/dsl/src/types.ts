@@ -1,280 +1,721 @@
 import type { AudioComponent, EffectDescriptor } from '@score/core'
 import type { InstrumentType } from '@score/instruments'
 
-// ── Instrument descriptors ────────────────────────────────────────────────────
-// Pure data — no AudioContext. The engine hydrates these at play time.
+// ── Options of instruments ────────────────────────────────────────────────────
+// The comments here are the options in docs/commands.md. Tests play the defaults and ranges of all that shape the sound.
 
-/** Configuration props for the {@link Kick} instrument factory. */
-export type KickProps = {
-  readonly pattern?: number[]
+/** What every instrument takes. */
+type Common = {
+  /** How loud, as in `.vol()`. Its usual volume without it. */
   readonly volume?: number
-  /** `frequency` is the pitch in Hz it settles on (default 50), `pitchDrop` the seconds it takes to get there (default 0.1). */
-  readonly synth?: { frequency?: number; pitchDrop?: number }
-  /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
+  /** Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. */
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link Snare} instrument factory. */
-export type SnareProps = {
+type Drum = Common & {
+  /** Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. */
   readonly pattern?: number[]
-  readonly volume?: number
-  /** Noise burst length in seconds. Controls how long the snare rattle sustains. Default 0.12. */
+}
+
+type Melodic = Common & {
+  /** Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. */
+  readonly pattern?: (number | string)[]
+}
+
+/** The four plain waves. */
+type Waveform = 'sine' | 'triangle' | 'square' | 'sawtooth'
+
+/** Options of {@link Kick}. */
+export type KickProps = Drum & {
+  /** The sound of the drum itself. */
+  readonly synth?: {
+    /**
+     * The pitch it falls to, in Hz. From 1 to 20000.
+     *
+     * @defaultValue 50
+     */
+    readonly frequency?: number
+    /**
+     * Seconds it takes to fall there. From 0 to 60.
+     *
+     * @defaultValue 0.1
+     */
+    readonly pitchDrop?: number
+  }
+}
+
+/** Options of {@link Snare}. */
+export type SnareProps = Drum & {
+  /**
+   * Seconds the rattle lasts. From 0 to 60.
+   *
+   * @defaultValue 0.12
+   */
   readonly decay?: number
-  /** Bandpass filter centre frequency in Hz. Higher = brighter snare wire, lower = thuddy. Default 5000. */
+  /**
+   * How bright the rattle is, in Hz. From 20 to 20000.
+   *
+   * @defaultValue 5000
+   */
   readonly tone?: number
-  /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link HiHat} instrument factory. */
-export type HiHatProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
+/** Options of {@link HiHat}. */
+export type HiHatProps = Drum & {
+  /**
+   * `true` lets it ring.
+   *
+   * @defaultValue false
+   */
   readonly open?: boolean
-  /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link Synth} instrument factory. */
-export type SynthDSLProps = {
-  readonly wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
-  readonly frequency?: number
-  readonly gain?: number
-  /** Volume of the track 0–2, on top of `gain`. */
-  readonly volume?: number
-  readonly pattern?: (number | string)[]
-  readonly sequence?: string[]  // parsed Sequence output
-  readonly envelope?: {
-    readonly attack?: number   // seconds, default 0.005 — short=punchy, long=pad
-    readonly decay?: number    // seconds, default 0.08
-    readonly sustain?: number  // 0-1, default 0.7
-    readonly release?: number  // seconds, default 0.05
-  }
-  readonly filter?: {
-    readonly type?: 'lowpass' | 'highpass' | 'bandpass'
-    readonly frequency?: number  // Hz cutoff
-    readonly Q?: number          // resonance, default 1
-  }
-  /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link Sample} instrument factory. */
-export type SampleProps = {
-  /** Path to the audio file — absolute or relative to the song file. WAV, AIFF, FLAC, MP3, OGG. */
-  readonly path: string
-  /** Trigger pattern — 1 = play, 0 = rest. Loops. Default: one-shot on step 0. */
-  readonly pattern?: number[]
-  /** Playback volume 0–1. Default: 1.0 */
-  readonly volume?: number
-  /** Playback rate multiplier. 1.0 = original pitch, 2.0 = octave up. Default: 1.0 */
-  readonly rate?: number
-  /** Loop the sample continuously. Default: false */
-  readonly loop?: boolean
-  /** Effects chain — use descriptor factories from the effects package (e.g. Delay, Reverb). */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link Theremin} instrument factory. */
-export type ThereminDSLProps = {
-  /** Initial note name (e.g. `'A4'`) or frequency in Hz. Default: `'A4'`. */
-  readonly note?: string
-  /** Vibrato rate in Hz. Default: 5. */
-  readonly vibratoRate?: number
-  /** Vibrato depth in Hz. Default: 8. */
-  readonly vibratoDepth?: number
-  /** Output gain 0–1. Default: 0.17. */
-  readonly gain?: number
-  /** Volume of the track 0–2, on top of `gain`. */
-  readonly volume?: number
-  /** Effects chain. */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link Sax} instrument factory. */
-export type SaxDSLProps = {
-  /** Initial note name (e.g. `'A4'`). Default: `'A4'`. */
-  readonly note?: string
-  /** Peak output gain 0–1. Default: 0.8. */
-  readonly gain?: number
-  /** Volume of the track 0–2, on top of `gain`. */
-  readonly volume?: number
-  /** Note pattern — string note names (e.g. `'A3'`) or `0` for rest. */
-  readonly pattern?: (number | string)[]
-  /** Note duration in seconds. Default: 0.35. */
-  readonly duration?: number
-  /** Effects chain. */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link Kick808} instrument factory. */
-export type Kick808DSLProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
-  /** Initial pitch of the sine body in Hz. Default `70`. */
-  readonly startFreq?: number
-  /** Final pitch after fall in Hz. Default `49.6`. */
-  readonly endFreq?: number
-  /** Duration of pitch fall in seconds. Default `0.1`. */
-  readonly pitchFall?: number
-  /** Amplitude decay in seconds. Default `1.4`. */
+  /**
+   * Seconds it lasts. From 0 to 60. An open one has 0.3 without it.
+   *
+   * @defaultValue 0.08
+   */
   readonly decay?: number
-  readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link Kick909} instrument factory. */
-export type Kick909DSLProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
-  /** Initial pitch of the sine body in Hz. Default `290`. */
-  readonly startFreq?: number
-  /** Final pitch after fall in Hz. Default `56`. */
-  readonly endFreq?: number
-  /** Duration of pitch fall in seconds. Default `0.15`. */
-  readonly pitchFall?: number
-  /** Sine body decay in seconds. Default `0.65`. */
+/** How a sound swells and dies away. */
+type Envelope = {
+  /** Seconds until it is at its highest. From 0 to 60. */
+  readonly attack?: number
+  /** Seconds until it has fallen to `sustain`. From 0 to 60. */
   readonly decay?: number
-  /** Click level relative to body (0–1). Default `0.25` (≈ −12 dB). */
+  /** Where it stays while the note is held, next to its highest. From 0 to 1. */
+  readonly sustain?: number
+  /** Seconds it takes to end after the note. From 0 to 60. */
+  readonly release?: number
+}
+
+/** Options of {@link Kick808}. */
+export type Kick808DSLProps = Drum & {
+  /**
+   * The pitch it starts at, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 70
+   */
+  readonly startFreq?: number
+  /**
+   * The pitch it falls to, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 49.6
+   */
+  readonly endFreq?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.1
+   */
+  readonly pitchFall?: number
+  /**
+   * Seconds it rings. From 0 to 60.
+   *
+   * @defaultValue 1.4
+   */
+  readonly decay?: number
+  /**
+   * How hard it is distorted. From 0 to 50.
+   *
+   * @defaultValue 0
+   */
+  readonly drive?: number
+}
+
+/** Options of {@link Kick909}. */
+export type Kick909DSLProps = Drum & {
+  /**
+   * The pitch it starts at, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 290
+   */
+  readonly startFreq?: number
+  /**
+   * The pitch it falls to, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 56
+   */
+  readonly endFreq?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.15
+   */
+  readonly pitchFall?: number
+  /**
+   * Seconds it rings. From 0 to 60.
+   *
+   * @defaultValue 0.65
+   */
+  readonly decay?: number
+  /**
+   * How loud the click at the start is. From 0 to 4.
+   *
+   * @defaultValue 0.25
+   */
   readonly clickLevel?: number
-  /** Click decay in seconds. Default `0.01`. */
+  /**
+   * Seconds the click lasts. From 0 to 60.
+   *
+   * @defaultValue 0.01
+   */
   readonly clickDecay?: number
-  readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link Hihat808} instrument factory. */
-export type Hihat808DSLProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
-  /** Amplitude decay in seconds. Default `0.08` (closed) or `0.3` (open). */
+/** Options of {@link KickHardstyle}. */
+export type KickHardstyleProps = Drum & {
+  /**
+   * The pitch it starts at, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 420
+   */
+  readonly startFreq?: number
+  /**
+   * The pitch it falls to, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 52
+   */
+  readonly endFreq?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.12
+   */
+  readonly pitchFall?: number
+  /**
+   * Seconds it rings. From 0 to 60.
+   *
+   * @defaultValue 0.42
+   */
   readonly decay?: number
-  /** When true, uses longer open hi-hat decay. Default `false`. */
+  /**
+   * How hard it is distorted. From 0 to 50.
+   *
+   * @defaultValue 5
+   */
+  readonly drive?: number
+}
+
+/** Options of {@link KickHardcore}. */
+export type KickHardcoreProps = Drum & {
+  /**
+   * The pitch it starts at, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 900
+   */
+  readonly startFreq?: number
+  /**
+   * The pitch it falls to, in Hz. From 0 to 20000.
+   *
+   * @defaultValue 58
+   */
+  readonly endFreq?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.09
+   */
+  readonly pitchFall?: number
+  /**
+   * Seconds it rings. From 0 to 60.
+   *
+   * @defaultValue 0.32
+   */
+  readonly decay?: number
+  /**
+   * How hard it is distorted. From 0 to 50.
+   *
+   * @defaultValue 14
+   */
+  readonly drive?: number
+}
+
+/** Options of {@link Hihat808}. */
+export type Hihat808DSLProps = Drum & {
+  /**
+   * `true` lets it ring.
+   *
+   * @defaultValue false
+   */
   readonly open?: boolean
-  readonly effects?: ReadonlyArray<EffectDescriptor>
-}
-
-/** Configuration props for the {@link HihatOpen808} instrument factory. */
-export type HihatOpen808DSLProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
-  /** Amplitude decay in seconds. Default `0.3` (open). */
+  /**
+   * Seconds it lasts. From 0 to 60. An open one has 0.3 without it.
+   *
+   * @defaultValue 0.08
+   */
   readonly decay?: number
-  readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link Snare909} instrument factory. */
-export type Snare909DSLProps = {
-  readonly pattern?: number[]
-  readonly volume?: number
-  /** Decay of the tone in seconds. Default `0.18`. */
+/** Options of {@link HihatOpen808}. */
+export type HihatOpen808DSLProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.3
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Snare909}. */
+export type Snare909DSLProps = Drum & {
+  /**
+   * Seconds the drum itself lasts. From 0 to 60.
+   *
+   * @defaultValue 0.18
+   */
   readonly toneDecay?: number
-  /** Noise component decay in seconds. Default `0.28`. */
+  /**
+   * Seconds the rattle lasts. From 0 to 60.
+   *
+   * @defaultValue 0.28
+   */
   readonly noiseDecay?: number
-  /** Tone-to-noise ratio (0–1). Default `0.5`. */
+  /**
+   * How much of the drum to hear next to the rattle. 1 is only the drum. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
   readonly toneNoiseRatio?: number
-  readonly effects?: ReadonlyArray<EffectDescriptor>
+  /**
+   * How bright the rattle is, in Hz. From 20 to 20000.
+   *
+   * @defaultValue 6500
+   */
+  readonly tone?: number
 }
 
-/** Configuration props for the {@link SubSynth} instrument factory — Juno-60/Minimoog model. */
-export type SubSynthDSLProps = {
-  readonly pattern?: (number | string)[]
-  readonly volume?: number
-  /** Oscillator waveform. Default `'sawtooth'`. */
-  readonly wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
-  /** Oscillator frequency in Hz. Default `220`. */
+/** Options of {@link Clap909}. */
+export type Clap909Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.6
+   */
+  readonly decay?: number
+  /**
+   * How bright it is, in Hz. From 100 to 20000.
+   *
+   * @defaultValue 1150
+   */
+  readonly tone?: number
+}
+
+/** Options of {@link Cowbell808}. */
+export type Cowbell808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.55
+   */
+  readonly decay?: number
+  /**
+   * How bright it is, in Hz. From 100 to 20000.
+   *
+   * @defaultValue 850
+   */
+  readonly tone?: number
+  /**
+   * How much it sounds like one note. From 0.1 to 30.
+   *
+   * @defaultValue 4.5
+   */
+  readonly q?: number
+}
+
+/** Options of {@link Synth}. */
+export type SynthDSLProps = Melodic & {
+  /**
+   * The wave it plays.
+   *
+   * @defaultValue 'sawtooth'
+   */
+  readonly wave?: Waveform
+  /**
+   * The pitch of a note without a name, in Hz. From 1 to 20000.
+   *
+   * @defaultValue 440
+   */
   readonly frequency?: number
   /**
-   * Detune spread between oscillators in cents (total spread). Default `8`.
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
+  readonly gain?: number
+  /** Notes from {@link Sequence}, instead of `pattern`. None without it. */
+  readonly sequence?: string[]
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.005, decay: 0.08, sustain: 0.7, release: 0.05 }`
+   */
+  readonly envelope?: Envelope
+  /** Takes some of the sound away. No filter without it. */
+  readonly filter?: {
+    /**
+     * What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.
+     *
+     * @defaultValue 'lowpass'
+     */
+    readonly type?: 'lowpass' | 'highpass' | 'bandpass'
+    /**
+     * Where it works, in Hz. From 1 to 20000.
+     *
+     * @defaultValue 2000
+     */
+    readonly frequency?: number
+    /**
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     *
+     * @defaultValue 1
+     */
+    readonly Q?: number
+  }
+}
+
+/** Options of {@link Sample}. */
+export type SampleProps = Drum & {
+  /** The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. */
+  readonly path: string
+  /**
+   * How fast it plays. 2 is twice as fast and an octave higher. From 0.01 to 100.
+   *
+   * @defaultValue 1
+   */
+  readonly rate?: number
+  /**
+   * `true` plays it over and over until the next hit.
+   *
+   * @defaultValue false
+   */
+  readonly loop?: boolean
+}
+
+/** Options of {@link Theremin}. */
+export type ThereminDSLProps = Common & {
+  /**
+   * The pitch it plays, e.g. `'c4'`.
+   *
+   * @defaultValue 'a4'
+   */
+  readonly note?: string
+  /**
+   * How often its pitch goes up and down, in times a second. From 0 to 100.
+   *
+   * @defaultValue 5
+   */
+  readonly vibratoRate?: number
+  /**
+   * How far, in Hz. From 0 to 2000.
+   *
+   * @defaultValue 8
+   */
+  readonly vibratoDepth?: number
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.17
+   */
+  readonly gain?: number
+}
+
+/** Options of {@link Sax}. */
+export type SaxDSLProps = Melodic & {
+  /**
+   * The pitch of a note without a name, e.g. `'c4'`.
+   *
+   * @defaultValue 'a4'
+   */
+  readonly note?: string
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.8
+   */
+  readonly gain?: number
+  /** Seconds each note is held, as in `.dur()`. Its usual length without it. */
+  readonly duration?: number
+}
+
+/** Options of {@link SubSynth}. */
+export type SubSynthDSLProps = Melodic & {
+  /**
+   * The wave it plays.
+   *
+   * @defaultValue 'sawtooth'
+   */
+  readonly wave?: Waveform
+  /**
+   * The pitch of a note without a name, in Hz. From 1 to 20000.
+   *
+   * @defaultValue 220
+   */
+  readonly frequency?: number
+  /**
+   * How far apart the outermost waves are tuned, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 8
    */
   readonly detune?: number
   /**
-   * Number of oscillator pairs. `1` = 2 oscs, `2` = 4, `4` = 8. Default `1`.
+   * Pairs of waves that play together: 1, 2 or 4.
+   *
+   * @defaultValue 1
    */
   readonly unison?: 1 | 2 | 4
+  /** The filter each note goes through. */
   readonly filter?: {
+    /**
+     * What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.
+     *
+     * @defaultValue 'lowpass'
+     */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
+    /**
+     * Where it works, in Hz. From 1 to 20000.
+     *
+     * @defaultValue 800
+     */
     readonly frequency?: number
+    /**
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     *
+     * @defaultValue 1
+     */
     readonly Q?: number
-    /** Filter envelope depth in Hz. Default `800`. */
+    /**
+     * How far it opens at the start of each note, in Hz. From 0 to 20000.
+     *
+     * @defaultValue 800
+     */
     readonly envDepth?: number
-    readonly adsr?: {
-      readonly attack?: number
-      readonly decay?: number
-      readonly sustain?: number
-      readonly release?: number
-    }
+    /**
+     * When it opens and closes.
+     *
+     * @defaultValue `{ attack: 0.01, decay: 0.3, sustain: 0.3, release: 0.3 }`
+     */
+    readonly adsr?: Envelope
   }
-  readonly adsr?: {
-    readonly attack?: number
-    readonly decay?: number
-    readonly sustain?: number
-    readonly release?: number
-  }
-  readonly effects?: ReadonlyArray<EffectDescriptor>
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.3 }`
+   */
+  readonly adsr?: Envelope
 }
 
-/**
- * Configuration props for the {@link FMSynth} instrument factory.
- *
- * 2-operator FM synthesis voice — DX7 Rhodes / techno leads.
- * Carrier and modulator are both sine oscillators.
- */
-export type FMSynthDSLProps = {
-  readonly pattern?: (number | string)[]
-  readonly volume?: number
-  /** Carrier frequency in Hz. Default `220`. */
+/** Options of {@link FMSynth}. */
+export type FMSynthDSLProps = Melodic & {
+  /**
+   * The pitch of a note without a name, in Hz. From 1 to 20000.
+   *
+   * @defaultValue 220
+   */
   readonly frequency?: number
   /**
-   * Modulator-to-carrier frequency ratio. Non-integer = inharmonic/metallic.
-   * Default `1.273`.
+   * As `.ratio()`: how much higher the wave you do not hear is. From 0 to 32.
+   *
+   * @defaultValue 1.273
    */
   readonly modRatio?: number
   /**
-   * Modulation index — peak deviation multiplier of carrier frequency.
-   * Default `3`.
+   * As `.modIndex()`: how bright it is. From 0 to 40.
+   *
+   * @defaultValue 3
    */
   readonly modIndex?: number
-  /** Amplitude VCA ADSR envelope. */
-  readonly ampAdsr?: {
-    readonly attack?: number
-    readonly decay?: number
-    readonly sustain?: number
-    readonly release?: number
-  }
-  /** Modulation depth ADSR envelope. */
-  readonly modAdsr?: {
-    readonly attack?: number
-    readonly decay?: number
-    readonly sustain?: number
-    readonly release?: number
-  }
-  /** Output gain 0–1. Default `0.25`. */
+  /**
+   * As `.feedback()`: how rough it is. From 0 to 1.
+   *
+   * @defaultValue 0
+   */
+  readonly feedback?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.3 }`
+   */
+  readonly ampAdsr?: Envelope
+  /**
+   * When each note is bright.
+   *
+   * @defaultValue `{ attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.3 }`
+   */
+  readonly modAdsr?: Envelope
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
   readonly gain?: number
-  readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 
-/** Configuration props for the {@link Arp} instrument factory. */
-export type ArpDSLProps = {
-  /** Note names to arpeggiate in order, e.g. `['C4', 'E4', 'G4', 'B4']`. Required. */
-  readonly notes: string[]
-  /** Arpeggio traversal mode. Default: `'up'`. */
-  readonly mode?: 'up' | 'down' | 'pingpong' | 'random'
-  /** Steps per note advance — `1` = change note every step, `2` = every other step. Default: `1`. */
-  readonly rate?: number
-  /** Oscillator wave type. Default: `'triangle'`. */
-  readonly wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
-  /** Peak output gain 0–1. Default: `0.25`. */
-  readonly gain?: number
-  /** ADSR envelope. */
-  readonly envelope?: {
-    readonly attack?: number
-    readonly decay?: number
-    readonly sustain?: number
-    readonly release?: number
-  }
-  /** Trigger pattern — non-zero = play, 0 = rest. Default: all steps active. */
+/** Options of {@link Bass303}. */
+export type Bass303Props = Melodic & {
+  /**
+   * The wave it plays. A square one sounds hollow.
+   *
+   * @defaultValue 'sawtooth'
+   */
+  readonly wave?: 'sawtooth' | 'square'
+  /**
+   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000.
+   *
+   * @defaultValue 400
+   */
+  readonly cutoff?: number
+  /**
+   * As `.resonance()`: how much the filter squeals. From 0 to 30.
+   *
+   * @defaultValue 12
+   */
+  readonly resonance?: number
+  /**
+   * How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000.
+   *
+   * @defaultValue 3000
+   */
+  readonly envDepth?: number
+  /**
+   * When the filter opens and closes.
+   *
+   * @defaultValue `{ attack: 0.005, decay: 0.2, sustain: 0, release: 0.1 }`
+   */
+  readonly filterAdsr?: Envelope
+  /**
+   * How much louder and brighter the steps of `.accent()` are. From 1 to 2.
+   *
+   * @defaultValue 1.5
+   */
+  readonly accentAmount?: number
+  /**
+   * Seconds a slide takes, for the steps of `.slide()`. From 0 to 60.
+   *
+   * @defaultValue 0.06
+   */
+  readonly slideTime?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.003, decay: 0.2, sustain: 0.6, release: 0.1 }`
+   */
+  readonly ampAdsr?: Envelope
+}
+
+/** Options of {@link DX7Lead}. */
+export type DX7LeadProps = Melodic & {
+  /**
+   * How much higher the wave you do not hear is. From 0 to 32.
+   *
+   * @defaultValue 1
+   */
+  readonly modRatio?: number
+  /**
+   * How bright it is. From 0 to 40.
+   *
+   * @defaultValue 2.2
+   */
+  readonly modIndex?: number
+  /**
+   * How rough it is. From 0 to 1.
+   *
+   * @defaultValue 0.4
+   */
+  readonly feedback?: number
+  /**
+   * When each note is bright.
+   *
+   * @defaultValue `{ attack: 0.001, decay: 0.4, sustain: 0.6, release: 0.2 }`
+   */
+  readonly modAdsr?: Envelope
+}
+
+/** Options of {@link SuperSaw}. */
+export type SuperSawProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 22
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link Pad}. */
+export type PadProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 12
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link Stab}. */
+export type StabProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 10
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link WobbleBass}. */
+export type WobbleProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 14
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link WavetableSynth}. */
+export type WavetableProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 6
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link Arp}. */
+export type ArpDSLProps = Common & {
+  /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
   readonly pattern?: (number | string)[]
-  /** Effects chain. */
-  readonly effects?: ReadonlyArray<EffectDescriptor>
+  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. */
+  readonly notes: string[]
+  /**
+   * The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.
+   *
+   * @defaultValue 'up'
+   */
+  readonly mode?: 'up' | 'down' | 'pingpong' | 'random'
+  /**
+   * How many hits each note stays: 1 or more.
+   *
+   * @defaultValue 1
+   */
+  readonly rate?: number
+  /**
+   * The wave it plays.
+   *
+   * @defaultValue 'triangle'
+   */
+  readonly wave?: Waveform
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
+  readonly gain?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.005, decay: 0.08, sustain: 0.7, release: 0.05 }`
+   */
+  readonly envelope?: Envelope
 }
 
 /**
@@ -302,7 +743,7 @@ export type InstrumentDescriptor = {
     | ThereminDSLProps | SaxDSLProps | ArpDSLProps
     | Kick808DSLProps | Kick909DSLProps
     | Hihat808DSLProps | HihatOpen808DSLProps
-    | Snare909DSLProps
+    | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | SubSynthDSLProps | FMSynthDSLProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
@@ -327,39 +768,30 @@ export type InstrumentDescriptor = {
   readonly _solo?: boolean
 }
 
-/**
- * Input props for the {@link Song} factory.
- *
- * `bpm` and `tracks` are required. All other fields are optional.
- * `arrangement` defaults to `[]` — the engine loops all tracks indefinitely.
- */
+/** Options of {@link Song}. */
 export type SongProps = {
+  /** The tempo in beats a minute. Four beats are a bar. */
   readonly bpm: number
-  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'Am'`. C major without it. */
-  readonly key?: string
-  readonly genre?: string
+  /** Its parts. */
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
+  /** The sections it goes through, e.g. `[Intro(8, [kick]), Drop(16, [kick, bass])]`. Every part plays all the time without it. */
   readonly arrangement?: SectionDefinition[]
-  readonly backend?: 'web-audio' | 'scsynth' | 'jack'
-  readonly xdj?: { mode: 'score-mixer' | 'hardware-mixer' | 'hybrid' }
-  /**
-   * Seed for stochastic pattern transforms (`degrade`, `humanize`).
-   * When omitted, a new one is picked and shown when the song plays, so you can replay the groove.
-   * @example `Song({ bpm: 120, seed: 42, tracks: [...] })`
-   */
+  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'am'`. `'c major'` without it. */
+  readonly key?: string
+  /** The number that chance follows: a whole one of 0 or more. The same seed gives the same song. A new one each time without it. */
   readonly seed?: number
-  /**
-   * Visual theme name for Performance Mode. Resolved by `@score/visuals`
-   * `getTheme(name)` — defaults to `'dark-pulse'` when omitted.
-   * @example `Song({ bpm: 128, tracks: [...], theme: 'lorenz' })`
-   */
+  /** A name for the kind of music. Does nothing yet. */
+  readonly genre?: string
+  /** Does nothing yet. */
+  readonly backend?: 'web-audio' | 'scsynth' | 'jack'
+  /** Does nothing yet. */
+  readonly xdj?: {
+    /** Does nothing yet. */
+    mode: 'score-mixer' | 'hardware-mixer' | 'hybrid'
+  }
+  /** The look of the visuals. Does nothing yet. */
   readonly theme?: string
-  /**
-   * Named colour palette applied as the base `InstrumentVisualMap`.
-   * Per-instrument `.color()` overrides on top.
-   * Built-in: `'acid'` | `'neon'` | `'void'` | `'fire'`
-   * @example `Song({ bpm: 128, tracks: [...], palette: 'neon' })`
-   */
+  /** The colours of the visuals. Does nothing yet. */
   readonly palette?: string
 }
 
@@ -414,15 +846,15 @@ export type SectionDefinition = {
   readonly layers?: ReadonlyArray<{ readonly name: string; readonly of: string }>
 }
 
-/**
- * Optional mix settings for a track — passed as the second argument to {@link Track}.
- *
- * All fields are optional. Omitting them leaves the instrument at its default levels.
- */
+/** Options of {@link Track}. */
 export type TrackProps = {
+  /** Makes the part louder or quieter: 0.5 is half as loud as it was. As loud as the part is without it. */
   readonly volume?: number
+  /** Where it is between left, -1, and right, 1. Where the part is without it. */
   readonly pan?: number
+  /** `true` silences it. As the part is without it. */
   readonly mute?: boolean
+  /** `true` silences all others. As the part is without it. */
   readonly solo?: boolean
 }
 

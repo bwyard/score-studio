@@ -61,8 +61,8 @@ export const fast = <T>(n: number, pattern: PatternInput<T>): PatternFn<T> =>
  *
  * @example
  * ```ts
- * // Half-time snare feel — snare lands on beat 3 instead of 2 and 4
- * const snare = Snare({ pattern: slow(2, [0, 0, 1, 0,  0, 0, 1, 0]) })
+ * // A hit every beat becomes a hit every two beats
+ * const kick = Kick({ pattern: slow(2, [1, 0, 0, 0]) })
  * ```
  *
  * @see {@link fast} — the inverse: multiply the speed
@@ -235,13 +235,13 @@ export const stack = <T extends number | string>(
  * @example
  * ```ts
  * beat(1, 0, 0, 0)                     // → [1, 0, 0, 0]  four-on-the-floor kick
- * beat(0, 0, 1, 0)                     // → [0, 0, 1, 0]  backbeat snare
+ * beat(0, 0, 1, 0)                     // → [0, 0, 1, 0]  a hat between the beats
  * beat(1, 0, 1, 0, 1, 0)               // → [1, 0, 1, 0, 1, 0]  straight 8ths
  *
  * const kick = Kick({ pattern: beat(1, 0, 0, 0,  1, 0, 0, 0) })
  * const groove = stack(
  *   beat(1, 0, 0, 0,  1, 0, 0, 0),   // kick
- *   beat(0, 0, 1, 0,  0, 0, 1, 0),   // snare
+ *   beat(0, 0, 0, 0,  1, 0, 0, 0),   // snare
  * )
  * ```
  *

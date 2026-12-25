@@ -28,9 +28,9 @@ const gaussian = (): number => {
  * organic without drifting away forever — a filter cutoff that breathes, a
  * pitch that floats around a center tone, or a reverb tail that undulates.
  *
- * @param theta - Mean reversion speed. Higher = faster return to `mu`. Default `0.5`.
- * @param mu - Long-term mean (the value the process gravitates toward). Default `0`.
- * @param sigma - Volatility (noise amplitude). Higher = wider wandering. Default `0.3`.
+ * @param theta - Mean reversion speed. Higher = faster return to `mu`. `0.5` without it.
+ * @param mu - Long-term mean (the value the process gravitates toward). `0` without it.
+ * @param sigma - Volatility (noise amplitude). Higher = wider wandering. `0.3` without it.
  * @returns An object with `next(dt?)`, `reset()`, and a `value` getter.
  *
  * @example

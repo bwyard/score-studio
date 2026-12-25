@@ -20,7 +20,7 @@
  * const velocities = fibonacci(16).map(v => Math.min(v / 21, 1))
  *
  * // Scale to a filter frequency range
- * import { normalize, range } from './transforms.js'
+ * import { normalize, range } from '@score/math'
  * const filterSweep = range(200, 4000, normalize(fibonacci(8)))
  * ```
  *
@@ -99,7 +99,7 @@ export const fibonacciRhythm = (steps: number): number[] => {
  * padovan(10)  // → [1, 1, 1, 2, 2, 3, 4, 5, 7, 9]
  *
  * // Gradual velocity ramp — gentler than Fibonacci
- * import { normalize, range } from './transforms.js'
+ * import { normalize, range } from '@score/math'
  * const vels = range(0.3, 1.0, normalize(padovan(8)))
  * ```
  *
@@ -138,7 +138,7 @@ export const padovan = (n: number): number[] => {
  * tribonacci(10)  // → [0, 0, 1, 1, 2, 4, 7, 13, 24, 44]
  *
  * // Use the growth rate for an accelerating rhythmic build
- * import { normalize, range } from './transforms.js'
+ * import { normalize, range } from '@score/math'
  * const buildUp = range(0.1, 1.0, normalize(tribonacci(8)))
  * ```
  *

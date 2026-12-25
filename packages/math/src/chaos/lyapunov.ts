@@ -19,8 +19,8 @@ import { ScoreError } from '@score/core'
  * Computed as: `λ = (1/N) * Σ ln|r * (1 - 2x_n)|`
  *
  * @param r - Growth rate in (0, 4]. Use `r=4` for maximum chaos.
- * @param x0 - Initial value in [0, 1]. Default `0.1`. From `0.5`, `r=4` lands on 0 and stays there.
- * @param iterations - Number of iterations to average over. Default `1000`.
+ * @param x0 - Initial value in [0, 1]. `0.1` without it. From `0.5`, `r=4` lands on 0 and stays there.
+ * @param iterations - Number of iterations to average over. `1000` without it.
  * @returns Estimated Lyapunov exponent. Positive = chaotic, negative = stable.
  * @throws `ScoreError` if `r ≤ 0` or `r > 4`.
  *

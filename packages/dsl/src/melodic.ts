@@ -14,6 +14,7 @@ import { readChord } from './theory.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
+  Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -37,20 +38,18 @@ const waveCalled = (name: string): string => {
 // ── Synth ─────────────────────────────────────────────────────────────────────
 
 /**
- * General-purpose oscillator synth — oscillator + ADSR envelope + optional filter.
+ * A plain synth: one wave, and a filter if you add one.
  *
- * @param waveOrNotes - `'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes. `'saw'` without it. Or a props object.
- * @param notes - A pitch such as `'c3'`, or a pattern of notes as text.
- * @returns A `ChainablePart` for `'synth'`.
+ * @param waveOrNotes - `'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options. `'saw'` without it.
+ * @param notes - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
  * Synth('saw', 'a2 - a2 - g2 - e2 -').filter(700, 2)
- * Synth('a4 c5 e5 -').volume(0.4)
+ * Synth('a4 c5 e5 -').vol(0.4)
+ * Synth({ wave: 'square', envelope: { attack: 0.2 } })
  * ```
- *
- * @see {@link SubSynth} — analogue subtractive voice
- * @see {@link FMSynth} — 2-operator FM voice
  */
 export const Synth = (waveOrNotes: string | SynthDSLProps = 'sawtooth', notes?: string): ChainablePart => {
   if (typeof waveOrNotes === 'object') return createPart({ instrumentType: 'synth', ...fromProps(waveOrNotes) })
@@ -70,17 +69,17 @@ export const Synth = (waveOrNotes: string | SynthDSLProps = 'sawtooth', notes?: 
  */
 export interface SubSynthPart extends PartDescriptor, ChainMethods<SubSynthPart> {
   /**
-   * Set how many detuned oscillators play together.
+   * Set how many pairs of detuned waves play together.
    *
    * @param n - 1, 2 or 4. 1 without it.
-   * @example `SubSynth('a2').unison(4)`
+   * @example `sub('a2').unison(4)`
    */
   readonly unison: (n: 1 | 2 | 4) => SubSynthPart
   /**
-   * Set how far apart the oscillators of `.unison()` are tuned.
+   * Set how far apart the outermost waves are tuned.
    *
    * @param cents - Hundredths of a semitone. 8 without it.
-   * @example `SubSynth('a2').unison(2).detune(15)`
+   * @example `sub('a2').unison(2).detune(15)`
    */
   readonly detune: (cents: number) => SubSynthPart
 }
@@ -92,20 +91,16 @@ const makeSubSynth = (base: ChainablePart): SubSynthPart => ({
 })
 
 /**
- * Analogue subtractive synth voice — detuned oscillators → resonant LP filter → ADSR VCA.
- * Inspired by the Juno-60 and Minimoog. Excellent for bass lines, leads, and pads.
+ * A thicker synth: waves a little out of tune with each other, and a filter that opens at the start of each note. Good for basses, leads and pads.
  *
- * @param pitch - A pitch, e.g. `'C2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A {@link SubSynthPart} with `.unison()` and `.detune()` extras.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * // Deep house bass — dual oscillator, filter sweep
- * SubSynth('C2').unison(2).detune(8).filter(600, 1.2).wobble(0.5)
+ * SubSynth('a2 - - c3').unison(2).filter(600, 3)
+ * SubSynth({ wave: 'square', filter: { envDepth: 3000 } })
  * ```
- *
- * @see {@link Synth} — simpler oscillator voice
- * @see {@link Bass303} — 303-style acid bass
  */
 export const SubSynth = (pitch?: string | SubSynthDSLProps): SubSynthPart =>
   makeSubSynth(
@@ -126,21 +121,21 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
    * Set how much higher the modulating oscillator is than the one you hear.
    *
    * @param n - Whole numbers sound like a string or an organ, others like metal. 1.273 without it.
-   * @example `FMSynth('a3').ratio(2)`
+   * @example `fm('a3').ratio(2)`
    */
   readonly ratio: (n: number) => FMSynthPart
   /**
    * Set how bright the sound is.
    *
    * @param n - 0 is a plain sine, 10 is harsh. 3 without it.
-   * @example `FMSynth('a3').modIndex(6)`
+   * @example `fm('a3').modIndex(6)`
    */
   readonly modIndex: (n: number) => FMSynthPart
   /**
    * Roughen the sound by feeding it back into itself.
    *
    * @param n - From 0 to 1. 0 without it.
-   * @example `FMSynth('a3').feedback(0.3)`
+   * @example `fm('a3').feedback(0.3)`
    */
   readonly feedback: (n: number) => FMSynthPart
 }
@@ -153,26 +148,16 @@ const makeFMSynth = (base: ChainablePart): FMSynthPart => ({
 })
 
 /**
- * 2-operator FM synthesis voice — DX7 Rhodes / metallic leads / electric piano.
- * Carrier and modulator are both sine oscillators.
+ * A glassy or metallic synth: one sine wave bends another. `.ratio()` and `.modIndex()` go from electric piano to bell.
  *
- * @param pitch - A pitch, e.g. `'A3'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns An {@link FMSynthPart} with `.ratio()`, `.modIndex()`, `.feedback()` extras.
- *
- * @example
- * ```ts
- * // DX7 Rhodes voicing at A3 — classic deep house chord
- * FMSynth('A3').ratio(1.273).modIndex(3).reverb(0.3).volume(0.6)
- * ```
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * // Metallic FM lead — inharmonic ratio, high modulation index
- * FMSynth('C4').ratio(3.5).modIndex(6).delay(0.375, 0.4)
+ * FMSynth('a3 - c4 -').ratio(2).modIndex(4)
+ * FMSynth('c4').ratio(3.5).modIndex(6).delay('8.', 0.4)
  * ```
- *
- * @see {@link SubSynth} — analogue subtractive alternative
- * @see {@link Synth} — simpler wavetable voice
  */
 export const FMSynth = (pitch?: string | FMSynthDSLProps): FMSynthPart =>
   makeFMSynth(
@@ -193,36 +178,36 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
    * Set where the filter starts to take away highs.
    *
    * @param freq - In Hz. 400 without it.
-   * @example `Bass303('a2 - - a2').cutoff(800)`
+   * @example `bass('a2 - - a2').cutoff(800)`
    */
   readonly cutoff: (freq: number) => Bass303Part
   /**
    * Set cutoff and resonance together.
    *
    * @param freq - The cutoff in Hz.
-   * @param q - The resonance, from 0.1 to 30.
-   * @example `Bass303('a2 - - a2').filter(800, 15)`
+   * @param q - The resonance, from 0.1 to 30. It stays as it was without it.
+   * @example `bass('a2 - - a2').filter(800, 15)`
    */
   readonly filter: (freq: number, q?: number) => Bass303Part
   /**
    * Set how much the filter squeals at its cutoff.
    *
    * @param q - From 0.1 to 30. 12 without it.
-   * @example `Bass303('a2 - - a2').resonance(18)`
+   * @example `bass('a2 - - a2').resonance(18)`
    */
   readonly resonance: (q: number) => Bass303Part
   /**
    * Play some steps louder, with the filter further open.
    *
    * @param steps - Which 16ths of the bar, counted from 0.
-   * @example `Bass303('a2 - - a2 - - c3 -').accent([0, 12])`
+   * @example `bass('a2 - - a2 - - c3 -').accent([0, 12])`
    */
   readonly accent: (steps: number[]) => Bass303Part
   /**
    * Slide into the notes on some steps, without starting the envelopes again.
    *
    * @param steps - Which 16ths of the bar, counted from 0.
-   * @example `Bass303('a2 - - a2 - - c3 -').slide([12])`
+   * @example `bass('a2 - - a2 - - c3 -').slide([12])`
    */
   readonly slide: (steps: number[]) => Bass303Part
 }
@@ -236,27 +221,18 @@ const makeBass303 = (base: ChainablePart): Bass303Part => ({
 })
 
 /**
- * Roland TB-303-style acid bass — sawtooth/square oscillator + resonant filter with envelope.
- * The defining voice of acid house, acid techno, and trance. Glide and accent are essential.
+ * An acid bass like a TB-303: one note at a time, through a filter that squeals. `.accent()` and `.slide()` make its lines.
  *
- * @param pitch - A pitch, e.g. `'C2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A {@link Bass303Part} with `.cutoff()`, `.resonance()`, `.accent()`, `.slide()` extras.
- *
- * @example
- * ```ts
- * // Classic acid bassline — open filter + resonance + accent on downbeats
- * Bass303('C2').cutoff(600).resonance(2.0).accent([0, 4, 8]).wobble(0.5)
- * ```
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * // Slide phrase across a scale
- * Bass303('C2').notes(['C2','D2','F2','G2']).slide([1,3]).cutoff(500).resonance(1.5)
+ * Bass303('a2 - a2 c3 - a2 - e3').cutoff(600).resonance(18).accent([0, 6]).slide([14])
+ * Bass303({ pattern: ['a2', 0, 'a2', 'c3'], wave: 'square', envDepth: 5000 })
  * ```
- *
- * @see {@link SubSynth} — broader analogue voice
  */
-export const Bass303 = (pitch?: string): Bass303Part =>
+export const Bass303 = (pitch?: string | Bass303Props): Bass303Part =>
   makeBass303(
     createPart({
       instrumentType: 'bass-303',
@@ -274,20 +250,16 @@ const namesOf = (text: string): string[] => {
 // ── Arp ───────────────────────────────────────────────────────────────────────
 
 /**
- * Arpeggiator — cycles through `notes` in sequence, up/down/pingpong/random.
- * Each step triggers a note from the sequence at the current synth voice.
+ * Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise.
  *
- * @param notes - Ordered note names or MIDI pitch numbers to arpeggiate, e.g. `['C3','E3','G3']`.
- * @returns A `ChainablePart` for `'arp'`.
+ * @param notes - The notes as text, e.g. `'c4 e4 g4'`, or a list of them, or its options.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * // Classic trance arp — up mode, triangle wave
- * Arp(['C4','E4','G4','B4']).euclidean(8, 16).volume(0.5).delay(0.375, 0.3)
+ * Arp('c4 e4 g4 b4').euclidean(8, 16).delay('8.', 0.3)
+ * Arp({ notes: ['c4', 'e4', 'g4'], mode: 'pingpong', rate: 2 })
  * ```
- *
- * @see {@link Synth} — underlying oscillator voice
- * @see {@link Bass303} — monophonic acid bassline alternative
  */
 export const Arp = (notes: string | (string | number)[] | ArpDSLProps): ChainablePart => {
   const chord = typeof notes === 'string' ? namesOf(notes) : notes
@@ -300,18 +272,16 @@ export const Arp = (notes: string | (string | number)[] | ArpDSLProps): Chainabl
 // ── Sample ────────────────────────────────────────────────────────────────────
 
 /**
- * Sample playback — load and trigger an audio file on each pattern hit.
+ * Plays a sound file, once a bar until you give it a pattern.
  *
- * @param path - Absolute or relative path to the audio file (WAV, AIFF, FLAC, MP3, OGG).
- * @returns A `ChainablePart` for `'sample'`.
+ * @param path - The file, from the folder the song is in, or its options. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * // One-shot clap on beats 2 and 4
- * Sample('./samples/clap.wav').hits(4, 12).volume(0.7)
+ * Sample('./samples/clap.wav').play('- x - x')
+ * Sample({ path: './samples/break.flac', rate: 0.9, loop: true })
  * ```
- *
- * @see {@link Arp} — pitched sequence without sample files
  */
 export const Sample = (path: string | SampleProps): ChainablePart =>
   createPart({
@@ -322,15 +292,14 @@ export const Sample = (path: string | SampleProps): ChainablePart =>
 // ── Theremin ──────────────────────────────────────────────────────────────────
 
 /**
- * Theremin — continuous pitch/volume control, sine oscillator with LFO vibrato.
- * Plays continuously; use `.note()` to set pitch and `.volume()` for amplitude.
+ * One voice that never stops and glides from note to note.
  *
- * @param pitch - A pitch, e.g. `'A4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'theremin'`.
+ * @param pitch - Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options. `'a4'` without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * Theremin('A4').vibrato(5, 8).volume(0.4)
+ * Theremin('a4 - c5 -').vibrato(5, 0.3).vol(0.4)
  * ```
  */
 export const Theremin = (pitch?: string | ThereminDSLProps): ChainablePart =>
@@ -342,15 +311,14 @@ export const Theremin = (pitch?: string | ThereminDSLProps): ChainablePart =>
 // ── Sax ───────────────────────────────────────────────────────────────────────
 
 /**
- * Saxophone — sawtooth oscillator through bandpass filter with ADSR envelope.
- * Breathy, reedy character. Use for jazz, house, or melodic leads.
+ * A saxophone.
  *
- * @param pitch - A pitch, e.g. `'A4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'sax'`.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * Sax('A4').notes(['A4','B4','C5','D5']).dur(0.35)
+ * Sax('a3 - c4 d4').dur(0.35)
  * ```
  */
 export const Sax = (pitch?: string | SaxDSLProps): ChainablePart =>
@@ -362,201 +330,267 @@ export const Sax = (pitch?: string | SaxDSLProps): ChainablePart =>
 // ── Keys, strings and brass ───────────────────────────────────────────────────
 
 /**
- * Soft pad voice — long attack, sustained, gentle filter.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'pad'`.
+ * Slow, soft chords.
  *
- * @example `Pad('a3').fadeIn(8)`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Pad('<am f c g>').vol(0.4)
+ * ```
  */
-export const Pad = (pitch?: string): ChainablePart =>
+export const Pad = (pitch?: string | PadProps): ChainablePart =>
   createPart({ instrumentType: 'pad', ...pitched(pitch) })
 
 /**
- * Plucked string envelope — fast attack, fast decay.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'pluck'`.
+ * A plucked string.
  *
- * @example `Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)
+ * ```
  */
 export const Pluck = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'pluck', ...pitched(pitch) })
 
 /**
- * Short stab voice — percussive attack, no sustain.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'stab'`.
+ * A short, bright chord sound.
  *
- * @example `Stab('a3').hits(2, 10)`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Stab('- am - am').room()
+ * ```
  */
-export const Stab = (pitch?: string): ChainablePart =>
+export const Stab = (pitch?: string | StabProps): ChainablePart =>
   createPart({ instrumentType: 'stab', ...pitched(pitch) })
 
 /**
- * Fender Rhodes electric piano: soft like a bell, and it growls on low and loud notes.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'rhodes'`.
+ * An electric piano like a Rhodes: soft like a bell, and it growls on low and loud notes.
  *
- * @example `Rhodes('a3 - - c4 - - e4 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Rhodes('a3 - - c4 - - e4 -')
+ * ```
  */
 export const Rhodes = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'rhodes', ...pitched(pitch) })
 
 /**
- * Wurlitzer electric piano — reedy, slightly overdriven.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'wurlitzer'`.
+ * An electric piano with more bite, like a Wurlitzer.
  *
- * @example `Wurlitzer('a3 - - c4')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Wurlitzer('a3 - - c4')
+ * ```
  */
 export const Wurlitzer = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'wurlitzer', ...pitched(pitch) })
 
 /**
- * Hammond B3-style tonewheel organ.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'hammond'`.
+ * An organ with drawbars, like a Hammond.
  *
- * @example `Hammond('a3 - c4 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Hammond('am - f -')
+ * ```
  */
 export const Hammond = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'hammond', ...pitched(pitch) })
 
 /**
- * Hohner Clavinet — percussive clavichord, used in funk.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'clavinet'`.
+ * A funky string keyboard, like a Clavinet.
  *
- * @example `Clavinet('a2 - a2 c3')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Clavinet('a2 - a2 c3')
+ * ```
  */
 export const Clavinet = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'clavinet', ...pitched(pitch) })
 
 /**
- * DX7-style FM lead — bright, cutting, metallic.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'dx7-lead'`.
+ * A hard digital lead, like a DX7.
  *
- * @example `DX7Lead('a4 - c5 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * DX7Lead('a4 - c5 -')
+ * ```
  */
-export const DX7Lead = (pitch?: string): ChainablePart =>
+export const DX7Lead = (pitch?: string | DX7LeadProps): ChainablePart =>
   createPart({ instrumentType: 'dx7-lead', ...pitched(pitch) })
 
 /**
- * Wavetable synth — cycles through waveform tables.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'wavetable'`.
+ * A wave that slowly turns into others: triangle, saw, square and back in 6 seconds.
  *
- * @example `WavetableSynth('a3 - c4 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * WavetableSynth('a3 - c4 -')
+ * ```
  */
-export const WavetableSynth = (pitch?: string): ChainablePart =>
+export const WavetableSynth = (pitch?: string | WavetableProps): ChainablePart =>
   createPart({ instrumentType: 'wavetable', ...pitched(pitch) })
 
 /**
- * Supersaw — 7 detuned sawtooth oscillators (trance, big room, synthwave).
- * JP-8080-style unison stack: 1 centre osc + 3 symmetric pairs.
+ * A wide stack of seven saws, for trance and big leads.
  *
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'supersaw'`.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * SuperSaw('C4').notes(['C4','E4','G4']).reverb(0.4).volume(0.6)
+ * SuperSaw('<am f c g>').hall().vol(0.6)
  * ```
  */
-export const SuperSaw = (pitch?: string): ChainablePart =>
+export const SuperSaw = (pitch?: string | SuperSawProps): ChainablePart =>
   createPart({ instrumentType: 'supersaw', ...pitched(pitch) })
 
 /**
- * Wobble bass — four saws and a sine an octave below, with a filter that goes up and down twice a beat.
- * `.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place. `wub()` in a song file.
+ * A bass whose filter goes up and down, twice a beat. `.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place.
  *
- * @param pitch - A pitch, e.g. `'A1'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'wobble'`.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
  * @example
  * ```ts
- * WobbleBass('a1 - c2 d2').wobble(4).volume(0.8)
+ * WobbleBass('a1 - c2 d2').wobble(4).vol(0.8)
  * ```
  */
-export const WobbleBass = (pitch?: string): ChainablePart =>
+export const WobbleBass = (pitch?: string | WobbleProps): ChainablePart =>
   createPart({ instrumentType: 'wobble', ...pitched(pitch) })
 
 /**
- * Karplus-Strong plucked string synthesis.
- * @param pitch - A pitch, e.g. `'C4'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'karplus'`.
+ * A string plucked in the middle: soft.
  *
- * @example `KarplusSynth('a3 - c4 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * KarplusSynth('a3 - c4 -')
+ * ```
  */
 export const KarplusSynth = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'karplus', ...pitched(pitch) })
 
 /**
- * Electric guitar — a string plucked near its end, so it is thin and bright.
- * @param pitch - A pitch, e.g. `'E2'`, or a pattern of notes as text, e.g. `'a2 - - c3'`.
- * @returns A `ChainablePart` for `'guitar'`.
+ * An electric guitar.
  *
- * @example `Guitar('e3 - g3 -')`
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Guitar('e3 - g3 -')
+ * ```
  */
 export const Guitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'guitar', ...pitched(pitch) })
 
 /**
- * Acoustic guitar — softer than the electric one, and it rings shorter.
+ * An acoustic guitar: softer than the electric one, and it rings shorter.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `AcousticGuitar('e3 - g3 -')`
+ * @example
+ * ```ts
+ * AcousticGuitar('e3 - g3 -')
+ * ```
  */
 export const AcousticGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'acoustic-guitar', ...pitched(pitch) })
 
 /**
- * Bass guitar — a low string that stops when the note ends.
+ * A bass guitar. It stops when the note ends.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `BassGuitar('e2 - - e2')`
+ * @example
+ * ```ts
+ * BassGuitar('e2 - - e2')
+ * ```
  */
 export const BassGuitar = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'bass-guitar', ...pitched(pitch) })
 
 /**
- * Trumpet — bright brass that gets brighter as it gets louder.
+ * A trumpet. It gets brighter as it gets louder.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `Trumpet('c5 - g4 -')`
+ * @example
+ * ```ts
+ * Trumpet('c5 - g4 -')
+ * ```
  */
 export const Trumpet = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'trumpet', ...pitched(pitch) })
 
 /**
- * Trombone — warm, sliding brass.
+ * A trombone.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `Trombone('c3 - g3 -')`
+ * @example
+ * ```ts
+ * Trombone('c3 - g3 -')
+ * ```
  */
 export const Trombone = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'trombone', ...pitched(pitch) })
 
 /**
- * French horn — rich, mellow brass.
+ * A French horn: round and mellow.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `FrenchHorn('c4 - g3 -')`
+ * @example
+ * ```ts
+ * FrenchHorn('c4 - g3 -')
+ * ```
  */
 export const FrenchHorn = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'french-horn', ...pitched(pitch) })
 
 /**
- * Flugelhorn — darker, softer trumpet variant.
+ * A flugelhorn: a softer trumpet.
  *
- * @param pitch - A pitch such as `'c3'`, or a pattern of notes as text.
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
  *
- * @example `Flugelhorn('c4 - e4 -')`
+ * @example
+ * ```ts
+ * Flugelhorn('c4 - e4 -')
+ * ```
  */
 export const Flugelhorn = (pitch?: string): ChainablePart =>
   createPart({ instrumentType: 'flugelhorn', ...pitched(pitch) })

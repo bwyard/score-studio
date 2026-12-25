@@ -60,8 +60,8 @@ const transpose = (note: string, semitones: number): string => {
  * The same drift instance should be shared across a song, not recreated per bar.
  *
  * @param center - The home note (e.g. `'A4'`). The process gravitates toward this pitch.
- * @param sigma - Volatility in semitones. `1` = subtle, `3` = wide drift. Default: `2`.
- * @param theta - Mean reversion speed. `0.3` = slow wander, `1.0` = snaps back fast. Default: `0.3`.
+ * @param sigma - Volatility in semitones. `1` = subtle, `3` = wide drift. `2` without it.
+ * @param theta - Mean reversion speed. `0.3` = slow wander, `1.0` = snaps back fast. `0.3` without it.
  * @returns A `PatternFn<string>` that emits transposed note names.
  *
  * @example
