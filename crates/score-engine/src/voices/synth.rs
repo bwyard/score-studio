@@ -133,7 +133,7 @@ impl Filter {
     }
 
     /// `Q` is in decibels for low-pass and high-pass, and a plain ratio for band-pass, as in Web Audio.
-    fn read_or(params: Params, usual: Self) -> Self {
+    pub fn read_or(params: Params, usual: Self) -> Self {
         let keep = params
             .one_of(
                 "type",

@@ -814,6 +814,127 @@ export type WobbleProps = Melodic & {
   readonly detune?: number
 }
 
+/** Options of {@link Reese}. */
+export type ReeseProps = Melodic & {
+  /**
+   * How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200.
+   *
+   * @defaultValue 25
+   */
+  readonly detune?: number
+  /**
+   * How loud a sine one octave down is, which keeps the low end steady. From 0 to 1.
+   *
+   * @defaultValue 0.4
+   */
+  readonly sub?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.01, decay: 0.2, sustain: 1, release: 0.12 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Bass808}. */
+export type Bass808Props = Melodic & {
+  /**
+   * How far from its pitch a note starts, in semitones. From -48 to 48.
+   *
+   * @defaultValue 24
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to get to its pitch from there. From 0 to 60.
+   *
+   * @defaultValue 0.05
+   */
+  readonly pitchFall?: number
+  /**
+   * How hard it is distorted, so that small speakers play it too. From 0 to 50. 0 is a plain sine.
+   *
+   * @defaultValue 2
+   */
+  readonly drive?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.002, decay: 2.5, sustain: 0, release: 0.06 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Donk}. */
+export type DonkProps = Melodic & {
+  /**
+   * How bright the knock is. From 0 to 40.
+   *
+   * @defaultValue 4
+   */
+  readonly modIndex?: number
+  /**
+   * How rough it is. From 0 to 1.
+   *
+   * @defaultValue 0
+   */
+  readonly feedback?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How far from its pitch a note starts, in semitones. From -48 to 48.
+   *
+   * @defaultValue 12
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to get to its pitch from there. From 0 to 60.
+   *
+   * @defaultValue 0.02
+   */
+  readonly pitchFall?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.001, decay: 0.3, sustain: 0, release: 0.05 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Noise}. */
+export type NoiseProps = Melodic & {
+  /** The filter it goes through. */
+  readonly filter?: {
+    /**
+     * What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.
+     *
+     * @defaultValue 'lowpass'
+     */
+    readonly type?: 'lowpass' | 'highpass' | 'bandpass'
+    /**
+     * Where it works, in Hz. From 1 to 20000.
+     *
+     * @defaultValue 8000
+     */
+    readonly frequency?: number
+    /**
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     *
+     * @defaultValue 1
+     */
+    readonly Q?: number
+  }
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+}
+
 /** Options of {@link WavetableSynth}. */
 export type WavetableProps = Melodic & {
   /**
@@ -889,6 +1010,7 @@ export type InstrumentDescriptor = {
     | Hihat808DSLProps | HihatOpen808DSLProps
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
+    | ReeseProps | Bass808Props | DonkProps | NoiseProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string

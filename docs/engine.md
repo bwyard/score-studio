@@ -32,10 +32,12 @@ Every instrument of the song language has a voice. Settings follow the original.
 | The same sine as the 808 kick, pressed into a distortion | `kickHardstyle`, `kickHardcore` |
 | Curves of our own | `kick`, `snare`, `hihat` |
 | One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
-| Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable` |
+| Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable`, `reese` |
 | 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
 | A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
-| Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6` |
+| Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6`, `donk` |
+| A sine that falls to its pitch, pressed into a soft distortion | `bass808` |
+| Noise through a filter, another one left and right | `noise` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |

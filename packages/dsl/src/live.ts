@@ -6,7 +6,7 @@ import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
-  AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
+  AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Noise, Pad, Pluck, Reese, Rhodes,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
 import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick808, Kick909, KickHardcore, KickHardstyle, Snare, Snare909 } from './percussion.js'
@@ -42,6 +42,10 @@ export const LIVE_INSTRUMENTS = {
   cowbell:  instrument('a cowbell like a TR-808', playing(() => Cowbell808())),
   sample:   instrument('a sound file: its path, then what it plays', (path: string, what?: Played) => playing(() => Sample(path))(what)),
   bass:     instrument('an acid bass like a TB-303', playing(() => Bass303())),
+  bass808:  instrument('the long, deep bass of an 808 kick, as notes', playing(() => Bass808())),
+  reese:    instrument('a dark bass of two saws that beat against each other', playing(() => Reese())),
+  donk:     instrument('a short, hollow knock for offbeats', playing(() => Donk())),
+  noise:    instrument('noise through a filter, for risers and sweeps', playing(() => Noise())),
   synth:    instrument('a plain synth with a saw wave', playing(() => Synth('saw'))),
   square:   instrument('the same with a square wave: hollow', playing(() => Synth('square'))),
   tri:      instrument('the same with a triangle wave: soft', playing(() => Synth('tri'))),

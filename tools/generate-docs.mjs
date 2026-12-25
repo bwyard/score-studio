@@ -280,6 +280,8 @@ const NEEDS = {
   'Compressor.release': { threshold: -40 },
   'Sample.keyLock': { rate: 2 },
   'FM6.pitchFall': { pitchFrom: 12 },
+  'Bass808.envelope.release': { duration: 0.05 },
+  'Donk.envelope.release': { duration: 0.05 },
   'Bass303.accentAmount': { accentSteps: [0, 8] },
   'Bass303.slideTime': { slideSteps: [2, 3, 5], pattern: ['a2', 0, 'e3', 'a2', 0, 'c3'] },
   'Bass303.filterAdsr.release': { duration: 0.05, ampAdsr: { release: 0.5 } },
@@ -312,6 +314,7 @@ const STEPS = {
   // It stays at its loudest, so this only decides how long a note without a length is.
   'FM6.envelope.decay': [INSIDE],
   'FM6.op1.release': [INSIDE],
+  'Reese.envelope.decay': [INSIDE],
   'StereoWidener.width': [undefined, INSIDE],
 }
 const LONG = /(?:^|.)(?:envelope|adsr|ampAdsr).release$/

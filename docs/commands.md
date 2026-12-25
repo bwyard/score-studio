@@ -32,6 +32,10 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `cowbell` | a cowbell like a TR-808 | [`Cowbell808`](#cowbell808hits) |
 | `sample` | a sound file: its path, then what it plays | [`Sample`](#samplepath) |
 | `bass` | an acid bass like a TB-303 | [`Bass303`](#bass303pitch) |
+| `bass808` | the long, deep bass of an 808 kick, as notes | [`Bass808`](#bass808pitch) |
+| `reese` | a dark bass of two saws that beat against each other | [`Reese`](#reesepitch) |
+| `donk` | a short, hollow knock for offbeats | [`Donk`](#donkpitch) |
+| `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
 | `tri` | the same with a triangle wave: soft | [`Synth`](#synthwaveornotes-notes) |
@@ -1130,6 +1134,120 @@ FM6('a3 - c4 -').sound('bell')
 FM6('c4').algorithm(2).op(2, { ratio: 3.5, level: 0.4 }).modIndex(8)
 ```
 
+### `Reese(pitch?)`
+
+A dark bass of two saws that beat against each other, as in jungle and drum and bass. Move it with `.cut()`.
+
+In a live song it is `reese`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | `.detune()` | How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200. | `25` |
+| `sub` | `.sub()` | How loud a sine one octave down is, which keeps the low end steady. From 0 to 1. | `0.4` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.01` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `1` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.12` |
+
+```js
+Reese('a1 - - c2').detune(40).cut(500)
+```
+
+### `Bass808(pitch?)`
+
+The long, deep bass of an 808 kick, played as notes. `.glide()` slides from one to the next.
+
+In a live song it is `bass808`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.7.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `pitchFrom` | `.pitchFrom()` | How far from its pitch a note starts, in semitones. From -48 to 48. | `24` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to get to its pitch from there. From 0 to 60. | `0.05` |
+| `drive` | `.drive()` | How hard it is distorted, so that small speakers play it too. From 0 to 50. 0 is a plain sine. | `2` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.002` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `2.5` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.06` |
+
+```js
+Bass808('a1 - - c2').drive(3).glide(0.1)
+```
+
+### `Donk(pitch?)`
+
+A short, hollow knock, like a pipe that is hit. Made for offbeats.
+
+In a live song it is `donk`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `modIndex` | `.modIndex()` | How bright the knock is. From 0 to 40. | `4` |
+| `feedback` | `.feedback()` | How rough it is. From 0 to 1. | `0` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `pitchFrom` | `.pitchFrom()` | How far from its pitch a note starts, in semitones. From -48 to 48. | `12` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to get to its pitch from there. From 0 to 60. | `0.02` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.001` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.3` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.05` |
+
+```js
+Donk('- a2 - a2').modIndex(6)
+```
+
+### `Noise(pitch?)`
+
+Noise through a filter, for risers and sweeps: `.cut()` opens it, and higher notes are brighter.
+
+In a live song it is `noise`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `filter` |  | The filter it goes through. |  |
+| `filter.type` | `.filterType()` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
+| `filter.frequency` | `.cut()` | Where it works, in Hz. From 1 to 20000. | `8000` |
+| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. | `1` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.01` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.1` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.8` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
+
+```js
+Noise('a3').cut(9000).cut(ramp(8))
+```
+
 ### `Pad(pitch?)`
 
 Slow, soft chords.
@@ -2212,7 +2330,7 @@ sax('a3').attack(0.8)
 
 Set how long a note takes to fall from full level to its sustain level.
 
-Does nothing on `fm6`, `organ` and `theremin`. On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`.
+Does nothing on `fm6`, `organ`, `reese` and `theremin`. On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`.
 
 - `seconds`: Time in seconds. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
 

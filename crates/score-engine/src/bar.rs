@@ -740,7 +740,9 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
         MovementSetting::Pitch => instrument.can_bend(),
         MovementSetting::Index => matches!(instrument, Instrument::Fm(_) | Instrument::Fm6(_)),
         MovementSetting::Detune => matches!(instrument, Instrument::Stack(_) | Instrument::Fm6(_)),
-        MovementSetting::Drive => matches!(instrument, Instrument::Kick808(_)),
+        MovementSetting::Drive => {
+            matches!(instrument, Instrument::Kick808(_) | Instrument::Bass808(_))
+        }
         MovementSetting::Filter | MovementSetting::Resonance => {
             instrument.has_filter() || effects.iter().any(Settings::has_moving_filter)
         }

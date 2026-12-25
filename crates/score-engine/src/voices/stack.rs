@@ -106,12 +106,24 @@ const STAB: StackSettings = StackSettings {
     opens: envelope(0.001, 0.15, 0.0, 0.1),
     ..PLAIN
 };
+/// Two saws that beat against each other, and a sine below them that keeps the low end while they cancel out.
+const REESE: StackSettings = StackSettings {
+    level: envelope(0.01, 0.2, 1.0, 0.12),
+    hz: 55.0,
+    count: 2,
+    detune: 25.0,
+    spread: 0.25,
+    sub: 0.4,
+    filter: low(900.0, 1.1),
+    ..PLAIN
+};
 /// A recipe, by the name of its instrument.
 fn recipe(name: &str) -> Option<StackSettings> {
     Some(match name {
         "supersaw" => SUPERSAW,
         "pad" => PAD,
         "wobble" => WOBBLE,
+        "reese" => REESE,
         "stab" => STAB,
         "wavetable" => StackSettings {
             wave: Wave::Morph,
@@ -135,6 +147,10 @@ impl StackSettings {
                 .then(|| params.number("detune", 0.0..=CENTS))
                 .flatten()
                 .unwrap_or(usual.detune),
+            sub: (name == "reese")
+                .then(|| params.number("sub", 0.0..=1.0))
+                .flatten()
+                .unwrap_or(usual.sub),
             filter: moved_filter(params, usual.filter),
             ..usual
         })

@@ -2,6 +2,7 @@
 //! so an edit never changes a note that is already playing.
 
 mod bass303;
+mod bass808;
 mod brass;
 mod clap909;
 mod cowbell808;
@@ -14,6 +15,7 @@ mod kick;
 mod kick808;
 mod kick909;
 mod line;
+mod noise;
 mod pickup;
 mod sample;
 mod snare;
@@ -28,6 +30,7 @@ use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::{Frame, Sound};
 use bass303::{Bass303, Bass303Settings};
+use bass808::{Bass808, Bass808Settings};
 use brass::{Brass, BrassSettings};
 use clap909::{Clap909, Clap909Settings};
 use cowbell808::{Cowbell808, Cowbell808Settings};
@@ -39,6 +42,7 @@ use hihat808::{Hihat808, Hihat808Settings};
 use kick::{Kick, KickSettings};
 use kick808::{Kick808, Kick808Settings};
 use kick909::{Kick909, Kick909Settings};
+use noise::{Noise, NoiseSettings};
 use pickup::{Pickup, PickupSettings};
 use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
@@ -94,6 +98,8 @@ pub enum Instrument {
     Hihat808(Hihat808Settings),
     Synth(SynthSettings),
     Bass303(Bass303Settings),
+    Bass808(Bass808Settings),
+    Noise(NoiseSettings),
     Sax(SynthSettings),
     Theremin(ThereminSettings),
     Brass(BrassSettings),
@@ -129,6 +135,9 @@ impl Instrument {
             "arp" => Ok(Self::Synth(SynthSettings::arp(params))),
             "subsynth" => Ok(Self::Stack(StackSettings::subsynth(params))),
             "hammond" => Ok(Self::Organ),
+            "donk" => Ok(Self::Fm6(Fm6Settings::donk(params))),
+            "bass808" => Ok(Self::Bass808(Bass808Settings::read(params))),
+            "noise" => Ok(Self::Noise(NoiseSettings::read(params))),
             "fm6" => Ok(Self::Fm6(Fm6Settings::read(params))),
             "kick909" => Ok(Self::Kick909(Kick909Settings::read(params))),
             "snare" => Ok(Self::Snare(SnareSettings::read(params))),
@@ -163,10 +172,11 @@ impl Instrument {
             | Self::Stack(_)
             | Self::Fm(_)
             | Self::Fm6(_)
+            | Self::Noise(_)
             | Self::Brass(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
-            Self::Hihat808(_) | Self::Bass303(_) | Self::Cowbell808(_) => 0.7,
+            Self::Hihat808(_) | Self::Bass303(_) | Self::Bass808(_) | Self::Cowbell808(_) => 0.7,
             Self::Plucked(settings) => settings.volume,
             Self::Sax(_) => 0.8,
             Self::Theremin(_) => 0.17,
@@ -184,6 +194,8 @@ impl Instrument {
             Self::Stack(settings) => settings.level.attack + settings.level.decay,
             Self::Fm(settings) => settings.level.attack + settings.level.decay,
             Self::Fm6(settings) => settings.level.attack + settings.level.decay,
+            Self::Bass808(settings) => settings.level.attack + settings.level.decay,
+            Self::Noise(settings) => settings.level.attack + settings.level.decay,
             Self::Brass(settings) => settings.level.attack + settings.level.decay,
             Self::Pickup(settings) => settings.attack + settings.held,
             // A plucked string rings out, the lowest ones a few times longer.
@@ -223,7 +235,7 @@ impl Instrument {
     pub fn has_filter(&self) -> bool {
         match self {
             Self::Synth(settings) | Self::Sax(settings) => settings.has_filter(),
-            Self::Bass303(_) | Self::Stack(_) => true,
+            Self::Bass303(_) | Self::Stack(_) | Self::Noise(_) => true,
             _ => false,
         }
     }
@@ -231,7 +243,11 @@ impl Instrument {
     /// How many of its notes sound together. One more ends the oldest.
     pub fn most_notes(&self) -> u32 {
         match self {
-            Self::Bass303(_) | Self::Sax(_) | Self::Theremin(_) | Self::Sample(_) => 1,
+            Self::Bass303(_)
+            | Self::Bass808(_)
+            | Self::Sax(_)
+            | Self::Theremin(_)
+            | Self::Sample(_) => 1,
             // Room for a chord while the one before it rings out.
             Self::Synth(_)
             | Self::Stack(_)
@@ -261,6 +277,8 @@ impl Instrument {
             Self::Stack(settings) => Voice::Stack(Stack::start(*settings, note)),
             Self::Fm(settings) => Voice::Fm(Fm::start(*settings, note)),
             Self::Fm6(settings) => Voice::Fm6(Fm6::start(*settings, note)),
+            Self::Bass808(settings) => Voice::Bass808(Bass808::start(*settings, note)),
+            Self::Noise(settings) => Voice::Noise(Noise::start(*settings, note)),
             Self::Plucked(settings) => Voice::Plucked(Plucked::start(*settings, note)),
             Self::Brass(settings) => Voice::Brass(Brass::start(*settings, note)),
             Self::Pickup(settings) => Voice::Pickup(Pickup::start(*settings, note)),
@@ -292,6 +310,8 @@ pub enum Voice {
     Stack(Stack),
     Fm(Fm),
     Fm6(Fm6),
+    Bass808(Bass808),
+    Noise(Noise),
     Plucked(Plucked),
     Organ(Organ),
     Brass(Brass),
@@ -324,6 +344,8 @@ impl Voice {
                 ([sound.unwrap_or(0.0); 2], sound.is_some())
             }
             Self::Plucked(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Bass808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Noise(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
             Self::Organ(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Brass(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Pickup(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -529,6 +551,10 @@ mod tests {
             "wurlitzer",
             "dx7-lead",
             "fm6",
+            "donk",
+            "reese",
+            "bass808",
+            "noise",
             "pluck",
             "karplus",
             "guitar",
