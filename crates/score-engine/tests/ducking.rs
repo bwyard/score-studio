@@ -76,7 +76,7 @@ fn levels(bars: Vec<Vec<Value>>) -> Vec<Option<f32>> {
     render(bars)
         .into_iter()
         .zip(render(plain))
-        .map(|(ducked, plain)| (plain.abs() > 0.05).then(|| ducked / plain))
+        .map(|(ducked, plain)| (plain.abs() > 0.05).then_some(ducked / plain))
         .collect()
 }
 
