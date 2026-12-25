@@ -6,6 +6,7 @@ mod bass808;
 mod brass;
 mod clap909;
 mod cowbell808;
+mod cymbal;
 mod fm;
 mod fm6;
 mod harmonics;
@@ -19,6 +20,7 @@ mod noise;
 mod piano;
 mod pickup;
 mod sample;
+mod skin;
 mod snare;
 mod snare909;
 mod stack;
@@ -35,6 +37,7 @@ use bass808::{Bass808, Bass808Settings};
 use brass::{Brass, BrassSettings};
 use clap909::{Clap909, Clap909Settings};
 use cowbell808::{Cowbell808, Cowbell808Settings};
+use cymbal::{Cymbal, CymbalSettings};
 use fm::{Fm, FmSettings};
 use fm6::{Fm6, Fm6Settings};
 use harmonics::{Organ, Plucked, StringSettings};
@@ -49,6 +52,7 @@ use pickup::{Pickup, PickupSettings};
 use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
 use sample::{Sample, SampleSettings};
+use skin::{Skin, SkinSettings};
 use snare::{Snare, SnareSettings};
 use snare909::{Snare909, Snare909Settings};
 use stack::{Stack, StackSettings};
@@ -98,6 +102,10 @@ pub enum Instrument {
     Cowbell808(Cowbell808Settings),
     Hihat(HihatSettings),
     Hihat808(Hihat808Settings),
+    /// Hats of the TR-909, crash, ride, shaker and tambourine.
+    Cymbal(CymbalSettings),
+    /// Tom, conga and rimshot.
+    Skin(SkinSettings),
     Synth(SynthSettings),
     Bass303(Bass303Settings),
     Bass808(Bass808Settings),
@@ -162,6 +170,8 @@ impl Instrument {
                 .or_else(|| StringSettings::read(name, params).map(Self::Plucked))
                 .or_else(|| BrassSettings::read(name, params).map(Self::Brass))
                 .or_else(|| PickupSettings::read(name, params).map(Self::Pickup))
+                .or_else(|| CymbalSettings::read(name, params).map(Self::Cymbal))
+                .or_else(|| SkinSettings::read(name, params).map(Self::Skin))
                 .ok_or(Missing::Instrument),
         }
     }
@@ -181,7 +191,12 @@ impl Instrument {
             | Self::Brass(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
-            Self::Hihat808(_) | Self::Bass303(_) | Self::Bass808(_) | Self::Cowbell808(_) => 0.7,
+            Self::Hihat808(_)
+            | Self::Cymbal(_)
+            | Self::Skin(_)
+            | Self::Bass303(_)
+            | Self::Bass808(_)
+            | Self::Cowbell808(_) => 0.7,
             Self::Plucked(settings) => settings.volume,
             Self::Sax(_) => 0.8,
             Self::Theremin(_) => 0.17,
@@ -225,9 +240,12 @@ impl Instrument {
             Self::Snare(_) => Some(snare::PITCH),
             Self::Snare909(_) => Some(snare909::PITCH),
             Self::Cowbell808(_) => Some(cowbell808::PITCH),
-            Self::Clap909(_) | Self::Hihat(_) | Self::Hihat808(_) | Self::Sample(_) => {
-                Some(MIDDLE_C)
-            }
+            Self::Skin(settings) => Some(settings.pitch()),
+            Self::Clap909(_)
+            | Self::Hihat(_)
+            | Self::Hihat808(_)
+            | Self::Cymbal(_)
+            | Self::Sample(_) => Some(MIDDLE_C),
             _ => None,
         }
         .map(|hz| hz.max(1.0))
@@ -295,6 +313,8 @@ impl Instrument {
             Self::Snare(settings) => Voice::Snare(Snare::start(*settings, note.seed)),
             Self::Hihat(settings) => Voice::Hihat(Hihat::start(*settings, note.seed)),
             Self::Hihat808(settings) => Voice::Hihat808(Hihat808::start(*settings)),
+            Self::Cymbal(settings) => Voice::Cymbal(Cymbal::start(*settings, note.seed)),
+            Self::Skin(settings) => Voice::Skin(Skin::start(*settings, note.seed)),
             Self::Synth(settings) | Self::Sax(settings) => {
                 Voice::Synth(Synth::start(*settings, note))
             }
@@ -328,6 +348,8 @@ pub enum Voice {
     Snare(Snare),
     Hihat(Hihat),
     Hihat808(Hihat808),
+    Cymbal(Cymbal),
+    Skin(Skin),
     Synth(Synth),
     Bass303(Bass303),
     Theremin(Theremin),
@@ -366,6 +388,8 @@ impl Voice {
             Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Hihat808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Cymbal(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Skin(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Synth(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -465,8 +489,12 @@ fn tuned(hz: f32, motion: Motion) -> f32 {
 /// as one loud tone.
 fn metal(phase: f32, hz: f32, sample_rate: f32, width: f32, motion: Motion) -> (f32, f32) {
     let (square, phase) = pulse_step(phase, tuned(hz, motion), sample_rate, width);
-    let level = (5.0 * (1.0 - hz * motion.pitch / HIGHEST)).clamp(0.0, 1.0);
-    (square * level, phase)
+    (square * most(hz * motion.pitch), phase)
+}
+
+/// The level of a tone of a drum: full until it nears the highest pitch, and none from there on.
+fn most(hz: f32) -> f32 {
+    (5.0 * (1.0 - hz / HIGHEST)).clamp(0.0, 1.0)
 }
 
 /// A frequency that moves, kept where the oscillators and filters work.
@@ -544,6 +572,15 @@ mod tests {
             "hihat",
             "hihat808",
             "hihatopen808",
+            "hihat909",
+            "hihatopen909",
+            "crash",
+            "ride",
+            "shaker",
+            "tambourine",
+            "tom",
+            "conga",
+            "rimshot",
             "synth",
             "arp",
             "subsynth",
@@ -613,8 +650,18 @@ mod tests {
     /// An octave down at half the sample rate, every wave and filter is where it was, sample by sample.
     #[test]
     fn all_of_a_hi_hat_is_tuned() {
+        // Fades and rises are in seconds, so it starts once those that rise slowly are up.
         const RATE: f32 = 48_000.0;
-        for name in ["hihat", "hihat808", "hihatopen808"] {
+        for name in [
+            "hihat",
+            "hihat808",
+            "hihatopen808",
+            "hihat909",
+            "hihatopen909",
+            "ride",
+            "tambourine",
+            "shaker",
+        ] {
             let settings = json!({ "decay": 60, "open": true });
             let heard = |rate: f32, pitch: f32| -> Vec<f32> {
                 let note = Note {
@@ -637,7 +684,7 @@ mod tests {
                     .collect()
             };
             let (usual, low) = (heard(RATE, 1.0), heard(RATE / 2.0, 0.5));
-            for (usual, low) in usual.iter().zip(&low).skip(100) {
+            for (usual, low) in usual.iter().zip(&low).skip(1_100) {
                 assert!((usual - low).abs() < 0.005, "{name}: {usual} and {low}");
             }
         }

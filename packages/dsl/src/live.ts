@@ -9,7 +9,10 @@ import {
   AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Reese, Rhodes, SyncLead,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
-import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick808, Kick909, KickHardcore, KickHardstyle, Snare, Snare909 } from './percussion.js'
+import {
+  Clap909, Conga, Cowbell808, Crash, HiHat, Hihat808, Hihat909, HihatOpen808, HihatOpen909, Kick, Kick808, Kick909, KickHardcore, KickHardstyle,
+  Ride, Rimshot, Shaker, Snare, Snare909, Tambourine, Tom,
+} from './percussion.js'
 import { Song } from './song.js'
 import { chord, readKey } from './theory.js'
 import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
@@ -39,6 +42,15 @@ export const LIVE_INSTRUMENTS = {
   hat:      instrument('a closed hi-hat', playing(() => HiHat())),
   hat808:   instrument('a closed hi-hat like a TR-808', playing(() => Hihat808())),
   ohat:     instrument('an open hi-hat like a TR-808', playing(() => HihatOpen808())),
+  hat909:   instrument('a closed hi-hat like a TR-909', playing(() => Hihat909())),
+  ohat909:  instrument('an open hi-hat like a TR-909', playing(() => HihatOpen909())),
+  crash:    instrument('a crash cymbal, for the first beat of a part', playing(() => Crash())),
+  ride:     instrument('a ride cymbal', playing(() => Ride())),
+  tom:      instrument('a tom, which plays notes too', playing(() => Tom())),
+  conga:    instrument('a conga like a TR-808, which plays notes too', playing(() => Conga())),
+  rim:      instrument('the edge of a snare, hit by a stick', playing(() => Rimshot())),
+  shaker:   instrument('a shaker', playing(() => Shaker())),
+  tamb:     instrument('a tambourine', playing(() => Tambourine())),
   cowbell:  instrument('a cowbell like a TR-808', playing(() => Cowbell808())),
   sample:   instrument('a sound file: its path, then what it plays', (path: string, what?: Played) => playing(() => Sample(path))(what)),
   bass:     instrument('an acid bass like a TB-303', playing(() => Bass303())),

@@ -9,7 +9,7 @@ use prime_signal::{SvfState, svf_step};
 /// Centre and resonance of each band.
 const BANDS: [(f32, f32); 3] = [(3_500.0, 1.5), (6_000.0, 2.0), (10_000.0, 1.5)];
 /// Each hit moves its bands by up to this much, so a roll does not sound like a machine gun.
-const DETUNE: f32 = 0.02;
+pub const DETUNE: f32 = 0.02;
 const HIGH_CUTOFF: f32 = 4_000.0;
 /// Makes a closed hi-hat, which is over in no time, stand up to a kick.
 pub const LEVEL: f32 = 1.6;
@@ -43,7 +43,7 @@ pub fn fade(params: Params, always_open: bool) -> Strike {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Band {
+pub struct Band {
     centre: f32,
     q: f32,
     state: SvfState,
@@ -51,7 +51,7 @@ struct Band {
 
 impl Band {
     /// A band close to its usual place, and the seed after it.
-    fn detuned((centre, q): (f32, f32), seed: u32) -> (Self, u32) {
+    pub fn detuned((centre, q): (f32, f32), seed: u32) -> (Self, u32) {
         let (detune, seed) = prng_range_f32(seed, 1.0 - DETUNE, 1.0 + DETUNE);
         let band = Self {
             centre: centre * detune,
@@ -61,7 +61,7 @@ impl Band {
         (band, seed)
     }
 
-    fn step(self, input: f32, sample_rate: f32, motion: Motion) -> (f32, Self) {
+    pub fn step(self, input: f32, sample_rate: f32, motion: Motion) -> (f32, Self) {
         let centre = tuned(self.centre, motion);
         let (out, state) = svf_step(self.state, input, centre, self.q, sample_rate);
         (out.band / self.q, Self { state, ..self })
