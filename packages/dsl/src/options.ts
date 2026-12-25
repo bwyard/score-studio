@@ -3,7 +3,6 @@
 
 import { ScoreError } from '@score/core'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
-import { hasOwnFilter } from '@score/instruments'
 import { forNotes, inTurn } from './setting.js'
 
 /** A number, one of some words or numbers, or on and off. */
@@ -149,7 +148,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   const command = commandFor(path)
   const option = own(OPTIONS[desc.instrumentType], path)
   if (option === undefined) return {}
-  const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path) || (isResonance(path) && !hasOwnFilter(desc.instrumentType))
+  const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path)
   return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
     const value = checked(command, option, one)
     return isResonance(path) ? { _filter: { ...part._filter, Q: value as number } } : { props: replaced(part.props, path.split('.'), value) }

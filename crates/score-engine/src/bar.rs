@@ -409,11 +409,10 @@ fn kinds(track: &TrackPlan) -> Vec<&Map<String, Value>> {
     })
 }
 
-/// The settings of a track, as one of its notes has them.
+/// The settings of a track, as one of its notes has them: the last value of a name counts.
 fn with(params: &Map<String, Value>, own: &Map<String, Value>) -> Map<String, Value> {
     params
         .iter()
-        .filter(|(name, _)| !own.contains_key(*name))
         .chain(own)
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
@@ -756,6 +755,25 @@ fn hash(start: u64, bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn settings_that_many_notes_share_are_read_once() {
+        let note = |index: f64| json!({ "beat": 0, "params": { "modIndex": index } });
+        let track: TrackPlan = serde_json::from_value(json!({
+            "id": "one", "instrument": "fmsynth", "params": {}, "effects": [], "muted": false,
+            "notes": [note(1.0), note(2.0), note(1.0), { "beat": 1 }]
+        }))
+        .unwrap();
+        let sounds = Sounds::new();
+        let instrument = Instrument::read("fmsynth", Params::new(&track.params), |params| {
+            find(params, &sounds)
+        })
+        .unwrap();
+        let manners = Manners::read(&track, instrument, &sounds);
+        assert_eq!(manners.others.len(), 2);
+        assert_eq!(manners.of_notes, [Some(0), Some(1), Some(0), None]);
+    }
 
     #[test]
     fn a_filter_moves_by_the_same_number_of_octaves_up_and_down_and_stops_where_it_should() {

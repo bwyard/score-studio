@@ -1,5 +1,5 @@
 import type { NotePlan } from '@score/bar-plan'
-import { resolveBar } from '@score/resolver'
+import { resolveBar, unheard } from '@score/resolver'
 import { describe, expect, it } from 'vitest'
 import { readLiveSong } from '../src/song-file.js'
 
@@ -62,6 +62,7 @@ describe('a setting with a value for each note', () => {
     expect(heard("fm('a2*2').modIndex('1 4').modIndex(5)", 'modIndex')).toEqual([5, 5])
     expect(heard("fm('a2*2').modIndex('1 4').modIndex('<2 3>')", 'modIndex', 1)).toEqual([3, 3])
     expect(heard("fm('a2*2').modIndex('<2 3>').modIndex('1 4')", 'modIndex', 1)).toEqual([1, 4])
+    expect(heard("fm('a2*2').modIndex('<2 3>').modIndex('~ 4')", 'modIndex', 1)).toEqual([3, 4])
     expect(heard("fm('a2*2').modIndex('1 4').feedback('.1 .2').feedback(.5)", 'modIndex')).toEqual([1, 4])
     expect(heard("bass('a2*2').res('5 20').filter(800, 15)", 'resonance')).toEqual([15, 15])
     expect(heard("fm('a2*2').modIndex('1 4').every(2, modIndex(7))", 'modIndex')).toEqual([7, 7])
@@ -72,6 +73,12 @@ describe('a setting with a value for each note', () => {
     const played = notes("synth('a2*2').cut('400 800').res('5 20')")
     expect(played.map(({ filter }) => filter)).toEqual([undefined, 1])
     expect(played[1]?.params).toEqual({ filter: { frequency: 400, Q: 20 } })
+    const piece = notes("synth('a2*2').cut(400).chunk(2, cut(800))")
+    expect(piece.map(({ filter, params }) => [filter, params])).toEqual([[1, undefined], [undefined, undefined]])
+  })
+
+  it('works for the one long note of a drone', () => {
+    expect([0, 1].map(bar => heard("theremin().vibratoDepth('<0 20> 5')", 'vibratoDepth', bar))).toEqual([[0], [20]])
   })
 
   it('works in a piece of a bar', () => {
@@ -85,8 +92,23 @@ describe('a setting with a value for each note', () => {
     expect(lengths('fm()')).toEqual([0.1, 0.5])
     expect(lengths('fm().dur(.3)')).toEqual([0.3, 0.3])
     expect(lengths("fm().dur('.2 .4')")).toEqual([0.2, 0.4])
+    const slides = (layer: string) => heard(`synth('a2 a2').glide('.1 .5').layer(${layer})`, 'glide', 0, 'fmsynth')
+    expect(slides('fm()')).toEqual([0.1, 0.5])
+    expect(slides('fm().glide(.3)')).toEqual([0.3, 0.3])
     expect(heard("synth('a2 a2').layer(fm().modIndex('1 4'))", 'modIndex', 0, 'fmsynth')).toEqual([1, 4])
     expect(heard("sub('a2 a2').res('5 20').layer(synth().cut(900))", 'filter', 0, 'synth')).toEqual([{ frequency: 900, Q: 5 }, { frequency: 900, Q: 20 }])
     expect(heard("sub('a2 a2').res('5 20').layer(synth().cut(900).res(3))", 'filter', 0, 'synth')).toEqual([{ frequency: 900, Q: 3 }, { frequency: 900, Q: 3 }])
+  })
+
+  it('stays with the notes: not in a layer with sounds of its own, and not in the bus of the layers', () => {
+    const file = "synth('a2 a2').dur('.1 .5').glide('.1 .5').layer(sample('a.wav'))"
+    expect(notes(file, 0, 'sample').map(({ seconds, params }) => [seconds, params])).toEqual([[undefined, undefined], [undefined, undefined]])
+    expect(trackOf(file, 0, 'sample')?.params).not.toHaveProperty('glide')
+    expect(trackOf(file, 0, 'bus')?.params).toEqual({})
+  })
+
+  it('says that a bus has no notes to hear it', () => {
+    const song = ["kick('x*4')", "bus('kick').release('.1 .5')"].join(String.fromCharCode(10))
+    expect(unheard(readLiveSong(song))).toEqual([expect.stringContaining('text for a setting of a bus')])
   })
 })

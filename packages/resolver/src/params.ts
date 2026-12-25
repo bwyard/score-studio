@@ -63,9 +63,6 @@ const withFilterOf = (part: PartDescriptor, { _filter: main }: PartDescriptor): 
 
 const isSame = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
-/** The level is part of the mix. */
-const isOfNotes = (name: string): boolean => name !== 'gain'
-
 /**
  * The settings that a note has different from its track, because of text or a chunk.
  *
@@ -78,7 +75,7 @@ export const ownParams = (track: SourceTrack, part: PartDescriptor, place: numbe
   if (part._perNote === undefined && track.bits.length < 2) return {}
   const usual = paramsOf(track)
   const own = settingsOf(track, withFilterOf(partAt(part, place), track.part))
-  const names = [...new Set([...Object.keys(usual), ...Object.keys(own)])].filter(name => isOfNotes(name) && !isSame(usual[name], own[name]))
+  const names = [...new Set([...Object.keys(usual), ...Object.keys(own)])].filter(name => !isSame(usual[name], own[name]))
   return names.length === 0 ? {} : { params: Object.fromEntries(names.map(name => [name, own[name] ?? null])) }
 }
 

@@ -112,20 +112,15 @@ fn a_note_can_have_a_glide_of_its_own() {
 }
 
 #[test]
-fn a_drum_without_a_length_lasts_as_long_as_its_own_settings_say() {
-    let sound = |own: Value| {
-        play(
-            "kick808",
-            json!({ "decay": 0.1 }),
-            json!([{ "beat": 0, "params": own }]),
-        )
+fn a_note_without_a_length_lasts_as_long_as_its_own_settings_say() {
+    let envelope =
+        |decay: f64| json!({ "envelope": { "decay": decay, "sustain": 1, "release": 0.01 } });
+    let peak = |own: Value| {
+        let notes = json!([{ "beat": 0, "frequency": 220, "params": own }]);
+        common::peak(&play("fmsynth", envelope(0.1), notes)[at(0.5)..at(0.6)])
     };
-    let peak = |sound: &[f32]| {
-        sound[at(0.5)..at(0.6)]
-            .iter()
-            .fold(0.0_f32, |most, x| most.max(x.abs()))
-    };
-    assert!(peak(&sound(json!({ "decay": 2 }))) > 10.0 * peak(&sound(json!({}))));
+    assert!(peak(envelope(0.8)) > 0.05);
+    assert!(peak(json!({})) < 1e-3);
 }
 
 #[test]

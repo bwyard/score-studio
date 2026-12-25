@@ -78,7 +78,7 @@ const isForNotes = (given: unknown): given is string =>
 
 /**
  * The same as {@link inTurn}, for a setting that every note can have a value of its own for: `'1 5'` is one for each
- * half of the bar.
+ * half of the bar. Where it says nothing, with `~`, the value from before stays, also one for each bar.
  *
  * @param desc    - The part so far.
  * @param command - The command, by which a newer value finds the ones to replace.
@@ -91,7 +91,7 @@ export const forNotes = (desc: PartDescriptor, command: string, given: unknown, 
   if (!isForNotes(given)) return inTurn(desc, command, given, fields)
   const phrase = readSetting(given)
   new Set(phrase.events.map(({ value }) => value)).forEach(value => { fields(desc, value) })
-  return { ...withoutText(desc, command), _perNote: { ...desc._perNote, [command]: { phrase, fields } } }
+  return { _perNote: { ...desc._perNote, [command]: { phrase, fields } } }
 }
 
 /** Take away what text said about a setting, because something newer replaces it. */
