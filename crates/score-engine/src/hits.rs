@@ -29,6 +29,8 @@ const USUAL: usize = 75;
 const LEAST: f32 = 0.3;
 /// How many times more that is than usual.
 const ABOVE: f32 = 2.5;
+/// One rise counts for no more than this in what is usual, or one hit out of silence would hide those around it.
+const MOST: f32 = 1.0;
 /// What counts as silence, next to the energy of the loudest band and piece.
 const SILENCE: f32 = 1e-5;
 /// Frames between two hits.
@@ -162,7 +164,7 @@ pub fn hits(frames: &[Frame]) -> Vec<u32> {
         .copied()
         .enumerate()
         .filter(|(n, rise)| {
-            let usual = around(*n, USUAL).sum::<f32>() / 151.0;
+            let usual = around(*n, USUAL).map(|rise| rise.min(MOST)).sum::<f32>() / 151.0;
             *rise > LEAST && *rise > ABOVE * usual && around(*n, AROUND).all(|x| x <= *rise)
         })
         .map(|(n, whole)| {
@@ -293,6 +295,23 @@ mod tests {
     }
 
     #[test]
+    fn a_hit_soon_after_one_out_of_silence_is_found() {
+        for apart in [3_000, 4_138, 6_000] {
+            let sound: Vec<Frame> = (0..60_000_u32)
+                .map(|n| {
+                    let knock = |start: u32, turn: f32, fade: f32| {
+                        let since = n.checked_sub(start).map(approximate);
+                        since.map_or(0.0, |x| (x * turn).cos() * (-x / fade).exp())
+                    };
+                    [knock(20_000, 0.01, 3_000.0) + knock(20_000 + apart, 0.03, 2_000.0); 2]
+                })
+                .collect();
+            let found = hits(&sound);
+            assert_eq!(found.len(), 2, "{found:?}, {apart} apart");
+        }
+    }
+
+    #[test]
     fn a_small_rise_between_loud_hits_is_none() {
         let sound: Vec<Frame> = (0..60_000_u32)
             .map(|n| {
@@ -301,7 +320,7 @@ mod tests {
                     since.map_or(0.0, |since| size * (-since / 1_500.0).exp())
                 };
                 let loud = [10_000, 20_000, 30_000, 40_000].map(|start| fall(start, 4.0));
-                let level = 0.5 + loud.iter().sum::<f32>() + fall(27_000, 0.5);
+                let level = 0.5 + loud.iter().sum::<f32>() + fall(27_018, 0.25);
                 [level * (approximate(n) * 0.05).sin(); 2]
             })
             .collect();

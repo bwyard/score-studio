@@ -278,6 +278,10 @@ describe('tracks', () => {
       .toEqual({ type: 'highpass', frequency: 400 })
   })
 
+  it('starts a sample that fits no more often than the fastest rate allows', () => {
+    expect(trackAt(Sample({ path: 'a.wav', fit: 1, rate: 100_000 })).notes).toHaveLength(100)
+  })
+
   it('explains a track that is not an instrument', () => {
     expect(() => trackAt({ _type: 'Other' })).toThrow(/not an instrument/)
   })
