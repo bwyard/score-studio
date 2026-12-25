@@ -110,9 +110,21 @@ describe('a sound file that fits some bars', () => {
     ["sample('a.wav').fit(4)", [[0], [], [], []]],
     ["sample('a.wav').fit(1.5)", [[0], [2], [], [0]]],
     ["sample('a.wav').fit(0.5)", [[0, 2], [0, 2], [0, 2], [0, 2]]],
+    ["sample('a.wav').fit(4).rate(2)", [[0], [], [0], []]],
     ["sample('a.wav').fit(2).stretch(1)", [[0], [0], [0], [0]]],
     ["sample('a.wav', 'x*2').fit(2)", [[0, 2], [0, 2], [0, 2], [0, 2]]],
   ])('starts again when it is over, unless it has a pattern: %s', (code, expected) => { expect(bars(code)).toEqual(expected) })
+
+  it.each([
+    ["sample('a.wav').layer(sample('b.wav').fit(2))", [1, 1, 1, 1], [1, 0, 1, 0]],
+    ["sample('a.wav').fit(2).layer(kick())", [1, 0, 1, 0], [1, 0, 1, 0]],
+    ["kick('x*4').layer(sample('b.wav').fit(2))", [4, 4, 4, 4], [1, 0, 1, 0]],
+    ["sample('a.wav').fit(2).layer(sample('b.wav').fit(1))", [1, 0, 1, 0], [1, 1, 1, 1]],
+  ])('does that in layers too: %s', (code, ...expected) => {
+    const song = readLiveSong(code)
+    const hits = [0, 1, 2, 3].map(bar => resolveBar(song, bar).tracks.filter(({ instrument }) => instrument !== 'bus').map(({ notes: played }) => played.length))
+    expect([0, 1].map(track => hits.map(bar => bar[track]))).toEqual(expected)
+  })
 
   it('says so to the engine, with its key lock', () => {
     expect(resolveBar(readLiveSong("sample('a.wav').fit(2).keyLock(false)"), 0).tracks[0]?.params).toEqual({ path: 'a.wav', fit: 2, keyLock: false })

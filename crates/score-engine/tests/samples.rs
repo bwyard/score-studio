@@ -205,26 +205,30 @@ fn with_key_lock_a_pitch_does_not_change_the_length() {
 #[test]
 fn a_file_that_plays_follows_a_new_tempo_from_the_bar_line() {
     let params = || json!({ "path": "tone.wav", "fit": 2 });
-    let engine = Engine::new(
-        bar_at(120.0, 0, params(), json!([{ "beat": 0 }])),
-        SAMPLE_RATE,
-    );
-    let (_, engine) = frames(engine, at(2.0));
-    // Half of the file is left, and takes a bar of 1 second.
-    let (rest, _) = frames(
-        engine
-            .next_bar(Some(bar_at(240.0, 1, params(), json!([]))))
-            .0,
-        at(1.0),
-    );
+    let first = bar_at(120.0, 0, params(), json!([{ "beat": 0 }]));
+    let (_, engine) = frames(Engine::new(first, SAMPLE_RATE), at(2.0));
+    // Half of the file is left. That takes a bar, which now lasts 1 second.
+    let faster = bar_at(240.0, 1, params(), json!([]));
+    let (rest, _) = frames(engine.next_bar(Some(faster)).0, at(2.0));
     let left = side(&rest, 0);
     assert!(level(&left[at(0.5)..at(0.95)], 200.0) > 0.3);
-    let (after, _) = frames(
-        Engine::new(
-            bar_at(240.0, 0, params(), json!([{ "beat": 0 }])),
-            SAMPLE_RATE,
-        ),
-        at(1.0),
-    );
-    assert!(level(&side(&after, 0)[at(0.5)..at(0.95)], 200.0) > 0.3);
+    let end = left.iter().rposition(|x| *x != 0.0).expect("a sound");
+    assert!(end.abs_diff(at(1.0)) < 10, "{end}");
+}
+
+#[test]
+fn a_rate_also_counts_for_a_file_that_fits() {
+    let params = json!({ "path": "tone.wav", "fit": 1, "rate": 2 });
+    let left = side(&play(params, json!([{ "beat": 0 }]), 1.5), 0);
+    let end = left.iter().rposition(|x| *x != 0.0).expect("a sound");
+    assert!(end.abs_diff(at(1.0)) < 10, "{end}");
+    assert!(level(&left[at(0.1)..at(0.9)], 200.0) > 0.3);
+}
+
+#[test]
+fn a_file_that_fits_fades_out_at_its_end_for_as_long_as_the_song_says() {
+    let params = json!({ "path": "tone.wav", "fit": 1, "release": 0.5 });
+    let left = side(&play(params, json!([{ "beat": 0 }]), 2.0), 0);
+    let loud = |from: f32| level(&left[at(from)..at(from + 0.1)], 200.0);
+    assert!(loud(1.35) > 0.3 && loud(1.7) < 0.25 && loud(1.85) < 0.1);
 }

@@ -874,7 +874,7 @@ Its options. Write them after the notes, or use the command.
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `path` |  | The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. | *needed* |
 | `rate` | `.rate()` | How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100. | `1` |
-| `fit` | `.fit()` | The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. From 0.0625 to 1024. It is as long as the file without it. |  |
+| `fit` | `.fit()` | The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it. |  |
 | `keyLock` | `.keyLock()` | `true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false` plays it as a record. With `fit` it is on unless you say `false`. | `false` |
 | `loop` | `.loop()` | `true` plays it over and over until the next hit. | `false` |
 | `attack` | `.attack()` | Seconds it takes to fade in. From 0 to 60. | `0` |

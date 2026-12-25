@@ -15,7 +15,9 @@ const SEARCH: f64 = 0.02;
 const FADE: f64 = 0.02;
 /// A crossfade takes at most this share of the time until the next hit.
 const FADE_SHARE: f64 = 0.125;
-/// Seconds of a crossfade into a hit, and of the shortest one anywhere.
+/// The share of the sound between two hits that is played before the second one without a jump.
+const MOST_OF_IT: f64 = 0.8;
+/// Seconds of a crossfade into a hit.
 const HIT_FADE: f64 = 0.001_5;
 /// Seconds of a hit that are always played as they are.
 const WHOLE: f64 = 0.04;
@@ -86,10 +88,10 @@ impl Tape {
             .unwrap_or_default()
     }
 
-    /// Both sides added up.
+    /// Both sides as one. Not equally, or sides that are each other's opposite would be silent.
     fn mono(self, place: f64) -> f32 {
         let [left, right] = self.frame(place);
-        left + right
+        left + 0.5 * right
     }
 
     /// Where a hit is, counted on through every round of a loop. A sound that does not loop ends with one, so that the
@@ -207,7 +209,8 @@ impl Stretch {
             now.hits += 1;
         }
         if now.hits > self.hits && (now.at - now.wanted).abs() > 1.0 {
-            now.jump(now.wanted, HIT_FADE * sample_rate)
+            // On a frame, because a place between two dulls the high tones.
+            now.jump(now.wanted.round(), HIT_FADE * sample_rate)
         } else {
             now
         }
@@ -216,45 +219,41 @@ impl Stretch {
     /// Go on from another place when it is too far off, or would play the next hit too early.
     fn kept_near(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
         let last = self.hits.checked_sub(1).and_then(|hit| tape.hit(hit));
-        let next = tape.hit(self.hits);
-        // In samples, until the next hit starts.
-        let left = next.map_or(f64::MAX, |next| (next - self.wanted) / pace.tempo);
-        let fade = (FADE * sample_rate).min(left * FADE_SHARE);
-        if fade < HIT_FADE * sample_rate {
-            return self;
-        }
-        // From here it can fade once more before the hit.
-        let latest = next.map_or(f64::MAX, |next| next - left.min(2.0 * fade) * pace.pitch);
-        // From here it plays up to the hit in one go.
-        let in_one_go = next.map_or(f64::MAX, |next| next - left * pace.pitch);
-        let nearly = NEARLY * sample_rate;
-        let is_last_call = left <= 2.0 * FADE * sample_rate && self.at > in_one_go + nearly;
-        let off = self.at - self.wanted;
-        let is_whole = last.is_none_or(|last| self.at > last + WHOLE * sample_rate);
-        let is_far = off.abs() > DRIFT * sample_rate && is_whole;
-        let is_early = is_last_call || (off > nearly && self.at > latest);
-        if !is_far && !is_early {
-            return self;
-        }
         let first = match last {
             Some(last) => last + FRONT * sample_rate,
             None if tape.looped => f64::MIN,
             None => 0.0,
         };
+        let until = tape
+            .hit(self.hits)
+            .map(|next| Until::hit(next, self.wanted, first, pace, sample_rate));
+        let nearly = NEARLY * sample_rate;
+        let off = self.at - self.wanted;
+        let is_whole = last.is_none_or(|last| self.at > last + WHOLE * sample_rate);
+        let is_far = off.abs() > DRIFT * sample_rate && is_whole;
+        let is_early = until.is_some_and(|until| {
+            (until.is_last_call && self.at > until.in_one_go + nearly)
+                || (off > nearly && self.at > until.latest)
+        });
+        if !is_far && !is_early {
+            return self;
+        }
         // A bit to the side that it drifts away from.
         let side = if pace.pitch > pace.tempo { -0.5 } else { 0.5 };
         let middle = self.wanted + side * DRIFT * sample_rate;
         let width = SEARCH * sample_rate;
-        let low = (middle - width).max(first);
-        // The place it leaves must not get to the hit during the fade either.
-        let until_heard = next.map_or(f64::MAX, |next| 0.9 * (next - self.at) / pace.pitch);
-        let (high, fade) = if in_one_go > low + width / 2.0 {
-            (
-                in_one_go,
-                (FADE * sample_rate).min(left / 2.0).min(until_heard),
-            )
-        } else {
-            (latest, fade)
+        // At a high pitch the next hit can be so near that only an earlier place is left.
+        let latest = until.map_or(f64::MAX, |until| until.latest);
+        let low = (middle - width).min(latest - width).max(first);
+        let usual = FADE * sample_rate;
+        let (high, fade) = match until {
+            None => (f64::MAX, usual),
+            Some(until) if until.in_one_go > low => {
+                // The place it leaves must not get to the hit during the fade either.
+                let unheard = 0.9 * (until.hit - self.at) / pace.pitch;
+                (until.in_one_go, usual.min(until.left / 2.0).min(unheard))
+            }
+            Some(until) => (until.latest, until.fade),
         };
         let search = Search {
             low,
@@ -266,6 +265,46 @@ impl Stretch {
         search
             .best(tape, self.at)
             .map_or(self, |to| self.jump(to, fade))
+    }
+}
+
+/// The time until the next hit, and what can still be done in it.
+#[derive(Clone, Copy, Debug)]
+struct Until {
+    hit: f64,
+    /// Samples until it starts.
+    left: f64,
+    /// How long a crossfade can be that leaves room for another.
+    fade: f64,
+    /// The last place from which it can fade once more before the hit.
+    latest: f64,
+    /// From here it plays up to the hit without another jump.
+    in_one_go: f64,
+    /// Time to go there: late enough that it is neither too far back nor before the hit that has just been heard.
+    is_last_call: bool,
+}
+
+impl Until {
+    fn hit(hit: f64, wanted: f64, first: f64, pace: Pace, sample_rate: f64) -> Self {
+        let left = (hit - wanted) / pace.tempo;
+        // So long it takes to play from hit to hit.
+        let between = (hit - first).max(0.0) / pace.pitch;
+        let fade = (FADE * sample_rate)
+            .min(left * FADE_SHARE)
+            .min(between / 4.0);
+        // How much faster the waves go by than the tempo.
+        let ahead = (pace.pitch - pace.tempo).max(1e-9);
+        let call = (2.0 * FADE * sample_rate)
+            .min(DRIFT * sample_rate / ahead)
+            .min(MOST_OF_IT * between);
+        Self {
+            hit,
+            left,
+            fade,
+            latest: hit - left.min(2.0 * fade) * pace.pitch,
+            in_one_go: hit - left * pace.pitch,
+            is_last_call: left <= call,
+        }
     }
 }
 
@@ -477,23 +516,57 @@ mod tests {
             })
     }
 
+    /// What is wrong with the hits of knocks `apart` frames from each other.
+    fn wrong_hits(apart: u32, tempo: f64, pitch: f64) -> Option<String> {
+        const COUNT: u32 = 8;
+        // Over long before the next one, or its end would count as a hit when it is heard again.
+        let fall = (approximate(apart) / 15.0).min(400.0);
+        let sound = (0..COUNT * apart)
+            .map(|n| {
+                let since = approximate(n % apart);
+                [(since * 0.13).cos() * (-since / fall).exp(); 2]
+            })
+            .collect();
+        let length = whole(f64::from(COUNT * apart) / tempo) as usize;
+        let found = starts(&play(tape(sound, false), length, at(tempo, pitch)));
+        let is_right = found.len() == COUNT as usize
+            && found.iter().zip(0_u32..).all(|(found, n)| {
+                let off = exact(*found as u64) - f64::from(n) * f64::from(apart) / tempo;
+                off.abs() < 96.0
+            });
+        (!is_right).then(|| format!("{found:?}, {apart} apart at {tempo} and {pitch}"))
+    }
+
     #[test]
-    fn every_hit_is_on_time_and_heard_once() {
-        for tempo in [0.5, 0.75, 0.94, 1.06, 1.25, 2.0] {
-            for pitch in [0.8, 1.0, 1.3] {
-                let sound = tape(knocks(), false);
-                let length = (0..200_000)
-                    .take_while(|n| f64::from(*n) * tempo < 48_000.0)
-                    .count();
-                let found = starts(&play(sound, length, at(tempo, pitch)));
-                assert_eq!(found.len(), 8, "{found:?} at {tempo} and {pitch}");
-                for (found, n) in found.iter().zip(0_u32..) {
-                    let off = exact(*found as u64) - f64::from(n) * 6_000.0 / tempo;
-                    assert!(
-                        off.abs() < 96.0,
-                        "hit {n} is {off} off at {tempo} and {pitch}"
-                    );
-                }
+    fn every_hit_is_on_time_and_heard_once_at_every_tempo() {
+        // From 16ths at 170 BPM to 8ths at 90.
+        let wrong: Vec<String> = [4_235, 6_000, 8_470, 12_000, 16_000]
+            .into_iter()
+            .flat_map(|apart| (50..=200_u32).map(move |tempo| (apart, f64::from(tempo) / 100.0)))
+            .filter_map(|(apart, tempo)| wrong_hits(apart, tempo, 1.0))
+            .collect();
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_hit_is_on_time_and_heard_once_at_every_pitch() {
+        // Up to three octaves above the tempo, which is what the documentation promises.
+        let wrong: Vec<String> = [6_000, 12_000]
+            .into_iter()
+            .flat_map(|apart| [0.5, 0.77, 1.0, 1.15, 1.31, 2.0].map(|tempo| (apart, tempo)))
+            .flat_map(|(apart, tempo)| (-4..=16).map(move |n| (apart, tempo, f64::from(n) / 4.0)))
+            .map(|(apart, tempo, octaves)| (apart, tempo, octaves.exp2()))
+            .filter(|(_, tempo, pitch)| pitch / tempo <= 8.0)
+            .filter_map(|(apart, tempo, pitch)| wrong_hits(apart, tempo, pitch))
+            .collect();
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    #[test]
+    fn close_hits_are_on_time_too() {
+        for apart in [1_600, 2_000, 3_000] {
+            for tempo in [0.5, 0.75, 1.0, 1.25] {
+                assert_eq!(wrong_hits(apart, tempo, 1.0), None);
             }
         }
     }

@@ -228,11 +228,14 @@ const tidy = (tick: number): number => Math.max(0, Math.round(tick * 1e9) / 1e9)
 /** One step of the pattern, counted from the start of the song, and when it plays in 16ths from the bar line. */
 type Place = { readonly position: number; readonly tick: number }
 
-/** The bars one round of the pattern takes, when the song says so. A sample that fits some bars starts again after them. */
-const barsOf = ({ _stretch, _pattern, instrumentType, props }: PartDescriptor): number | undefined => {
-  const fit = instrumentType === 'sample' && _pattern === undefined ? props['fit'] : undefined
-  return _stretch ?? (typeof fit === 'number' ? fit : undefined)
+/** The bars that a sample without a pattern fits. It starts again after them. */
+export const fittedBars = ({ _pattern, instrumentType, props }: PartDescriptor): number | undefined => {
+  const { fit, rate = 1 } = props as { readonly fit?: number; readonly rate?: number }
+  return instrumentType === 'sample' && _pattern === undefined && fit !== undefined ? fit / rate : undefined
 }
+
+/** The bars one round of the pattern takes, when the song says so. */
+export const barsOf = (part: PartDescriptor): number | undefined => part._stretch ?? fittedBars(part)
 
 /** Pattern steps for each 16th note. `.stretch()` picks the speed that makes the pattern fit. */
 const speedOf = (part: PartDescriptor, length: number): number => {

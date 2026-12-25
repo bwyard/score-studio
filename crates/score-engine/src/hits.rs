@@ -26,15 +26,14 @@ const MARGIN: u32 = 24;
 ///
 /// The end counts as what comes before the start, because a loop plays it that way.
 pub fn hits(frames: &[Frame]) -> Vec<u32> {
-    let all: Vec<f32> = frames.iter().map(|[left, right]| left + right).collect();
     // What changes from frame to frame is mostly high tones, so a hi-hat shows above a bass.
-    let before = all.last().into_iter().chain(&all);
-    let high: Vec<f32> = all
+    let before = frames.last().into_iter().chain(frames);
+    let changes: Vec<Frame> = frames
         .iter()
         .zip(before)
-        .map(|(now, before)| now - before)
+        .map(|([left, right], [old_left, old_right])| [left - old_left, right - old_right])
         .collect();
-    let (low_energy, high_energy) = (energy(&all), energy(&high));
+    let (low_energy, high_energy) = (energy(frames), energy(&changes));
     let loudest = low_energy.iter().copied().fold(f32::MIN, f32::max);
     let rises: Vec<(f32, bool)> = (0..low_energy.len())
         .map(|n| {
@@ -47,39 +46,46 @@ pub fn hits(frames: &[Frame]) -> Vec<u32> {
         .collect();
     let heights: Vec<f32> = rises.iter().map(|(rise, _)| *rise).collect();
     let count = heights.len();
-    rises
+    let mut found: Vec<u32> = rises
         .iter()
         .enumerate()
         .filter(|(n, (rise, _))| {
             let around = most(&heights, n + count - AROUND.min(count), 2 * AROUND + 1);
             *rise > LOUDER && *rise >= around
         })
-        .fold(Vec::new(), |mut hits, (n, (_, is_high))| {
-            let start = front(if *is_high { &high } else { &all }, n * PIECE);
-            if hits.last().is_none_or(|last| start > last + APART) {
-                hits.push(start);
-            }
-            hits
-        })
+        .map(|(n, (_, is_high))| front(if *is_high { &changes } else { frames }, n * PIECE))
+        .collect();
+    // One that starts across the end is at the start.
+    found.sort_unstable();
+    found.into_iter().fold(Vec::new(), |mut hits, start| {
+        if hits.last().is_none_or(|last| start > last + APART) {
+            hits.push(start);
+        }
+        hits
+    })
 }
 
 /// Just before the sound first gets near the loudest it is in the pieces from `start` on.
-fn front(sound: &[f32], start: usize) -> u32 {
-    let near = || sound.iter().skip(start).take(RISE * PIECE).map(|x| x.abs());
+fn front(sound: &[Frame], start: usize) -> u32 {
+    let near = || {
+        let round = sound.iter().cycle().skip(start).take(RISE * PIECE);
+        round.map(|[left, right]| left.abs().max(right.abs()))
+    };
     let peak = near().fold(0.0, f32::max);
     let quiet = near().take_while(|x| *x < peak * NEAR_PEAK).count();
-    u32::try_from(start + quiet)
+    let place = (start + quiet).checked_rem(sound.len()).unwrap_or(0);
+    u32::try_from(place)
         .unwrap_or(u32::MAX)
         .saturating_sub(MARGIN)
 }
 
-/// The logarithm of the energy of each piece.
-fn energy(sound: &[f32]) -> Vec<f32> {
+/// The logarithm of the energy of each piece, on both sides together.
+fn energy(sound: &[Frame]) -> Vec<f32> {
     sound
         .chunks(PIECE)
         .map(|piece| {
             let count = u32::try_from(piece.len()).map_or(1.0, approximate);
-            (piece.iter().map(|x| x * x).sum::<f32>() / count + 1e-9).ln()
+            (piece.iter().flatten().map(|x| x * x).sum::<f32>() / count + 1e-9).ln()
         })
         .collect()
 }
@@ -156,6 +162,27 @@ mod tests {
         assert_eq!(hits(&tone), Vec::<u32>::new());
         assert_eq!(hits(&vec![[0.0; 2]; 5_000]), Vec::<u32>::new());
         assert_eq!(hits(&[]), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn a_hit_at_the_start_is_not_found_at_the_end_as_well() {
+        // Neither length is a whole number of pieces.
+        for length in [36_000, 36_010] {
+            assert_eq!(hits(&struck(&[0, 12_000, 24_000], length)).len(), 3);
+        }
+        assert_eq!(hits(&struck(&[0], 36_000)), [0]);
+    }
+
+    #[test]
+    fn a_hit_is_found_on_either_side_and_on_opposite_ones() {
+        let sound = struck(&[0, 12_000, 24_000], 36_000);
+        for sides in [[1.0, 0.0], [0.0, 1.0], [1.0, -1.0]] {
+            let other: Vec<Frame> = sound
+                .iter()
+                .map(|[x, _]| sides.map(|side| side * x))
+                .collect();
+            assert_eq!(hits(&other), hits(&sound));
+        }
     }
 
     #[test]

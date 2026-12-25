@@ -391,7 +391,7 @@ export type SampleProps = Drum & {
   readonly rate?: number
   /**
    * The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over
-   * unless you give it a pattern. From 0.0625 to 1024. It is as long as the file without it.
+   * unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it.
    */
   readonly fit?: number
   /**
