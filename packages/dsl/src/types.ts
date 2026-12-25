@@ -384,11 +384,23 @@ export type SampleProps = Drum & {
   /** The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. */
   readonly path: string
   /**
-   * How fast it plays. 2 is twice as fast and an octave higher. From 0.01 to 100.
+   * How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100.
    *
    * @defaultValue 1
    */
   readonly rate?: number
+  /**
+   * The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over
+   * unless you give it a pattern. From 0.0625 to 1024. It is as long as the file without it.
+   */
+  readonly fit?: number
+  /**
+   * `true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false`
+   * plays it as a record. With `fit` it is on unless you say `false`.
+   *
+   * @defaultValue false
+   */
+  readonly keyLock?: boolean
   /**
    * `true` plays it over and over until the next hit.
    *

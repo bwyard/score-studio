@@ -42,7 +42,7 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'hihat':         { open: ON },
   'hihat808':      { open: ON },
   'cowbell808':    { q: within(0.1, 30) },
-  'sample':        { rate: within(0.01, 100), loop: ON },
+  'sample':        { rate: within(0.01, 100), loop: ON, fit: within(1 / 16, 1024), keyLock: ON },
   'synth':         { wave: WAVE, frequency: HZ, ...FILTER },
   'subsynth':      { wave: WAVE, frequency: HZ, detune: CENTS, unison: oneOf(1, 2, 4), ...FILTER, 'filter.envDepth': within(0, 20_000), ...envelope('filter.adsr') },
   'fmsynth':       { frequency: HZ, ...FM },

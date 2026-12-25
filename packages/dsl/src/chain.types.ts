@@ -700,7 +700,8 @@ export type PitchMethods<T> = {
    */
   readonly scale:       (name: string, root: string) => T
   /**
-   * Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+   * Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does,
+   * unless it has `.fit()` or `.keyLock()`.
    * A hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.
    *
    * @param semitones - Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.

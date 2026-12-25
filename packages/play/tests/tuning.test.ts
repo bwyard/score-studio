@@ -100,3 +100,25 @@ it('plays the root of a chord in the octave of the drum', () => {
   expect(frequencies("kick808('Cm7')")).toEqual([33])
   expect(frequencies("snare('Cm7')")).toEqual([131])
 })
+
+describe('a sound file that fits some bars', () => {
+  const bars = (code: string): ReadonlyArray<ReadonlyArray<number>> => [0, 1, 2, 3].map(bar => notes(code, bar).map(({ beat }) => beat))
+
+  it.each([
+    ["sample('a.wav').fit(1)", [[0], [0], [0], [0]]],
+    ["sample('a.wav').fit(2)", [[0], [], [0], []]],
+    ["sample('a.wav').fit(4)", [[0], [], [], []]],
+    ["sample('a.wav').fit(1.5)", [[0], [2], [], [0]]],
+    ["sample('a.wav').fit(0.5)", [[0, 2], [0, 2], [0, 2], [0, 2]]],
+    ["sample('a.wav').fit(2).stretch(1)", [[0], [0], [0], [0]]],
+    ["sample('a.wav', 'x*2').fit(2)", [[0, 2], [0, 2], [0, 2], [0, 2]]],
+  ])('starts again when it is over, unless it has a pattern: %s', (code, expected) => { expect(bars(code)).toEqual(expected) })
+
+  it('says so to the engine, with its key lock', () => {
+    expect(resolveBar(readLiveSong("sample('a.wav').fit(2).keyLock(false)"), 0).tracks[0]?.params).toEqual({ path: 'a.wav', fit: 2, keyLock: false })
+  })
+
+  it.each(['0', '2000', "'long'"])('explains what fits when it is given %s', bad => {
+    expect(() => readLiveSong(`sample('a.wav').fit(${bad})`)).toThrow(/fit/)
+  })
+})

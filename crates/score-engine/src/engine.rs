@@ -594,7 +594,10 @@ impl Slot {
         if self.track.is_some() {
             self.motion = self.motion.step(movements, moment);
         }
-        let motion = self.motion.now;
+        let motion = Motion {
+            tempo: moment.sample,
+            ..self.motion.now
+        };
         let target = self.target(moment);
         for (gain, target) in self.gain.iter_mut().zip(target) {
             *gain += (target - *gain).clamp(-most, most);
@@ -964,7 +967,7 @@ impl Engine {
         Moment {
             progress: narrow(self.position(samples) / self.bar.length),
             repeats: self.repeats,
-            sample: narrow(1.0 / self.bar.length),
+            sample: 1.0 / self.bar.length,
         }
     }
 

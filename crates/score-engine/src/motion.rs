@@ -21,7 +21,7 @@ pub struct Moment {
     /// How often the bar was played before this time, because the next one was late.
     pub repeats: u32,
     /// How much of the bar one sample is.
-    pub sample: f32,
+    pub sample: f64,
 }
 
 impl Moment {
@@ -32,7 +32,7 @@ impl Moment {
 
     fn after(self, samples: u8) -> Self {
         Self {
-            progress: self.progress + self.sample * f32::from(samples),
+            progress: self.progress + narrow(self.sample) * f32::from(samples),
             ..self
         }
     }
@@ -49,6 +49,8 @@ pub struct Motion {
     pub pitch: f32,
     /// Multiplies the frequency of the filter.
     pub filter: f32,
+    /// How much of a bar one sample is, for a sound that follows the tempo.
+    pub tempo: f64,
 }
 
 impl Motion {
@@ -57,6 +59,7 @@ impl Motion {
         pan: 0.0,
         pitch: 1.0,
         filter: 1.0,
+        tempo: 0.0,
     };
 
     pub fn at(movements: &[Movement], moment: Moment) -> Self {
@@ -100,6 +103,7 @@ impl Moving {
             pan: 0.0,
             pitch: 0.0,
             filter: 0.0,
+            tempo: 0.0,
         },
         samples_left: 0,
     };
@@ -119,6 +123,7 @@ impl Moving {
                 pan: part(now.pan, next.pan),
                 pitch: part(now.pitch, next.pitch),
                 filter: part(now.filter, next.filter),
+                tempo: 0.0,
             },
             samples_left: STRIDE,
         }
@@ -143,6 +148,7 @@ impl Moving {
                 pan: now.pan + step.pan,
                 pitch: now.pitch + step.pitch,
                 filter: now.filter + step.filter,
+                ..now
             },
             samples_left: self.samples_left - 1,
             ..self
@@ -248,7 +254,7 @@ mod tests {
         Moment {
             progress: f32::from(sample) / f32::from(BAR),
             repeats: 0,
-            sample: 1.0 / f32::from(BAR),
+            sample: 1.0 / f64::from(BAR),
         }
     }
 

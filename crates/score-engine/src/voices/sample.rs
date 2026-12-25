@@ -1,20 +1,26 @@
 use super::Note;
 use super::strike::{CURVED, fall};
-use crate::convert::{approximate, exact, narrow};
+use crate::convert::{approximate, narrow};
 use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::{Frame, Sound};
+use crate::stretch::{Pace, Stretch, Tape};
 
 /// Seconds a sample that is let go takes to fall silent.
 const FADE: f32 = 0.005;
 /// Seconds it takes to reach a level of `sustain`, when the song does not say.
 const DECAY: f32 = 0.1;
+/// Bars.
+const SHORTEST_FIT: f32 = 1.0 / 16.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SampleSettings {
-    sound: Sound,
+    tape: Tape,
     rate: f64,
-    pub looped: bool,
+    /// The bars it lasts, at every tempo.
+    fit: Option<f64>,
+    /// Whether tempo and pitch move on their own.
+    key_lock: bool,
     attack: f32,
     /// The level it falls to, and how long that takes.
     falls: Option<(f32, f32)>,
@@ -25,10 +31,15 @@ impl SampleSettings {
     pub fn read(params: Params, sound: Sound) -> Self {
         let decay = params.seconds("decay");
         let sustain = params.number("sustain", 0.0..=1.0);
+        let fit = params.number("fit", SHORTEST_FIT..=1_024.0).map(f64::from);
         Self {
-            sound,
+            tape: Tape {
+                sound,
+                looped: params.flag("loop"),
+            },
             rate: f64::from(params.number("rate", 0.01..=100.0).unwrap_or(1.0)),
-            looped: params.flag("loop"),
+            fit,
+            key_lock: params.choice("keyLock").unwrap_or(fit.is_some()),
             attack: params.seconds("attack").unwrap_or(0.0),
             falls: (decay.is_some() || sustain.is_some())
                 .then(|| (sustain.unwrap_or(0.0), decay.unwrap_or(DECAY))),
@@ -37,13 +48,12 @@ impl SampleSettings {
     }
 }
 
-/// A sound file. A higher pitch plays it faster, as a record does.
+/// A sound file. A higher pitch plays it faster, as a record does, unless its key is locked.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     settings: SampleSettings,
     age: u32,
-    /// Where it is in the sound, in frames.
-    position: f64,
+    place: Stretch,
     /// Samples until it is let go. `None` plays to the end.
     gate: Option<u32>,
 }
@@ -53,18 +63,19 @@ impl Sample {
         Self {
             settings,
             age: 0,
-            position: 0.0,
+            place: Stretch::START,
             gate: (note.gate > 0).then_some(note.gate),
         }
     }
 
     pub fn step(self, sample_rate: f32, motion: Motion) -> (Frame, Option<Self>) {
-        let Self {
-            settings, position, ..
-        } = self;
-        let speed = settings.rate * f64::from(motion.pitch);
+        let settings = self.settings;
+        let tape = settings.tape;
+        let position = self.place.wanted();
+        let pace = settings.pace(motion);
+        let speed = pace.tempo;
         let age = approximate(self.age) / sample_rate;
-        let length = exact(settings.sound.frames().len() as u64);
+        let length = tape.length();
         let seconds = |frames: f64| narrow(frames / speed) / sample_rate;
         let let_go = self
             .let_go(sample_rate)
@@ -72,17 +83,22 @@ impl Sample {
         let over = length == 0.0
             || let_go <= 0.0
             || settings.is_gone(age)
-            || (!settings.looped && position >= length);
+            || (!tape.looped && position >= length);
         if over {
             return ([0.0; 2], None);
         }
+        let (frame, next) = if settings.key_lock {
+            self.place.step(tape, pace, f64::from(sample_rate))
+        } else {
+            (tape.at(position), self.place.along(speed))
+        };
         let next = Self {
             age: self.age.saturating_add(1),
-            position: position + speed,
+            place: next,
             ..self
         };
         let level = let_go * settings.level(age);
-        (settings.at(position).map(|x| x * level), Some(next))
+        (frame.map(|x| x * level), Some(next))
     }
 
     /// Its level once it is let go, after its length.
@@ -96,10 +112,30 @@ impl Sample {
 }
 
 impl SampleSettings {
+    pub fn is_looped(&self) -> bool {
+        self.tape.looped
+    }
+
+    fn pace(&self, motion: Motion) -> Pace {
+        let pitch = f64::from(motion.pitch);
+        let usual = self
+            .fit
+            .map_or(1.0, |bars| self.tape.length() * motion.tempo / bars);
+        let tempo = self.rate * usual;
+        if self.key_lock {
+            Pace { tempo, pitch }
+        } else {
+            Pace {
+                tempo: tempo * pitch,
+                pitch: tempo * pitch,
+            }
+        }
+    }
+
     /// Its level towards the end of the sound, `left` seconds from now and `whole` from the start.
     fn closing(&self, left: f32, whole: f32) -> f32 {
         match self.release.map(|seconds| seconds.min(whole)) {
-            Some(seconds) if !self.looped && left < seconds => left / seconds,
+            Some(seconds) if !self.tape.looped && left < seconds => left / seconds,
             _ => 1.0,
         }
     }
@@ -120,45 +156,6 @@ impl SampleSettings {
     fn is_gone(&self, age: f32) -> bool {
         self.falls
             .is_some_and(|(level, seconds)| level <= 0.0 && age >= self.attack + seconds)
-    }
-
-    /// The sound at a position between two frames, on a smooth curve through the four around it.
-    fn at(&self, position: f64) -> Frame {
-        let frames = self.sound.frames();
-        let whole = position.floor();
-        let part = narrow(position - whole);
-        let [before, from, to, after] =
-            [-1.0, 0.0, 1.0, 2.0].map(|offset| self.frame(frames, whole + offset));
-        if part == 0.0 {
-            return from;
-        }
-        let side = |a: f32, b: f32, c: f32, d: f32| {
-            let slope = (c - a) / 2.0;
-            let bend = a - 2.5 * b + 2.0 * c - 0.5 * d;
-            let twist = 1.5 * (b - c) + (d - a) / 2.0;
-            b + part * (slope + part * (bend + part * twist))
-        };
-        let ([a0, a1], [b0, b1], [c0, c1], [d0, d1]) = (before, from, to, after);
-        [side(a0, b0, c0, d0), side(a1, b1, c1, d1)]
-    }
-
-    /// Silent before the start and after the end, unless it loops.
-    fn frame(&self, frames: &[Frame], place: f64) -> Frame {
-        let place = if self.looped {
-            place.rem_euclid(exact(frames.len() as u64))
-        } else {
-            place
-        };
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "checked to be 0 or more, and a sound is far shorter than 2^53 frames"
-        )]
-        let found = (place >= 0.0).then_some(place as usize);
-        found
-            .and_then(|place| frames.get(place))
-            .copied()
-            .unwrap_or_default()
     }
 }
 

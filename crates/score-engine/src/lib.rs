@@ -14,10 +14,12 @@ mod convert;
 mod duck;
 mod effects;
 mod engine;
+mod hits;
 mod motion;
 mod params;
 mod player;
 mod sound;
+mod stretch;
 mod voices;
 
 pub use bar::{Bar, MAX_TRACKS, PrepareError, Prepared, Skipped, prepare, sound_paths};
