@@ -34,6 +34,8 @@ export {
   validateGain,         validateBarCount,
 } from './validators.js'
 export { noteHz, resolveFreq } from './notes.js'
+export { commandFor, OPTIONS } from './options.js'
+export type { Option } from './options.js'
 export { createStage, LIVE_INSTRUMENTS } from './live.js'
 export type { LiveWords, Stage } from './live.js'
 export { evenly, isPhrase, onlyHits, readPhrase, readValues, shiftedPhrase, stepsOf, withSteps } from './notation.js'

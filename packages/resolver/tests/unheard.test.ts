@@ -35,7 +35,9 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
   play: [bass, ['a2 c3']], vol: [bass, [0.3]], vel: [bass, ['1 .5']], cut: [bass, [900]], res: [bass, [4]], oct: [bass, [1]], echo: [bass, []], crunch: [bass, []],
   crush: [bass, []], room: [bass, []], hall: [bass, []], warm: [bass, []], thin: [bass, []], bright: [bass, []], punch: [bass, []],
   smooth: [bass, []], soft: [bass, []], lowcut: [bass, [200]], wide: [bass, []], duck: [bass, ['kick']], push: [bass, []], lay: [bass, []],
-  use: [bass, [(part: ChainablePart) => part.volume(0.3)]],
+  use: [bass, [(part: ChainablePart) => part.volume(0.3)]], set: [bass, [{ wave: 'square' }]],
+  wave: [bass, ['square']], envDepth: [bass, [900]], filterAttack: [bass, [0.1]], filterDecay: [bass, [0.5]], filterSustain: [bass, [0.5]], filterRelease: [bass, [0.5]],
+  accentAmount: [bass, [2]], slideTime: [bass, [0.2]],
   cutoff: [bass, [900]], resonance: [bass, [4]], accent: [bass, [[0]]], slide: [bass, [[0]]],
 }
 

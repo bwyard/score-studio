@@ -8,6 +8,7 @@ import { ScoreError } from '@score/core'
 import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
+import type { Values } from './setting.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
 import { readChord } from './theory.js'
@@ -74,20 +75,20 @@ export interface SubSynthPart extends PartDescriptor, ChainMethods<SubSynthPart>
    * @param n - 1, 2 or 4. 1 without it.
    * @example `sub('a2').unison(4)`
    */
-  readonly unison: (n: 1 | 2 | 4) => SubSynthPart
+  readonly unison: (n: Values) => SubSynthPart
   /**
    * Set how far apart the outermost waves are tuned.
    *
    * @param cents - Hundredths of a semitone. 8 without it.
    * @example `sub('a2').unison(2).detune(15)`
    */
-  readonly detune: (cents: number) => SubSynthPart
+  readonly detune: (cents: Values) => SubSynthPart
 }
 
 const makeSubSynth = (base: ChainablePart): SubSynthPart => ({
   ...(base as unknown as SubSynthPart),  // chain methods produce SubSynthPart via wrap threading
-  unison: (n) => makeSubSynth(createPart({ ...base, props: { ...base.props, unison: n } }, makeSubSynth)),
-  detune: (cents) => makeSubSynth(createPart({ ...base, props: { ...base.props, detune: cents } }, makeSubSynth)),
+  unison: n => makeSubSynth(base.set({ unison: n })),
+  detune: cents => makeSubSynth(base.set({ detune: cents })),
 })
 
 /**
@@ -123,28 +124,28 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
    * @param n - Whole numbers sound like a string or an organ, others like metal. 1.273 without it.
    * @example `fm('a3').ratio(2)`
    */
-  readonly ratio: (n: number) => FMSynthPart
+  readonly ratio: (n: Values) => FMSynthPart
   /**
    * Set how bright the sound is.
    *
    * @param n - 0 is a plain sine, 10 is harsh. 3 without it.
    * @example `fm('a3').modIndex(6)`
    */
-  readonly modIndex: (n: number) => FMSynthPart
+  readonly modIndex: (n: Values) => FMSynthPart
   /**
    * Roughen the sound by feeding it back into itself.
    *
    * @param n - From 0 to 1. 0 without it.
    * @example `fm('a3').feedback(0.3)`
    */
-  readonly feedback: (n: number) => FMSynthPart
+  readonly feedback: (n: Values) => FMSynthPart
 }
 
 const makeFMSynth = (base: ChainablePart): FMSynthPart => ({
   ...(base as unknown as FMSynthPart),  // chain methods produce FMSynthPart via wrap threading
-  ratio: (n) => makeFMSynth(createPart({ ...base, props: { ...base.props, modRatio: n } }, makeFMSynth)),
-  modIndex: (n) => makeFMSynth(createPart({ ...base, props: { ...base.props, modIndex: n } }, makeFMSynth)),
-  feedback: (n) => makeFMSynth(createPart({ ...base, props: { ...base.props, feedback: n } }, makeFMSynth)),
+  ratio: n => makeFMSynth(base.set({ modRatio: n })),
+  modIndex: n => makeFMSynth(base.set({ modIndex: n })),
+  feedback: n => makeFMSynth(base.set({ feedback: n })),
 })
 
 /**
@@ -195,7 +196,7 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
    * @param q - From 0.1 to 30. 12 without it.
    * @example `bass('a2 - - a2').resonance(18)`
    */
-  readonly resonance: (q: number) => Bass303Part
+  readonly resonance: (q: Values) => Bass303Part
   /**
    * Play some steps louder, with the filter further open.
    *

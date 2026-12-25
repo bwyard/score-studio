@@ -4,6 +4,7 @@ import type { PatternInput } from '@score/pattern'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { Bus } from './bus.js'
 import { isPart } from './every.js'
+import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
   AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
@@ -83,6 +84,7 @@ const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dis
 
 const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth()]
   .flatMap(part => Object.entries(part).filter(([, value]) => typeof value === 'function').map(([name]) => name))
+  .concat(Object.keys(OPTIONS).flatMap(optionCommands).map(([name]) => name))
   .filter(name => !NOT_COMMANDS.has(name)))
 
 /** Commands that take nothing, so they also work without brackets: `.every(4, rev)`. */
@@ -421,9 +423,13 @@ export const createStage = (): Stage => {
     { bpm: 120, tracks: [], sections: [], holds: [], isHushed: false }
 
   const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make, most }]) => [trackName, Object.assign(
-    (...args: ReadonlyArray<unknown>) => args.length > most
-      ? refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2".')
-      : (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
+    (...given: ReadonlyArray<unknown>) => {
+      const options = given.length > 0 && isOptions(given.at(-1)) ? given.at(-1) as Readonly<Record<string, unknown>> : undefined
+      const args = options === undefined ? given : given.slice(0, -1)
+      if (args.length > most) refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2", and options after it.')
+      const part = (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName)
+      return options === undefined ? part : part.set(options)
+    },
     { _type: 'Instrument', trackName },
   )] as const)
 

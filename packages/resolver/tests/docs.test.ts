@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { Bass303, createStage, FMSynth, LIVE_INSTRUMENTS, SubSynth } from '@score/dsl'
+import { Bass303, commandFor, createStage, FMSynth, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
 import type { SongDefinition } from '@score/dsl'
 import { INSTRUMENTS } from '@score/instruments'
 import { readLiveSong } from '@score/play'
@@ -9,6 +9,9 @@ import { generateDocs, leavingItOut, leavingOut, missingFromPages, optionTrials,
 import type { Documented, Option } from '../../../tools/generate-docs.mjs'
 
 const comments = readComments()
+/** Commands named after options are in the tables of their instruments. */
+const optionCommands = Object.values(OPTIONS).flatMap(options => Object.keys(options).map(commandFor))
+
 const everything = [...comments.groups.flatMap(({ methods }) => methods), ...comments.functions]
 
 const pages = Object.entries(generateDocs()).filter(([path]) => path.endsWith('.md'))
@@ -38,7 +41,7 @@ describe('documentation', () => {
     const commands = [Bass303(), SubSynth(), FMSynth()].flatMap(part =>
       Object.entries(part).filter(([name, value]) => typeof value === 'function' && !name.startsWith('_')).map(([name]) => name))
     const documented = comments.groups.flatMap(({ methods }) => methods.map(({ name }) => name))
-    expect([...new Set(commands)].filter(name => !audio.includes(name) && !documented.includes(name))).toEqual([])
+    expect([...new Set(commands)].filter(name => !audio.includes(name) && !documented.includes(name) && !optionCommands.includes(name))).toEqual([])
   })
 
   it('has a place for every function', () => { expect(missingFromPages(comments)).toEqual([]) })
@@ -84,6 +87,25 @@ describe('documentation', () => {
     expect(pitched.map(({ name }) => `${name}()`).filter(name => !tried.includes(name))).toEqual([])
   })
 
+  it('has the same options on the pages and in songs', () => {
+    const instruments = comments.functions.filter(({ file, name }) => ['percussion', 'melodic'].includes(file) && /^[A-Z]/.test(name))
+    const typeOf = (name: string): string => (runExample(`${name}('a4')`)[0] as { readonly instrumentType: string }).instrumentType
+    const written = instruments.flatMap(({ name, options }) => options.filter(({ choices }) => choices !== undefined).map(option => ({ type: typeOf(name), ...option })))
+    const isSame = (option: (typeof OPTIONS)[string][string], path: string, { about, range, choices = [] }: Option): boolean => 'choices' in option
+      ? [...option.choices].sort().join() === [...choices].sort().join()
+      // For a band the resonance goes further, which its text says.
+      : range === undefined ? about.includes(`${String(option.least)} or more.`) : option.least === range[0] && (path === 'filter.Q' || option.most === range[1])
+    const wrong = Object.entries(OPTIONS).flatMap(([type, options]) => Object.entries(options)
+      .filter(([path, option]) => !written.some(other => other.type === type && other.name === path && isSame(option, path, other)))
+      .map(([path]) => `${type}.${path}`))
+    expect(wrong).toEqual([])
+    // Every other option on the pages stands for a command.
+    const commands = Bass303() as unknown as Readonly<Record<string, unknown>>
+    const withoutCommand = ['effects', 'path', 'gain', 'sequence']
+    expect(written.filter(({ type, name }) => OPTIONS[type]?.[name] === undefined && !withoutCommand.includes(name) && typeof commands[commandFor(name)] !== 'function')
+      .map(({ type, name }) => `${type}.${name}`)).toEqual([])
+  })
+
   it('explains every setting that an instrument of the engine reads', () => {
     const folder = new URL('../../../crates/score-engine/src/voices/', import.meta.url)
     const read = readdirSync(folder).flatMap(file => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\.(?:number|seconds|flag|text|one_of|group)\(\s*"(\w+)"/g)].map(([, name = '']) => name))
@@ -93,7 +115,7 @@ describe('documentation', () => {
   })
 
   it('explains every word of a live song', () => {
-    const explained = new Set([...everything.map(({ name }) => name), ...Object.keys(LIVE_INSTRUMENTS)])
+    const explained = new Set([...everything.map(({ name }) => name), ...Object.keys(LIVE_INSTRUMENTS), ...optionCommands])
     expect(Object.keys(createStage().scope).filter(name => !explained.has(name))).toEqual([])
   })
 

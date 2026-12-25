@@ -90,6 +90,7 @@ const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar
 /** Whether a change is for a bar. `index` gives every change of a part chances of its own. */
 const isFor = ({ bars }: Variation, index: string, moment: Moment): boolean => {
   if ('chance' in bars) return chanceFrom(`${chanceKey(moment)}/change-${index}`).random() < bars.chance
+  if ('turn' in bars) return moment.bar % bars.n === bars.turn
   const { n, last = false } = bars
   return moment.bar % n === (last ? n - 1 : 0)
 }
