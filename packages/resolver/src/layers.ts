@@ -17,7 +17,7 @@ export type Behaviour = {
   readonly variants: () => ReadonlyArray<PartDescriptor>
   /** With every change at once. */
   readonly everything: () => PartDescriptor
-  /** Whether it is the same part in every bar. */
+  /** Whether no change of some bars can give it other hits. */
   readonly isSteady: boolean
 }
 
@@ -47,7 +47,7 @@ const seenAs = (behaviour: Behaviour, view: (part: PartDescriptor) => PartDescri
 
 /** Everything a bus has no use for. */
 const EMPTY: Partial<PartDescriptor> = { ...Object.fromEntries([
-  '_pattern', '_notes', '_values', '_filter', '_adsr', '_tone', '_glide', '_chokeGroup', '_layers', '_chunks', '_every', '_volume', '_pan', '_modulations',
+  '_pattern', '_notes', '_values', '_filter', '_adsr', '_tone', '_glide', '_chokeGroup', '_layers', '_chunks', '_every', '_turns', '_volume', '_pan', '_modulations',
 ].map(name => [name, undefined])), props: {} }
 
 /** What all the layers of a part go through together: a bus with its level, effects and routes. */

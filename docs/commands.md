@@ -194,7 +194,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with `import` or `export` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into `Song()`, and the file ends with the song. One pitch alone, as in `Bass303('a2')`, plays on every 16th there. In a live song `bass('a2')` is one long note. Options go in the place of the notes, as in `Kick({ pattern: [1, 0, 0, 0], decay: 0.3 })`, or after them with `.set()`.
+A file with `import` or `export` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into `Song()`, and the file ends with the song. One pitch alone, as in `Bass303('a2')`, plays on every 16th there. In a live song `bass('a2')` is one long note. Options go in the place of the notes, as in `Kick({ pattern: [1, 0, 0, 0], decay: 0.3 })`, or after them with `.set()`. Only `.set()` and the commands take a value for each bar and check what you write.
 
 ```js
 import { Song, Kick, Bass303 } from '@score/dsl'
@@ -546,7 +546,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `synth` |  | The sound of the drum itself. |  |
 | `synth.frequency` | `.frequency()` | The pitch it falls to, in Hz. From 1 to 20000. | `50` |
@@ -570,7 +570,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds the rattle lasts. From 0 to 60. | `0.12` |
 | `tone` | `.tone()` | How bright the rattle is, in Hz. From 20 to 20000. | `5000` |
@@ -592,7 +592,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `open` | `.open()` | `true` lets it ring. | `false` |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. An open one has 0.3 without it. | `0.08` |
@@ -615,7 +615,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `startFreq` | `.startFreq()` | The pitch it starts at, in Hz. From 0 to 20000. | `70` |
 | `endFreq` | `.endFreq()` | The pitch it falls to, in Hz. From 0 to 20000. | `49.6` |
@@ -640,7 +640,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `startFreq` | `.startFreq()` | The pitch it starts at, in Hz. From 0 to 20000. | `290` |
 | `endFreq` | `.endFreq()` | The pitch it falls to, in Hz. From 0 to 20000. | `56` |
@@ -667,7 +667,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `open` | `.open()` | `true` lets it ring. | `false` |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. An open one has 0.3 without it. | `0.08` |
@@ -689,7 +689,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.3` |
 
@@ -710,7 +710,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `toneDecay` | `.toneDecay()` | Seconds the drum itself lasts. From 0 to 60. | `0.18` |
 | `noiseDecay` | `.noiseDecay()` | Seconds the rattle lasts. From 0 to 60. | `0.28` |
@@ -735,7 +735,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.6` |
 | `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. | `1150` |
@@ -757,7 +757,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.55` |
 | `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. | `850` |
@@ -780,7 +780,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `startFreq` | `.startFreq()` | The pitch it starts at, in Hz. From 0 to 20000. | `420` |
 | `endFreq` | `.endFreq()` | The pitch it falls to, in Hz. From 0 to 20000. | `52` |
@@ -806,7 +806,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `startFreq` | `.startFreq()` | The pitch it starts at, in Hz. From 0 to 20000. | `900` |
 | `endFreq` | `.endFreq()` | The pitch it falls to, in Hz. From 0 to 20000. | `58` |
@@ -834,7 +834,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `wave` | `.wave()` | The wave it plays. | `'sawtooth'` |
 | `frequency` | `.frequency()` | The pitch of a note without a name, in Hz. From 1 to 20000. | `440` |
@@ -869,7 +869,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `path` |  | The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. | *needed* |
 | `rate` | `.rate()` | How fast it plays. 2 is twice as fast and an octave higher. From 0.01 to 100. | `1` |
@@ -893,7 +893,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `note` | `.note()` | The pitch it plays, e.g. `'c4'`. | `'a4'` |
 | `vibratoRate` | `.vibratoRate()` | How often its pitch goes up and down, in times a second. From 0 to 100. | `5` |
 | `vibratoDepth` | `.vibratoDepth()` | How far, in Hz. From 0 to 2000. | `8` |
@@ -916,7 +916,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `note` | `.note()` | The pitch of a note without a name, e.g. `'c4'`. | `'a4'` |
 | `gain` |  | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.8` |
@@ -939,7 +939,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. |  |
 | `notes` | `.notes()` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. | *needed* |
 | `mode` | `.mode()` | The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any. | `'up'` |
@@ -970,7 +970,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `wave` | `.wave()` | The wave it plays. A square one sounds hollow. | `'sawtooth'` |
 | `cutoff` | `.cut()` | As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. | `400` |
@@ -982,7 +982,7 @@ Its options. Write them after the notes, or use the command.
 | `filterAdsr.sustain` | `.filterSustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
 | `filterAdsr.release` | `.filterRelease()` | Seconds it takes to end after the note. From 0 to 60. | `0.1` |
 | `accentAmount` | `.accentAmount()` | How much louder and brighter the steps of `.accent()` are. From 1 to 2. | `1.5` |
-| `slideTime` | `.slideTime()` | Seconds a slide takes, for the steps of `.slide()`. From 0 to 60. | `0.06` |
+| `slideTime` | `.glide()` | Seconds a slide takes, for the steps of `.slide()`. From 0 to 60. | `0.06` |
 | `ampAdsr` |  | How each note swells and dies away. |  |
 | `ampAdsr.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.003` |
 | `ampAdsr.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
@@ -1007,7 +1007,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `wave` | `.wave()` | The wave it plays. | `'sawtooth'` |
 | `frequency` | `.frequency()` | The pitch of a note without a name, in Hz. From 1 to 20000. | `220` |
@@ -1047,10 +1047,10 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `frequency` | `.frequency()` | The pitch of a note without a name, in Hz. From 1 to 20000. | `220` |
-| `modRatio` | `.modRatio()` | As `.ratio()`: how much higher the wave you do not hear is. From 0 to 32. | `1.273` |
+| `modRatio` | `.ratio()` | As `.ratio()`: how much higher the wave you do not hear is. From 0 to 32. | `1.273` |
 | `modIndex` | `.modIndex()` | As `.modIndex()`: how bright it is. From 0 to 40. | `3` |
 | `feedback` | `.feedback()` | As `.feedback()`: how rough it is. From 0 to 1. | `0` |
 | `ampAdsr` |  | How each note swells and dies away. |  |
@@ -1083,7 +1083,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `detune` | `.detune()` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `12` |
 
@@ -1116,7 +1116,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `detune` | `.detune()` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `10` |
 
@@ -1185,9 +1185,9 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
-| `modRatio` | `.modRatio()` | How much higher the wave you do not hear is. From 0 to 32. | `1` |
+| `modRatio` | `.ratio()` | How much higher the wave you do not hear is. From 0 to 32. | `1` |
 | `modIndex` | `.modIndex()` | How bright it is. From 0 to 40. | `2.2` |
 | `feedback` | `.feedback()` | How rough it is. From 0 to 1. | `0.4` |
 | `modAdsr` |  | When each note is bright. |  |
@@ -1213,7 +1213,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `detune` | `.detune()` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `6` |
 
@@ -1234,7 +1234,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `detune` | `.detune()` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `22` |
 
@@ -1255,7 +1255,7 @@ Its options. Write them after the notes, or use the command.
 | Option | Command | What it does | Default |
 |---|---|---|---|
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
-| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `detune` | `.detune()` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `14` |
 
@@ -1600,11 +1600,11 @@ Put a sound of your own on the part.
 bass('a2*8').use(it => it.cut(400).res(5))
 ```
 
-### `.set(options)`
+### `.set(...options)`
 
 Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
 
-- `options`: Names and values. A value can be text such as `'<1000 5000>'`, with one for each bar.
+- `options`: Names and values. Commands that take one value work as names too, such as `cut`. A value can be text such as `'<1000 5000>'`, with one for each bar.
 
 ```js
 bass('a2*8').set({ wave: 'square', envDepth: 5000 })
@@ -2093,7 +2093,7 @@ Set how long it takes to slide from one note to the next. A `theremin` slides to
 
 Works on `bass` and `theremin`.
 
-- `seconds`: How long a slide takes, from 0 to 10. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
+- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
 
 ```js
 bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)
@@ -2602,9 +2602,11 @@ Choose the model of a drum. `Kick(4).model('909')` is `Kick909(4)`.
 kick(4).model('909')
 ```
 
-### `.open()`
+### `.open(isOpen?)`
 
 Let a closed hi-hat ring, as an open one does.
+
+- `isOpen`: `true` without it. Or text such as `'<false true>'`, with one for each bar.
 
 ```js
 hat(4).open()

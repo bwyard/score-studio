@@ -1,4 +1,5 @@
-import type { PartDescriptor } from './chain.types.js'
+import { ScoreError } from '@score/core'
+import type { PartDescriptor, Turns } from './chain.types.js'
 import type { ModulationDescriptor } from './modulation.js'
 import { readValues } from './notation.js'
 import type { Phrase } from './notation.js'
@@ -18,13 +19,23 @@ type Fields = Partial<PartDescriptor>
 type Desc = Pick<PartDescriptor, '_values' | '_modulations'>
 
 /** The values in text such as `'<1 5>'`, one for each bar. `5@2` and `5!2` are two bars of the same, up to 999. */
-const turnsIn = (given: unknown): ReadonlyArray<string | number> | undefined => {
-  const inside = typeof given === 'string' ? /^\s*<([^<>]+)>\s*$/.exec(given)?.[1] : undefined
-  return inside?.trim().split(/\s+/).flatMap(text => {
+const turnsIn = (given: unknown): ReadonlyArray<string | number> => {
+  const inside = typeof given === 'string' ? /^\s*<([^<>]+)>\s*$/.exec(given)?.[1] ?? '' : ''
+  return inside.split(/\s+/).filter(text => text !== '').flatMap(text => {
     const [, value = '', times = '1'] = /^(.+?)(?:[@!](\d{1,3}))?$/.exec(text) ?? []
     return Array.from({ length: Number(times) }, () => Number.isNaN(Number(value)) ? value : Number(value))
   })
 }
+
+/**
+ * Take away the values for each bar that a command gave, because something newer replaces them.
+ *
+ * @param desc    - The part so far.
+ * @param command - The command.
+ * @returns The fields to change.
+ */
+export const withoutTurns = ({ _turns: turns }: Pick<PartDescriptor, '_turns'>, command: string): Fields =>
+  turns?.[command] === undefined ? {} : { _turns: Object.fromEntries(Object.entries(turns).filter(([name]) => name !== command)) }
 
 /**
  * What a command changes that takes one value, or text such as `'<1 5>'` with one for each bar. The newest value
@@ -35,22 +46,21 @@ const turnsIn = (given: unknown): ReadonlyArray<string | number> | undefined => 
  * @param given   - What the song wrote.
  * @param fields  - What one value changes. It also checks the value.
  * @returns The fields to change.
+ * @throws `ScoreError` for several values without `<` and `>`.
  */
-export const inTurn = (desc: PartDescriptor, command: string, given: unknown, fields: (part: PartDescriptor, value: unknown) => Fields): Fields => {
-  const others = (desc._every ?? []).filter(({ sets }) => sets !== command)
+export const inTurn = (desc: PartDescriptor, command: string, given: unknown, fields: Turns['fields']): Fields => {
   const values = turnsIn(given)
-  const kept = others.length === (desc._every ?? []).length && values === undefined ? {} : { _every: others }
-  if (values === undefined || values.length === 0) return { ...fields(desc, given), ...kept }
-  // Trying them all now finds a mistake while the song is read, instead of bars later.
-  values.forEach(value => { fields(desc, value) })
-  return {
-    ...fields(desc, values[0]),
-    _every: [...others, ...values.map((value, turn) => ({
-      bars: { n: values.length, turn },
-      sets: command,
-      change: (part: PartDescriptor) => part._as?.(fields(part, value)) ?? part,
-    }))],
+  const [first] = values
+  if (first === undefined) {
+    if (typeof given === 'string' && /\S\s+[^\s>]/.test(given)) {
+      const fix = `Write '<${given.replace(/[<>]/g, '').trim()}>' with one for each bar.`
+      throw ScoreError(`${command} — '${given}' is more than one value. ${fix}`, { received: given, fix, docs: '' })
+    }
+    return { ...fields(desc, given), ...withoutTurns(desc, command) }
   }
+  // Trying them all now finds a mistake while the song is read, instead of bars later.
+  new Set(values).forEach(value => { fields(desc, value) })
+  return { ...fields(desc, first), _turns: { ...desc._turns, [command]: { values, fields } } }
 }
 
 /** Take away what text said about a setting, because something newer replaces it. */

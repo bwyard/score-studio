@@ -39,18 +39,22 @@ export type SidechainDescriptor = {
   readonly mode:    'duck' | 'reverse'
 }
 
-/** Which bars a change is for: the first, the last or another one of every `n`, or any bar with some chance. */
+/** Which bars a change is for: the first or the last of every `n`, or any bar with some chance. */
 export type Bars =
   | { readonly n: number; readonly last?: boolean }
-  | { readonly n: number; readonly turn: number }
   | { readonly chance: number }
 
 /** A change that only some bars play. */
 export type Variation = {
   readonly bars: Bars
-  /** The command whose value this is, when it only gives a setting another value. */
-  readonly sets?: string
   readonly change: (part: PartDescriptor) => PartDescriptor
+}
+
+/** A setting with one value for each bar. After the last one the first comes again. */
+export type Turns = {
+  readonly values: ReadonlyArray<string | number>
+  /** What one value changes. */
+  readonly fields: (part: PartDescriptor, value: unknown) => Partial<PartDescriptor>
 }
 
 /** A change that plays in one of `n` pieces of the bar, and in the next piece in the next bar. */
@@ -105,6 +109,8 @@ export type PartDescriptor = {
   readonly _applyFn?:       (p: number[], ctx: PatternCtx) => number[]
   readonly _mapNotesFn?:    (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]
   readonly _every?:         ReadonlyArray<Variation>
+  /** Settings with a value for each bar, by their command. */
+  readonly _turns?:         Readonly<Record<string, Turns>>
   readonly _chunks?:        ReadonlyArray<Chunk>
   readonly _stretch?:       number
   readonly _phase?:         number
@@ -360,11 +366,11 @@ export type ShortMethods<T> = {
   /**
    * Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
    *
-   * @param options - Names and values. A value can be text such as `'<1000 5000>'`, with one for each bar.
+   * @param options - Names and values. Commands that take one value work as names too, such as `cut`. A value can be text such as `'<1000 5000>'`, with one for each bar.
    * @example `bass('a2*8').set({ wave: 'square', envDepth: 5000 })`
    * @example `bass('a2*8').set({ envDepth: '<1000 5000>' })`
    */
-  readonly set:         (options: Readonly<Record<string, unknown>>) => T
+  readonly set:         (...options: ReadonlyArray<Readonly<Record<string, unknown>>>) => T
 }
 
 /** When a part plays. Text fills one bar. In a list, each step is a 16th note unless the speed is changed. */
@@ -709,7 +715,7 @@ export type PitchMethods<T> = {
   /**
    * Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
    *
-   * @param seconds - How long a slide takes, from 0 to 10. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
+   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
    */
   readonly glide:       (seconds: Values) => T
@@ -1089,9 +1095,10 @@ export type NamingMethods<T> = {
   /**
    * Let a closed hi-hat ring, as an open one does.
    *
+   * @param isOpen - `true` without it. Or text such as `'<false true>'`, with one for each bar.
    * @example `hat(4).open()`
    */
-  readonly open:        () => T
+  readonly open:        (isOpen?: boolean | string) => T
   /**
    * Set everything about how the part looks. Does nothing yet.
    *

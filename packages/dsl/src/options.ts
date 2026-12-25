@@ -49,7 +49,7 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'dx7-lead':      FM,
   'bass-303':      {
     wave: oneOf('sawtooth', 'square'), resonance: within(0, 30), envDepth: within(-20_000, 20_000), ...envelope('filterAdsr'),
-    accentAmount: within(1, 2), slideTime: SECONDS,
+    accentAmount: within(1, 2),
   },
   'arp':           { mode: oneOf('up', 'down', 'pingpong', 'random'), rate: within(1, 10_000), wave: WAVE },
   'theremin':      { vibratoRate: within(0, 100), vibratoDepth: within(0, 2000) },
@@ -64,13 +64,19 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
 const COMMANDS: Readonly<Record<string, string>> = {
   'volume': 'volume', 'pattern': 'pattern', 'sequence': 'pattern', 'notes': 'notes', 'note': 'note', 'duration': 'dur',
   'tone': 'tone', 'attack': 'attack', 'decay': 'decay', 'sustain': 'sustain', 'release': 'release',
-  'cutoff': 'cut', 'filter.frequency': 'cut',
+  'cutoff': 'cut', 'filter.frequency': 'cut', 'slideTime': 'glide',
+  'vol': 'vol', 'vel': 'vel', 'velocity': 'velocity', 'cut': 'cut', 'res': 'res', 'resonance': 'res', 'pan': 'pan', 'dur': 'dur', 'glide': 'glide',
+  'pitch': 'pitch', 'oct': 'oct', 'octave': 'octave', 'swing': 'swing', 'humanize': 'humanize', 'degrade': 'degrade',
 }
+
+/** A name that a song made up can also be one that every object has, such as `constructor`. */
+const own = <T>(table: Readonly<Record<string, T>> | undefined, name: string): T | undefined =>
+  table !== undefined && Object.hasOwn(table, name) ? table[name] : undefined
 
 /** The envelope of the volume has another name on some instruments. */
 const LEVEL_ENVELOPE = /^(?:envelope|adsr|ampAdsr)\.(attack|decay|sustain|release)$/
 
-const commandBehind = (path: string): string | undefined => LEVEL_ENVELOPE.exec(path)?.[1] ?? COMMANDS[path]
+const commandBehind = (path: string): string | undefined => LEVEL_ENVELOPE.exec(path)?.[1] ?? own(COMMANDS, path)
 
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
@@ -93,6 +99,7 @@ export const commandFor = (path: string): string => {
   const [, group, inside = ''] = /^(filter\.adsr|filterAdsr|modAdsr)\.(\w+)$/.exec(path) ?? []
   if (group !== undefined) return `${group === 'modAdsr' ? 'mod' : 'filter'}${capital(inside)}`
   if (path === 'filter.type') return 'filterType'
+  if (path === 'modRatio') return 'ratio'
   return commandBehind(path) ?? path.split('.').at(-1) ?? path
 }
 
@@ -107,8 +114,10 @@ const word = (value: unknown): string => typeof value === 'string' ? `'${value}'
 
 const checked = (command: string, option: Option, value: unknown): unknown => {
   if ('choices' in option) {
-    const choice = typeof value === 'string' ? SHORT[value] ?? value : value
-    return option.choices.some(known => known === choice) ? choice : problem(command, value, `Use ${option.choices.map(word).join(', ')}, or '<…>' with one for each bar.`)
+    const choice = typeof value === 'string' ? own(SHORT, value) ?? value : value
+    // In text, true and false are words.
+    const chosen = option.choices.find(known => known === choice || (typeof known === 'boolean' && String(known) === choice))
+    return chosen ?? problem(command, value, `Use ${option.choices.map(word).join(', ')}, or '<…>' with one for each bar.`)
   }
   const { least, most } = option
   return typeof value === 'number' && value >= least && value <= most
@@ -136,7 +145,7 @@ const replaced = (group: Group, [name = '', ...inside]: ReadonlyArray<string>, v
  */
 export const optionFields = (desc: PartDescriptor, path: string, given: unknown): Partial<PartDescriptor> => {
   const command = commandFor(path)
-  const option = OPTIONS[desc.instrumentType]?.[path]
+  const option = own(OPTIONS[desc.instrumentType], path)
   if (option === undefined) return {}
   return inTurn(desc, command, given, (part, one) => {
     const value = checked(command, option, one)
@@ -150,7 +159,7 @@ export const optionCommands = (instrumentType: string): ReadonlyArray<readonly [
 
 /** Every option as a path with its value. */
 const pathsIn = (given: Group, before = ''): ReadonlyArray<readonly [path: string, value: unknown]> =>
-  Object.entries(given).flatMap(([name, value]) => value === undefined ? [] : isGroup(value) ? pathsIn(value, `${before}${name}.`) : [[`${before}${name}`, value] as const])
+  Object.entries(given).flatMap(([name, value]) => value === undefined ? [] : isGroup(value) && Object.keys(value).length > 0 ? pathsIn(value, `${before}${name}.`) : [[`${before}${name}`, value] as const])
 
 const GROUPS = /^(\w+)\./
 
@@ -160,20 +169,40 @@ const known = (instrumentType: string): string =>
 
 type Commands = Readonly<Record<string, (value: unknown) => ChainablePart>>
 
-const withOption = (part: ChainablePart, [path, value]: readonly [string, unknown]): ChainablePart => {
-  if (path === 'effects') return part._as?.({ _effects: value as NonNullable<PartDescriptor['_effects']> }) as ChainablePart
-  if (OPTIONS[part.instrumentType]?.[path] !== undefined) return part._as?.(optionFields(part, path, value)) as ChainablePart
-  const command = (part as unknown as Commands)[commandBehind(path) ?? '']
+const isEffects = (value: unknown): value is NonNullable<PartDescriptor['_effects']> =>
+  Array.isArray(value) && value.every(effect => (effect as { readonly _type?: unknown } | null)?._type === 'EffectDescriptor')
+
+const withEffects = (part: ChainablePart, given: unknown): ChainablePart =>
+  isEffects(given)
+    ? part._as?.({ _effects: given }) as ChainablePart
+    : problem('effects', given, 'Use commands, e.g. .room() or .delay(). A song with imports can also give a list, e.g. [Reverb({ mix: 0.2 })].')
+
+const explainUnknown = (type: string, path: string): string => {
+  const inside = Object.keys(OPTIONS[type] ?? {}).filter(name => name.startsWith(`${path}.`))
+  return inside.length === 0
+    ? `It has ${known(type)}. The rest are commands, e.g. .room(.3).`
+    : `It is a group with ${inside.map(name => name.slice(path.length + 1)).join(', ')}, e.g. .${commandFor(inside[0] ?? '')}().`
+}
+
+const withOption = (part: ChainablePart, [name, value]: readonly [string, unknown]): ChainablePart => {
+  if (name === 'effects') return withEffects(part, value)
+  const type = part.instrumentType
+  const path = own(OPTIONS[type], name) === undefined ? optionCommands(type).find(([command]) => command === name)?.[1] ?? name : name
+  if (own(OPTIONS[type], path) !== undefined) return part._as?.(optionFields(part, path, value)) as ChainablePart
+  const command = own(part as unknown as Commands, commandBehind(path) ?? '')
   if (command !== undefined) return command(value)
-  const fix = `It has ${known(part.instrumentType)}, and every command.`
+  const fix = explainUnknown(type, path)
   throw ScoreError(`set — ${part._name ?? part.instrumentType} has no option called ${path}. ${fix}`, { received: value, fix, docs: '' })
 }
 
 /** As in the options of a part: with both, they are multiplied. */
 const oneLevel = ({ gain, ...others }: Group): Group => {
   if (gain === undefined) return others
-  const { volume = 1 } = others
-  return { ...others, volume: typeof gain === 'number' && typeof volume === 'number' ? gain * volume : gain }
+  const { vol, volume = vol, ...rest } = others
+  if (volume === undefined) return { ...rest, volume: gain }
+  return typeof gain === 'number' && typeof volume === 'number'
+    ? { ...rest, volume: gain * volume }
+    : problem('gain and volume', [gain, volume], 'Together they need to be numbers, so write one of them.')
 }
 
 /**

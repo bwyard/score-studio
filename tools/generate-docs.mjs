@@ -757,7 +757,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song. One pitch alone, as in \`Bass303('a2')\`, plays on every 16th there. In a live song \`bass('a2')\` is one long note. Options go in the place of the notes, as in \`Kick({ pattern: [1, 0, 0, 0], decay: 0.3 })\`, or after them with \`.set()\`.
+A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song. One pitch alone, as in \`Bass303('a2')\`, plays on every 16th there. In a live song \`bass('a2')\` is one long note. Options go in the place of the notes, as in \`Kick({ pattern: [1, 0, 0, 0], decay: 0.3 })\`, or after them with \`.set()\`. Only \`.set()\` and the commands take a value for each bar and check what you write.
 
 \`\`\`js
 import { Song, Kick, Bass303 } from '@score/dsl'

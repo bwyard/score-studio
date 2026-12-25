@@ -25,8 +25,8 @@ import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
-import { optionCommands, optionFields, withOptions } from './options.js'
-import { inTurn, moving, setTo, valuesFrom, withoutValues } from './setting.js'
+import { optionCommands, optionFields, OPTIONS, withOptions } from './options.js'
+import { inTurn, moving, setTo, valuesFrom, withoutTurns, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateBend,         validateBus,         validateMovement,
@@ -150,6 +150,10 @@ const softened = (amount: number): EffectDescriptor =>
 const wetness = (amount: number | undefined, method: string): number | undefined =>
   amount === undefined ? undefined : validateSoundAmount(amount, method)
 
+/** Hi-hats that are another instrument when they are open. */
+const OPENED: Readonly<Partial<Record<string, string>>> = { hihat808: 'hihatopen808' }
+const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat808' }
+
 // ── createPart ────────────────────────────────────────────────────────────────
 
 /**
@@ -228,7 +232,7 @@ export const createPart = (
   const part: ChainablePart = {
     ...desc,
     ...Object.fromEntries(optionCommands(desc.instrumentType).map(([command, path]) => [command, (given: unknown) => cp({ ...desc, ...optionFields(desc, path, given) })])),
-    set: options => withOptions(buildExtensions(part), options),
+    set: (...options) => (options.length === 0 ? [undefined] : options).reduce(withOptions, buildExtensions(part)),
     connect:    (_dest: BackendNode) => part,
     disconnect: () => part,
     dispose:    () => undefined,
@@ -355,7 +359,7 @@ export const createPart = (
     sidechain: (source, opts) => ducking('sidechain', source, opts),
 
     // ── Tone ──────────────────────────────────────────────────────────────────
-    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
+    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), ...(q === undefined ? {} : withoutTurns(desc, 'res')), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
     lowcut:   hz                 => cp({ ...desc, ...appendFx(desc, makeFx('filter', { type: 'highpass', frequency: validateCut(hz, 'lowcut') })) }),
     eq:       (low, mid, high)   => cp({ ...desc, ...appendFx(desc, makeFx('eq', validateEq(low, mid, high))) }),
     bit:      (bits)             => cp({ ...desc, ...appendFx(desc, makeFx('bitcrusher',  { bits:  validateBit(bits) })) }),
@@ -419,15 +423,10 @@ export const createPart = (
       const newType = `${desc.instrumentType}${v}`
       return cp({ ...desc, instrumentType: newType, type: newType, _model: v })
     },
-    open: () => {
-      if (desc.instrumentType === 'hihat') return part.set({ open: true })
-      // Maps base instrument types to their open counterparts.
-      // Add new open variants here as they are registered in INSTRUMENT_REGISTRY.
-      const OPEN_INSTRUMENT_MAP: Readonly<Partial<Record<string, string>>> = {
-        'hihat808': 'hihatopen808',
-      }
-      const openType = OPEN_INSTRUMENT_MAP[desc.instrumentType] ?? desc.instrumentType
-      return cp({ ...desc, instrumentType: openType, type: openType })
+    open: (isOpen = true) => {
+      const type = (isOpen === true ? OPENED : CLOSED)[desc.instrumentType] ?? desc.instrumentType
+      const changed = { ...desc, instrumentType: type, type }
+      return cp(OPTIONS[type]?.['open'] === undefined ? changed : { ...changed, ...optionFields(changed, 'open', isOpen) })
     },
 
     // ── Visual ────────────────────────────────────────────────────────────────

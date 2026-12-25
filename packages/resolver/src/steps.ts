@@ -90,7 +90,6 @@ const patternFor = (part: PartDescriptor, source: PatternInput<StepValue>, { bar
 /** Whether a change is for a bar. `index` gives every change of a part chances of its own. */
 const isFor = ({ bars }: Variation, index: string, moment: Moment): boolean => {
   if ('chance' in bars) return chanceFrom(`${chanceKey(moment)}/change-${index}`).random() < bars.chance
-  if ('turn' in bars) return moment.bar % bars.n === bars.turn
   const { n, last = false } = bars
   return moment.bar % n === (last ? n - 1 : 0)
 }
@@ -121,9 +120,17 @@ const withChanges = (
     return withChanges(next, added(current._every, next._every), isWanted, here)
   }, part)
 
+/** Give the settings that have a value for each bar the one of this bar. It comes last, so a change can replace them all. */
+const inItsTurn = (part: PartDescriptor, bar: number): PartDescriptor => {
+  if (part._turns === undefined) return part
+  const changed = Object.values(part._turns).reduce((current, { values, fields }) => ({ ...current, ...fields(current, values[bar % values.length]) }), part)
+  return part._as?.(changed) ?? changed
+}
+
 /** The part as it plays in one bar, with every `.every()` that changes this bar applied in the order written. */
 export const partInBar = (part: PartDescriptor, moment: Moment): PartDescriptor =>
-  withChance(`${chanceKey(moment)}/every`, () => withChanges(part, part._every ?? [], (variation, path) => isFor(variation, path, moment)))
+  withChance(`${chanceKey(moment)}/every`, () =>
+    inItsTurn(withChanges(part, part._every ?? [], (variation, path) => isFor(variation, path, moment)), moment.bar))
 
 /** A part with every change at once: whatever a song asks of it in any bar. */
 export const withEveryChange = (part: PartDescriptor): PartDescriptor =>
@@ -202,7 +209,7 @@ export const piecesOf = (part: PartDescriptor, moment: Moment): ReadonlyArray<Pi
   return withChance(`${chanceKey(moment)}/chunk`, () => {
     const parts = edges.slice(0, -1).map(from => windows.filter(window => window.from <= from && from < window.to).reduce((current, { change, path }) => {
       const next = change(current)
-      return withChanges(next, added(current._every, next._every), (variation, inside) => isFor(variation, `${path}.${inside}`, moment))
+      return inItsTurn(withChanges(next, added(current._every, next._every), (variation, inside) => isFor(variation, `${path}.${inside}`, moment)), moment.bar)
     }, part))
     const { held, shiftOf } = carried(part, parts)
     return parts.map((changed, i) => {

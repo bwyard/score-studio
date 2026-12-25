@@ -87,8 +87,6 @@ export interface SubSynthPart extends PartDescriptor, ChainMethods<SubSynthPart>
 
 const makeSubSynth = (base: ChainablePart): SubSynthPart => ({
   ...(base as unknown as SubSynthPart),  // chain methods produce SubSynthPart via wrap threading
-  unison: n => makeSubSynth(base.set({ unison: n })),
-  detune: cents => makeSubSynth(base.set({ detune: cents })),
 })
 
 /**
@@ -143,9 +141,6 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
 
 const makeFMSynth = (base: ChainablePart): FMSynthPart => ({
   ...(base as unknown as FMSynthPart),  // chain methods produce FMSynthPart via wrap threading
-  ratio: n => makeFMSynth(base.set({ modRatio: n })),
-  modIndex: n => makeFMSynth(base.set({ modIndex: n })),
-  feedback: n => makeFMSynth(base.set({ feedback: n })),
 })
 
 /**

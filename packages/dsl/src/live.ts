@@ -116,7 +116,13 @@ const isMarked = (value: unknown, type: string): boolean =>
 /** A function of the scope that knows its name, to explain itself when it is used without brackets. */
 const word = <F extends (...args: never[]) => unknown>(name: string, run: F): F => Object.assign(run, { _type: 'Word', word: name })
 
-const freeCommand = (name: string): unknown => BARE.has(name)
+/** `open` also takes a value. */
+const opening = (name: string): unknown => new Proxy(sound([{ name, args: [] }]), {
+  apply: (command, _this, args: ReadonlyArray<unknown>) =>
+    ['boolean', 'string'].includes(typeof args[0]) ? sound([{ name, args }]) : Reflect.apply(command, undefined, args) as unknown,
+})
+
+const freeCommand = (name: string): unknown => name === 'open' ? opening(name) : BARE.has(name)
   ? sound([{ name, args: [] }])
   : word(name, (...args: ReadonlyArray<unknown>) => sound([{ name, args }]))
 
@@ -411,6 +417,28 @@ const explainStray = (value: unknown): void => {
   if (isMarked(value, 'Sound')) refuse('A command needs a track', "Put it after an instrument, e.g. bass('a2*8').cut(400), or give it a name: dark = cut(400).")
 }
 
+/** What some instruments cannot do without, which can also be an option. */
+const NEEDED: Readonly<Partial<Record<string, readonly [option: string, example: string]>>> = {
+  sample: ['path', "sample('clap.wav', { rate: .5 })"],
+  arp:    ['notes', "arp('c4 e4 g4', { mode: 'down' })"],
+}
+
+type Options = Readonly<Record<string, unknown>>
+
+/** What is between the brackets of an instrument: what it plays, and options. */
+const readGiven = (trackName: string, given: ReadonlyArray<unknown>): { readonly args: ReadonlyArray<unknown>; readonly options: ReadonlyArray<Options> } => {
+  const options = given.filter(isOptions) as ReadonlyArray<Options>
+  const args = given.filter(one => !isOptions(one))
+  const [name, example] = NEEDED[trackName] ?? []
+  const [first, ...others] = options
+  // With its options in the first place, there is nothing else that could be it.
+  if (name === undefined || first === undefined || first !== given[0]) return { args, options }
+  const { [name]: needed, ...rest } = first
+  return needed === undefined
+    ? refuse(`${trackName} needs its ${name}`, `Write it first, e.g. ${String(example)}.`)
+    : { args: [needed, ...args], options: [rest, ...others] }
+}
+
 /**
  * Start collecting a live song.
  *
@@ -424,11 +452,10 @@ export const createStage = (): Stage => {
 
   const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make, most }]) => [trackName, Object.assign(
     (...given: ReadonlyArray<unknown>) => {
-      const options = given.length > 0 && isOptions(given.at(-1)) ? given.at(-1) as Readonly<Record<string, unknown>> : undefined
-      const args = options === undefined ? given : given.slice(0, -1)
+      const { args, options } = readGiven(trackName, given)
       if (args.length > most) refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2", and options after it.')
       const part = (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName)
-      return options === undefined ? part : part.set(options)
+      return options.length === 0 ? part : part.set(...options)
     },
     { _type: 'Instrument', trackName },
   )] as const)

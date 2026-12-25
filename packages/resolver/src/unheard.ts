@@ -10,7 +10,7 @@ import type { SourceTrack } from './tracks.js'
 /** What a chunk can change, besides its notes. */
 const OF_NOTES: ReadonlySet<string> = new Set([
   '_as', '_pattern', '_speed', '_degrade', '_humanize', '_swing', '_stutter', '_mask', '_nudge', '_stepProb', '_applyFn', '_mapNotesFn', '_stretch',
-  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_every', '_visual', 'id', 'type',
+  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_every', '_turns', '_visual', 'id', 'type',
 ])
 
 /** Settings of the 303 that are about notes. */
