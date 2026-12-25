@@ -133,7 +133,7 @@ hat('x*8').sometimes(rev)
 
 ### Moving settings
 
-`bass('a2*8').wobble(1)` sweeps the filter once a bar. The [commands that move a setting](#movement) cover most of it, and `.modulate()` takes any of these:
+`bass('a2*8').wobble(1)` sweeps the filter once a bar. The [commands that move a setting](#movement) cover most of it, and `.modulate()` takes any of these. So do `.vol()`, `.cut()`, `.pan()`, `.pitch()`, `.res()`, `.modIndex()`, `.detune()` and `.drive()`:
 
 | [Source](functions.md#movement) | What it does |
 |---|---|
@@ -146,6 +146,7 @@ hat('x*8').sometimes(rev)
 ```js
 bass('a2*8').modulate('cut', ramp(16))
 hat('x*16').modulate('pan', ou())
+fm('a2*4').modIndex(8).modIndex(lfo(.5))
 ```
 
 ### Mixing
