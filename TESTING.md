@@ -30,7 +30,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
-| A test that passes whatever the code does | `cargo xtask mutants` |
+| A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
 
 ## What no test covers
 
@@ -45,6 +45,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | `cargo xtask check` | Before a push. Format, lints, tests, dependencies |
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
+| `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
