@@ -71,8 +71,8 @@ A one-bar pattern takes `n` bars. Every hit still sounds once.
 Returns: A step function playing the pattern at `1/n` speed.
 
 ```js
-// Half-time snare feel — snare lands on beat 3 instead of 2 and 4
-const snare = Snare({ pattern: slow(2, [0, 0, 1, 0,  0, 0, 1, 0]) })
+// A hit every beat becomes a hit every two beats
+const kick = Kick({ pattern: slow(2, [1, 0, 0, 0]) })
 ```
 
 ### `rev(pattern)`
@@ -179,13 +179,13 @@ Returns: Array of step values — exactly `[...steps]`.
 
 ```js
 beat(1, 0, 0, 0)                     // → [1, 0, 0, 0]  four-on-the-floor kick
-beat(0, 0, 1, 0)                     // → [0, 0, 1, 0]  backbeat snare
+beat(0, 0, 1, 0)                     // → [0, 0, 1, 0]  a hat between the beats
 beat(1, 0, 1, 0, 1, 0)               // → [1, 0, 1, 0, 1, 0]  straight 8ths
 
 const kick = Kick({ pattern: beat(1, 0, 0, 0,  1, 0, 0, 0) })
 const groove = stack(
   beat(1, 0, 0, 0,  1, 0, 0, 0),   // kick
-  beat(0, 0, 1, 0,  0, 0, 1, 0),   // snare
+  beat(0, 0, 0, 0,  1, 0, 0, 0),   // snare
 )
 ```
 
@@ -285,7 +285,7 @@ Returns an array of note name strings for one octave, ascending from the root.
 
 - `name`: Scale name, e.g. `'major'`, `'dorian'`, `'minor pentatonic'`.
 - `root`: Root note with optional octave, e.g. `'C4'`, `'A3'`.
-- `opts`: `octaves`: how many of them. `{ octaves: 1 }` without it.
+- `opts`: `octaves`: how many of them. 1 without it.
 
 The scales: `minor`, `pentatonic`, `major`, `natural minor`, `harmonic minor`, `melodic minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`, `phrygian dominant`, `major pentatonic`, `minor pentatonic`, `blues`, `whole tone`, `diminished`, `chromatic`, `hungarian minor`, `in`, `insen`, `yo`.
 
@@ -640,7 +640,7 @@ Bass303('a2').modulate('filter', ramp(16))
 Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
 `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
 
-- `opts`: `speed`: how fast, where the 0.01 it has without it is about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `r`, `sigma` and `b`: the constants of the attractor, 28, 10 and 2.667 without them.
+- `opts`: `speed`: how fast. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it. The constants of the attractor are `r`: 28 without it, `sigma`: 10 without it, and `b`: 2.667 without it.
 
 ```js
 Bass303('C2').modulate('filter', lorenz({ speed: 0.02 }))
@@ -973,7 +973,7 @@ fibonacci(8)  // → [1, 1, 2, 3, 5, 8, 13, 21]
 const velocities = fibonacci(16).map(v => Math.min(v / 21, 1))
 
 // Scale to a filter frequency range
-import { normalize, range } from './transforms.js'
+import { normalize, range } from '@score/math'
 const filterSweep = range(200, 4000, normalize(fibonacci(8)))
 ```
 
@@ -1023,7 +1023,7 @@ padovan(7)   // → [1, 1, 1, 2, 2, 3, 4]
 padovan(10)  // → [1, 1, 1, 2, 2, 3, 4, 5, 7, 9]
 
 // Gradual velocity ramp — gentler than Fibonacci
-import { normalize, range } from './transforms.js'
+import { normalize, range } from '@score/math'
 const vels = range(0.3, 1.0, normalize(padovan(8)))
 ```
 
@@ -1046,7 +1046,7 @@ tribonacci(7)   // → [0, 0, 1, 1, 2, 4, 7]
 tribonacci(10)  // → [0, 0, 1, 1, 2, 4, 7, 13, 24, 44]
 
 // Use the growth rate for an accelerating rhythmic build
-import { normalize, range } from './transforms.js'
+import { normalize, range } from '@score/math'
 const buildUp = range(0.1, 1.0, normalize(tribonacci(8)))
 ```
 
@@ -1537,13 +1537,13 @@ const triad = ['C', 'E', 'G'].map(note => 261.63 * meantone()[note])
 19-tone equal temperament (19-EDO) frequency ratios relative to C4.
 
 19-EDO divides the octave into 19 equal steps, each of 2^(1/19).
-Major thirds (3 steps of 2^(3/19) ≈ 1.1963) closely approximate pure 5/4,
+Major thirds (6 steps, 2^(6/19) ≈ 1.2447) come close to a pure 5/4,
 making triads sound noticeably sweeter than 12-EDO. Gives access to
 micro-intervals and new harmonic colours while remaining playable on
 retuned keyboards. Popular in experimental and microtonal electronic music.
 
 Returns: Record mapping 19-EDO step indices (0–18) to frequency ratios
-from C4 (261.63 Hz). Key `0` = C, key `11` = the 12th step (≈ major 7th).
+from C4 (261.63 Hz). Key `0` = C, key `11` ≈ a fifth.
 
 ```js
 edo19()[0]  // → 1
@@ -1564,7 +1564,7 @@ very close to 3/2. Christiaan Huygens described it in 1691. Provides
 a rich palette of enharmonic distinctions: C# and Db are different pitches.
 
 Returns: Record mapping 31-EDO step indices (0–30) to frequency ratios
-from C4 (261.63 Hz). Key `0` = C, key `18` ≈ major 7th.
+from C4 (261.63 Hz). Key `0` = C, key `18` ≈ a fifth.
 
 ```js
 const t = edo31()
@@ -1601,9 +1601,9 @@ Returns: New state after advancing time by `dt`. Input state is not mutated.
 
 ```js
 // Solve dy/dt = y (exponential growth) starting at y=1
-const deriv = (y: number, _t: number) => y
-const add = (a: number, b: number) => a + b
-const scale = (a: number, k: number) => a * k
+const deriv = y => y
+const add = (a, b) => a + b
+const scale = (a, k) => a * k
 const y1 = rk4(1, 0, 0.1, deriv, add, scale) // ≈ 1.10517 (e^0.1)
 ```
 
@@ -1917,7 +1917,7 @@ third-party packages publish custom instruments that work identically to built-i
 Returns: A factory function producing `ChainablePart`.
 
 ```js
-const ReeseBass = defineInstrument('reese-bass', (pitch?: string) =>
+const ReeseBass = defineInstrument('reese-bass', pitch =>
   SubSynth(pitch).unison(4).detune(30).volume(0.7)
 )
 Song(128, [ReeseBass('C2').wobble(0.5)])

@@ -187,7 +187,7 @@ export type ShortMethods<T> = {
    * Set what the part plays. Text fills one bar, however many steps it has.
    *
    * @param what - Text, a number of evenly spread hits, a list of 16ths, or a function `(step, bar, seed) => value`.
-   * @example `kick().play('x*4')`
+   * @example `kick().play('x x x [x x]')`
    * @example `bass().play('a2 ~ c3 [a2 e3]')`
    * @example `hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)`
    */
@@ -195,7 +195,7 @@ export type ShortMethods<T> = {
   /**
    * Set how loud it is. Text gives every note the level of its place in the bar.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
+   * @param level - 0 is silent, 1 is full level and 2 is twice that. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
    * @example `hat('x*8').vol(0.3)`
    * @example `hat('x*16').vol('.8 .3 .5 .3')`
    */
@@ -234,7 +234,7 @@ export type ShortMethods<T> = {
    * Add echoes.
    *
    * @param time - Note length such as `'8'` or `'8.'` (dotted), or seconds. A dotted 8th without it.
-   * @param feedback - How much of each echo comes back, from 0 to 0.99. 0.4 without it.
+   * @param feedback - How much of each echo comes back, from 0 to 0.95. 0.4 without it.
    * @example `synth('a4 ~ ~ ~').echo('8.', 0.5)`
    */
   readonly echo:        (time?: number | string, feedback?: number) => T
@@ -320,7 +320,11 @@ export type ShortMethods<T> = {
    *
    * @param source - The track to follow, or its name.
    * @param amount - From 0 to 1, where 1 is down to silence. 0.8 without it.
-   * @example `bass('a2*8').duck('kick')`
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2*8').duck('kick')
+   * ```
    */
   readonly duck:        (source: string | ChainablePart | ((...args: never[]) => unknown), amount?: number) => T
   /**
@@ -329,7 +333,11 @@ export type ShortMethods<T> = {
    * Drummers who play pushed or laid back move by up to about 50 ms.
    *
    * @param ms - Milliseconds, up to 100. 20 without it.
-   * @example `hat('x*8').push(10)`
+   * @example
+   * ```js
+   * kick('x*4')
+   * hat('x*8').push(10)
+   * ```
    */
   readonly push:        (ms?: number) => T
   /**
@@ -364,7 +372,7 @@ export type RhythmMethods<T> = {
    * Hit on the steps you name. The first step is 0.
    *
    * @param steps - Step numbers, and optionally `{ of }` for the length of the pattern. 16 without it.
-   * @example `snare().hits(4, 12)`
+   * @example `snare().hits(4, 12, 15)`
    * @example `hat().hits(0, 3, 6, { of: 7 })`
    */
   readonly hits:        (...steps: (number | { of: number })[]) => T
@@ -546,7 +554,7 @@ export type SpeedMethods<T> = {
    * Make the pattern last a number of bars, however many steps it has.
    *
    * @param bars - How long one round takes. Less than 1 also works.
-   * @example `hat('x-x-x').stretch(1)`
+   * @example `hat('x-x-x').stretch(2)`
    */
   readonly stretch:     (bars: number) => T
   /**
@@ -617,7 +625,7 @@ export type ArrangementMethods<T> = {
    * Stay silent from a bar on.
    *
    * @param bar - The first bar that is silent.
-   * @example `kick909(4).untilBar(32)`
+   * @example `kick909(4).untilBar(8)`
    */
   readonly untilBar:    (bar: number) => T
   /**
@@ -675,7 +683,7 @@ export type PitchMethods<T> = {
   /**
    * Move every note up or down.
    *
-   * @param semitones - Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
+   * @param semitones - Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
    * @example `bass('a2*8').pitch('<0 0 5 7>')`
    */
@@ -688,10 +696,10 @@ export type PitchMethods<T> = {
    */
   readonly octave:      (octaves: number) => T
   /**
-   * Slide from one note to the next.
+   * Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
    *
-   * @param seconds - How long a slide takes.
-   * @example `bass('a2 c3 e3 -').glide(0.08)`
+   * @param seconds - How long a slide takes, from 0 to 10. A `bass` has 0.06 and a `theremin` 0.05 without this command.
+   * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
    */
   readonly glide:       (seconds: number) => T
   /**
@@ -715,7 +723,7 @@ export type LevelMethods<T> = {
   /**
    * Set how loud the part is.
    *
-   * @param level - 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
+   * @param level - 0 is silent, 1 is full level and 2 is the most. Without this command it plays at its usual volume. Or text or a movement, as in `.vol()`.
    * @example `hat(8).volume(0.4)`
    */
   readonly volume:      (level: Movable) => T
@@ -771,8 +779,12 @@ export type DuckingMethods<T> = {
    * Get quieter whenever another part hits, then come back.
    *
    * @param source - The part to follow, or its name.
-   * @param opts - `amount` from 0 to 1, `attack` and `release` in seconds. 0.8, 0.001 and 0.3 without them.
-   * @example `bass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })`
+   * @param opts - `amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it. `attack`: seconds to get quieter. 0.001 without it. `release`: seconds to come back. 0.3 without it.
+   * @example
+   * ```js
+   * kick('x*4')
+   * bass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })
+   * ```
    */
   readonly duckWith:    (source: string | ChainablePart, opts?: { amount?: number; attack?: number; release?: number }) => T
   /**
@@ -780,22 +792,34 @@ export type DuckingMethods<T> = {
    *
    * @param source - The part to follow, or its name.
    * @param release - Seconds to come back. 0.3 without it.
-   * @example `sax('a3').pumpWith('kick', 0.4)`
+   * @example
+   * ```js
+   * kick('x*4')
+   * sax('a3').pumpWith('kick', 0.4)
+   * ```
    */
   readonly pumpWith:    (source: string | ChainablePart, release?: number) => T
   /**
    * The opposite of ducking: be quiet, and get louder when another part hits.
    *
    * @param source - The part to follow, or its name.
-   * @example `sax('a3').swellWith('snare')`
+   * @example
+   * ```js
+   * snare('x*4')
+   * sax('a3').swellWith('snare')
+   * ```
    */
   readonly swellWith:   (source: string | ChainablePart) => T
   /**
    * Every setting of ducking at once.
    *
    * @param source - The part to follow, or its name.
-   * @param opts - The same as `.duckWith()`, and `mode`: `'duck'` or `'reverse'`. 0.8, 0.001, 0.3 and `'duck'` without them.
-   * @example `sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })`
+   * @param opts - `mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: 0.8 without it. `attack`: 0.001 without it. `release`: 0.3 without it. They mean the same as in `.duckWith()`.
+   * @example
+   * ```js
+   * kick('x*4')
+   * sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })
+   * ```
    */
   readonly sidechain:   (source: string | ChainablePart, opts?: Partial<Omit<SidechainDescriptor, 'source'>>) => T
 }
@@ -811,7 +835,7 @@ export type SoundMethods<T> = {
    */
   readonly filter:      (frequency: number, q?: number) => T
   /**
-   * Set the main frequency of a snare's noise.
+   * Set how bright the noise of a snare or clap is, or the sound of a cowbell.
    *
    * @param frequency - In Hz, from 20 to 20000.
    * @example `snare(2).tone(4000)`
@@ -867,7 +891,7 @@ export type SoundMethods<T> = {
    * Put the sound in a room of any size.
    *
    * @param wet - How much of the room to hear, from 0 to 1.
-   * @param opts - `size` from 0 to 1, 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
+   * @param opts - `size`: from 0 to 1. 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
    * @example `sax('a3').reverb(0.4)`
    */
   readonly reverb:      (wet: number, opts?: Record<string, unknown>) => T
@@ -936,7 +960,11 @@ export type SoundMethods<T> = {
    * Play into a bus instead of straight to the output.
    *
    * @param bus - The bus, or its name.
-   * @example `snare(2).to('drums')`
+   * @example
+   * ```js
+   * drums = bus().punch()
+   * snare(2).to('drums')
+   * ```
    */
   readonly to:          (bus: string | ChainablePart | ((...args: never[]) => unknown)) => T
   /**
@@ -1043,7 +1071,7 @@ export type NamingMethods<T> = {
   /**
    * Choose the model of a drum. `Kick(4).model('909')` is `Kick909(4)`.
    *
-   * @param variant - `'808'` or `'909'`.
+   * @param variant - `'808'` for a kick or hat, `'909'` for a kick or snare.
    * @example `kick(4).model('909')`
    */
   readonly model:       (variant: string) => T
@@ -1054,28 +1082,28 @@ export type NamingMethods<T> = {
    */
   readonly open:        () => T
   /**
-   * Set everything about how the part looks.
+   * Set everything about how the part looks. Does nothing yet.
    *
    * @param look - Any of `color`, `glyph`, `label` and `opacity`.
    * @example `kick909(4).visual({ color: '#ff3366', label: 'boom' })`
    */
   readonly visual:      (look: NonNullable<PartDescriptor['_visual']>) => T
   /**
-   * Set the colour of the part.
+   * Set the colour of the part. Does nothing yet.
    *
-   * @param hex - A CSS colour, e.g. `'#ff3366'`.
+   * @param hex - The colour in hex, e.g. `'#ff3366'`. Names such as `red` do not work.
    * @example `kick909(4).color('#ff3366')`
    */
   readonly color:       (hex: string) => T
   /**
-   * Set the symbol of the part.
+   * Set the symbol of the part. Does nothing yet.
    *
    * @param kind - The name of a symbol.
    * @example `kick909(4).glyph('kick')`
    */
   readonly glyph:       (kind: string) => T
   /**
-   * Set the text shown for the part.
+   * Set the text shown for the part. Does nothing yet.
    *
    * @param text - Any text.
    * @example `kick909(4).label('boom')`

@@ -126,7 +126,7 @@ export const meantone = (): Record<string, number> => ({
  * 19-tone equal temperament (19-EDO) frequency ratios relative to C4.
  *
  * 19-EDO divides the octave into 19 equal steps, each of 2^(1/19).
- * Major thirds (3 steps of 2^(3/19) ≈ 1.1963) closely approximate pure 5/4,
+ * Major thirds (6 steps, 2^(6/19) ≈ 1.2447) come close to a pure 5/4,
  * making triads sound noticeably sweeter than 12-EDO. Gives access to
  * micro-intervals and new harmonic colours while remaining playable on
  * retuned keyboards. Popular in experimental and microtonal electronic music.
@@ -137,7 +137,7 @@ export const meantone = (): Record<string, number> => ({
  * Notes 0–18 span one octave. Note 19 = C one octave up = ratio 2.
  *
  * @returns Record mapping 19-EDO step indices (0–18) to frequency ratios
- *   from C4 (261.63 Hz). Key `0` = C, key `11` = the 12th step (≈ major 7th).
+ *   from C4 (261.63 Hz). Key `0` = C, key `11` ≈ a fifth.
  *
  * @example
  * ```ts
@@ -171,7 +171,7 @@ export const edo19 = (): Record<string, number> => {
  * mapping gives each step index 0–30 a frequency ratio.
  *
  * @returns Record mapping 31-EDO step indices (0–30) to frequency ratios
- *   from C4 (261.63 Hz). Key `0` = C, key `18` ≈ major 7th.
+ *   from C4 (261.63 Hz). Key `0` = C, key `18` ≈ a fifth.
  *
  * @example
  * ```ts

@@ -179,7 +179,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with `import` or `export` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into `Song()`, and the file ends with the song:
+A file with `import` or `export` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into `Song()`, and the file ends with the song. One pitch alone, as in `Bass303('a2')`, plays on every 16th there. In a live song `bass('a2')` is one long note. The options of instruments, as in `Kick({ decay: 0.3 })`, only work here. In a live song, use the commands.
 
 ```js
 import { Song, Kick, Bass303 } from '@score/dsl'
@@ -219,7 +219,7 @@ Lines that are about the whole song. A song with imports has none of them: there
 
 Set the tempo.
 
-- `tempo`: Beats a minute. Four beats are a bar. A song without this line plays at 120.
+- `tempo`: Beats a minute. Four beats are a bar. 120 without this line.
 
 ```js
 bpm(128)
@@ -230,7 +230,7 @@ kick('x*4')
 
 Set the key, for notes written as numbers. `.scale()` gives one track another.
 
-- `key`: A note and a scale. C major in a song without this line.
+- `key`: A note and a scale. `'c major'` without this line.
 
 ```js
 key('a minor')
@@ -360,14 +360,14 @@ Put parts together into a song. Every song file ends with `export default Song(.
 All parts loop until something stops them. Give it one object to also set a `seed` or an `arrangement`.
 
 - `propsOrBpm`: The tempo in beats per minute, or an object with these options.
-- `shorthandTracks`: The parts. Only used after a tempo, and needed there. None without it.
+- `shorthandTracks`: The parts, when the tempo comes first. An object goes without them, as it has `tracks`.
 
 | Option | What it does | Default |
 |---|---|---|
 | `bpm` | The tempo in beats a minute. Four beats are a bar. | *needed* |
 | `tracks` | Its parts. | *needed* |
 | `arrangement` | The sections it goes through, e.g. `[Intro(8, [kick]), Drop(16, [kick, bass])]`. Every part plays all the time without it. |  |
-| `key` | The key, for notes written as steps of a scale, e.g. `'a minor'` or `'am'`. C major without it. |  |
+| `key` | The key, for notes written as steps of a scale, e.g. `'a minor'` or `'am'`. `'c major'` without it. |  |
 | `seed` | The number that chance follows: a whole one of 0 or more. The same seed gives the same song. A new one each time without it. |  |
 | `genre` | A name for the kind of music. Does nothing yet. |  |
 | `backend` | Does nothing yet. |  |
@@ -485,7 +485,7 @@ Set the mix of a part from outside. Most songs do not need it: `.vol()`, `.pan()
 
 | Option | What it does | Default |
 |---|---|---|
-| `volume` | How loud, as in `.vol()`. As loud as the part is without it. |  |
+| `volume` | Makes the part louder or quieter: 0.5 is half as loud as it was. As loud as the part is without it. |  |
 | `pan` | Where it is between left, -1, and right, 1. Where the part is without it. |  |
 | `mute` | `true` silences it. As the part is without it. |  |
 | `solo` | `true` silences all others. As the part is without it. |  |
@@ -526,6 +526,8 @@ In a live song it is `kick`. Its usual pattern is `'x--- x--- x--- x---'`. Its u
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -548,6 +550,8 @@ In a live song it is `snare`. Its usual pattern is `'---- x--- ---- x---'`. Its 
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -567,6 +571,8 @@ A closed hi-hat, or an open one with `{ open: true }`.
 In a live song it is `hat`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.25.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -588,6 +594,8 @@ A deep kick that rings, like a TR-808.
 In a live song it is `kick808`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.9.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -611,6 +619,8 @@ A hard kick with a click, like a TR-909.
 In a live song it is `kick909`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.9.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -637,6 +647,8 @@ In a live song it is `hat808`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -657,6 +669,8 @@ In a live song it is `ohat`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its u
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -675,6 +689,8 @@ A snare with a lot of rattle, like a TR-909.
 In a live song it is `snare909`. Its usual pattern is `'---- x--- ---- x---'`. Its usual volume is 0.5.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -699,6 +715,8 @@ In a live song it is `clap`. Its usual pattern is `'---- x--- ---- x---'`. Its u
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -718,6 +736,8 @@ A cowbell like a TR-808.
 In a live song it is `cowbell`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.7.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -739,6 +759,8 @@ A distorted kick with a long tail, for hardstyle.
 In a live song it is `hardstyle`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.9.
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -764,6 +786,8 @@ In a live song it is `hardcore`. Its usual pattern is `'x--- x--- x--- x---'`. I
 
 - `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -785,10 +809,12 @@ KickHardcore('x*4').vol(0.9)
 
 A plain synth: one wave, and a filter if you add one.
 
-In a live song it is `synth`, `square`, `tri` or `sine`, one for each wave. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `synth`, `square`, `tri` or `sine`, one for each wave, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
 - `waveOrNotes`: `'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options. `'saw'` without it.
 - `notes`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -797,7 +823,7 @@ In a live song it is `synth`, `square`, `tri` or `sine`, one for each wave. Its 
 | `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `wave` | The wave it plays. | `'sawtooth'` |
 | `frequency` | The pitch of a note without a name, in Hz. From 1 to 20000. | `440` |
-| `gain` | How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. |  |
+| `gain` | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.25` |
 | `sequence` | Notes from `Sequence`, instead of `pattern`. None without it. |  |
 | `envelope` | How each note swells and dies away. |  |
 | `envelope.attack` | Seconds until it is at its highest. From 0 to 60. | `0.005` |
@@ -807,7 +833,7 @@ In a live song it is `synth`, `square`, `tri` or `sine`, one for each wave. Its 
 | `filter` | Takes some of the sound away. No filter without it. |  |
 | `filter.type` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
 | `filter.frequency` | Where it works, in Hz. From 1 to 20000. | `2000` |
-| `filter.Q` | How much it boosts the sound just there, in decibels. For `'bandpass'`, how narrow it is. From -30 to 30. | `1` |
+| `filter.Q` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. | `1` |
 
 ```js
 Synth('saw', 'a2 - a2 - g2 - e2 -').filter(700, 2)
@@ -822,6 +848,8 @@ Plays a sound file, once a bar until you give it a pattern.
 In a live song it is `sample`. Its usual pattern is `'x--- ---- ---- ----'`. Its usual volume is 1.
 
 - `path`: The file, from the folder the song is in, or its options. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -845,6 +873,8 @@ In a live song it is `theremin`. Its usual volume is 0.17.
 
 - `pitch`: Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options. `'a4'` without it.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
@@ -852,7 +882,7 @@ In a live song it is `theremin`. Its usual volume is 0.17.
 | `note` | The pitch it plays, e.g. `'c4'`. | `'a4'` |
 | `vibratoRate` | How often its pitch goes up and down, in times a second. From 0 to 100. | `5` |
 | `vibratoDepth` | How far, in Hz. From 0 to 2000. | `8` |
-| `gain` | How loud the instrument is before `volume`. The two are multiplied. 0.17 without it. |  |
+| `gain` | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.17` |
 
 ```js
 Theremin('a4 - c5 -').vibrato(5, 0.3).vol(0.4)
@@ -862,9 +892,11 @@ Theremin('a4 - c5 -').vibrato(5, 0.3).vol(0.4)
 
 A saxophone.
 
-In a live song it is `sax`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.8.
+In a live song it is `sax`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.8.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -872,7 +904,7 @@ In a live song it is `sax`. Its usual pattern is `'x--- x--- x--- x---'`. Its us
 | `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
 | `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `note` | The pitch of a note without a name, e.g. `'c4'`. | `'a4'` |
-| `gain` | How loud the instrument is before `volume`. The two are multiplied. 0.8 without it. |  |
+| `gain` | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.8` |
 | `duration` | Seconds each note is held, as in `.dur()`. Its usual length without it. |  |
 
 ```js
@@ -887,16 +919,18 @@ In a live song it is `arp`. Its usual pattern is `'xxxx xxxx xxxx xxxx'`. Its us
 
 - `notes`: The notes as text, e.g. `'c4 e4 g4'`, or a list of them, or its options.
 
+In a song with imports it also takes these options:
+
 | Option | What it does | Default |
 |---|---|---|
 | `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
 | `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
-| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `pattern` | When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. |  |
 | `notes` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. | *needed* |
 | `mode` | The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any. | `'up'` |
 | `rate` | How many hits each note stays: 1 or more. | `1` |
 | `wave` | The wave it plays. | `'triangle'` |
-| `gain` | How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. |  |
+| `gain` | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.25` |
 | `envelope` | How each note swells and dies away. |  |
 | `envelope.attack` | Seconds until it is at its highest. From 0 to 60. | `0.005` |
 | `envelope.decay` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.08` |
@@ -912,21 +946,48 @@ Arp({ notes: ['c4', 'e4', 'g4'], mode: 'pingpong', rate: 2 })
 
 An acid bass like a TB-303: one note at a time, through a filter that squeals. `.accent()` and `.slide()` make its lines.
 
-In a live song it is `bass`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+In a live song it is `bass`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a2'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `wave` | The wave it plays. A square one sounds hollow. | `'sawtooth'` |
+| `cutoff` | As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. | `400` |
+| `resonance` | As `.resonance()`: how much the filter squeals. From 0 to 30. | `12` |
+| `envDepth` | How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000. | `3000` |
+| `filterAdsr` | When the filter opens and closes. |  |
+| `filterAdsr.attack` | Seconds until it is at its highest. From 0 to 60. | `0.005` |
+| `filterAdsr.decay` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `filterAdsr.sustain` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
+| `filterAdsr.release` | Seconds it takes to end after the note. From 0 to 60. | `0.1` |
+| `accentAmount` | How much louder and brighter the steps of `.accent()` are. From 1 to 2. | `1.5` |
+| `slideTime` | Seconds a slide takes, for the steps of `.slide()`. From 0 to 60. | `0.06` |
+| `ampAdsr` | How each note swells and dies away. |  |
+| `ampAdsr.attack` | Seconds until it is at its highest. From 0 to 60. | `0.003` |
+| `ampAdsr.decay` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `ampAdsr.sustain` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.6` |
+| `ampAdsr.release` | Seconds it takes to end after the note. From 0 to 60. | `0.1` |
 
 ```js
 Bass303('a2 - a2 c3 - a2 - e3').cutoff(600).resonance(18).accent([0, 6]).slide([14])
+Bass303({ pattern: ['a2', 0, 'a2', 'c3'], wave: 'square', envDepth: 5000 })
 ```
 
 ### `SubSynth(pitch?)`
 
 A thicker synth: waves a little out of tune with each other, and a filter that opens at the start of each note. Good for basses, leads and pads.
 
-In a live song it is `sub`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `sub`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -940,7 +1001,7 @@ In a live song it is `sub`. Its usual pattern is `'x--x --x- --x- -x--'`. Its us
 | `filter` | The filter each note goes through. |  |
 | `filter.type` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
 | `filter.frequency` | Where it works, in Hz. From 1 to 20000. | `800` |
-| `filter.Q` | How much it boosts the sound just there, in decibels. For `'bandpass'`, how narrow it is. From -30 to 30. | `1` |
+| `filter.Q` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. | `1` |
 | `filter.envDepth` | How far it opens at the start of each note, in Hz. From 0 to 20000. | `800` |
 | `filter.adsr` | When it opens and closes. |  |
 | `filter.adsr.attack` | Seconds until it is at its highest. From 0 to 60. | `0.01` |
@@ -962,9 +1023,11 @@ SubSynth({ wave: 'square', filter: { envDepth: 3000 } })
 
 A glassy or metallic synth: one sine wave bends another. `.ratio()` and `.modIndex()` go from electric piano to bell.
 
-In a live song it is `fm`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `fm`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
 
 | Option | What it does | Default |
 |---|---|---|
@@ -985,7 +1048,7 @@ In a live song it is `fm`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usu
 | `modAdsr.decay` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.3` |
 | `modAdsr.sustain` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.4` |
 | `modAdsr.release` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
-| `gain` | How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. |  |
+| `gain` | How loud it is, as `volume`: 0 or more. With both, they are multiplied. | `0.25` |
 
 ```js
 FMSynth('a3 - c4 -').ratio(2).modIndex(4)
@@ -996,9 +1059,18 @@ FMSynth('c4').ratio(3.5).modIndex(6).delay('8.', 0.4)
 
 Slow, soft chords.
 
-In a live song it is `pad`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `pad`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `12` |
 
 ```js
 Pad('<am f c g>').vol(0.4)
@@ -1008,9 +1080,9 @@ Pad('<am f c g>').vol(0.4)
 
 A plucked string.
 
-In a live song it is `pluck`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.27.
+In a live song it is `pluck`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.27.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)
@@ -1020,9 +1092,18 @@ Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)
 
 A short, bright chord sound.
 
-In a live song it is `stab`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `stab`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `10` |
 
 ```js
 Stab('- am - am').room()
@@ -1032,9 +1113,9 @@ Stab('- am - am').room()
 
 An electric piano like a Rhodes: soft like a bell, and it growls on low and loud notes.
 
-In a live song it is `keys`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `keys`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.
 
 ```js
 Rhodes('a3 - - c4 - - e4 -')
@@ -1044,9 +1125,9 @@ Rhodes('a3 - - c4 - - e4 -')
 
 An electric piano with more bite, like a Wurlitzer.
 
-In a live song it is `wurli`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `wurli`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.
 
 ```js
 Wurlitzer('a3 - - c4')
@@ -1056,9 +1137,9 @@ Wurlitzer('a3 - - c4')
 
 An organ with drawbars, like a Hammond.
 
-In a live song it is `organ`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.22.
+In a live song it is `organ`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.22.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 Hammond('am - f -')
@@ -1068,9 +1149,9 @@ Hammond('am - f -')
 
 A funky string keyboard, like a Clavinet.
 
-In a live song it is `clav`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.28.
+In a live song it is `clav`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.28.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 Clavinet('a2 - a2 c3')
@@ -1080,9 +1161,25 @@ Clavinet('a2 - a2 c3')
 
 A hard digital lead, like a DX7.
 
-In a live song it is `lead`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `lead`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `modRatio` | How much higher the wave you do not hear is. From 0 to 32. | `1` |
+| `modIndex` | How bright it is. From 0 to 40. | `2.2` |
+| `feedback` | How rough it is. From 0 to 1. | `0.4` |
+| `modAdsr` | When each note is bright. |  |
+| `modAdsr.attack` | Seconds until it is at its highest. From 0 to 60. | `0.001` |
+| `modAdsr.decay` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.4` |
+| `modAdsr.sustain` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.6` |
+| `modAdsr.release` | Seconds it takes to end after the note. From 0 to 60. | `0.2` |
 
 ```js
 DX7Lead('a4 - c5 -')
@@ -1092,9 +1189,18 @@ DX7Lead('a4 - c5 -')
 
 A wave that slowly turns into others: triangle, saw, square and back in 6 seconds.
 
-In a live song it is `morph`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `morph`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `6` |
 
 ```js
 WavetableSynth('a3 - c4 -')
@@ -1104,9 +1210,18 @@ WavetableSynth('a3 - c4 -')
 
 A wide stack of seven saws, for trance and big leads.
 
-In a live song it is `supersaw`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `supersaw`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `22` |
 
 ```js
 SuperSaw('<am f c g>').hall().vol(0.6)
@@ -1116,9 +1231,18 @@ SuperSaw('<am f c g>').hall().vol(0.6)
 
 A bass whose filter goes up and down, twice a beat. `.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place.
 
-In a live song it is `wub`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `wub`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+In a song with imports it also takes these options:
+
+| Option | What it does | Default |
+|---|---|---|
+| `volume` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. |  |
+| `pattern` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `detune` | How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200. | `14` |
 
 ```js
 WobbleBass('a1 - c2 d2').wobble(4).vol(0.8)
@@ -1128,9 +1252,9 @@ WobbleBass('a1 - c2 d2').wobble(4).vol(0.8)
 
 A string plucked in the middle: soft.
 
-In a live song it is `string`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `string`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 KarplusSynth('a3 - c4 -')
@@ -1140,9 +1264,9 @@ KarplusSynth('a3 - c4 -')
 
 An electric guitar.
 
-In a live song it is `guitar`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `guitar`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 Guitar('e3 - g3 -')
@@ -1152,9 +1276,9 @@ Guitar('e3 - g3 -')
 
 An acoustic guitar: softer than the electric one, and it rings shorter.
 
-In a live song it is `acoustic`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+In a live song it is `acoustic`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 AcousticGuitar('e3 - g3 -')
@@ -1164,9 +1288,9 @@ AcousticGuitar('e3 - g3 -')
 
 A bass guitar. It stops when the note ends.
 
-In a live song it is `bassguitar`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.3.
+In a live song it is `bassguitar`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.3.
 
-- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a3'` in its usual pattern without it.
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.
 
 ```js
 BassGuitar('e2 - - e2')
@@ -1176,7 +1300,7 @@ BassGuitar('e2 - - e2')
 
 A trumpet. It gets brighter as it gets louder.
 
-In a live song it is `trumpet`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+In a live song it is `trumpet`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
 
@@ -1188,7 +1312,7 @@ Trumpet('c5 - g4 -')
 
 A trombone.
 
-In a live song it is `trombone`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+In a live song it is `trombone`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
 
@@ -1200,7 +1324,7 @@ Trombone('c3 - g3 -')
 
 A French horn: round and mellow.
 
-In a live song it is `horn`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+In a live song it is `horn`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
 
@@ -1212,7 +1336,7 @@ FrenchHorn('c4 - g3 -')
 
 A flugelhorn: a softer trumpet.
 
-In a live song it is `flugel`. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+In a live song it is `flugel`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
 
 - `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.
 
@@ -1231,7 +1355,7 @@ Set what the part plays. Text fills one bar, however many steps it has.
 - `what`: Text, a number of evenly spread hits, a list of 16ths, or a function `(step, bar, seed) => value`.
 
 ```js
-kick().play('x*4')
+kick().play('x x x [x x]')
 bass().play('a2 ~ c3 [a2 e3]')
 hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 ```
@@ -1240,7 +1364,7 @@ hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 
 Set how loud it is. Text gives every note the level of its place in the bar.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is made, 2 is twice that. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
+- `level`: 0 is silent, 1 is full level and 2 is twice that. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
 
 ```js
 hat('x*8').vol(0.3)
@@ -1261,6 +1385,8 @@ hat('x*8').vol(0.5).vel('[1 .6]*4')
 
 Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
 
+Does nothing on `sax`.
+
 - `hz`: Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
 
 ```js
@@ -1273,6 +1399,8 @@ bass('a2*8').cut(500).cut(lfo(1))
 
 Set the resonance: how much the filter sings at its cutoff.
 
+Does nothing on `sax`.
+
 - `amount`: From 0.1 to 30.
 
 ```js
@@ -1282,6 +1410,8 @@ bass('a2*8').cut(500).res(15)
 ### `.oct(octaves)`
 
 Move the notes by octaves.
+
+Does nothing on the drums and `sample`.
 
 - `octaves`: Up, or down when negative.
 
@@ -1294,7 +1424,7 @@ synth('a2 c3 e3 g3').oct(1)
 Add echoes.
 
 - `time`: Note length such as `'8'` or `'8.'` (dotted), or seconds. A dotted 8th without it.
-- `feedback`: How much of each echo comes back, from 0 to 0.99. 0.4 without it.
+- `feedback`: How much of each echo comes back, from 0 to 0.95. 0.4 without it.
 
 ```js
 synth('a4 ~ ~ ~').echo('8.', 0.5)
@@ -1418,6 +1548,7 @@ Get out of the way whenever another track hits.
 - `amount`: From 0 to 1, where 1 is down to silence. 0.8 without it.
 
 ```js
+kick('x*4')
 bass('a2*8').duck('kick')
 ```
 
@@ -1430,6 +1561,7 @@ Drummers who play pushed or laid back move by up to about 50 ms.
 - `ms`: Milliseconds, up to 100. 20 without it.
 
 ```js
+kick('x*4')
 hat('x*8').push(10)
 ```
 
@@ -1477,7 +1609,7 @@ Hit on the steps you name. The first step is 0.
 - `steps`: Step numbers, and optionally `{ of }` for the length of the pattern. 16 without it.
 
 ```js
-snare().hits(4, 12)
+snare().hits(4, 12, 15)
 hat().hits(0, 3, 6, { of: 7 })
 ```
 
@@ -1724,7 +1856,7 @@ Make the pattern last a number of bars, however many steps it has.
 - `bars`: How long one round takes. Less than 1 also works.
 
 ```js
-hat('x-x-x').stretch(1)
+hat('x-x-x').stretch(2)
 ```
 
 ### `.augment(times?)`
@@ -1822,7 +1954,7 @@ Stay silent from a bar on.
 - `bar`: The first bar that is silent.
 
 ```js
-kick909(4).untilBar(32)
+kick909(4).untilBar(8)
 ```
 
 ### `.fadeIn(bars)`
@@ -1869,6 +2001,8 @@ Which notes a part plays. `'a2'` and `'A2'` are the same note.
 
 Play one pitch on every hit.
 
+Does nothing on the drums and `sample`.
+
 - `pitch`: A note name, e.g. `'c3'`, `'f#2'`, `'bb4'`.
 
 ```js
@@ -1879,6 +2013,8 @@ synth().note('c3').hits(0, 6, 12)
 
 Take notes in turn, one for each hit. Without a pattern, each note gets a step.
 
+Does nothing on the drums and `sample`.
+
 - `notes`: Note names or frequencies in Hz. `'R'` is a rest.
 
 ```js
@@ -1888,6 +2024,8 @@ bass().notes(['a2', 'c3', 'e3']).hits(0, 3, 6, 10)
 ### `.scale(name, root)`
 
 Move every note to the nearest one in a scale.
+
+Does nothing on the drums and `sample`.
 
 - `name`: A scale, e.g. `'minor'`, `'dorian'`, `'minor pentatonic'`.
 - `root`: Its first note, without an octave.
@@ -1902,7 +2040,9 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 
 Move every note up or down.
 
-- `semitones`: Semitones. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
+Does nothing on the drums and `sample`.
+
+- `semitones`: Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2').pitch(-5)
@@ -1913,6 +2053,8 @@ bass('a2*8').pitch('<0 0 5 7>')
 
 Move every note by whole octaves.
 
+Does nothing on the drums and `sample`.
+
 - `octaves`: From -4 to 4.
 
 ```js
@@ -1921,17 +2063,21 @@ tri('a3 c4 e4').octave(1)
 
 ### `.glide(seconds)`
 
-Slide from one note to the next.
+Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
 
-- `seconds`: How long a slide takes.
+Works on `bass` and `theremin`.
+
+- `seconds`: How long a slide takes, from 0 to 10. A `bass` has 0.06 and a `theremin` 0.05 without this command.
 
 ```js
-bass('a2 c3 e3 -').glide(0.08)
+bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)
 ```
 
 ### `.dur(seconds)`
 
 Hold every note for a fixed time, instead of the length of its envelope.
+
+Does nothing on the drums, `sample` and `theremin`.
 
 - `seconds`: How long a note is held.
 
@@ -1957,7 +2103,7 @@ Loudness, and how each note starts and ends.
 
 Set how loud the part is.
 
-- `level`: 0 is silent, 1 is as loud as the instrument is by itself, 2 is the most. Or text or a movement, as in `.vol()`.
+- `level`: 0 is silent, 1 is full level and 2 is the most. Without this command it plays at its usual volume. Or text or a movement, as in `.vol()`.
 
 ```js
 hat(8).volume(0.4)
@@ -1978,6 +2124,8 @@ hat('x*8').pan('-.5 .5')
 
 Set how long a note takes to reach full level.
 
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `organ`, `pluck`, `sample`, `string` and `theremin`.
+
 - `seconds`: `0.005` is a sharp start, `0.5` a slow one.
 
 ```js
@@ -1987,6 +2135,8 @@ sax('a3').attack(0.8)
 ### `.decay(seconds)`
 
 Set how long a note takes to fall from full level to its sustain level.
+
+Does nothing on `kick`, `organ`, `sample` and `theremin`.
 
 - `seconds`: Time in seconds.
 
@@ -1998,6 +2148,8 @@ synth('c3').decay(0.2)
 
 Set the level a note stays at while it is held.
 
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `organ`, `pluck`, `sample`, `string`, `theremin` and `wurli`.
+
 - `level`: From 0 to 1.
 
 ```js
@@ -2007,6 +2159,8 @@ synth('c3').sustain(0.4)
 ### `.release(seconds)`
 
 Set how long a note takes to fade out after it ends.
+
+Does nothing on the drums, `organ`, `sample` and `theremin`.
 
 - `seconds`: Time in seconds.
 
@@ -2034,9 +2188,10 @@ Making room for another part.
 Get quieter whenever another part hits, then come back.
 
 - `source`: The part to follow, or its name.
-- `opts`: `amount` from 0 to 1, `attack` and `release` in seconds. 0.8, 0.001 and 0.3 without them.
+- `opts`: `amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it. `attack`: seconds to get quieter. 0.001 without it. `release`: seconds to come back. 0.3 without it.
 
 ```js
+kick('x*4')
 bass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })
 ```
 
@@ -2048,6 +2203,7 @@ Duck by 0.8 and set only how long coming back takes.
 - `release`: Seconds to come back. 0.3 without it.
 
 ```js
+kick('x*4')
 sax('a3').pumpWith('kick', 0.4)
 ```
 
@@ -2058,6 +2214,7 @@ The opposite of ducking: be quiet, and get louder when another part hits.
 - `source`: The part to follow, or its name.
 
 ```js
+snare('x*4')
 sax('a3').swellWith('snare')
 ```
 
@@ -2066,9 +2223,10 @@ sax('a3').swellWith('snare')
 Every setting of ducking at once.
 
 - `source`: The part to follow, or its name.
-- `opts`: The same as `.duckWith()`, and `mode`: `'duck'` or `'reverse'`. 0.8, 0.001, 0.3 and `'duck'` without them.
+- `opts`: `mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: 0.8 without it. `attack`: 0.001 without it. `release`: 0.3 without it. They mean the same as in `.duckWith()`.
 
 ```js
+kick('x*4')
 sax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })
 ```
 
@@ -2080,6 +2238,8 @@ Tone and effects. Effects work in the order they are written.
 
 Take away everything above a frequency.
 
+Does nothing on `sax`.
+
 - `frequency`: In Hz, from 20 to 20000.
 - `q`: How much to boost the sound just at that frequency, in decibels from 0.1 to 30. It stays as it was without it.
 
@@ -2089,7 +2249,9 @@ synth('c2').filter(600, 2)
 
 ### `.tone(frequency)`
 
-Set the main frequency of a snare's noise.
+Set how bright the noise of a snare or clap is, or the sound of a cowbell.
+
+Works on `snare`, `snare909`, `clap` and `cowbell`.
 
 - `frequency`: In Hz, from 20 to 20000.
 
@@ -2166,7 +2328,7 @@ tri('a3 - c4 -').delay(0.3)
 Put the sound in a room of any size.
 
 - `wet`: How much of the room to hear, from 0 to 1.
-- `opts`: `size` from 0 to 1, 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
+- `opts`: `size`: from 0 to 1. 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
 
 ```js
 sax('a3').reverb(0.4)
@@ -2264,6 +2426,7 @@ Play into a bus instead of straight to the output.
 - `bus`: The bus, or its name.
 
 ```js
+drums = bus().punch()
 snare(2).to('drums')
 ```
 
@@ -2336,6 +2499,8 @@ sax('a3').breathe()
 
 Bend the pitch up and down quickly, as a singer does. It does not follow the tempo.
 
+Does nothing on the drums and `sample`.
+
 - `rate`: Times a second. 5 sounds natural.
 - `depth`: How far to bend each way, in semitones. 0.3 without it.
 
@@ -2356,6 +2521,8 @@ synth('c4').flutter()
 ### `.drift(amount?)`
 
 Let the pitch wander a little, as old analogue synths do.
+
+Does nothing on the drums and `sample`.
 
 - `amount`: The furthest it goes, in semitones. 0.3 without it.
 
@@ -2403,7 +2570,7 @@ kick909(4).name('low kick')
 
 Choose the model of a drum. `Kick(4).model('909')` is `Kick909(4)`.
 
-- `variant`: `'808'` or `'909'`.
+- `variant`: `'808'` for a kick or hat, `'909'` for a kick or snare.
 
 ```js
 kick(4).model('909')
@@ -2419,7 +2586,7 @@ hat(4).model('808').open()
 
 ### `.visual(look)`
 
-Set everything about how the part looks.
+Set everything about how the part looks. Does nothing yet.
 
 - `look`: Any of `color`, `glyph`, `label` and `opacity`.
 
@@ -2429,9 +2596,9 @@ kick909(4).visual({ color: '#ff3366', label: 'boom' })
 
 ### `.color(hex)`
 
-Set the colour of the part.
+Set the colour of the part. Does nothing yet.
 
-- `hex`: A CSS colour, e.g. `'#ff3366'`.
+- `hex`: The colour in hex, e.g. `'#ff3366'`. Names such as `red` do not work.
 
 ```js
 kick909(4).color('#ff3366')
@@ -2439,7 +2606,7 @@ kick909(4).color('#ff3366')
 
 ### `.glyph(kind)`
 
-Set the symbol of the part.
+Set the symbol of the part. Does nothing yet.
 
 - `kind`: The name of a symbol.
 
@@ -2449,7 +2616,7 @@ kick909(4).glyph('kick')
 
 ### `.label(text)`
 
-Set the text shown for the part.
+Set the text shown for the part. Does nothing yet.
 
 - `text`: Any text.
 
@@ -2461,7 +2628,7 @@ kick909(4).label('boom')
 
 ### `.unison(n)`
 
-Set how many detuned oscillators play together.
+Set how many pairs of detuned waves play together.
 
 - `n`: 1, 2 or 4. 1 without it.
 
@@ -2471,7 +2638,7 @@ sub('a2').unison(4)
 
 ### `.detune(cents)`
 
-Set how far apart the oscillators of `.unison()` are tuned.
+Set how far apart the outermost waves are tuned.
 
 - `cents`: Hundredths of a semitone. 8 without it.
 

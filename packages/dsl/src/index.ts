@@ -67,6 +67,13 @@ export type {
   Cowbell808Props,
   KickHardstyleProps,
   KickHardcoreProps,
+  Bass303Props,
+  DX7LeadProps,
+  PadProps,
+  StabProps,
+  SuperSawProps,
+  WavetableProps,
+  WobbleProps,
   SubSynthDSLProps,
   FMSynthDSLProps,
 } from './types.js'

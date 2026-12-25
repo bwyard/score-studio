@@ -2,7 +2,7 @@ import type { AudioComponent, EffectDescriptor } from '@score/core'
 import type { InstrumentType } from '@score/instruments'
 
 // ── Options of instruments ────────────────────────────────────────────────────
-// The comments here are the options in docs/commands.md. Tests play every default and both ends of every range.
+// The comments here are the options in docs/commands.md. Tests play the defaults and ranges of all that shape the sound.
 
 /** What every instrument takes. */
 type Common = {
@@ -336,7 +336,11 @@ export type SynthDSLProps = Melodic & {
    * @defaultValue 440
    */
   readonly frequency?: number
-  /** How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. */
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
   readonly gain?: number
   /** Notes from {@link Sequence}, instead of `pattern`. None without it. */
   readonly sequence?: string[]
@@ -361,7 +365,7 @@ export type SynthDSLProps = Melodic & {
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. For `'bandpass'`, how narrow it is. From -30 to 30.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
      *
      * @defaultValue 1
      */
@@ -407,7 +411,11 @@ export type ThereminDSLProps = Common & {
    * @defaultValue 8
    */
   readonly vibratoDepth?: number
-  /** How loud the instrument is before `volume`. The two are multiplied. 0.17 without it. */
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.17
+   */
   readonly gain?: number
 }
 
@@ -419,7 +427,11 @@ export type SaxDSLProps = Melodic & {
    * @defaultValue 'a4'
    */
   readonly note?: string
-  /** How loud the instrument is before `volume`. The two are multiplied. 0.8 without it. */
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.8
+   */
   readonly gain?: number
   /** Seconds each note is held, as in `.dur()`. Its usual length without it. */
   readonly duration?: number
@@ -466,7 +478,7 @@ export type SubSynthDSLProps = Melodic & {
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. For `'bandpass'`, how narrow it is. From -30 to 30.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
      *
      * @defaultValue 1
      */
@@ -530,12 +542,148 @@ export type FMSynthDSLProps = Melodic & {
    * @defaultValue `{ attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.3 }`
    */
   readonly modAdsr?: Envelope
-  /** How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. */
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
   readonly gain?: number
 }
 
+/** Options of {@link Bass303}. */
+export type Bass303Props = Melodic & {
+  /**
+   * The wave it plays. A square one sounds hollow.
+   *
+   * @defaultValue 'sawtooth'
+   */
+  readonly wave?: 'sawtooth' | 'square'
+  /**
+   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000.
+   *
+   * @defaultValue 400
+   */
+  readonly cutoff?: number
+  /**
+   * As `.resonance()`: how much the filter squeals. From 0 to 30.
+   *
+   * @defaultValue 12
+   */
+  readonly resonance?: number
+  /**
+   * How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000.
+   *
+   * @defaultValue 3000
+   */
+  readonly envDepth?: number
+  /**
+   * When the filter opens and closes.
+   *
+   * @defaultValue `{ attack: 0.005, decay: 0.2, sustain: 0, release: 0.1 }`
+   */
+  readonly filterAdsr?: Envelope
+  /**
+   * How much louder and brighter the steps of `.accent()` are. From 1 to 2.
+   *
+   * @defaultValue 1.5
+   */
+  readonly accentAmount?: number
+  /**
+   * Seconds a slide takes, for the steps of `.slide()`. From 0 to 60.
+   *
+   * @defaultValue 0.06
+   */
+  readonly slideTime?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.003, decay: 0.2, sustain: 0.6, release: 0.1 }`
+   */
+  readonly ampAdsr?: Envelope
+}
+
+/** Options of {@link DX7Lead}. */
+export type DX7LeadProps = Melodic & {
+  /**
+   * How much higher the wave you do not hear is. From 0 to 32.
+   *
+   * @defaultValue 1
+   */
+  readonly modRatio?: number
+  /**
+   * How bright it is. From 0 to 40.
+   *
+   * @defaultValue 2.2
+   */
+  readonly modIndex?: number
+  /**
+   * How rough it is. From 0 to 1.
+   *
+   * @defaultValue 0.4
+   */
+  readonly feedback?: number
+  /**
+   * When each note is bright.
+   *
+   * @defaultValue `{ attack: 0.001, decay: 0.4, sustain: 0.6, release: 0.2 }`
+   */
+  readonly modAdsr?: Envelope
+}
+
+/** Options of {@link SuperSaw}. */
+export type SuperSawProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 22
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link Pad}. */
+export type PadProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 12
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link Stab}. */
+export type StabProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 10
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link WobbleBass}. */
+export type WobbleProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 14
+   */
+  readonly detune?: number
+}
+
+/** Options of {@link WavetableSynth}. */
+export type WavetableProps = Melodic & {
+  /**
+   * How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.
+   *
+   * @defaultValue 6
+   */
+  readonly detune?: number
+}
+
 /** Options of {@link Arp}. */
-export type ArpDSLProps = Melodic & {
+export type ArpDSLProps = Common & {
+  /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
+  readonly pattern?: (number | string)[]
   /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. */
   readonly notes: string[]
   /**
@@ -556,7 +704,11 @@ export type ArpDSLProps = Melodic & {
    * @defaultValue 'triangle'
    */
   readonly wave?: Waveform
-  /** How loud the instrument is before `volume`. The two are multiplied. 0.25 without it. */
+  /**
+   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   *
+   * @defaultValue 0.25
+   */
   readonly gain?: number
   /**
    * How each note swells and dies away.
@@ -624,7 +776,7 @@ export type SongProps = {
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
   /** The sections it goes through, e.g. `[Intro(8, [kick]), Drop(16, [kick, bass])]`. Every part plays all the time without it. */
   readonly arrangement?: SectionDefinition[]
-  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'am'`. C major without it. */
+  /** The key, for notes written as steps of a scale, e.g. `'a minor'` or `'am'`. `'c major'` without it. */
   readonly key?: string
   /** The number that chance follows: a whole one of 0 or more. The same seed gives the same song. A new one each time without it. */
   readonly seed?: number
@@ -696,7 +848,7 @@ export type SectionDefinition = {
 
 /** Options of {@link Track}. */
 export type TrackProps = {
-  /** How loud, as in `.vol()`. As loud as the part is without it. */
+  /** Makes the part louder or quieter: 0.5 is half as loud as it was. As loud as the part is without it. */
   readonly volume?: number
   /** Where it is between left, -1, and right, 1. Where the part is without it. */
   readonly pan?: number

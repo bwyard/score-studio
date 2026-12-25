@@ -1,9 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { Bass303, createStage, FMSynth, LIVE_INSTRUMENTS, SubSynth } from '@score/dsl'
+import type { SongDefinition } from '@score/dsl'
 import { INSTRUMENTS } from '@score/instruments'
 import { readLiveSong } from '@score/play'
+import { resolveBar } from '@score/resolver'
 import { describe, expect, it } from 'vitest'
-import { generateDocs, leavingOut, missingFromPages, readComments, runExample, runItem } from '../../../tools/generate-docs.mjs'
+import { generateDocs, leavingItOut, leavingOut, missingFromPages, optionTrials, readComments, runExample, runItem } from '../../../tools/generate-docs.mjs'
 import type { Documented, Option } from '../../../tools/generate-docs.mjs'
 
 const comments = readComments()
@@ -58,6 +60,38 @@ describe('documentation', () => {
     expect(everything.flatMap(item => leavingOut(item, comments.functions)).length).toBeGreaterThan(50)
   })
 
+  it('says which key a song has without one', () => {
+    const about = comments.functions.find(({ name }) => name === 'Song')?.options.find(({ name }) => name === 'key')?.about ?? ''
+    const usual = /`'([^']+)'` without it/.exec(about)?.[1]
+    const song = (key: string): unknown => runExample(`Song({ bpm: 120, seed: 1, ${key} tracks: [Synth('0 2 4 6')] })`).map(made => resolveBar(made as SongDefinition, 0).tracks[0]?.notes)
+    expect(usual).toBeDefined()
+    expect(song(`key: '${usual ?? ''}',`)).toEqual(song(''))
+    expect(song("key: 'd minor',")).not.toEqual(song(''))
+  })
+
+  // Names and seeds are for other commands, and one part alone has nobody to silence or cut off.
+  const heardElsewhere = ['name', 'seed', 'solo', 'chokeGroup']
+  it.each(comments.groups.flatMap(({ methods }) => methods).filter(({ name, isLive }) => isLive !== true && !heardElsewhere.includes(name)).map(item => [item.name, item] as const))(
+    'has an example in which %s changes something, or says that it does nothing yet', (_name, item) => {
+      const { written, without } = leavingItOut(item)
+      expect(JSON.stringify(written) === JSON.stringify(without)).toBe(item.summary.includes('Does nothing yet.'))
+    })
+
+  it('tries the pitch that every instrument with notes has without them', () => {
+    const tried = Object.keys(optionTrials(comments))
+    const pitched = comments.functions.filter(({ params }) => params.some(({ about }) => about.includes('in its usual pattern without it')))
+    expect(pitched.length).toBeGreaterThan(20)
+    expect(pitched.map(({ name }) => `${name}()`).filter(name => !tried.includes(name))).toEqual([])
+  })
+
+  it('explains every setting that an instrument of the engine reads', () => {
+    const folder = new URL('../../../crates/score-engine/src/voices/', import.meta.url)
+    const read = readdirSync(folder).flatMap(file => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\.(?:number|seconds|flag|text|one_of|group)\(\s*"(\w+)"/g)].map(([, name = '']) => name))
+    const explained = new Set(comments.functions.flatMap(({ options }) => options.flatMap(({ name }) => name.split('.'))))
+    // `.glide()` sets this one.
+    expect([...new Set(read)].filter(name => !explained.has(name))).toEqual(['glide'])
+  })
+
   it('explains every word of a live song', () => {
     const explained = new Set([...everything.map(({ name }) => name), ...Object.keys(LIVE_INSTRUMENTS)])
     expect(Object.keys(createStage().scope).filter(name => !explained.has(name))).toEqual([])
@@ -81,9 +115,11 @@ describe('documentation', () => {
     expect(/(\d+) instruments/.exec(readme)?.[1]).toBe(String(Object.keys(INSTRUMENTS).filter(name => name !== 'bus').length))
   })
 
-  it('fails for an example that gives something else than it says', () => {
+  it('fails for an example that gives something else than it says, or that cannot be copied into a song', () => {
     expect(() => runExample('1 + 1  // → 3')).toThrow('gives 2, not 3')
     expect(() => runExample('fast(2, [1, 0]).nothing()')).toThrow()
+    expect(() => runExample('const double = (n: number) => 2 * n')).toThrow()
+    expect(() => runExample("import { range } from './transforms.js'")).toThrow('cannot import range')
   })
 
   it.each(Object.entries(generateDocs()))('is up to date in %s', (path, text) => {

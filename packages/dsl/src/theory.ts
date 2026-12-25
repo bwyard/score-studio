@@ -285,7 +285,7 @@ export const pitchClasses = (name: string, root: string): ReadonlyArray<number> 
  *
  * @param name - Scale name, e.g. `'major'`, `'dorian'`, `'minor pentatonic'`.
  * @param root - Root note with optional octave, e.g. `'C4'`, `'A3'`.
- * @param opts - `octaves`: how many of them. `{ octaves: 1 }` without it.
+ * @param opts - `octaves`: how many of them. 1 without it.
  * @returns Array of note name strings.
  * @throws `ScoreError` if scale name or root format is invalid.
  *

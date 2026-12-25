@@ -1,7 +1,8 @@
 // Writes docs/commands.md and docs/functions.md from the comments in packages/*/src.
 // Every example is run first. fixtures/commands.json holds what they send to the engine, and a Rust
 // test (commands.rs) writes what the engine ignores to fixtures/ignored.json, so the pages can say it.
-// fixtures/options.json holds every option with its default and the ends of its range, which the same test plays.
+// Another one (options.rs) plays the options in fixtures/options.json with their defaults and ranges, and commands on
+// every instrument from fixtures/instruments.json. It writes those that change nothing to fixtures/unmoved.json.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as dsl from '@score/dsl'
@@ -181,22 +182,35 @@ const withChecks = line => {
   return expression === undefined || expression.startsWith('//') ? line : `check(() => (${expression}), ${JSON.stringify(expected)});`
 }
 
+const PACKAGES = { '@score/dsl': dsl, '@score/effects': effects, '@score/math': math, '@score/pattern': pattern }
+
+/** An example has everything already, so its imports only have to be right. */
+const checkImport = ({ moduleSpecifier, importClause }) => {
+  const known = PACKAGES[moduleSpecifier.text] ?? {}
+  importClause.namedBindings.elements.forEach(({ name }) => {
+    if (!(name.text in known)) throw new Error(`cannot import ${name.text} from ${moduleSpecifier.text}`)
+  })
+  return ''
+}
+
 /** Keep what a statement makes, so a page can tell whether it is heard. */
 const keeping = (statement, source) => {
+  if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && ts.isIdentifier(statement.expression.left)) {
+    return `const ${statement.expression.getText(source)}\nmade.push(${statement.expression.left.text})`
+  }
   if (ts.isVariableStatement(statement)) {
     const names = statement.declarationList.declarations.map(({ name }) => name.getText(source)).filter(name => !name.startsWith('{'))
     return `${statement.getText(source)}\nmade.push(${names.join(', ')})`
   }
   if (ts.isExpressionStatement(statement) || ts.isExportAssignment(statement)) return `made.push(${statement.expression.getText(source)})`
-  return ts.isImportDeclaration(statement) ? '' : statement.getText(source)
+  return ts.isImportDeclaration(statement) ? checkImport(statement) : statement.getText(source)
 }
 
 /** Run an example as a song would, and return everything it makes. */
 export const runExample = code => {
-  const source = ts.createSourceFile('example.ts', code.split('\n').map(withChecks).join('\n'), ts.ScriptTarget.ESNext, true)
+  const source = ts.createSourceFile('example.js', code.split('\n').map(withChecks).join('\n'), ts.ScriptTarget.ESNext, true)
   const body = source.statements.map(statement => keeping(statement, source)).join('\n')
-  const js = ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText
-  return Function(...Object.keys(SCOPE), 'check', `const made = []; { ${js}\n} return made`)(...Object.values(SCOPE), check)
+  return Function(...Object.keys(SCOPE), 'check', `const made = []; { ${body}\n} return made`)(...Object.values(SCOPE), check)
 }
 
 /** Run an example the way the page means it: a live song, or lines of a song with imports. */
@@ -264,11 +278,32 @@ const NEEDS = {
   'Gate.release': { threshold: -14 },
   'Gate.ratio': { threshold: -14 },
   'Compressor.release': { threshold: -40 },
-  'Sample.path': {},
+  'Bass303.accentAmount': { accentSteps: [0, 8] },
+  'Bass303.slideTime': { slideSteps: [2, 3, 5], pattern: ['a2', 0, 'e3', 'a2', 0, 'c3'] },
+  'Bass303.filterAdsr.release': { duration: 0.05, ampAdsr: { release: 0.5 } },
 }
 const HITS = [1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-/** Options that every instrument has, and that decide which notes there are, are tested where they are resolved. */
-const NOT_SOUND = ['volume', 'gain', 'pattern', 'effects', 'notes', 'path', 'sequence', 'duration']
+/** Options that have no default, or that decide which notes there are, which has tests where they are resolved. */
+const NOT_SOUND = ['volume', 'pattern', 'effects', 'notes', 'path', 'sequence', 'duration']
+/** How far inside a range a value has to sound different from its end, or the range is too wide. */
+const INSIDE = 0.02
+/** Options that need a larger step at their lowest and highest value, or that are never heard there: a note is over sooner. */
+const STEPS = {
+  'BitCrusher.bits': [INSIDE, 0.5],
+  'Bass303.envDepth': [0.5, INSIDE],
+  'Bass303.filterAdsr.release': [INSIDE, 0.5],
+  'Chorus.voices': [0.5, 0.5],
+  'Phaser.stages': [0.2, 0.2],
+  'Bass303.slideTime': [INSIDE, 0.95],
+  'Kick909.decay': [INSIDE, 0.8],
+  'Snare909.noiseDecay': [INSIDE, 0.8],
+  'Snare909.toneDecay': [INSIDE, 0.8],
+  'Gate.release': [INSIDE, 0.5],
+  'Gate.threshold': [0.7, INSIDE],
+  'Delay.time': [INSIDE],
+  'StereoWidener.width': [undefined, INSIDE],
+}
+const LONG = /(?:^|.)(?:envelope|adsr|ampAdsr).release$/
 
 const nested = (name, value) => name.split('.').reduceRight((inside, key) => ({ [key]: inside }), value)
 
@@ -283,7 +318,7 @@ const trackOf = part => {
   return { id: 'a', ...track }
 }
 
-/** Pairs that must sound the same and pairs that must not, for one option. */
+/** For one option: pairs that must sound the same, pairs that must sound different, and pairs that must not be the very same. */
 const trialsOf = (item, option) => {
   const needs = NEEDS[`${item.name}.${option.name}`] ?? {}
   const group = option.name.includes('.') ? nested(option.name.replace(/\.\w+$/, ''), {}) : {}
@@ -297,6 +332,7 @@ const trialsOf = (item, option) => {
     }
   }
   const [least, most] = option.range ?? []
+  const [low, high] = STEPS[`${item.name}.${option.name}`] ?? [INSIDE, LONG.test(option.name) ? undefined : INSIDE]
   const others = option.range === undefined ? option.choices.filter(choice => choice !== option.usual) : [option.usual === most ? least : most]
   return {
     same: [
@@ -304,6 +340,10 @@ const trialsOf = (item, option) => {
       ...(option.range === undefined ? [] : [...past(least - 1).map(track => [given(least), track]), ...past(most * 2 + 1).map(track => [given(most), track])]),
     ],
     different: others.map(other => [without, given(other)]),
+    moved: option.range === undefined ? [] : [
+      ...(low === undefined ? [] : [[given(least), given(least + low * (most - least))]]),
+      ...(high === undefined ? [] : [[given(most), given(most - high * (most - least))]]),
+    ],
   }
 }
 
@@ -311,28 +351,110 @@ const isInstrument = ({ name, file }) => ['percussion', 'melodic'].includes(file
 
 /** The pitch an instrument has when nothing says so, written out. */
 const usualTrials = item => {
-  const usual = /`'(w+)'`(?: in its usual pattern)? without it/.exec(item.params.at(-1).about)?.[1]
+  const usual = /`'(\w+)'`(?: in its usual pattern)? without it/.exec(item.params.at(-1).about)?.[1]
   if (usual === undefined) return []
   const playing = value => dsl[item.name]().pattern(HITS.map(hit => hit ? value : 0))
-  return [[`${item.name}()`, {
-    same: [[trackOf(playing(1)), trackOf(playing(usual))]],
-    different: [],
-  }]]
+  // The engine rounds some of these, so it has to be the nearest note.
+  const near = [playing(1), playing(usual), playing(usual).pitch(1), playing(usual).pitch(-1)].map(trackOf)
+  return [[`${item.name}()`, { near: [near] }]]
 }
-
-/** Every option with what must and must not change the sound, by name. */
-export const optionTrials = ({ functions }) => Object.fromEntries(functions
-  .filter(item => isInstrument(item) || item.file === 'descriptors')
-  .flatMap(item => [
-    ...(isInstrument(item) ? usualTrials(item) : []),
-    ...item.options.filter(option => option.choices !== undefined && !NOT_SOUND.includes(option.name))
-      .map(option => [`${item.name}.${option.name}`, trialsOf(item, option)]),
-  ]))
 
 /** The call of a command or function in an example. */
 const callsIn = (node, name) => {
   const called = ts.isCallExpression(node) && (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : node.expression.getText())
   return [...(called === name ? [node] : []), ...node.getChildren().flatMap(child => callsIn(child, name))]
+}
+
+const USUAL = /(`[^`]+`|-?\d[\d.]*) without (?:it|this line)/
+/** The default that an explanation gives, as `{ value }`. */
+const usualIn = about => literal(USUAL.exec(about)?.[1]?.replaceAll('`', '') ?? '')
+
+/** The first example, and what is around the call in it. */
+const placeOf = ({ name, examples: [example] }) => {
+  // Another value gives another result than the example says.
+  const source = ts.createSourceFile('example.js', example.replace(/\/\/ → .*/g, ''), ts.ScriptTarget.ESNext, true)
+  const call = callsIn(source, name).at(-1)
+  if (call === undefined) return undefined
+  const { text } = source
+  return {
+    call,
+    written: text,
+    /** The example with other values in the call. */
+    withValues: values => `${text.slice(0, call.arguments.pos)}${values.join(', ')}${text.slice(call.arguments.end)}`,
+    /** The example without the call. */
+    without: `${text.slice(0, ts.isPropertyAccessExpression(call.expression) ? call.expression.expression.end : call.pos)}${text.slice(call.end)}`,
+  }
+}
+
+/** A command that needs a value and says what the instrument has without the command: that value has to change nothing. */
+const commandTrials = ({ instrument, methods }) => methods.flatMap(item => {
+  const usual = usualIn(item.params[0]?.about ?? '')
+  if (item.parameters.length !== 1 || item.parameters[0].optional || usual === undefined) return []
+  const place = placeOf(item)
+  const [without, given, other] = [place.without, place.withValues([JSON.stringify(usual.value)]), place.written].map(code => trackOf(runExample(code).at(-1)))
+  return [[`${instrument}.${item.name}()`, { same: [[without, given]], different: [[without, other]] }]]
+})
+
+/** Every option with what must and must not change the sound, by name. */
+export const optionTrials = ({ groups, functions }) => Object.fromEntries([
+  ...functions.filter(item => isInstrument(item) || item.file === 'descriptors').flatMap(item => [
+    ...(isInstrument(item) ? usualTrials(item) : []),
+    ...item.options.filter(option => option.choices !== undefined && !NOT_SOUND.includes(option.name))
+      .map(option => [`${item.name}.${option.name}`, trialsOf(item, option)]),
+  ]),
+  ...groups.filter(({ instrument }) => instrument !== undefined).flatMap(commandTrials),
+])
+
+// ── Trying commands on every instrument ──────────────────────────────────────
+
+/** Commands that not every instrument has a use for, and one that shows the same for others. */
+const TRIED = {
+  attack: part => part.attack(0.2),
+  decay: part => part.decay(0.03),
+  sustain: part => part.sustain(0.1),
+  release: part => part.dur(0.05).release(1),
+  tone: part => part.tone(3000),
+  cut: part => part.cut(300),
+  res: part => part.res(10),
+  glide: part => part.glide(0.2),
+  note: part => part.note('e5'),
+  octave: part => part.octave(1),
+  pitch: part => part.pitch(5),
+  dur: part => part.dur(0.04),
+  vibrato: part => part.vibrato(6, 1),
+  wobble: part => part.wobble(4),
+}
+/** What such a command needs on the part to be heard. */
+const BEFORE = { release: part => part.dur(0.05) }
+const SAME_AS = { oct: 'octave', filter: 'cut', notes: 'note', scale: 'pitch', drift: 'vibrato' }
+
+const kindOf = name => findInstrument(dsl.LIVE_INSTRUMENTS[name].make('a4').instrumentType).kind
+const played = Object.keys(dsl.LIVE_INSTRUMENTS).filter(name => name !== 'bus')
+const drums = played.filter(name => name !== 'sample' && kindOf(name) === 'drum')
+
+const PLAYING = {
+  sample: () => dsl.LIVE_INSTRUMENTS.sample.make('tone.wav', 'x*4'),
+  arp: () => dsl.LIVE_INSTRUMENTS.arp.make('c3 e3 g3', 'x*8'),
+  bass: () => dsl.LIVE_INSTRUMENTS.bass.make('c3 e3 g3 c4').slide([4, 8]),
+}
+const playedBy = name => (PLAYING[name] ?? (() => dsl.LIVE_INSTRUMENTS[name].make(drums.includes(name) ? 'x*4' : 'c3 e3 g3 c4')))()
+
+/** Every instrument without and with each of those commands. */
+const instrumentTrials = () => Object.fromEntries(played.map(name => [name, Object.fromEntries(Object.entries(TRIED).map(([command, change]) =>
+  [command, [BEFORE[command] ?? (part => part), change].map(make => trackOf(make(playedBy(name))))]))]))
+
+const inWords = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/** On which instruments a command changes something, when not on all. */
+const worksOn = command => {
+  const unmoved = JSON.parse(readFileSync(inRepo('fixtures/unmoved.json'), 'utf8'))[SAME_AS[command] ?? command] ?? []
+  if (unmoved.length === 0) return []
+  const list = names => inWords([
+    ...(drums.every(name => names.includes(name)) ? ['the drums'] : []),
+    ...names.filter(name => !drums.every(drum => names.includes(drum)) || !drums.includes(name)).map(name => `\`${name}\``),
+  ])
+  const moved = played.filter(name => !unmoved.includes(name))
+  return [moved.length < 8 ? `Works on ${list(moved)}.` : `Does nothing on ${list(unmoved)}.`]
 }
 
 /** The defaults of every effect, by the name the engine has for it. */
@@ -355,22 +477,35 @@ const madeBy = (item, code, usual) => withoutChance(() => JSON.parse(
 /** For each value a call can leave out: what an example makes without it, and with the default the page says it has. */
 export const leavingOut = (item, functions) => item.parameters.flatMap(({ name, optional }, place) => {
   const about = item.params.find(param => param.name === name)?.about ?? ''
-  const usual = literal(/(`[^`]+`|-?[\d.]+) without it/.exec(about)?.[1]?.replaceAll('`', '') ?? '')
-  if (!optional || item.options.length > 0 || usual?.value === undefined) return []
-  // Another value gives another result than the example says.
-  const source = ts.createSourceFile('example.js', item.examples[0].replace(/\/\/ → .*/g, ''), ts.ScriptTarget.ESNext, true)
-  const call = callsIn(source, item.name).at(-1)
-  if (call === undefined) return []
+  // Several values in one object are written as `name`: what it is.
+  const inside = about.split(/(?=`\w+`: )/).flatMap(text => {
+    const [, option] = /^`(\w+)`: /.exec(text) ?? []
+    const usual = usualIn(text)
+    return option === undefined || usual === undefined ? [] : [{ parameter: `${name}.${option}`, value: { [option]: usual.value } }]
+  })
+  const usual = usualIn(about)
+  const tried = inside.length > 0 || usual === undefined ? inside : [{ parameter: name, value: usual.value }]
+  if ((!optional && item.isLive !== true) || item.options.length > 0) return []
+  const example = placeOf(item)
+  if (example === undefined) return []
   // Values between this one and those in the example have to be written as well.
-  const before = item.parameters.slice(0, place).map((_, i) => call.arguments[i]?.getText())
+  const before = item.parameters.slice(0, place).map((_, i) => example.call.arguments[i]?.getText())
   if (before.includes(undefined)) return []
-  const madeWith = values => {
-    const text = source.text
-    const from = call.arguments.pos
-    return madeBy(item, `${text.slice(0, from)}${values.join(', ')}${text.slice(call.arguments.end)}`, usualOf(functions))
-  }
-  return [{ parameter: name, without: madeWith(before), given: madeWith([...before, JSON.stringify(usual.value)]) }]
+  const made = code => madeBy(item, code, usualOf(functions))
+  return tried.map(({ parameter, value }) => ({
+    parameter,
+    without: made(optional ? example.withValues(before) : example.without),
+    given: made(example.withValues([...before, JSON.stringify(value)])),
+  }))
 })
+
+/** What the first example of a command sends to the engine in 16 bars, with the command and without it. */
+export const leavingItOut = item => {
+  const { written, without } = placeOf(item)
+  const plansOf = code => withoutChance(() => [dsl.Song({ bpm: 120, seed: 1, tracks: runExample(code).flatMap(part => [part, ...followedBy(part)]) })].map(song =>
+    JSON.stringify(Array.from({ length: 16 }, (_, bar) => resolveBar(song, bar))).replace(/("(?:id|track|to|out)":"[a-z0-9-]+?)-\d+"/gi, '$1"')))
+  return { written: plansOf(written), without: plansOf(without) }
+}
 
 // ── Writing the pages ─────────────────────────────────────────────────────────
 
@@ -401,18 +536,20 @@ const playsUsually = item => {
   const { kind, pattern, gain } = findInstrument(typeOf(item))
   const names = liveNames(item).map(name => `\`${name}\``)
   return [
-    `In a live song it is ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}, one for each wave`}.`,
+    `In a live song it is ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}, one for each wave`}${item.params.some(({ about }) => about.includes('one pitch to play on every 16th')) ? ', and one pitch there is one long note' : ''}.`,
     ...(kind === 'drone' ? [] : [`Its usual pattern is \`'${inFours(pattern)}'\`.`]),
     `Its usual volume is ${gain}.`,
   ].join(' ')
 }
 
-const entry = (item, { before = '', silent }) => [
+const entry = (item, { before = '', silent, isForAll = false }) => [
   `### \`${before}${item.isFunction ? call(item) : item.name}\``,
   ...(silent ? ['*Does nothing yet.*'] : []),
   item.summary,
+  ...(isForAll ? worksOn(item.name) : []),
   ...(isInstrument(item) ? [playsUsually(item)] : []),
   ...(item.params.length === 0 ? [] : [item.params.map(({ name, about }) => `- \`${name}\`: ${about}`).join('\n')]),
+  ...(isInstrument(item) && item.options.length > 0 ? ['In a song with imports it also takes these options:'] : []),
   ...(item.options.length === 0 ? [] : [optionTable(item.options)]),
   ...(LISTS[item.name] === undefined ? [] : [listed(LISTS[item.name])]),
   ...(item.returns === undefined || isInstrument(item) ? [] : [`Returns: ${item.returns}`]),
@@ -594,7 +731,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song:
+A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song. One pitch alone, as in \`Bass303('a2')\`, plays on every 16th there. In a live song \`bass('a2')\` is one long note. The options of instruments, as in \`Kick({ decay: 0.3 })\`, only work here. In a live song, use the commands.
 
 \`\`\`js
 import { Song, Kick, Bass303 } from '@score/dsl'
@@ -614,7 +751,7 @@ export const generateDocs = () => {
     title,
     body: [
       ...(instrument === undefined ? [summary] : []),
-      ...items.map(item => entry(item, { before: item.isLive ? '' : '.', silent: silent.has(keyOf(item, `${instrument ?? ''}.`)) })),
+      ...items.map(item => entry(item, { before: item.isLive ? '' : '.', isForAll: item.isLive !== true && instrument === undefined, silent: silent.has(keyOf(item, `${instrument ?? ''}.`)) })),
     ],
   }))
   return {
@@ -624,6 +761,7 @@ export const generateDocs = () => {
       sectionsOf(FUNCTIONS, functions, silent)),
     'fixtures/commands.json': plansText(examplePlans(comments)),
     'fixtures/options.json': plansText(optionTrials(comments)),
+    'fixtures/instruments.json': plansText(instrumentTrials()),
   }
 }
 

@@ -444,7 +444,7 @@ export const createPart = (
  *
  * @example
  * ```ts
- * const ReeseBass = defineInstrument('reese-bass', (pitch?: string) =>
+ * const ReeseBass = defineInstrument('reese-bass', pitch =>
  *   SubSynth(pitch).unison(4).detune(30).volume(0.7)
  * )
  * Song(128, [ReeseBass('C2').wobble(0.5)])

@@ -125,7 +125,7 @@ export type LiveWords = {
   /**
    * Set the tempo.
    *
-   * @param tempo - Beats a minute. Four beats are a bar. A song without this line plays at 120.
+   * @param tempo - Beats a minute. Four beats are a bar. 120 without this line.
    * @example
    * ```js
    * bpm(128)
@@ -136,7 +136,7 @@ export type LiveWords = {
   /**
    * Set the key, for notes written as numbers. `.scale()` gives one track another.
    *
-   * @param key - A note and a scale. C major in a song without this line.
+   * @param key - A note and a scale. `'c major'` without this line.
    * @example
    * ```js
    * key('a minor')

@@ -24,7 +24,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A song that sounds different after a change: late or wrong notes, another balance, an overdriven output | `songs.rs` renders 64 bars of every example and measures them |
 | A set that drifts: late after an hour, or slowly louder, quieter or duller | `bars.rs` plays an hour. `songs.rs` compares every repeated bar with the first time it played |
 | A command that plays other beats than it says | `language.test.ts` has the beats of every timing command over several bars |
-| Documentation that is missing, wrong or out of date | `docs.test.ts` runs every example, compares the pages with the code, and leaves out every value that the pages give a default for. `options.rs` plays every option with its default and past both ends of its range |
+| Documentation that is missing, wrong or out of date | `docs.test.ts` runs every example, compares the pages with the code, and checks the defaults that the pages give as a value. `options.rs` plays the options that shape the sound with their defaults and at both ends of their ranges, and `fixtures/unmoved.json` lists the instruments on which a command does nothing. Whether a description in words is right, no test can tell |
 | A command the engine quietly ignores | `commands.rs` gives the engine every documented example. `fixtures/ignored.json` lists what it leaves out, and the pages say so |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |

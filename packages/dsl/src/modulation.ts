@@ -84,8 +84,8 @@ export const ramp = (bars = 8, loop = false): ModulationDescriptor =>
  * Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
  * `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
  *
- * @param opts - `speed`: how fast, where the 0.01 it has without it is about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`.
- *   `r`, `sigma` and `b`: the constants of the attractor, 28, 10 and 2.667 without them.
+ * @param opts - `speed`: how fast. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it.
+ *   The constants of the attractor are `r`: 28 without it, `sigma`: 10 without it, and `b`: 2.667 without it.
  *
  * @example
  * ```ts
