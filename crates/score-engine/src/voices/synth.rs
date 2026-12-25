@@ -39,6 +39,12 @@ pub enum Wave {
     Morph,
     /// Some of one wave and the rest of another.
     Mixed(MixedWave),
+    /// A saw with a gap in it that gets wider and narrower all the time.
+    Gapped,
+    /// The same with the gap where it is now, as a share of the wave.
+    Gap(f32),
+    /// A saw that is this many times higher, and starts again with every wave of the note.
+    Synced(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,6 +56,12 @@ pub struct MixedWave {
 
 /// Seconds a morphing wave takes to come back to where it started.
 const MORPH_SECONDS: f32 = 6.0;
+/// How often the gap in a saw goes there and back in a second. A whole number of times in `MORPH_SECONDS`.
+const GAPS: f32 = 5.0;
+/// How much of the gapped wave there is next to the plain one.
+const GAPPED: f32 = 0.7;
+/// Above this a saw that starts again gets more false tones than overtones.
+const HIGHEST_SYNC: f32 = 9_000.0;
 
 impl Wave {
     /// Where a morphing wave is at a time of the song, in seconds. It goes on from note to note.
@@ -59,6 +71,9 @@ impl Wave {
 
     /// The wave at some place on its way, in seconds.
     pub fn at(self, age: f32) -> Self {
+        if self == Self::Gapped {
+            return Self::Gap(0.5 + 0.38 * lfo_sine((age * GAPS).fract()));
+        }
         if self != Self::Morph {
             return self;
         }
@@ -101,9 +116,44 @@ impl Wave {
             Self::Sine => osc_step(phase, hz, sample_rate, lfo_sine),
             Self::Triangle => triangle_step(phase, hz, sample_rate),
             Self::Square => pulse_step(phase, hz, sample_rate, 0.5),
-            Self::Saw | Self::Morph => saw_step(phase, hz, sample_rate),
+            Self::Saw | Self::Morph | Self::Gapped => saw_step(phase, hz, sample_rate),
+            Self::Gap(width) => {
+                // A saw minus the same one a little later is a pulse of that width.
+                let (saw, next) = saw_step(phase, hz, sample_rate);
+                let (later, _) = saw_step((phase + width).fract(), hz, sample_rate);
+                ((1.0 + GAPPED) * saw - GAPPED * later, next)
+            }
+            Self::Synced(multiple) => synced_step(phase, hz, sample_rate, multiple),
         }
     }
+}
+
+/// A saw at `multiple` times the pitch, which starts again whenever a wave of the note does.
+///
+/// It jumps in two ways, and each jump is rounded as in a plain saw of its own pitch: where a wave of its own ends, and
+/// where the note starts it again. The second is only as high as the last wave got.
+fn synced_step(phase: f32, hz: f32, sample_rate: f32, multiple: f32) -> (f32, f32) {
+    let multiple = multiple.min(HIGHEST_SYNC / hz).max(1.0);
+    let (note, next) = saw_step(phase, hz, sample_rate);
+    let along = next * multiple;
+    let place = along.fract();
+    let straight = 2.0 * place - 1.0;
+    let jumps = if place < 0.5 {
+        along >= 1.0
+    } else {
+        along.floor() + 1.0 < multiple
+    };
+    let own = if jumps {
+        let step = hz * multiple / sample_rate;
+        saw_step((place - step).rem_euclid(1.0), hz * multiple, sample_rate).0
+    } else {
+        straight
+    };
+    // How far the last of its waves gets, as a share of one.
+    let end = multiple - (multiple.ceil() - 1.0);
+    let rounding = 2.0 * next - 1.0 - note;
+    let mean = (end * end - end) / multiple;
+    (own - end * rounding - mean, next)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -356,6 +406,33 @@ mod tests {
                 assert!((whole - split).abs() < 1e-4, "{keep:?}: {whole}, {split}");
                 states = [a, b];
             }
+        }
+    }
+
+    #[test]
+    fn a_wave_that_starts_again_with_itself_is_a_plain_saw() {
+        let mut phases = [0.3; 2];
+        for n in 0..2_000_u16 {
+            let hz = 100.0 + f32::from(n);
+            let (saw, a) = saw_step(phases[0], hz, 48_000.0);
+            let (synced, b) = Wave::Synced(1.0).step(phases[1], hz, 48_000.0);
+            assert!((saw - synced).abs() < 1e-3, "{hz}: {saw}, {synced}");
+            phases = [a, b];
+        }
+    }
+
+    #[test]
+    fn a_wave_that_starts_again_has_no_constant_part() {
+        for multiple in [1.3, 2.0, 2.5, 5.9] {
+            let mean = (0..4_800)
+                .scan(0.0, |phase, _| {
+                    let (tone, next) = Wave::Synced(multiple).step(*phase, 100.0, 48_000.0);
+                    *phase = next;
+                    Some(tone)
+                })
+                .sum::<f32>()
+                / 4_800.0;
+            assert!(mean.abs() < 2e-3, "{multiple}: {mean}");
         }
     }
 

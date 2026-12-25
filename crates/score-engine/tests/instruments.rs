@@ -41,6 +41,9 @@ const PITCHED: &[&str] = &[
     "reese",
     "bass808",
     "donk",
+    "hoover",
+    "synclead",
+    "piano",
     "pluck",
     "karplus",
     "guitar",
@@ -134,7 +137,7 @@ fn they_end() {
 #[test]
 fn high_notes_bring_no_false_low_ones() {
     // Bending pitch, an octave below and a sub are meant to be there.
-    let own_lows = ["fmsynth", "hammond", "wobble", "reese"];
+    let own_lows = ["fmsynth", "hammond", "wobble", "reese", "hoover"];
     for instrument in PITCHED.iter().filter(|name| !own_lows.contains(name)) {
         let notes = json!([{ "beat": 0, "frequency": 3_520, "seconds": 0.8 }]);
         let heard = play(instrument, notes, 0.8);
@@ -170,7 +173,8 @@ fn the_same_note_again_is_as_loud_and_as_deep_as_before() {
                 .collect();
             let params = match *instrument {
                 "hammond" => json!({}),
-                "pluck" | "karplus" | "guitar" | "acoustic-guitar" | "bass-guitar" | "clavinet" => {
+                "pluck" | "karplus" | "guitar" | "acoustic-guitar" | "bass-guitar" | "clavinet"
+                | "piano" => {
                     json!({ "envelope": { "release": 0.01 } })
                 }
                 _ => json!({ "envelope": { "attack": 0.005, "release": 0.01 } }),

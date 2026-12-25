@@ -2,7 +2,7 @@
 //! stabs are all this, with other settings.
 
 use super::line::{EVERY, Line};
-use super::strike::CURVED;
+use super::strike::{CURVED, fall};
 use super::synth::{Filter, Keep, Wave};
 use super::{Note, has_ended, moved, resonance};
 use crate::convert::approximate;
@@ -26,6 +26,8 @@ const LOOSE: f32 = 0.03;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackSettings {
     pub level: AdsrParams,
+    /// Bright ones need less to be as loud as the others.
+    volume: f32,
     wave: Wave,
     hz: f32,
     count: u8,
@@ -33,8 +35,15 @@ pub struct StackSettings {
     detune: f32,
     /// How far apart the oscillators are between left and right, from 0 to 1.
     spread: f32,
-    /// Level of a sine one octave down.
+    /// Level of a wave one octave down.
     sub: f32,
+    sub_wave: Wave,
+    /// How many times higher the waves are when `opens` is all the way up, if they start again with every wave of the
+    /// note, and 0 if they do not.
+    sync: f32,
+    /// Semitones above the note that it starts at, and the seconds it takes to get there.
+    pitch_from: f32,
+    pitch_fall: f32,
     filter: Filter,
     /// Octaves the filter opens, and when.
     opening: f32,
@@ -60,12 +69,17 @@ const fn low(hz: f32, q: f32) -> Filter {
 
 const PLAIN: StackSettings = StackSettings {
     level: envelope(0.01, 0.1, 0.8, 0.3),
+    volume: 1.0,
     wave: Wave::Saw,
     hz: 220.0,
     count: 1,
     detune: 0.0,
     spread: 0.0,
     sub: 0.0,
+    sub_wave: Wave::Sine,
+    sync: 0.0,
+    pitch_from: 0.0,
+    pitch_fall: 0.05,
     filter: low(2_000.0, 0.8),
     opening: 0.0,
     opens: envelope(0.01, 0.3, 0.3, 0.3),
@@ -74,8 +88,8 @@ const PLAIN: StackSettings = StackSettings {
 const SUPERSAW: StackSettings = StackSettings {
     count: 7,
     detune: 22.0,
-    spread: 0.8,
-    filter: low(9_000.0, 0.7),
+    spread: 1.0,
+    filter: low(15_000.0, 0.7),
     ..PLAIN
 };
 const PAD: StackSettings = StackSettings {
@@ -112,9 +126,36 @@ const REESE: StackSettings = StackSettings {
     hz: 55.0,
     count: 2,
     detune: 25.0,
-    spread: 0.25,
+    spread: 0.5,
     sub: 0.4,
-    filter: low(900.0, 1.1),
+    filter: low(1_400.0, 1.1),
+    ..PLAIN
+};
+/// Saws with a gap that moves, and a square below them, that fall into their note.
+const HOOVER: StackSettings = StackSettings {
+    level: envelope(0.006, 0.2, 1.0, 0.18),
+    volume: 0.36,
+    wave: Wave::Gapped,
+    hz: 110.0,
+    count: 3,
+    detune: 17.0,
+    spread: 0.7,
+    sub: 0.8,
+    sub_wave: Wave::Square,
+    pitch_from: 7.0,
+    pitch_fall: 0.15,
+    filter: low(8_000.0, 0.8),
+    ..PLAIN
+};
+/// Two saws that start again with every wave of the note. How high they are sets which overtones stand out.
+const SYNC_LEAD: StackSettings = StackSettings {
+    level: envelope(0.003, 0.2, 0.85, 0.12),
+    count: 2,
+    detune: 7.0,
+    spread: 0.4,
+    sync: 6.0,
+    filter: low(9_000.0, 0.8),
+    opens: envelope(0.001, 0.9, 0.3, 0.2),
     ..PLAIN
 };
 /// A recipe, by the name of its instrument.
@@ -125,6 +166,8 @@ fn recipe(name: &str) -> Option<StackSettings> {
         "wobble" => WOBBLE,
         "reese" => REESE,
         "stab" => STAB,
+        "hoover" => HOOVER,
+        "synclead" => SYNC_LEAD,
         "wavetable" => StackSettings {
             wave: Wave::Morph,
             count: 3,
@@ -140,6 +183,9 @@ fn recipe(name: &str) -> Option<StackSettings> {
 impl StackSettings {
     pub fn read(name: &str, params: Params) -> Option<Self> {
         let usual = recipe(name)?;
+        let only = |names: &[&str], read: &dyn Fn() -> Option<f32>| {
+            names.contains(&name).then(read).flatten()
+        };
         Some(Self {
             level: params.group("envelope").envelope(usual.level),
             // One oscillator has nothing to be out of tune with.
@@ -147,10 +193,20 @@ impl StackSettings {
                 .then(|| params.number("detune", 0.0..=CENTS))
                 .flatten()
                 .unwrap_or(usual.detune),
-            sub: (name == "reese")
-                .then(|| params.number("sub", 0.0..=1.0))
-                .flatten()
+            sub: only(&["reese", "hoover"], &|| params.number("sub", 0.0..=1.0))
                 .unwrap_or(usual.sub),
+            sync: only(&["synclead"], &|| params.number("sync", 1.0..=16.0)).unwrap_or(usual.sync),
+            opens: if name == "synclead" {
+                params.group("syncAdsr").envelope(usual.opens)
+            } else {
+                usual.opens
+            },
+            pitch_from: only(&["hoover", "synclead"], &|| {
+                params.number("pitchFrom", -48.0..=48.0)
+            })
+            .unwrap_or(usual.pitch_from),
+            pitch_fall: only(&["hoover", "synclead"], &|| params.seconds("pitchFall"))
+                .unwrap_or(usual.pitch_fall),
             filter: moved_filter(params, usual.filter),
             ..usual
         })
@@ -227,7 +283,7 @@ pub struct Stack {
     settings: StackSettings,
     hz: f32,
     age: u32,
-    /// Where in its way a morphing wave is when the note starts, in seconds.
+    /// Where in its way a morphing wave is when the note starts, in seconds. The others start over with every note.
     began: f32,
     oscillators: [Oscillator; MOST],
     /// How far a movement has their detune, as a share of the setting.
@@ -238,6 +294,10 @@ pub struct Stack {
     open: AdsrState,
     /// Where the wave, the level and the filter are, and where they go before the next look.
     wave: Wave,
+    /// How many times higher a wave is that starts again.
+    multiple: Line,
+    /// Pitch envelope, as a multiple.
+    pitch: Line,
     gain: Line,
     opening: Line,
     q: Line,
@@ -254,7 +314,11 @@ impl Stack {
             settings,
             hz: note.frequency.unwrap_or(settings.hz),
             age: 0,
-            began: Wave::place(note.time),
+            began: if settings.wave == Wave::Gapped {
+                0.0
+            } else {
+                Wave::place(note.time)
+            },
             oscillators: std::array::from_fn(|n| {
                 let (ratio, side) = places.get(n).copied().unwrap_or_default();
                 let start = STARTS.get(n).copied().unwrap_or_default();
@@ -272,6 +336,8 @@ impl Stack {
             level: AdsrState::IDLE,
             open: AdsrState::IDLE,
             wave: settings.wave,
+            multiple: Line::at(1.0),
+            pitch: Line::at((settings.pitch_from / 12.0).exp2()),
             gain: Line::at(0.0),
             opening: Line::at(0.0),
             q: Line::at(settings.filter.q),
@@ -297,11 +363,21 @@ impl Stack {
         } else {
             (self.opening, self.q)
         };
+        let seconds = approximate(self.age.saturating_add(EVERY)) / sample_rate;
+        let above = fall(
+            settings.pitch_from,
+            0.0,
+            settings.pitch_fall,
+            CURVED,
+            seconds,
+        );
         Self {
+            multiple: self.multiple.towards(1.0 + (settings.sync - 1.0) * open),
+            pitch: self.pitch.towards((above / 12.0).exp2()),
             wave: settings
                 .wave
                 .at(self.began + approximate(self.age) / sample_rate),
-            gain: self.gain.towards(gain),
+            gain: self.gain.towards(gain * settings.volume),
             opening: before.towards(opening(open)),
             q: q_before.towards(q),
             level,
@@ -335,21 +411,24 @@ impl Stack {
             self
         };
         let settings = &now.settings;
-        let hz = moved(now.hz, motion.pitch);
+        let hz = moved(now.hz, motion.pitch * now.pitch.now());
+        let wave = if settings.sync > 0.0 {
+            Wave::Synced(now.multiple.now())
+        } else {
+            now.wave
+        };
         let mut oscillators = now.oscillators;
         let [left, right] = oscillators
             .iter_mut()
             .take(usize::from(settings.count))
             .fold([0.0; 2], |[left, right], oscillator| {
-                let (tone, phase) =
-                    now.wave
-                        .step(oscillator.phase, hz * oscillator.ratio, sample_rate);
+                let (tone, phase) = wave.step(oscillator.phase, hz * oscillator.ratio, sample_rate);
                 oscillator.phase = phase;
                 let [a, b] = oscillator.sides;
                 [left + tone * a, right + tone * b]
             });
         let (low, sub) = if settings.sub > 0.0 {
-            let (low, sub) = Wave::Sine.step(now.sub, hz / 2.0, sample_rate);
+            let (low, sub) = settings.sub_wave.step(now.sub, hz / 2.0, sample_rate);
             (low * settings.sub, sub)
         } else {
             (0.0, now.sub)
@@ -372,6 +451,8 @@ impl Stack {
             oscillators,
             sub,
             filters: [a, b],
+            multiple: now.multiple.next(),
+            pitch: now.pitch.next(),
             gain: now.gain.next(),
             opening: now.opening.next(),
             q: now.q.next(),

@@ -6,7 +6,7 @@ This is the new home of [Score](https://github.com/bwyard/score). It is early: e
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
-          JavaScript        JSON      44 instruments
+          JavaScript        JSON      47 instruments
 ```
 
 A song is a function of time. The resolver asks it what happens in a bar and gets the same answer every time, in any order.

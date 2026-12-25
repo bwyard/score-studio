@@ -16,6 +16,7 @@ mod kick808;
 mod kick909;
 mod line;
 mod noise;
+mod piano;
 mod pickup;
 mod sample;
 mod snare;
@@ -43,6 +44,7 @@ use kick::{Kick, KickSettings};
 use kick808::{Kick808, Kick808Settings};
 use kick909::{Kick909, Kick909Settings};
 use noise::{Noise, NoiseSettings};
+use piano::{Piano, PianoSettings};
 use pickup::{Pickup, PickupSettings};
 use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
@@ -100,6 +102,7 @@ pub enum Instrument {
     Bass303(Bass303Settings),
     Bass808(Bass808Settings),
     Noise(NoiseSettings),
+    Piano(PianoSettings),
     Sax(SynthSettings),
     Theremin(ThereminSettings),
     Brass(BrassSettings),
@@ -138,6 +141,7 @@ impl Instrument {
             "donk" => Ok(Self::Fm6(Fm6Settings::donk(params))),
             "bass808" => Ok(Self::Bass808(Bass808Settings::read(params))),
             "noise" => Ok(Self::Noise(NoiseSettings::read(params))),
+            "piano" => Ok(Self::Piano(PianoSettings::read(params))),
             "fm6" => Ok(Self::Fm6(Fm6Settings::read(params))),
             "kick909" => Ok(Self::Kick909(Kick909Settings::read(params))),
             "snare" => Ok(Self::Snare(SnareSettings::read(params))),
@@ -173,6 +177,7 @@ impl Instrument {
             | Self::Fm(_)
             | Self::Fm6(_)
             | Self::Noise(_)
+            | Self::Piano(_)
             | Self::Brass(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
@@ -200,6 +205,7 @@ impl Instrument {
             Self::Pickup(settings) => settings.attack + settings.held,
             // A plucked string rings out, the lowest ones a few times longer.
             Self::Plucked(settings) => 4.0 * settings.length,
+            Self::Piano(settings) => 4.0 * settings.length,
             Self::Organ => 0.25,
             _ => 0.0,
         }
@@ -254,6 +260,7 @@ impl Instrument {
             | Self::Fm(_)
             | Self::Fm6(_)
             | Self::Plucked(_)
+            | Self::Piano(_)
             | Self::Brass(_)
             | Self::Pickup(_)
             | Self::Organ => MOST_NOTES,
@@ -279,6 +286,7 @@ impl Instrument {
             Self::Fm6(settings) => Voice::Fm6(Fm6::start(*settings, note)),
             Self::Bass808(settings) => Voice::Bass808(Bass808::start(*settings, note)),
             Self::Noise(settings) => Voice::Noise(Noise::start(*settings, note)),
+            Self::Piano(settings) => Voice::Piano(Piano::start(*settings, note)),
             Self::Plucked(settings) => Voice::Plucked(Plucked::start(*settings, note)),
             Self::Brass(settings) => Voice::Brass(Brass::start(*settings, note)),
             Self::Pickup(settings) => Voice::Pickup(Pickup::start(*settings, note)),
@@ -312,6 +320,7 @@ pub enum Voice {
     Fm6(Fm6),
     Bass808(Bass808),
     Noise(Noise),
+    Piano(Piano),
     Plucked(Plucked),
     Organ(Organ),
     Brass(Brass),
@@ -342,6 +351,10 @@ impl Voice {
             Self::Fm6(voice) => {
                 let sound = voice.step(sample_rate, motion);
                 ([sound.unwrap_or(0.0); 2], sound.is_some())
+            }
+            Self::Piano(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                (sound.unwrap_or_default(), sound.is_some())
             }
             Self::Plucked(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Bass808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -555,6 +568,9 @@ mod tests {
             "reese",
             "bass808",
             "noise",
+            "hoover",
+            "synclead",
+            "piano",
             "pluck",
             "karplus",
             "guitar",

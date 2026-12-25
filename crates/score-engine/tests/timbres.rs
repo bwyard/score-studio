@@ -41,7 +41,7 @@ const DRUMS: [&str; 11] = [
     "hihat808",
     "hihatopen808",
 ];
-const PITCHED: [&str; 31] = [
+const PITCHED: [&str; 34] = [
     "synth",
     "arp",
     "subsynth",
@@ -66,6 +66,9 @@ const PITCHED: [&str; 31] = [
     "bass808",
     "donk",
     "noise",
+    "hoover",
+    "synclead",
+    "piano",
     "pluck",
     "karplus",
     "guitar",

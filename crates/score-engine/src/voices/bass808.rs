@@ -24,7 +24,7 @@ impl Bass808Settings {
         Self {
             level: params.group("envelope").envelope(AdsrParams {
                 attack: 0.002,
-                decay: 2.5,
+                decay: 5.0,
                 sustain: 0.0,
                 release: 0.06,
             }),

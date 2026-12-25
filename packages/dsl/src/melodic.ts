@@ -17,7 +17,7 @@ import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
-  Bass808Props, DonkProps, NoiseProps, ReeseProps,
+  Bass808Props, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -636,6 +636,48 @@ export const Donk = (pitch?: string | DonkProps): ChainablePart =>
  */
 export const Noise = (pitch?: string | NoiseProps): ChainablePart =>
   createPart({ instrumentType: 'noise', ...pitched(pitch) })
+
+/**
+ * The growling lead of early rave, named after what it sounds like: saws with a moving gap over a square, that fall into their note.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Hoover('a2 - - c3').pitchFrom(12).room(0.3)
+ * ```
+ */
+export const Hoover = (pitch?: string | HooverProps): ChainablePart =>
+  createPart({ instrumentType: 'hoover', ...pitched(pitch) })
+
+/**
+ * A tearing lead: saws that start again with every wave of the note, so that a sweep moves their overtones and not their pitch.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * SyncLead('a3 - c4 -').sync(8).syncDecay(0.4)
+ * ```
+ */
+export const SyncLead = (pitch?: string | SyncLeadProps): ChainablePart =>
+  createPart({ instrumentType: 'synclead', ...pitched(pitch) })
+
+/**
+ * A bright, short piano for chords, as in house. Harder notes are brighter.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Piano('c4 - eb4 -').vel('1 .6').room(0.2)
+ * ```
+ */
+export const Piano = (pitch?: string | PianoProps): ChainablePart =>
+  createPart({ instrumentType: 'piano', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.

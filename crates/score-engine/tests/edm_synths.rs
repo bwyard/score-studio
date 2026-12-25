@@ -1,4 +1,4 @@
-//! What makes the reese, the 808 bass, the donk and the noise what they are.
+//! What makes the reese, the 808 bass, the donk, the noise, the hoover, the sync lead and the piano what they are.
 
 #![allow(
     clippy::expect_used,
@@ -74,7 +74,7 @@ fn a_reese_beats_as_fast_as_its_detune_says_and_keeps_its_low_end() {
 
 #[test]
 fn an_808_bass_falls_to_the_pitch_of_its_note_and_fades_by_itself() {
-    let plain = json!({ "drive": 0 });
+    let plain = json!({ "drive": 0, "envelope": { "decay": 2.5 } });
     for hz in [55.0, 110.0] {
         let heard = play("bass808", plain.clone(), hz, 1.9, 1.9);
         assert!((turns(&heard[at(0.1)..at(1.1)]) - hz).abs() < 1.5, "{hz}");
@@ -206,4 +206,129 @@ fn half_of_the_drive_or_the_resonance_is_that_setting_halved() {
         let still = held(instrument, whole, setting, 1.0);
         assert!(apart(&moved, &still) > 0.05, "{instrument}");
     }
+}
+
+/// Which multiple of `hz` is the loudest, from the `from`th on.
+fn loudest_multiple(signal: &[f32], hz: f32, from: usize) -> usize {
+    (from..40)
+        .max_by(|a, b| level(signal, hz * *a as f32).total_cmp(&level(signal, hz * *b as f32)))
+        .expect("a multiple")
+}
+
+#[test]
+fn a_hoover_falls_into_its_note_and_has_a_square_an_octave_below() {
+    let of = |params: Value| play("hoover", params, 220.0, 1.5, 1.4);
+    let plain = json!({ "detune": 0, "pitchFrom": 0 });
+    let still = |sub: f32| {
+        let mut params = plain.clone();
+        params["sub"] = json!(sub);
+        of(params)[at(0.3)..at(1.3)].to_vec()
+    };
+    let (without, with) = (still(0.0), still(1.0));
+    // The first and the third of a square are there, the second is not.
+    assert!(level(&without, 110.0) < 0.01 * level(&with, 110.0));
+    assert!((level(&with, 330.0) / level(&with, 110.0) - 1.0 / 3.0).abs() < 0.05);
+    let high = json!({ "detune": 0, "pitchFrom": 12, "pitchFall": 0.5, "sub": 0 });
+    let falling = of(high);
+    let (start, end) = (&falling[at(0.0)..at(0.03)], &falling[at(0.7)..at(1.3)]);
+    assert!(level(start, 400.0) > 2.0 * level(start, 220.0));
+    assert!(level(end, 220.0) > 20.0 * level(end, 400.0));
+}
+
+#[test]
+fn the_gap_in_a_hoover_moves() {
+    let heard = play(
+        "hoover",
+        json!({ "detune": 0, "pitchFrom": 0, "sub": 0 }),
+        220.0,
+        1.9,
+        1.8,
+    );
+    // The gap comes back five times a second, and with it how loud an overtone is.
+    let second: Vec<f64> = (0..20)
+        .map(|n| level(&heard[at(0.3 + 0.01 * n as f32)..][..at(0.02)], 440.0))
+        .collect();
+    let (least, most) = second
+        .iter()
+        .fold((f64::MAX, 0.0_f64), |(a, b), x| (a.min(*x), b.max(*x)));
+    assert!(most > 1.3 * least, "{least} {most}");
+}
+
+#[test]
+fn a_sync_lead_keeps_its_pitch_while_its_loudest_overtone_sweeps_down() {
+    let params = json!({ "detune": 0, "sync": 9.5, "filter": { "frequency": 18000 },
+        "syncAdsr": { "attack": 0, "decay": 1, "sustain": 0 } });
+    let heard = play("synclead", params, 110.0, 1.9, 1.8);
+    let loudest = |from: f32| loudest_multiple(&heard[at(from)..at(from + 0.04)], 110.0, 1);
+    let places = [0.0, 0.1, 0.3, 0.8].map(loudest);
+    assert!(places[0] >= 7, "{places:?}");
+    assert!(places.is_sorted_by(|a, b| a >= b), "{places:?}");
+    assert_eq!(loudest(1.3), 1);
+    // Nothing between the multiples of the note.
+    let steady = play(
+        "synclead",
+        json!({ "detune": 0, "sync": 5.3, "syncAdsr": { "attack": 0, "decay": 0, "sustain": 1 } }),
+        110.0,
+        1.9,
+        1.8,
+    );
+    let steady = &steady[at(0.3)..at(1.3)];
+    let top = level(steady, 110.0 * loudest_multiple(steady, 110.0, 1) as f32);
+    for n in 1..30 {
+        let between = level(steady, 110.0 * (n as f32 + 0.5));
+        assert!(between < 0.003 * top, "{n}: {between} of {top}");
+    }
+}
+
+#[test]
+fn high_notes_of_a_sync_lead_bring_no_false_tones() {
+    let of = |sync: f32, hz: f32| {
+        let params = json!({ "detune": 0, "sync": sync, "filter": { "frequency": 20000 },
+            "syncAdsr": { "attack": 0, "decay": 0, "sustain": 1 } });
+        play("synclead", params, hz, 1.9, 1.3)[at(0.2)..at(1.2)].to_vec()
+    };
+    let high = of(7.7, 1_760.0);
+    let tones = (1..10)
+        .map(|n| level(&high, 1_760.0 * n as f32))
+        .fold(0.0, f64::max);
+    for hz in (1..170).map(|n| n as f32 * 100.0) {
+        if (0.05..0.95).contains(&(hz / 1_760.0).fract()) {
+            assert!(level(&high, hz) < 0.03 * tones, "{hz}");
+        }
+    }
+}
+
+#[test]
+fn the_overtones_of_a_piano_are_a_little_too_high_and_fade_first() {
+    let heard = play("piano", json!({}), 220.0, 1.9, 1.9);
+    let start = &heard[at(0.05)..at(0.55)];
+    let around = |n: f32| {
+        (-10..60)
+            .map(|cents| 220.0 * n * (cents as f32 / 1_200.0).exp2())
+            .max_by(|a, b| level(start, *a).total_cmp(&level(start, *b)))
+            .expect("a pitch")
+    };
+    assert!((around(1.0) - 220.0).abs() < 0.6);
+    // n √(1 + 0.00035 n²) at 12 is 42 cents higher.
+    let twelfth = 1_200.0 * (around(12.0) / (12.0 * 220.0)).log2();
+    assert!((twelfth - 42.0).abs() < 4.0, "{twelfth}");
+    let left =
+        |hz: f32| level(&heard[at(1.0)..at(1.4)], hz) / level(&heard[at(0.02)..at(0.42)], hz);
+    assert!(left(around(12.0)) < 0.3 * left(220.0));
+    assert!(left(220.0) > 0.1);
+}
+
+#[test]
+fn a_piano_stops_when_it_is_let_go_and_soft_notes_are_darker() {
+    let short = play("piano", json!({}), 220.0, 0.3, 1.0);
+    assert!(peak(&short[at(0.2)..at(0.3)]) > 0.1);
+    assert!(peak(&short[at(0.5)..]) < 1e-3);
+    let of = |velocity: f32, touch: f32| {
+        let notes = json!([{ "beat": 0, "frequency": 220, "seconds": 1, "velocity": velocity }]);
+        let heard = sound(track("a", "piano", json!({ "touch": touch }), notes), 0.4);
+        let heard = heard[at(0.05)..].to_vec();
+        level(&heard, 1_545.0) / level(&heard, 220.0)
+    };
+    assert!(of(0.3, 0.5) < 0.6 * of(1.0, 0.5));
+    assert!((of(0.3, 0.0) / of(1.0, 0.0) - 1.0).abs() < 1e-6);
 }
