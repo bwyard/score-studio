@@ -1211,7 +1211,7 @@ Its options. Write them after the notes, or use the command.
 | `pitchFall` | `.pitchFall()` | Seconds it takes to get to its pitch from there. From 0 to 60. | `0.02` |
 | `envelope` |  | How each note swells and dies away. |  |
 | `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.001` |
-| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.3` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.55` |
 | `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
 | `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.05` |
 

@@ -899,7 +899,7 @@ export type DonkProps = Melodic & {
   /**
    * How each note swells and dies away.
    *
-   * @defaultValue `{ attack: 0.001, decay: 0.3, sustain: 0, release: 0.05 }`
+   * @defaultValue `{ attack: 0.001, decay: 0.55, sustain: 0, release: 0.05 }`
    */
   readonly envelope?: Envelope
 }

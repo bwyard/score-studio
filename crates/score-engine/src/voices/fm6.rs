@@ -264,7 +264,7 @@ const PLUCK: Fm6Settings = Fm6Settings {
 
 /// A hollow knock, like a pipe that is hit. Bending at twice the pitch leaves only the odd overtones.
 const DONK: Fm6Settings = Fm6Settings {
-    level: envelope(0.001, 0.3, 0.0, 0.05),
+    level: envelope(0.001, 0.55, 0.0, 0.05),
     // The loop is on an operator that is heard.
     layout: 7,
     index: 4.0,
@@ -273,7 +273,7 @@ const DONK: Fm6Settings = Fm6Settings {
     pitch_fall: 0.02,
     operators: [
         operator(1.0, 0.0, 1.0, envelope(0.0005, 0.1, 1.0, 0.1)),
-        operator(2.0, 0.0, 0.5, struck(0.09)),
+        operator(2.0, 0.0, 0.5, struck(0.55)),
         operator(3.0, 0.0, 0.25, struck(0.06)),
         operator(2.0, 0.0, 0.3, struck(0.04)),
         operator(1.0, 0.0, 0.0, struck(0.1)),

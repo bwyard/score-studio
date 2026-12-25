@@ -106,10 +106,10 @@ fn drive_gives_an_808_bass_overtones_for_small_speakers() {
 
 #[test]
 fn a_donk_is_short_and_hollow_and_falls() {
-    let heard = play("donk", json!({}), 220.0, 0.35, 0.8);
+    let heard = play("donk", json!({}), 220.0, 0.6, 0.8);
     assert!(peak(&heard[..at(0.05)]) > 0.3);
-    assert!(peak(&heard[at(0.4)..]) < 0.01 * peak(&heard));
-    let still = play("donk", json!({ "pitchFrom": 0 }), 220.0, 0.35, 0.8);
+    assert!(peak(&heard[at(0.5)..]) < 0.01 * peak(&heard));
+    let still = play("donk", json!({ "pitchFrom": 0 }), 220.0, 0.6, 0.8);
     let still = &still[..at(0.05)];
     let of = |n: f32| level(still, 220.0 * n);
     // Hollow: the odd overtones are there, the even ones are not.
@@ -174,4 +174,36 @@ fn a_higher_note_opens_the_filter_of_the_noise_and_the_same_note_is_the_same_noi
         )
     );
     assert!(power(&of(880.0)) > 1.5 * power(&of(220.0)));
+}
+
+/// A bar with one long note whose setting is held at a share of itself.
+fn held(instrument: &str, params: Value, setting: &str, share: f64) -> Vec<f32> {
+    let notes = json!([{ "beat": 0, "frequency": 110, "seconds": 1.8 }]);
+    let mut one = track("a", instrument, params, notes);
+    one["movement"] = json!([{ "setting": setting, "low": share, "high": share, "source": { "points": [0, 1] } }]);
+    sound(one, 1.0)
+}
+
+#[test]
+fn half_of_the_drive_or_the_resonance_is_that_setting_halved() {
+    let q = |q: u8| json!({ "filter": { "frequency": 1000, "Q": q } });
+    for (instrument, setting, whole, half) in [
+        (
+            "bass808",
+            "drive",
+            json!({ "drive": 8 }),
+            json!({ "drive": 4 }),
+        ),
+        ("noise", "resonance", q(20), q(10)),
+    ] {
+        let apart = |a: &[f32], b: &[f32]| {
+            let pairs = a.iter().zip(b);
+            pairs.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+        };
+        let moved = held(instrument, whole.clone(), setting, 0.5);
+        let expected = held(instrument, half, setting, 1.0);
+        assert!(apart(&moved, &expected) < 1e-3, "{instrument}");
+        let still = held(instrument, whole, setting, 1.0);
+        assert!(apart(&moved, &still) > 0.05, "{instrument}");
+    }
 }

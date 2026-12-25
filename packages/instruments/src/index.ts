@@ -60,7 +60,7 @@ export const INSTRUMENTS = {
   'wobble':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE, octave: 2, single: true },
   'reese':         { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.01, decay: 0.2, release: 0.12 }, octave: 1, single: true },
   'bass808':       { gain: 0.7, kind: 'pitched', pattern: SAX, envelope: { attack: 0.002, decay: 2.5, release: 0.06 }, octave: 1, single: true },
-  'donk':          { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.001, decay: 0.3, release: 0.05 } },
+  'donk':          { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.001, decay: 0.55, release: 0.05 } },
   'noise':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: VOICE, single: true },
   'pad':           { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
   'rhodes':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
