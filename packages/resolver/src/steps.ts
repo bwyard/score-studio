@@ -4,7 +4,7 @@ import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import { chanceFrom, roll, withChance } from './random.js'
 import { STEPS_PER_BAR } from './time.js'
-import { panOf, volumeOf } from './values.js'
+import { panOf, partAtFirst, volumeOf } from './values.js'
 
 export const BEATS_PER_BAR = 4
 const STEPS_PER_BEAT = 4
@@ -228,9 +228,10 @@ const tidy = (tick: number): number => Math.max(0, Math.round(tick * 1e9) / 1e9)
 /** One step of the pattern, counted from the start of the song, and when it plays in 16ths from the bar line. */
 type Place = { readonly position: number; readonly tick: number }
 
-/** The bars that a sample without a pattern fits. It starts again after them. The rate stays within what the engine plays. */
-export const fittedBars = ({ _pattern, instrumentType, props }: PartDescriptor): number | undefined => {
-  const { fit, rate = 1 } = props as { readonly fit?: number; readonly rate?: number }
+/** The bars that a sample without a pattern fits. It starts again after them. The rate stays within what the engine plays, and the first one in text counts. */
+export const fittedBars = (part: PartDescriptor): number | undefined => {
+  const { _pattern, instrumentType } = part
+  const { fit, rate = 1 } = partAtFirst(part).props as { readonly fit?: number; readonly rate?: number }
   return instrumentType === 'sample' && _pattern === undefined && fit !== undefined ? fit / Math.min(Math.max(rate, 0.01), 100) : undefined
 }
 

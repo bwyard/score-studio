@@ -201,11 +201,12 @@ fn note() -> impl Strategy<Value = Value> {
         any::<bool>(),
         any::<bool>(),
         (number(), -1.0..=1.0, number()),
+        prop_oneof![2 => Just(json!({})), 1 => settings()],
     )
-        .prop_map(|(beat, frequency, seconds, accent, slide, (level, pan, filter))| {
+        .prop_map(|(beat, frequency, seconds, accent, slide, (level, pan, filter), params)| {
             json!({
                 "beat": beat, "frequency": frequency, "seconds": seconds, "accent": accent, "slide": slide,
-                "level": level, "pan": pan, "filter": filter
+                "level": level, "pan": pan, "filter": filter, "params": params
             })
         })
 }

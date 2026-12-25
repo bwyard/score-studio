@@ -58,7 +58,8 @@ export const inTurn = (desc: PartDescriptor, command: string, given: unknown, fi
   const [first] = values
   if (first === undefined) {
     if (typeof given === 'string' && /\S\s+[^\s>]/.test(given)) {
-      const fix = `Write '<${given.replace(/[<>]/g, '').trim()}>' with one for each bar.`
+      const isPlain = !/[[\]()*~]/.test(given)
+      const fix = isPlain ? `Write '<${given.replace(/[<>]/g, '').trim()}>' with one for each bar.` : "It takes one for each bar and nothing else, such as '<1 2>'."
       throw ScoreError(`${command} — '${given}' is more than one value. ${fix}`, { received: given, fix, docs: '' })
     }
     return { ...fields(desc, given), ...withoutText(desc, command) }
@@ -69,7 +70,7 @@ export const inTurn = (desc: PartDescriptor, command: string, given: unknown, fi
 }
 
 /** One value for each bar and nothing else, such as `'<1 5>'`. */
-const IN_BARS = /^\s*<[^<>[\]()*]*>\s*$/
+const IN_BARS = /^\s*<[^<>[\]()*~]*>\s*$/
 /** What only text with several values has. */
 const SEVERAL = /\S\s+\S|[<>[\]()*]/
 

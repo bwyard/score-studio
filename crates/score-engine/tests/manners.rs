@@ -20,7 +20,7 @@
 mod common;
 
 use common::{SAMPLE_RATE, at, plan, sounds, track};
-use score_engine::{Engine, prepare};
+use score_engine::{Engine, Sounds, prepare, sound_paths};
 use serde_json::{Value, json};
 
 /// The left side of a bar with one track.
@@ -156,4 +156,72 @@ fn a_note_that_the_303_slides_into_keeps_the_sound_it_comes_from() {
         ),
         play("bass-303", settings, notes(json!({})))
     );
+}
+
+#[test]
+fn a_loop_that_only_one_note_has_stops_with_its_track() {
+    let after = |usual: bool, own: bool| {
+        let notes = json!([{ "beat": 0 }, { "beat": 2, "params": { "loop": own } }]);
+        let params = json!({ "path": "tone.wav", "loop": usual });
+        let looped = common::bar(&plan(0, vec![track("one", "sample", params, notes)]));
+        let engine = Engine::new(looped, SAMPLE_RATE);
+        let (_, engine) = common::play_bar(engine, || 512, Engine::render);
+        let (engine, _) = engine.next_bar(Some(common::bar(&plan(1, vec![]))));
+        let (heard, _) = common::frames(engine, at(2.0));
+        heard
+            .iter()
+            .map(|[left, _]| left.abs())
+            .skip(at(0.5))
+            .fold(0.0, f32::max)
+    };
+    assert_eq!(
+        [after(true, true), after(false, true), after(true, false)],
+        [0.0; 3]
+    );
+}
+
+#[test]
+fn a_note_can_play_another_file() {
+    let notes = json!([{ "beat": 0 }, { "beat": 2, "params": { "path": "low.wav" } }]);
+    let plan = plan(
+        0,
+        vec![track("one", "sample", json!({ "path": "tone.wav" }), notes)],
+    );
+    let plan = serde_json::from_value(plan).expect("a plan");
+    assert_eq!(
+        sound_paths(&plan).collect::<Vec<_>>(),
+        ["tone.wav", "low.wav"]
+    );
+
+    let skipped = prepare(&plan, SAMPLE_RATE, sounds())
+        .expect("a bar")
+        .skipped;
+    let lines: Vec<String> = skipped.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        lines,
+        ["one: cannot play 'low.wav': it has not been loaded"]
+    );
+
+    let tone = |hz: f32| {
+        (0_u16..24_000)
+            .map(|n| (f32::from(n) * hz * std::f32::consts::TAU / 48_000.0).sin() * 0.5)
+            .map(|x| [x, x])
+            .collect()
+    };
+    let sounds = Sounds::from([
+        (
+            "tone.wav".to_string(),
+            Ok(score_engine::Sound::new(tone(400.0))),
+        ),
+        (
+            "low.wav".to_string(),
+            Ok(score_engine::Sound::new(tone(100.0))),
+        ),
+    ]);
+    let prepared = prepare(&plan, SAMPLE_RATE, &sounds).expect("a bar");
+    assert_eq!(prepared.skipped, []);
+    let (heard, _) = common::frames(Engine::new(prepared.bar, SAMPLE_RATE), at(1.4));
+    let left: Vec<f32> = heard.iter().map(|[left, _]| *left).collect();
+    assert!(common::level(&left[at(0.1)..at(0.3)], 400.0) > 0.2);
+    assert!(common::level(&left[at(1.1)..at(1.3)], 100.0) > 0.2);
 }

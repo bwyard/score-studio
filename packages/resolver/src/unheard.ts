@@ -32,7 +32,7 @@ const unheardInChunks = (part: PartDescriptor): ReadonlyArray<string> => withCha
   return [
     ...changedIn(part, changed).map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
     ...(!hasOwnFilter(part.instrumentType) && changed._filter?.Q !== part._filter?.Q ? [`.res() in .chunk() does nothing on ${part.instrumentType}, where it belongs to the whole bar`] : []),
-    ...(part._filter?.frequency === undefined && changed._filter?.frequency !== undefined ? ['.cut() in .chunk() needs a .cut() on the part as well'] : []),
+    ...(!hasOwnFilter(part.instrumentType) && part._filter?.frequency === undefined && changed._filter?.frequency !== undefined ? [`.cut() in .chunk() needs a .cut() on the part as well on ${part.instrumentType}`] : []),
   ]
 }))
 

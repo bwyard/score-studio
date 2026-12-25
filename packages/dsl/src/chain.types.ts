@@ -510,8 +510,9 @@ export type RhythmMethods<T> = {
   /**
    * Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
    *
-   * It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
-   * well. Effects belong to the whole bar, so they do nothing here.
+   * It changes the notes and every setting of the instrument. Where the filter is on the whole track, as on drums, `fm`
+   * and `sample`, `.cut()` in it needs one on the part itself as well, and `.res()` does nothing. Effects belong to the
+   * whole bar, so they do nothing here.
    *
    * @param pieces - How many pieces the bar has.
    * @param change - What to do with the part in that piece.
@@ -730,7 +731,7 @@ export type PitchMethods<T> = {
    * Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
    * A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
    *
-   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar.
+   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
    * @example `kick808('c1*3 g1').glide(0.1)`
    */

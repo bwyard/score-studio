@@ -72,9 +72,17 @@ fn samples(number: u64) -> [Value; 2] {
             "stretched",
             "sample",
             json!({ "path": "tone.wav", "fit": 0.4, "loop": !is_odd }),
-            json!([{ "beat": 0 }, { "beat": 1.5, "pitch": 3 }]),
+            json!([{ "beat": 0 }, { "beat": 1.5, "pitch": 3, "params": { "loop": is_odd } }]),
         ),
     ]
+}
+
+/// The same notes with settings of their own, others in every bar.
+fn own(notes: &Value, number: u64) -> Value {
+    let mut notes = notes.clone();
+    notes[1]["params"] = json!({ "modIndex": 1 + number % 9, "envelope": { "release": 0.3 } });
+    notes[2]["params"] = json!({ "modRatio": 2, "glide": 0.1 });
+    notes
 }
 
 /// A test signal that uses every voice and effect. Not music.
@@ -172,7 +180,7 @@ pub fn everything(number: u64) -> Value {
             ),
             track("stack", "wobble", json!({}), bass.clone()),
             track("morph", "wavetable", json!({}), bass.clone()),
-            track("fm", "dx7-lead", json!({}), bass.clone()),
+            track("fm", "dx7-lead", json!({}), own(&bass, number)),
             track("string", "guitar", json!({}), bass.clone()),
             track("organ", "hammond", json!({}), bass),
             drums,

@@ -77,6 +77,17 @@ describe('a setting with a value for each note', () => {
     expect(piece.map(({ filter, params }) => [filter, params])).toEqual([[1, undefined], [undefined, undefined]])
   })
 
+  it('leaves it as it is in some bars', () => {
+    const song = "fm('a2*2').modIndex(3).modIndex('<~ 5>')"
+    expect([0, 1, 2].map(bar => heard(song, 'modIndex', bar))).toEqual([[3, 3], [5, 5], [3, 3]])
+  })
+
+  it('counts the bars that a file fits with its first speed', () => {
+    const starts = (rate: string) => [0, 1, 2, 3, 4].map(bar => notes(`sample('a.wav').fit(2).rate(${rate})`, bar).length)
+    expect(starts("'.5 .5'")).toEqual(starts('.5'))
+    expect(starts('.5')).toEqual([1, 0, 0, 0, 1])
+  })
+
   it('works for the one long note of a drone', () => {
     expect([0, 1].map(bar => heard("theremin().vibratoDepth('<0 20> 5')", 'vibratoDepth', bar))).toEqual([[0], [20]])
   })
@@ -85,6 +96,27 @@ describe('a setting with a value for each note', () => {
     expect(heard("fm('a2*4').modIndex(2).chunk(2, modIndex(8))", 'modIndex')).toEqual([8, 8, 2, 2])
     expect(heard("fm('a2*4').chunk(2, modIndex('1 [3 4]'))", 'modIndex', 1)).toEqual([undefined, undefined, 3, 4])
     expect(heard("bass('a2*4').wave('saw').chunk(4, wave('square'))", 'wave', 1)).toEqual(['sawtooth', 'square', 'sawtooth', 'sawtooth'])
+  })
+
+  it('works in one piece that is the whole bar', () => {
+    expect(heard("fm('a2*2').chunk(1, modIndex(8))", 'modIndex')).toEqual([8, 8])
+  })
+
+  it('brings a filter to a piece of a bar', () => {
+    const played = notes("synth('a2*4').chunk(2, cut('400 800').res(5))", 1)
+    expect(played.map(({ params }) => params)).toEqual([undefined, undefined, ...Array<unknown>(2).fill({ filter: { frequency: 400, Q: 5 } })])
+    expect(notes("synth('a2*2').chunk(1, cut('400 800'))").map(({ filter }) => filter)).toEqual([undefined, 1])
+    expect(notes("synth('a2*2').res(4).chunk(2, cut(800))").map(({ filter, params }) => [filter, params])).toEqual([[undefined, { filter: { frequency: 800, Q: 4 } }], [undefined, undefined]])
+  })
+
+  it('keeps the instrument of the track', () => {
+    expect(notes("synth('a2*2').chunk(1, () => fm('a2*2').modIndex(5))").map(({ params }) => params)).toEqual([undefined, undefined])
+  })
+
+  it('gives a layer with one filter for all notes the first resonance', () => {
+    const filterOf = (layer: string) => trackOf(`synth('a2*2').cut(900).res('5 20').layer(${layer})`, 0, layer === 'fm()' ? 'fmsynth' : 'kick')?.effects[0]?.params
+    expect(filterOf('fm()')).toMatchObject({ frequency: 900, Q: 5 })
+    expect(filterOf('kick()')).toMatchObject({ frequency: 900, Q: 5 })
   })
 
   it('reaches the layers that play along, unless they say otherwise', () => {

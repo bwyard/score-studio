@@ -1,6 +1,6 @@
 import type { NotePlan } from '@score/bar-plan'
 import type { PartDescriptor, Phrase } from '@score/dsl'
-import { findInstrument } from '@score/instruments'
+import { findInstrument, hasOwnFilter } from '@score/instruments'
 import type { Piece } from './steps.js'
 import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 
@@ -71,10 +71,14 @@ const levelAt = (part: PartDescriptor, place: number): number => {
 const panAt = (part: PartDescriptor, place: number): number =>
   part._values?.pan === undefined ? 0 : (valueOf(part, 'pan', place) ?? part._pan ?? 0) - panOf(part)
 
-/** The track has its filter at the first value, so the others count in octaves from there. */
+/**
+ * The track has its filter at the first value, so the others count in octaves from there. Without a filter on the track,
+ * they count from the one that the note brings.
+ */
 const filterAt = (part: PartDescriptor, main: PartDescriptor, place: number): number => {
   const cutoff = valueOf(part, 'filter', place) ?? part._filter?.frequency
-  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (main._filter?.frequency ?? cutoff)))
+  const brought = hasOwnFilter(part.instrumentType) ? part._filter?.frequency : undefined
+  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (main._filter?.frequency ?? brought ?? cutoff)))
 }
 
 /** What the text of a part says about the level and place of a note. */

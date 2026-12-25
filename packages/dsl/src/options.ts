@@ -113,17 +113,17 @@ export const problem = (command: string, given: unknown, fix: string): never => 
 
 const word = (value: unknown): string => typeof value === 'string' ? `'${value}'` : String(value)
 
-const checked = (command: string, option: Option, value: unknown): unknown => {
+const checked = (command: string, option: Option, several: string, value: unknown): unknown => {
   if ('choices' in option) {
     const choice = typeof value === 'string' ? own(SHORT, value) ?? value : value
     // In text, true and false are words.
     const chosen = option.choices.find(known => known === choice || (typeof known === 'boolean' && String(known) === choice))
-    return chosen ?? problem(command, value, `Use ${option.choices.map(word).join(', ')}, or text with several.`)
+    return chosen ?? problem(command, value, `Use ${option.choices.map(word).join(', ')}, or ${several}.`)
   }
   const { least, most } = option
   return typeof value === 'number' && value >= least && value <= most
     ? value
-    : problem(command, value, `Use a number from ${String(least)} to ${String(most)}, or text with several.`)
+    : problem(command, value, `Use a number from ${String(least)} to ${String(most)}, or ${several}.`)
 }
 
 type Group = Readonly<Record<string, unknown>>
@@ -150,7 +150,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   if (option === undefined) return {}
   const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path)
   return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
-    const value = checked(command, option, one)
+    const value = checked(command, option, isForAll ? "'<…>' with one for each bar" : 'text with several', one)
     return isResonance(path) ? { _filter: { ...part._filter, Q: value as number } } : { props: replaced(part.props, path.split('.'), value) }
   })
 }

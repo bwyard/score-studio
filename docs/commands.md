@@ -1786,8 +1786,9 @@ kick('x*4').rarely(p => p.stutter(2))
 
 Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
 
-It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
-well. Effects belong to the whole bar, so they do nothing here.
+It changes the notes and every setting of the instrument. Where the filter is on the whole track, as on drums, `fm`
+and `sample`, `.cut()` in it needs one on the part itself as well, and `.res()` does nothing. Effects belong to the
+whole bar, so they do nothing here.
 
 - `pieces`: How many pieces the bar has.
 - `change`: What to do with the part in that piece.
@@ -2087,7 +2088,7 @@ tri('a3 c4 e4').octave(1)
 Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
 A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
 
-- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar.
+- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.
 
 ```js
 bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)

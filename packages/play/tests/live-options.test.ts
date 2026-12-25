@@ -238,6 +238,8 @@ describe('a mistake in an option', () => {
     ["kick('x').res('5 20')", /Write '<5 20>' with one for each bar/],
     ["arp('am').mode('up down')", /Write '<up down>' with one for each bar/],
     ["arp('am').rate('4 8')", /Write '<4 8>' with one for each bar/],
+    ["arp('am').rate('4 [8 2]')", /one for each bar and nothing else, such as '<1 2>'/],
+    ["arp('am').mode('sideways')", /'random', or '<…>' with one for each bar/],
     ["sample('a.wav').fit('1 2')", /Write '<1 2>' with one for each bar/],
     ["fm('a2').modIndex('< >')", /modIndex.*from 0 to 40/],
     ["synth('a2').dur('<>')", /dur/],
