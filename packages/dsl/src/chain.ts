@@ -16,7 +16,7 @@
 import type { EffectDescriptor }                  from '@score/core'
 import type { BackendNode }                       from '@score/core'
 import { uid }                                    from '@score/core'
-import { STEPS_PER_BAR }                          from '@score/instruments'
+import { hasOwnFilter, STEPS_PER_BAR }            from '@score/instruments'
 import { euclidean }                              from '@score/pattern'
 import { lfo, sine, ou, ramp }                    from './modulation.js'
 import type { ModulationDescriptor }               from './modulation.js'
@@ -26,7 +26,7 @@ import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notatio
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
 import { optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
-import { inTurn, moving, setTo, valuesFrom, withoutTurns, withoutValues } from './setting.js'
+import { forNotes, inTurn, moving, setTo, valuesFrom, withoutText, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateBend,         validateBus,         validateMovement,
@@ -222,9 +222,9 @@ export const createPart = (
   // New notes replace those written in the text, and keep its rhythm.
   const rhythmOnly: Partial<PartDescriptor> = isPhrase(desc._pattern) ? { _pattern: onlyHits(desc._pattern) } : {}
 
-  /** A setting with one value, or one for each bar. */
+  /** A setting with one value, or one for each piece of the bar. */
   const setting = (command: string, given: unknown, fields: (part: PartDescriptor, value: unknown) => Partial<PartDescriptor>): ChainablePart =>
-    cp({ ...desc, ...inTurn(desc, command, given, fields) })
+    cp({ ...desc, ...(command === 'res' && !hasOwnFilter(desc.instrumentType) ? inTurn : forNotes)(desc, command, given, fields) })
 
   const envelope = (command: keyof NonNullable<PartDescriptor['_adsr']>, given: unknown, check = (value: unknown) => validateAdsrTime(value, command)): ChainablePart =>
     setting(command, given, ({ _adsr }, value) => ({ _adsr: { ..._adsr, [command]: check(value) } }))
@@ -359,7 +359,7 @@ export const createPart = (
     sidechain: (source, opts) => ducking('sidechain', source, opts),
 
     // ── Tone ──────────────────────────────────────────────────────────────────
-    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), ...(q === undefined ? {} : withoutTurns(desc, 'res')), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
+    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), ...(q === undefined ? {} : withoutText(desc, 'res')), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
     lowcut:   hz                 => cp({ ...desc, ...appendFx(desc, makeFx('filter', { type: 'highpass', frequency: validateCut(hz, 'lowcut') })) }),
     eq:       (low, mid, high)   => cp({ ...desc, ...appendFx(desc, makeFx('eq', validateEq(low, mid, high))) }),
     bit:      (bits)             => cp({ ...desc, ...appendFx(desc, makeFx('bitcrusher',  { bits:  validateBit(bits) })) }),

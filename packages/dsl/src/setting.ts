@@ -1,7 +1,7 @@
 import { ScoreError } from '@score/core'
-import type { PartDescriptor, Turns } from './chain.types.js'
+import type { PartDescriptor, PerNote, Turns } from './chain.types.js'
 import type { ModulationDescriptor } from './modulation.js'
-import { readValues } from './notation.js'
+import { readSetting, readValues } from './notation.js'
 import type { Phrase } from './notation.js'
 import { validateMovement } from './validators.js'
 import type { MovingSetting } from './validators.js'
@@ -27,15 +27,20 @@ const turnsIn = (given: unknown): ReadonlyArray<string | number> => {
   })
 }
 
+const without = <T>(all: Readonly<Record<string, T>>, command: string): Readonly<Record<string, T>> =>
+  Object.fromEntries(Object.entries(all).filter(([name]) => name !== command))
+
 /**
- * Take away the values for each bar that a command gave, because something newer replaces them.
+ * Take away the values that text gave a command for each bar or note, because something newer replaces them.
  *
  * @param desc    - The part so far.
  * @param command - The command.
  * @returns The fields to change.
  */
-export const withoutTurns = ({ _turns: turns }: Pick<PartDescriptor, '_turns'>, command: string): Fields =>
-  turns?.[command] === undefined ? {} : { _turns: Object.fromEntries(Object.entries(turns).filter(([name]) => name !== command)) }
+export const withoutText = ({ _turns: turns, _perNote: perNote }: Pick<PartDescriptor, '_turns' | '_perNote'>, command: string): Fields => ({
+  ...(turns?.[command] === undefined ? {} : { _turns: without(turns, command) }),
+  ...(perNote?.[command] === undefined ? {} : { _perNote: without(perNote, command) }),
+})
 
 /**
  * What a command changes that takes one value, or text such as `'<1 5>'` with one for each bar. The newest value
@@ -56,11 +61,37 @@ export const inTurn = (desc: PartDescriptor, command: string, given: unknown, fi
       const fix = `Write '<${given.replace(/[<>]/g, '').trim()}>' with one for each bar.`
       throw ScoreError(`${command} — '${given}' is more than one value. ${fix}`, { received: given, fix, docs: '' })
     }
-    return { ...fields(desc, given), ...withoutTurns(desc, command) }
+    return { ...fields(desc, given), ...withoutText(desc, command) }
   }
   // Trying them all now finds a mistake while the song is read, instead of bars later.
   new Set(values).forEach(value => { fields(desc, value) })
-  return { ...fields(desc, first), _turns: { ...desc._turns, [command]: { values, fields } } }
+  return { ...fields(desc, first), ...withoutText(desc, command), _turns: { ...desc._turns, [command]: { values, fields } } }
+}
+
+/** One value for each bar and nothing else, such as `'<1 5>'`. */
+const IN_BARS = /^\s*<[^<>[\]()*]*>\s*$/
+/** What only text with several values has. */
+const SEVERAL = /\S\s+\S|[<>[\]()*]/
+
+const isForNotes = (given: unknown): given is string =>
+  typeof given === 'string' && SEVERAL.test(given) && !IN_BARS.test(given)
+
+/**
+ * The same as {@link inTurn}, for a setting that every note can have a value of its own for: `'1 5'` is one for each
+ * half of the bar.
+ *
+ * @param desc    - The part so far.
+ * @param command - The command, by which a newer value finds the ones to replace.
+ * @param given   - What the song wrote.
+ * @param fields  - What one value changes. It also checks the value.
+ * @returns The fields to change.
+ * @throws `ScoreError` when the text has no meaning, or a value does not fit.
+ */
+export const forNotes = (desc: PartDescriptor, command: string, given: unknown, fields: PerNote['fields']): Fields => {
+  if (!isForNotes(given)) return inTurn(desc, command, given, fields)
+  const phrase = readSetting(given)
+  new Set(phrase.events.map(({ value }) => value)).forEach(value => { fields(desc, value) })
+  return { ...withoutText(desc, command), _perNote: { ...desc._perNote, [command]: { phrase, fields } } }
 }
 
 /** Take away what text said about a setting, because something newer replaces it. */

@@ -200,6 +200,12 @@ export type NotePlan = {
  */
   readonly filter?: number
 /**
+ * Settings of the instrument that this note has different from its track. One that is null is left out. Absent means none.
+ */
+  readonly params?: {
+  readonly [k: string]: unknown
+}
+/**
  * Hold this note and glide into the next one on the track.
  */
   readonly slide?: boolean
@@ -585,6 +591,11 @@ export const barPlanSchema: object = {
         "filter": {
           "description": "How many octaves the filter is above where the track has it, for this note. Absent means 0.",
           "type": "number"
+        },
+        "params": {
+          "description": "Settings of the instrument that this note has different from its track. One that is null is left out. Absent means none.",
+          "type": "object",
+          "additionalProperties": true
         },
         "slide": {
           "description": "Hold this note and glide into the next one on the track.",

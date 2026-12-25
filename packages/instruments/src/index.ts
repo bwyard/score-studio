@@ -82,6 +82,25 @@ export const INSTRUMENTS = {
   'bus':           { gain: 1, kind: 'drum', pattern: [0] },
 } as const satisfies Readonly<Record<string, InstrumentEntry>>
 
+/** Instruments with a filter in every note. For the others it is an effect on all of their sound. */
+const WITH_FILTER: ReadonlySet<string> = new Set([
+  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable',
+])
+
+/**
+ * Whether every note of an instrument has a filter of its own.
+ *
+ * @param name - Instrument name, e.g. `'synth'`.
+ * @returns `false` when the filter is an effect on all of its sound.
+ *
+ * @example
+ * ```ts
+ * hasOwnFilter('synth')   // → true
+ * hasOwnFilter('kick909') // → false
+ * ```
+ */
+export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
+
 /** Name of an instrument the engine plays. */
 export type InstrumentType = keyof typeof INSTRUMENTS
 

@@ -238,7 +238,7 @@ const readText = (text: string, read: Read): Phrase => {
  */
 export const readPhrase = (text: string): Phrase => readText(text, readToken(hasSteps(text) ? addStep : addWord))
 
-const HOW_TO_SET = 'Text for a setting has a number for each piece of the bar: ".5 1" is two halves, "<400 900>" one value for each bar, "~" leaves it as it is.'
+const HOW_TO_SET = 'Text for a setting has a value for each piece of the bar: ".5 1" is two halves, "<400 900>" one value for each bar, "~" leaves it as it is.'
 
 /** A setting always has one value, so a chance has no meaning, and neither have two at once. */
 const oneAtATime = (read: Read): Read => (reading, token) => {
@@ -275,6 +275,29 @@ const addNumber = (reading: Reading, word: string): Reading => {
 export const readValues = (text: string): Phrase => {
   try {
     return readText(text, oneAtATime(readToken(addNumber)))
+  } catch (error) {
+    throw forSettings(error, text)
+  }
+}
+
+const addSetting = (reading: Reading, word: string): Reading =>
+  /^[a-z]{2,}$/i.test(word) ? append(reading, { piece: sound(word), weight: 1 }) : addNumber(reading, word)
+
+/**
+ * Read text for a setting of an instrument, which can also have words. Otherwise the same as {@link readValues}.
+ *
+ * @param text - The values, e.g. `'1 4 8'` or `'saw [square saw]'`.
+ * @returns The values and when each one holds, in 16ths.
+ * @throws `ScoreError` when something in the text has no meaning.
+ *
+ * @example
+ * ```ts
+ * readSetting('saw square').events // → [{ at: 0, length: 8, value: 'saw' }, { at: 8, length: 8, value: 'square' }]
+ * ```
+ */
+export const readSetting = (text: string): Phrase => {
+  try {
+    return readText(text, oneAtATime(readToken(addSetting)))
   } catch (error) {
     throw forSettings(error, text)
   }

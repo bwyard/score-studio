@@ -196,7 +196,8 @@ describe('a setting with another value for each bar', () => {
 
   it.each([
     ["dur('<.05 .1>')", []],
-    ["wave('<saw square>')", [expect.stringContaining('a setting of the instrument in .chunk() does nothing')]],
+    ["wave('<saw square>')", []],
+    ["room()", [expect.stringContaining('an effect in .chunk() does nothing')]],
   ])('says when a piece of a bar cannot have it: %s', (change, expected) => {
     expect(unheard(readLiveSong(`bass('a2*4').wave('saw').chunk(4, ${change})`))).toEqual(expected)
   })
@@ -230,8 +231,13 @@ describe('a mistake in an option', () => {
     ["fm('a2').modIndex('<2 100>')", /modIndex.*from 0 to 40/],
     ["fm('a2').modIndex('<2@99999999>')", /modIndex.*from 0 to 40/],
     ["fm('a2').modIndex('<2@0>')", /modIndex.*from 0 to 40/],
-    ["fm('a2').modIndex('2 8')", /Write '<2 8>' with one for each bar/],
-    ["synth('a2').res('5 20')", /Write '<5 20>' with one for each bar/],
+    ["fm('a2').modIndex('2 100')", /modIndex.*from 0 to 40/],
+    ["fm('a2').modIndex('2 lots')", /modIndex.*from 0 to 40/],
+    ["fm('a2').modIndex('2 [8')", /needs "\]"/],
+    ["bass('a2').wave('saw sine')", /wave.*Use 'sawtooth', 'square'/],
+    ["kick('x').res('5 20')", /Write '<5 20>' with one for each bar/],
+    ["arp('am').mode('up down')", /Write '<up down>' with one for each bar/],
+    ["sample('a.wav').fit('1 2')", /Write '<1 2>' with one for each bar/],
     ["fm('a2').modIndex('< >')", /modIndex.*from 0 to 40/],
     ["synth('a2').dur('<>')", /dur/],
     ["fm('a2').modIndex(undefined)", /modIndex.*from 0 to 40/],
@@ -264,7 +270,7 @@ describe('a mistake in an option', () => {
     ["synth('a2').note('zz')", /'zz' is not a note/],
     ["synth('a2').fill(8, set({ note: '<c4 e4>' }))", /is not a note.*play\('<c4 e4>'\)/],
     ["theremin('a4', { glide: 61 })", /glide.*0–60/],
-    ["fm('a2').modIndex(lfo(1))", /'<…>' with one for each bar/],
+    ["fm('a2').modIndex(lfo(1))", /from 0 to 40, or text with several/],
     ["bass('a2').envDepth('lots')", /envDepth.*from -20000 to 20000/],
     ["kick('x').wave('square')", /wave/],
     ["kick('x', 'x', { volume: 1 })", /kick takes 1 thing/],

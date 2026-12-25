@@ -3,7 +3,8 @@
 
 import { ScoreError } from '@score/core'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
-import { inTurn } from './setting.js'
+import { hasOwnFilter } from '@score/instruments'
+import { forNotes, inTurn } from './setting.js'
 
 /** A number, one of some words or numbers, or on and off. */
 export type Option =
@@ -118,12 +119,12 @@ const checked = (command: string, option: Option, value: unknown): unknown => {
     const choice = typeof value === 'string' ? own(SHORT, value) ?? value : value
     // In text, true and false are words.
     const chosen = option.choices.find(known => known === choice || (typeof known === 'boolean' && String(known) === choice))
-    return chosen ?? problem(command, value, `Use ${option.choices.map(word).join(', ')}, or '<…>' with one for each bar.`)
+    return chosen ?? problem(command, value, `Use ${option.choices.map(word).join(', ')}, or text with several.`)
   }
   const { least, most } = option
   return typeof value === 'number' && value >= least && value <= most
     ? value
-    : problem(command, value, `Use a number from ${String(least)} to ${String(most)}, or '<…>' with one for each bar.`)
+    : problem(command, value, `Use a number from ${String(least)} to ${String(most)}, or text with several.`)
 }
 
 type Group = Readonly<Record<string, unknown>>
@@ -140,7 +141,7 @@ const replaced = (group: Group, [name = '', ...inside]: ReadonlyArray<string>, v
  *
  * @param desc  - The part so far.
  * @param path  - The option.
- * @param given - A value, or text such as `'<1 5>'` with one for each bar.
+ * @param given - A value, or text such as `'1 5'` with one for each piece of the bar.
  * @returns The fields to change.
  * @throws `ScoreError` when the value does not fit the option.
  */
@@ -148,7 +149,8 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   const command = commandFor(path)
   const option = own(OPTIONS[desc.instrumentType], path)
   if (option === undefined) return {}
-  return inTurn(desc, command, given, (part, one) => {
+  const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path) || (isResonance(path) && !hasOwnFilter(desc.instrumentType))
+  return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
     const value = checked(command, option, one)
     return isResonance(path) ? { _filter: { ...part._filter, Q: value as number } } : { props: replaced(part.props, path.split('.'), value) }
   })
@@ -157,6 +159,9 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
 /** The options of an instrument that have a command named after them, by that name. */
 export const optionCommands = (instrumentType: string): ReadonlyArray<readonly [command: string, path: string]> =>
   Object.keys(OPTIONS[instrumentType] ?? {}).filter(path => !isResonance(path)).map(path => [commandFor(path), path] as const)
+
+/** Options that decide which notes there are, so a note cannot have a value of its own. */
+const OF_THE_PATTERN: Readonly<Record<string, ReadonlyArray<string>>> = { arp: ['mode', 'rate'], sample: ['fit'] }
 
 /** Every option as a path with its value. */
 const pathsIn = (given: Group, before = ''): ReadonlyArray<readonly [path: string, value: unknown]> =>

@@ -1,4 +1,5 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
+import { hasOwnFilter } from '@score/instruments'
 import { missingRoutes } from './buses.js'
 import { duckSources } from './duck.js'
 import { followed } from './names.js'
@@ -10,45 +11,34 @@ import type { SourceTrack } from './tracks.js'
 /** What a chunk can change, besides its notes. */
 const OF_NOTES: ReadonlySet<string> = new Set([
   '_as', '_pattern', '_speed', '_degrade', '_humanize', '_swing', '_stutter', '_mask', '_nudge', '_stepProb', '_applyFn', '_mapNotesFn', '_stretch',
-  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_every', '_turns', '_visual', 'id', 'type',
+  '_phase', '_notes', '_scale', '_pitchOffset', '_octave', '_dur', '_values', '_volume', '_pan', '_filter', '_mute', '_every', '_turns', '_perNote', '_visual', 'id', 'type',
+  'props', '_adsr', '_tone', '_glide',
 ])
-
-/** Settings of the 303 that are about notes. */
-const isNoteProp = (name: string): boolean => name === 'accentSteps' || name === 'slideSteps'
-
-const sameProps = ({ props }: PartDescriptor, { props: others }: PartDescriptor): boolean =>
-  [...Object.keys(props), ...Object.keys(others)].every(name => isNoteProp(name) || props[name] === others[name])
 
 /** The commands behind the fields that a chunk cannot change. */
 const COMMANDS: Readonly<Record<string, string>> = {
-  props: 'a setting of the instrument', instrumentType: 'another instrument', _fadeInBars: '.fadeIn()', _fadeOutBars: '.fadeOut()',
-  _effects: 'an effect', _sends: '.send()', _out: '.to()', _sidechain: '.duck()', _modulations: 'a movement', _layers: '.layer()', _chunks: '.chunk()', _adsr: 'an envelope',
+  instrumentType: 'another instrument', _fadeInBars: '.fadeIn()', _fadeOutBars: '.fadeOut()',
+  _effects: 'an effect', _sends: '.send()', _out: '.to()', _sidechain: '.duck()', _modulations: 'a movement', _layers: '.layer()', _chunks: '.chunk()',
 }
 
 const changedIn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray<string> =>
   Object.entries(changed)
-    .filter(([name, value]) => typeof value !== 'function' && !OF_NOTES.has(name) && !(name === 'props' && sameProps(part, changed)) && value !== (part as unknown as Readonly<Record<string, unknown>>)[name])
+    .filter(([name, value]) => typeof value !== 'function' && !OF_NOTES.has(name) && value !== (part as unknown as Readonly<Record<string, unknown>>)[name])
     .map(([name]) => COMMANDS[name] ?? `.${name.replace('_', '')}()`)
-
-/** A part with every value that it got for some bar. */
-const withEachTurn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray<PartDescriptor> => {
-  const known = Object.values(part._turns ?? {})
-  const added = Object.values(changed._turns ?? {}).filter(turns => !known.includes(turns))
-  return [changed, ...added.flatMap(({ values, fields }) => [...new Set(values)].map(value => ({ ...changed, ...fields(changed, value) })))]
-}
 
 /** What a chunk asks for that a piece of a bar cannot have. */
 const unheardInChunks = (part: PartDescriptor): ReadonlyArray<string> => withChance('variants', () => (part._chunks ?? []).flatMap(({ change }) => {
   const changed = withAddedChanges(part, change(part))
   return [
-    ...[...new Set(withEachTurn(part, changed).flatMap(one => changedIn(part, one)))].map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
+    ...changedIn(part, changed).map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
+    ...(!hasOwnFilter(part.instrumentType) && changed._filter?.Q !== part._filter?.Q ? [`.res() in .chunk() does nothing on ${part.instrumentType}, where it belongs to the whole bar`] : []),
     ...(part._filter?.frequency === undefined && changed._filter?.frequency !== undefined ? ['.cut() in .chunk() needs a .cut() on the part as well'] : []),
   ]
 }))
 
 const unheardIn = (part: PartDescriptor): ReadonlyArray<string> => [
   // A bus plays no notes that could have values of their own.
-  ...(part.instrumentType === 'bus' && Object.keys(part._values ?? {}).length > 0 ? ['text for a setting of a bus'] : []),
+  ...(part.instrumentType === 'bus' && Object.keys({ ...part._values, ...part._perNote }).length > 0 ? ['text for a setting of a bus'] : []),
 ]
 
 const missingSource = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => {

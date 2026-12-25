@@ -6,16 +6,31 @@ import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 
 type Setting = keyof NonNullable<PartDescriptor['_values']>
 
-const valueAt = ({ bars, events }: Phrase, place: number): number | undefined => {
+const valueAt = ({ bars, events }: Phrase, place: number): string | number | undefined => {
   const at = place % (bars * STEPS_PER_BAR)
   const [value] = events.flatMap(event => at >= event.at - NEARLY && at < event.at + event.length - NEARLY ? [event.value] : [])
-  return typeof value === 'number' ? value : undefined
+  return value
 }
 
 const valueOf = ({ _values: values }: PartDescriptor, setting: Setting, place: number): number | undefined => {
   const phrase = values?.[setting]
-  return phrase === undefined ? undefined : valueAt(phrase, place)
+  const value = phrase === undefined ? undefined : valueAt(phrase, place)
+  return typeof value === 'number' ? value : undefined
 }
+
+type PerNote = NonNullable<PartDescriptor['_perNote']>[string]
+
+const withValues = (part: PartDescriptor, valueFor: (setting: PerNote) => string | number | undefined): PartDescriptor =>
+  Object.values(part._perNote ?? {}).reduce((current, setting) => {
+    const value = valueFor(setting)
+    return value === undefined ? current : { ...current, ...setting.fields(current, value) }
+  }, part)
+
+/** A part with the settings that text gives a note written at a place, in 16ths from the start of the song. */
+export const partAt = (part: PartDescriptor, place: number): PartDescriptor => withValues(part, ({ phrase }) => valueAt(phrase, place))
+
+/** A part with the first value of every text, which its track has. The notes count from there. */
+export const partAtFirst = (part: PartDescriptor): PartDescriptor => withValues(part, ({ phrase }) => phrase.events[0]?.value)
 
 type Touch = Pick<NotePlan, 'level' | 'pan' | 'filter'>
 

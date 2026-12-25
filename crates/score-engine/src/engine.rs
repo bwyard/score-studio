@@ -1,4 +1,4 @@
-use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Mix, Send, Touch, Track, pan};
+use crate::bar::{Bar, Event, MAX_SENDS, MAX_TRACKS, Manner, Mix, Send, Touch, Track, pan};
 use crate::convert::{approximate, exact, narrow, whole};
 use crate::duck::Ducking;
 use crate::effects::{self, Chain, Time};
@@ -337,19 +337,19 @@ impl Slot {
     fn enter_bar(self, place: usize, track: &Track, now: Now) -> Self {
         let same_track = self.id == track.id;
         let kept = if same_track { self } else { Self::EMPTY };
-        let kind = Some(discriminant(&track.instrument));
+        let kind = Some(discriminant(&track.usual.instrument));
         Self {
             id: track.id,
             track: Some(place),
             mix: track.mix,
             motion: kept.motion.renewed(),
             choke_group: track.choke_group,
-            is_bus: track.instrument == Instrument::Bus,
+            is_bus: track.usual.instrument == Instrument::Bus,
             ducking: kept
                 .ducking
                 .enter_bar(track.duck, same_track, now.sample, now.sample_rate),
             // A track takes its level with its first note, but a bus has none.
-            gain: if track.instrument == Instrument::Bus && !same_track {
+            gain: if track.usual.instrument == Instrument::Bus && !same_track {
                 track.mix.level.map(|level| level * track.mix.fade[0])
             } else {
                 kept.gain
@@ -491,11 +491,11 @@ impl Slot {
 
     /// `idle` when nothing of the track can be heard, echoes included.
     fn start(self, event: &Event, track: &Track, moment: Moment, now: Now, idle: bool) -> Self {
-        let instrument = &track.instrument;
+        let Manner { instrument, glide } = track.manner(event);
         let Some(voice) = instrument.start(event.note) else {
             return self;
         };
-        let samples = whole(f64::from(track.glide * now.sample_rate));
+        let samples = whole(f64::from(glide * now.sample_rate));
         let (heights, from) = height(event.note, instrument).map_or((self.heights, 1.0), |hz| {
             self.heights.with(hz, now.sample, samples)
         });
@@ -882,7 +882,7 @@ impl Engine {
             ..slot
         };
         let idle = slot.is_silent() && !chain.is_ringing();
-        let next_touch = if track.instrument.has_filter() {
+        let next_touch = if track.usual.instrument.has_filter() {
             Touch::PLAIN
         } else {
             event.touch
@@ -893,7 +893,7 @@ impl Engine {
             ..slot
         };
         let playing = slot
-            .slide(event, &track.instrument, now)
+            .slide(event, &track.manner(event).instrument, now)
             .unwrap_or_else(|| slot.start(event, track, moment, now, idle));
         if let Some(old) = self.slots.get_mut(place) {
             *old = Slot {

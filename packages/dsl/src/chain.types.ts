@@ -57,6 +57,13 @@ export type Turns = {
   readonly fields: (part: PartDescriptor, value: unknown) => Partial<PartDescriptor>
 }
 
+/** A setting with a value for each piece of the bar. A note takes the one where it is written, and keeps it. */
+export type PerNote = {
+  readonly phrase: Phrase
+  /** What one value changes. */
+  readonly fields: (part: PartDescriptor, value: unknown) => Partial<PartDescriptor>
+}
+
 /** A change that plays in one of `n` pieces of the bar, and in the next piece in the next bar. */
 export type Chunk = {
   readonly n: number
@@ -111,6 +118,8 @@ export type PartDescriptor = {
   readonly _every?:         ReadonlyArray<Variation>
   /** Settings with a value for each bar, by their command. */
   readonly _turns?:         Readonly<Record<string, Turns>>
+  /** Settings of the instrument with a value for each piece of the bar, by their command. */
+  readonly _perNote?:       Readonly<Record<string, PerNote>>
   readonly _chunks?:        ReadonlyArray<Chunk>
   readonly _stretch?:       number
   readonly _phase?:         number
@@ -230,7 +239,7 @@ export type ShortMethods<T> = {
   /**
    * Set the resonance: how much the filter sings at its cutoff.
    *
-   * @param amount - From 0.1 to 30. Or text such as `'<5 20>'`, with one for each bar.
+   * @param amount - From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance.
    * @example `bass('a2*8').cut(500).res(15)`
    */
   readonly res:         (amount: Values) => T
@@ -368,9 +377,9 @@ export type ShortMethods<T> = {
   /**
    * Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
    *
-   * @param options - Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text such as `'<1000 5000>'`, with one for each bar.
+   * @param options - Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text: `'1000 5000'` has one for each half of the bar, and `'<1000 5000>'` one for each bar.
    * @example `bass('a2*8').set({ wave: 'square', envDepth: 5000 })`
-   * @example `bass('a2*8').set({ envDepth: '<1000 5000>' })`
+   * @example `fm('a2*4').set({ modIndex: '1 4 8 2' })`
    */
   readonly set:         (...options: ReadonlyArray<Readonly<Record<string, unknown>>>) => T
 }
@@ -721,7 +730,7 @@ export type PitchMethods<T> = {
    * Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
    * A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
    *
-   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
+   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
    * @example `kick808('c1*3 g1').glide(0.1)`
    */
@@ -729,7 +738,7 @@ export type PitchMethods<T> = {
   /**
    * Hold every note for a fixed time, instead of the length of its envelope.
    *
-   * @param seconds - How long a note is held. Or text such as `'<.1 .6>'`, with one for each bar.
+   * @param seconds - How long a note is held. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.
    * @example `synth('c3').hits(0, 8).dur(0.6)`
    */
   readonly dur:         (seconds: Values) => T
@@ -762,28 +771,28 @@ export type LevelMethods<T> = {
   /**
    * Set how long a note takes to reach full level.
    *
-   * @param seconds - `0.005` is a sharp start, `0.5` a slow one. Or text such as `'<0 .5>'`, with one for each bar.
+   * @param seconds - `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.
    * @example `sax('a3').attack(0.8)`
    */
   readonly attack:      (seconds: Values) => T
   /**
    * Set how long a note takes to fall from full level to its sustain level.
    *
-   * @param seconds - Time in seconds. Or text such as `'<.1 .4>'`, with one for each bar.
+   * @param seconds - Time in seconds. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
    * @example `synth('c3').decay(0.2)`
    */
   readonly decay:       (seconds: Values) => T
   /**
    * Set the level a note stays at while it is held.
    *
-   * @param level - From 0 to 1. Or text such as `'<.2 .8>'`, with one for each bar.
+   * @param level - From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.
    * @example `synth('c3').sustain(0.4)`
    */
   readonly sustain:     (level: Values) => T
   /**
    * Set how long a note takes to fade out after it ends.
    *
-   * @param seconds - Time in seconds. Or text such as `'<.1 2>'`, with one for each bar.
+   * @param seconds - Time in seconds. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.
    * @example `sax('a3').release(2)`
    */
   readonly release:     (seconds: Values) => T
@@ -861,7 +870,7 @@ export type SoundMethods<T> = {
   /**
    * Set how bright the noise of a snare or clap is, or the sound of a cowbell.
    *
-   * @param frequency - In Hz, from 20 to 20000. Or text such as `'<2000 8000>'`, with one for each bar.
+   * @param frequency - In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
    * @example `snare(2).tone(4000)`
    */
   readonly tone:        (frequency: Values) => T
@@ -1102,7 +1111,7 @@ export type NamingMethods<T> = {
   /**
    * Let a closed hi-hat ring, as an open one does.
    *
-   * @param isOpen - `true` without it. Or text such as `'<false true>'`, with one for each bar.
+   * @param isOpen - `true` without it. Or text: `'false true'` has one for each half of the bar, and `'<false true>'` one for each bar.
    * @example `hat(4).open()`
    */
   readonly open:        (isOpen?: boolean | string) => T
