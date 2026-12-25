@@ -130,10 +130,14 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Pan | Added to the pan of the track, with the same loudness everywhere |
 | Pitch | In semitones |
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
-| Resonance | Multiplied, in decibels. In a band-pass, the ratio is |
-| Index | Multiplied: how far one sine bends another in the FM sounds |
+| Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
+| Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
 | Detune | Multiplied: how far the waves of pads, supersaws and the like are apart |
 | Drive | Multiplied: how hard the 808 and hard kicks are pressed |
+
+The last four take at most 5 ms too, also into a bar where they do not move.
+
+A drive between 0 and 1 is on the way from the plain sine to the pressed one, and as loud as both. Before, a kick got quieter the nearer it was to 0, and was loud again at 0.
 
 Notes that are sounding move too. A drum keeps its length when its pitch moves, and a sound file plays faster and slower. Their filter is an effect, which moves too.
 

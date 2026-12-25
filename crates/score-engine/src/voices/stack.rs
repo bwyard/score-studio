@@ -224,6 +224,7 @@ pub struct Stack {
     wave: Wave,
     gain: Line,
     opening: Line,
+    q: Line,
     gate: u32,
 }
 
@@ -257,6 +258,7 @@ impl Stack {
             wave: settings.wave,
             gain: Line::at(0.0),
             opening: Line::at(0.0),
+            q: Line::at(settings.filter.q),
             gate: note.gate,
         }
     }
@@ -273,10 +275,11 @@ impl Stack {
             let hz = moved(settings.filter.hz, motion.filter * octaves);
             Filter::opening(hz, sample_rate)
         };
-        let before = if self.age == 0 {
-            Line::at(opening(0.0))
+        let q = settings.filter.resonating(motion.resonance).q;
+        let (before, q_before) = if self.age == 0 {
+            (Line::at(opening(0.0)), Line::at(q))
         } else {
-            self.opening
+            (self.opening, self.q)
         };
         Self {
             wave: settings
@@ -284,6 +287,7 @@ impl Stack {
                 .at(self.began + approximate(self.age) / sample_rate),
             gain: self.gain.towards(gain),
             opening: before.towards(opening(open)),
+            q: q_before.towards(q),
             level,
             open: opened,
             ..self
@@ -336,7 +340,10 @@ impl Stack {
         };
         let [a, b] = now.filters;
         let opening = now.opening.now();
-        let filter = settings.filter.resonating(motion.resonance);
+        let filter = Filter {
+            q: now.q.now(),
+            ..settings.filter
+        };
         let (left, a) = filter.step_open(a, left, opening);
         let (right, b) = if settings.spread > 0.0 {
             filter.step_open(b, right, opening)
@@ -351,6 +358,7 @@ impl Stack {
             filters: [a, b],
             gain: now.gain.next(),
             opening: now.opening.next(),
+            q: now.q.next(),
             gate: now.gate.saturating_sub(1),
             ..now
         };

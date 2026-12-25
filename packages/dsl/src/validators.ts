@@ -146,7 +146,8 @@ const parse = <T>(
 ): T => {
   const result = schema.safeParse(value)
   if (!result.success) {
-    const issue = result.error.issues[0]?.message ?? 'Invalid value.'
+    const [first] = result.error.issues
+    const issue = first?.code === 'invalid_enum_value' ? 'there is no such choice.' : first?.message ?? 'Invalid value.'
     throw ScoreError(`${method}() — ${issue} ${fixHint}`, { received: value, fix: fixHint, docs: '' })
   }
   return result.data

@@ -89,6 +89,12 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "filter": { "type": "lowpass", "Q": 10 } }),
         ),
         (
+            "sax",
+            "resonance",
+            json!({ "filter": { "Q": 12 } }),
+            json!({ "filter": { "Q": 6 } }),
+        ),
+        (
             "pad",
             "resonance",
             json!({ "filter": { "Q": 20 } }),
@@ -127,14 +133,110 @@ fn a_band_that_moves_is_as_narrow_as_its_share_of_the_ratio() {
 }
 
 #[test]
+fn a_band_on_the_whole_track_moves_as_one_in_every_note_does() {
+    let of = |q: f64, movement: Value| {
+        let notes = json!([{ "beat": 0, "frequency": 110, "seconds": 1.8 }]);
+        let mut one = track("one", "fmsynth", json!({}), notes);
+        one["movement"] = movement;
+        one["effects"] = json!([{ "effect": "filter", "params": { "type": "bandpass", "frequency": 600, "Q": q, "moves": true } }]);
+        common::sound(one, 1.8)
+    };
+    let moved = of(8.0, held("resonance", 0.5));
+    assert!(apart(&moved, &of(4.0, json!([]))) < 1e-3);
+    assert!(apart(&moved, &of(8.0, json!([]))) > 1e-2);
+}
+
+/// The largest step between two samples.
+fn step(sound: &[f32]) -> f32 {
+    sound
+        .windows(2)
+        .map(|pair| (pair[0] - pair[1]).abs())
+        .fold(0.0, f32::max)
+}
+
+fn square(setting: &str) -> Value {
+    json!([{ "setting": setting, "low": 0, "high": 1, "source": { "shape": "square", "phase": 0, "turns": 4 } }])
+}
+
+/// The sharpest corner in a sound, which is what a click is in one that is smooth by itself.
+fn corner(sound: &[f32]) -> f32 {
+    sound
+        .windows(3)
+        .map(|three| (three[0] - 2.0 * three[1] + three[2]).abs())
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn a_square_wave_does_not_click() {
+    for (instrument, setting, params, most) in [
+        ("kick808", "drive", json!({ "drive": 3, "decay": 4 }), 0.005),
+        (
+            "synth",
+            "resonance",
+            json!({ "wave": "sine", "filter": { "type": "bandpass", "frequency": 220, "Q": 15 } }),
+            0.02,
+        ),
+    ] {
+        let [sound, still] =
+            [square(setting), json!([])].map(|movement| play(instrument, &params, &movement));
+        assert!(apart(&sound, &still) > 0.05, "{instrument} does not move");
+        let corner = corner(&sound[at(0.3)..]);
+        assert!(corner < most, "{instrument} {setting}: {corner}");
+    }
+}
+
+#[test]
+fn a_reed_with_a_moving_resonance_is_no_louder_than_with_any_that_stays() {
+    let of = |q: f64, movement: Value| {
+        common::peak(&play("sax", &json!({ "filter": { "Q": q } }), &movement))
+    };
+    let loudest = [0.1, 0.5, 1.0, 2.0, 5.0, 15.0]
+        .map(|q| of(q, json!([])))
+        .into_iter()
+        .fold(0.0, f32::max);
+    for shape in ["sine", "square"] {
+        let movement = json!([{ "setting": "resonance", "low": 0, "high": 1, "source": { "shape": shape, "phase": 0, "turns": 4 } }]);
+        let moving = of(15.0, movement);
+        assert!(moving < 1.2 * loudest, "{shape}: {moving}, {loudest}");
+    }
+}
+
+#[test]
+fn a_bar_that_moves_starts_and_ends_without_a_click() {
+    let of = |number: u64, movement: Value| {
+        let notes = if number == 0 {
+            json!([{ "beat": 0 }])
+        } else {
+            json!([])
+        };
+        let mut one = track("one", "kick808", json!({ "drive": 10, "decay": 12 }), notes);
+        one["movement"] = movement;
+        common::bar(&plan(number, vec![one]))
+    };
+    let bars = [json!([]), held("drive", 0.1), json!([])];
+    let mut engine = Engine::new(of(0, bars[0].clone()), SAMPLE_RATE);
+    let mut heard = Vec::new();
+    for next in 1..=bars.len() {
+        let (frames, played) = common::frames(engine, at(2.0));
+        heard.extend(frames.iter().map(|[left, _]| *left));
+        let following = bars
+            .get(next)
+            .map(|movement| of(next as u64, movement.clone()));
+        engine = played.next_bar(following).0;
+    }
+    let loud = |from: f32| common::peak(&heard[at(from)..at(from + 0.1)]);
+    assert!(loud(2.1) < 0.8 * loud(1.9), "{} {}", loud(2.1), loud(1.9));
+    assert!(loud(4.1) > 1.2 * loud(3.9), "{} {}", loud(4.1), loud(3.9));
+    // A sine this deep takes small steps by itself.
+    for line in [2.0, 4.0] {
+        let near = step(&heard[at(line - 0.01)..at(line + 0.02)]);
+        assert!(near < 0.02, "{line}: {near}");
+    }
+}
+
+#[test]
 fn a_setting_moves_without_a_jump() {
     let rising = |setting: &str| json!([{ "setting": setting, "low": 0, "high": 1, "source": { "points": [0, 1] } }]);
-    let step = |sound: &[f32]| {
-        sound
-            .windows(2)
-            .map(|pair| (pair[0] - pair[1]).abs())
-            .fold(0.0, f32::max)
-    };
     for (instrument, setting, params) in [
         ("fmsynth", "index", json!({ "modIndex": 4, "modRatio": 1 })),
         (
@@ -143,8 +245,10 @@ fn a_setting_moves_without_a_jump() {
             json!({ "drive": 1.5, "decay": 2 }),
         ),
     ] {
-        let moving = step(&play(instrument, &params, &rising(setting)));
-        let still = step(&play(instrument, &params, &json!([])));
+        let [moving, still] =
+            [rising(setting), json!([])].map(|movement| play(instrument, &params, &movement));
+        assert!(apart(&moving, &still) > 0.05, "{instrument} does not move");
+        let [moving, still] = [moving, still].map(|sound| step(&sound));
         assert!(moving < 1.1 * still, "{instrument}: {moving}, {still}");
     }
 }
@@ -175,4 +279,21 @@ fn a_movement_that_an_instrument_has_no_use_for_is_named() {
             .skipped;
         assert_eq!(skipped.len(), 1, "{instrument} {setting}: {skipped:?}");
     }
+}
+
+#[test]
+fn a_long_note_of_many_waves_follows_its_resonance() {
+    let of = |q: f64, movement: Value| {
+        let params = json!({ "filter": { "Q": q }, "envelope": { "attack": 0, "sustain": 1 } });
+        play("pad", &params, &movement)
+    };
+    let rising = of(
+        20.0,
+        json!([{ "setting": "resonance", "low": 0, "high": 1, "source": { "points": [0, 1] } }]),
+    );
+    let [none, all] = [0.0, 20.0].map(|q| of(q, json!([])));
+    let end = at(1.75)..at(1.8);
+    let to_all = apart(&rising[end.clone()], &all[end.clone()]);
+    let to_none = apart(&rising[end.clone()], &none[end]);
+    assert!(to_all < 0.25 * to_none, "{to_all} {to_none}");
 }

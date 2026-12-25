@@ -168,6 +168,15 @@ impl Filter {
         }
     }
 
+    /// How much goes into the filter. A band gets less when it is narrow, so its centre passes at its own level. What is
+    /// in the filter keeps its level when the resonance moves.
+    fn share(&self) -> f32 {
+        match self.keep {
+            Keep::Band => 1.0 / self.q,
+            Keep::Low | Keep::High => 1.0,
+        }
+    }
+
     /// How far a filter at `hz` is open, for [`Self::step_open`].
     pub fn opening(hz: f32, sample_rate: f32) -> f32 {
         (std::f32::consts::PI * (hz / sample_rate).min(0.49)).tan()
@@ -176,12 +185,13 @@ impl Filter {
     /// The same as [`Self::step`], with the slow half of the sum done before.
     pub fn step_open(&self, state: SvfState, input: f32, opening: f32) -> (f32, SvfState) {
         let damping = 1.0 / self.q.max(0.01);
+        let input = input * self.share();
         let band =
             (state.band + opening * (input - state.low)) / (1.0 + opening * (opening + damping));
         let low = state.low + opening * band;
         let kept = match self.keep {
             Keep::Low => low,
-            Keep::Band => band / self.q,
+            Keep::Band => band,
             Keep::High => input - damping * band - low,
         };
         let next = SvfState {
@@ -192,11 +202,10 @@ impl Filter {
     }
 
     pub fn step(&self, state: SvfState, input: f32, hz: f32, sample_rate: f32) -> (f32, SvfState) {
-        let (out, state) = svf_step(state, input, hz, self.q, sample_rate);
+        let (out, state) = svf_step(state, input * self.share(), hz, self.q, sample_rate);
         let kept = match self.keep {
             Keep::Low => out.low,
-            // Divided by q so the centre passes at its own level.
-            Keep::Band => out.band / self.q,
+            Keep::Band => out.band,
             Keep::High => out.high,
         };
         (kept, state)
@@ -209,8 +218,8 @@ pub struct SynthSettings {
     wave: Wave,
     hz: f32,
     filter: Option<Filter>,
-    /// Multiplies what the filter lets through.
-    boost: f32,
+    /// Whether a narrower band is made louder.
+    is_reed: bool,
 }
 
 impl SynthSettings {
@@ -222,7 +231,7 @@ impl SynthSettings {
             filter: params
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
-            boost: 1.0,
+            is_reed: false,
         }
     }
 
@@ -249,12 +258,17 @@ impl SynthSettings {
             level: params.group("envelope").envelope(SAX),
             wave: Wave::Saw,
             hz: 440.0,
-            // A narrower band lets less through, so this keeps the loudness while the middle of it stands out.
-            boost: match filter.keep {
-                Keep::Band => (filter.q / REED.q).sqrt(),
-                Keep::Low | Keep::High => 1.0,
-            },
+            is_reed: true,
             filter: Some(filter),
+        }
+    }
+
+    /// A narrower band lets less through, so this keeps the loudness while the middle of it stands out.
+    fn boost(&self, filter: Filter) -> f32 {
+        if self.is_reed && filter.keep == Keep::Band {
+            (filter.q / REED.q).sqrt()
+        } else {
+            1.0
         }
     }
 }
@@ -291,9 +305,9 @@ impl Synth {
         let (filtered, filter) = match &settings.filter {
             Some(filter) => {
                 let hz = moved(filter.hz, motion.filter);
-                filter
-                    .resonating(motion.resonance)
-                    .step(self.filter, tone, hz, sample_rate)
+                let filter = filter.resonating(motion.resonance);
+                let tone = tone * settings.boost(filter);
+                filter.step(self.filter, tone, hz, sample_rate)
             }
             None => (tone, self.filter),
         };
@@ -307,10 +321,7 @@ impl Synth {
             gate: self.gate.saturating_sub(1),
             ..self
         };
-        (
-            filtered * settings.boost * gain,
-            (!has_ended(&level)).then_some(next),
-        )
+        (filtered * gain, (!has_ended(&level)).then_some(next))
     }
 }
 

@@ -45,9 +45,26 @@ describe('a setting of an instrument that moves', () => {
     expect(trackOf("hardstyle('x').drive(lfo(1))").params['drive']).toBeUndefined()
   })
 
-  it('sounds the same in the bars where only a change moves it', () => {
-    const filters = [0, 1].map(bar => trackOf("synth('a2').cut(500).every(2, res(lfo(1)))", bar).params['filter'])
-    expect(filters[0]).toEqual(filters[1])
+  it.each([
+    ["synth('a2')", 'res(lfo(1))'],
+    ["synth('a2').cut(500)", 'res(lfo(1))'],
+    ["pad('am')", 'res(lfo(1))'],
+    ["fm('a2')", 'res(lfo(1))'],
+    ["kick808('x*2')", 'drive(lfo(1))'],
+  ])('leaves the bars alone in which a change does not move it: %s, %s', (part, change) => {
+    const song = `${part}.every(2, ${change})`
+    const soundOf = (code: string, bar: number) => { const { params, effects } = trackOf(code, bar); return { params, effects } }
+    expect(soundOf(song, 1)).toEqual(soundOf(part, 1))
+    expect(soundOf(song, 0)).toEqual(soundOf(`${part}.${change}`, 0))
+  })
+
+  it('keeps the filter in the bars where a change does not move the cutoff', () => {
+    const filters = [0, 1].map(bar => trackOf("synth('a2').every(2, cut(lfo(1)))", bar).params['filter'])
+    expect(filters).toEqual([{ frequency: 1000 }, { frequency: 1000 }])
+  })
+
+  it('says in plain words that there is no such setting', () => {
+    expect(() => readLiveSong("fm('a2').modulate('index', lfo(1))")).toThrow(/no such choice\. Use volume/)
   })
 
   it('takes a layer along for the resonance', () => {

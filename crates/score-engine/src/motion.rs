@@ -121,6 +121,8 @@ pub struct Moving {
     pub now: Motion,
     step: Motion,
     samples_left: u8,
+    /// Whether it was heard before, so that it has somewhere to come from.
+    has_begun: bool,
 }
 
 impl Moving {
@@ -138,12 +140,16 @@ impl Moving {
             tempo: 0.0,
         },
         samples_left: 0,
+        has_begun: false,
     };
 
     /// Exactly where it is at a moment, whatever came before.
     pub fn starting(movements: &[Movement], moment: Moment) -> Self {
         if movements.is_empty() {
-            return Self::STILL;
+            return Self {
+                has_begun: true,
+                ..Self::STILL
+            };
         }
         let now = Motion::at(movements, moment);
         let next = Motion::at(movements, moment.after(STRIDE));
@@ -162,6 +168,45 @@ impl Moving {
                 tempo: 0.0,
             },
             samples_left: STRIDE,
+            has_begun: true,
+        }
+    }
+
+    /// Where it goes from here. Settings that change how loud a note is go no faster than `most` for each sample, or
+    /// a square wave and a new bar would click.
+    fn onwards(self, movements: &[Movement], moment: Moment, most: f32) -> Self {
+        let aim = Self::starting(movements, moment);
+        if !self.has_begun || (movements.is_empty() && self.now == Motion::STILL) {
+            return aim;
+        }
+        let strides = f32::from(STRIDE);
+        let slow = |was: f32, step: f32, now: f32, next: f32| {
+            let was = was + step;
+            let step = (now + next * strides - was) / strides;
+            (was, step.clamp(-most, most))
+        };
+        let (last, by, now, next) = (self.now, self.step, aim.now, aim.step);
+        let resonance = slow(last.resonance, by.resonance, now.resonance, next.resonance);
+        let index = slow(last.index, by.index, now.index, next.index);
+        let detune = slow(last.detune, by.detune, now.detune, next.detune);
+        let drive = slow(last.drive, by.drive, now.drive, next.drive);
+        Self {
+            now: Motion {
+                resonance: resonance.0,
+                index: index.0,
+                detune: detune.0,
+                drive: drive.0,
+                ..now
+            },
+            step: Motion {
+                resonance: resonance.1,
+                index: index.1,
+                detune: detune.1,
+                drive: drive.1,
+                ..next
+            },
+            samples_left: STRIDE,
+            has_begun: true,
         }
     }
 
@@ -173,9 +218,9 @@ impl Moving {
         }
     }
 
-    pub fn step(self, movements: &[Movement], moment: Moment) -> Self {
-        if movements.is_empty() || self.samples_left <= 1 {
-            return Self::starting(movements, moment);
+    pub fn step(self, movements: &[Movement], moment: Moment, most: f32) -> Self {
+        if self.samples_left <= 1 {
+            return self.onwards(movements, moment, most);
         }
         let Self { now, step, .. } = self;
         Self {
@@ -347,7 +392,7 @@ mod tests {
         let movements = rising(0.0, 1.0);
         let start = Moving::starting(&movements, moment(0));
         (1..BAR - u16::from(STRIDE)).fold(start, |moving, sample| {
-            let moving = moving.step(&movements, moment(sample));
+            let moving = moving.step(&movements, moment(sample), 1.0);
             assert_near(moving.now, Motion::at(&movements, moment(sample)));
             moving
         });
@@ -357,7 +402,43 @@ mod tests {
     fn a_new_bar_is_followed_from_its_first_sample() {
         let old = Moving::starting(&rising(0.0, 1.0), moment(0));
         let next = rising(0.5, 0.7);
-        let moving = old.renewed().step(&next, moment(0));
-        assert_near(moving.now, Motion::at(&next, moment(0)));
+        let there = Motion::at(&next, moment(0));
+        let moving = old.renewed().step(&next, moment(0), 1.0);
+        let kept = |motion: Motion| Motion {
+            resonance: 0.0,
+            index: 0.0,
+            detune: 0.0,
+            drive: 0.0,
+            ..motion
+        };
+        assert_near(kept(moving.now), kept(there));
+        // A track that was not there before has nowhere to come from.
+        let new = Moving::STILL.renewed().step(&next, moment(0), 1.0);
+        assert_near(new.now, there);
+    }
+
+    #[test]
+    fn what_changes_the_loudness_goes_no_faster_than_it_may_and_arrives() {
+        let most = 0.01;
+        let low = rising(0.2, 0.2);
+        let start = Moving::STILL.step(&[], moment(0), most);
+        let went = |start: Moving, movements: &[Movement]| {
+            (1..300).fold((start, 0.0_f32), |(moving, fastest), sample| {
+                let next = moving.step(movements, moment(sample), most);
+                let by = [
+                    next.now.resonance - moving.now.resonance,
+                    next.now.index - moving.now.index,
+                    next.now.detune - moving.now.detune,
+                    next.now.drive - moving.now.drive,
+                ];
+                (next, by.iter().fold(fastest, |all, by| all.max(by.abs())))
+            })
+        };
+        let (down, fastest) = went(start, &low);
+        assert!((fastest - most).abs() < 1e-5, "{fastest}");
+        assert_near(down.now, Motion::at(&low, moment(299)));
+        let (up, fastest) = went(down.renewed(), &[]);
+        assert!((fastest - most).abs() < 1e-5, "{fastest}");
+        assert_near(up.now, Motion::STILL);
     }
 }

@@ -26,36 +26,47 @@ const PRESSED = 5
 
 type Moving = NonNullable<PartDescriptor['_modulations']>[number]['param']
 
-/** Also when only `.every()` moves it, so the tone stays the same in the bars between. It tries every change, so it is worked out once. */
-const everMoves = ({ variants }: SourceTrack): ReadonlySet<Moving> =>
-  new Set(variants().flatMap(({ _modulations: movements = [] }) => movements.map(({ param }) => param)))
+const moves = ({ _modulations: movements = [] }: PartDescriptor, setting: Moving): boolean =>
+  movements.some(({ param }) => param === setting)
 
-const movesFilter = (moves: ReadonlySet<Moving>): boolean => moves.has('filter') || moves.has('resonance')
+/** What the song leaves out, for the movements of a track. */
+type Usual = { readonly hasFilter: boolean; readonly filter: Params; readonly drive: Params }
 
-const usualFilter = (moves: ReadonlySet<Moving>): Params => moves.has('resonance') ? { Q: SINGING } : {}
+/**
+ * A moving cutoff has its filter also in the bars where `.every()` leaves it still, so the tone stays the same. The
+ * resonance and the drive are strong, so they are only there while they move. It tries every change, so it is worked out once.
+ */
+const usualFor = ({ part, variants }: SourceTrack): Usual => {
+  const sings = moves(part, 'resonance')
+  return {
+    hasFilter: sings || variants().some(variant => moves(variant, 'filter')),
+    filter: sings ? { Q: SINGING } : {},
+    drive: moves(part, 'drive') ? { drive: PRESSED } : {},
+  }
+}
 
 const acidFilter = ({ props, _filter: filter = {} }: PartDescriptor): Params =>
   ({ cutoff: filter.frequency ?? props['cutoff'], resonance: filter.Q ?? props['resonance'] })
 
-const filterParams = (part: PartDescriptor, moves: ReadonlySet<Moving>): Params => {
+const filterParams = (part: PartDescriptor, { hasFilter, filter }: Usual): Params => {
   const { instrumentType, props, _filter } = part
   if (instrumentType === 'bass-303') return acidFilter(part)
   if (!hasOwnFilter(instrumentType)) return {}
-  const usual = WITHOUT_FILTER.has(instrumentType) ? { frequency: HALF_OPEN, ...usualFilter(moves) } : usualFilter(moves)
-  const isAsked = _filter !== undefined || moves.has('resonance') || (WITHOUT_FILTER.has(instrumentType) && moves.has('filter'))
+  const usual = WITHOUT_FILTER.has(instrumentType) ? { frequency: HALF_OPEN, ...filter } : filter
+  const isAsked = _filter !== undefined || 'Q' in filter || (WITHOUT_FILTER.has(instrumentType) && hasFilter)
   return isAsked ? { filter: { ...usual, ...(props['filter'] as object | undefined), ..._filter } } : {}
 }
 
 /** Reads the settings of any part that the instrument of a track plays. */
 const settingsFor = (track: SourceTrack): (part: PartDescriptor) => Params => {
   const isDrum = track.instrument.kind === 'drum'
-  const moves = everMoves(track)
+  const usual = usualFor(track)
   const isUsed = (key: string): boolean => !isDrum && USED_BY_NOTES.has(key)
   return part => defined({
-    ...(part.instrumentType === 'kick808' && moves.has('drive') ? { drive: PRESSED } : {}),
+    ...(part.instrumentType === 'kick808' ? usual.drive : {}),
     ...Object.fromEntries(Object.entries(part.props).filter(([key]) => !isUsed(key))),
     ...(isDrum ? { ...part._adsr } : { envelope: part._adsr }),
-    ...filterParams(part, moves),
+    ...filterParams(part, usual),
     tone: part._tone ?? part.props['tone'],
     glide: part._glide ?? part.props['glide'],
   })
@@ -116,9 +127,9 @@ const atTempo = (params: Params, bpm: number): Params =>
 const filterEffect = (track: SourceTrack): ReadonlyArray<EffectPlan> => {
   const { part } = track
   if (hasOwnFilter(part.instrumentType)) return []
-  const moves = everMoves(track)
-  if (part._filter === undefined && !movesFilter(moves)) return []
-  return [{ effect: 'filter', params: defined({ frequency: HALF_OPEN, ...usualFilter(moves), ...part._filter, moves: true }) }]
+  const { hasFilter, filter } = usualFor(track)
+  if (part._filter === undefined && !hasFilter) return []
+  return [{ effect: 'filter', params: defined({ frequency: HALF_OPEN, ...filter, ...part._filter, moves: true }) }]
 }
 
 const SPACES: ReadonlySet<string> = new Set(['reverb', 'delay'])

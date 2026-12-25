@@ -10,6 +10,7 @@ use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 const LOWEST: f32 = 20.0;
 const HIGHEST: f32 = 20_000.0;
+const NARROWEST: f32 = 0.01;
 const MOST_DECIBELS: f32 = 40.0;
 
 /// Where the bands of the equaliser turn, in Hz.
@@ -101,11 +102,14 @@ impl Band {
         ]
     }
 
-    /// The same filter, `times` higher and with `resonance` times the decibels.
+    /// The same filter, `times` higher and with `resonance` times the decibels, or the ratio where it has one.
     pub fn moved(self, times: f32, resonance: f32) -> Self {
         Self {
             hz: (self.hz * times).clamp(LOWEST, HIGHEST),
-            q: louder(self.q, resonance),
+            q: match self.kind {
+                Kind::LowPass | Kind::HighPass => louder(self.q, resonance),
+                _ => (self.q * resonance).max(NARROWEST),
+            },
             ..self
         }
     }
