@@ -277,6 +277,7 @@ export const Arp = (notes: string | (string | number)[] | ArpDSLProps): Chainabl
  * ```ts
  * Sample('./samples/clap.wav').play('- x - x')
  * Sample({ path: './samples/break.flac', rate: 0.9, loop: true })
+ * Sample('./samples/break.flac').fit(2).pitch(-3)
  * ```
  */
 export const Sample = (path: string | SampleProps): ChainablePart =>

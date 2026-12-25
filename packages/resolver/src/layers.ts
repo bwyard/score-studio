@@ -1,7 +1,7 @@
 import { isPhrase, onlyHits, soundOf, wholeOf } from '@score/dsl'
 import type { PartDescriptor, Phrase } from '@score/dsl'
 import { findInstrument } from '@score/instruments'
-import { isHit, NO_BEND, partInBar, piecesOf, variantsOf, withEveryChange } from './steps.js'
+import { barsOf, fittedBars, isHit, NO_BEND, partInBar, piecesOf, variantsOf, withEveryChange } from './steps.js'
 import type { Moment, Piece } from './steps.js'
 import { STEPS_PER_BAR } from './time.js'
 import { DRONE_PITCH } from './pitch.js'
@@ -137,8 +137,9 @@ const notesOf = (part: PartDescriptor): NonNullable<PartDescriptor['_notes']> =>
 const firstOf = (names: ReadonlyArray<keyof PartDescriptor>, layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> =>
   Object.fromEntries(names.map(name => [name, layer[name] ?? whole[name]] as const).filter(([, value]) => value !== undefined))
 
-/** Whether a layer has no pattern of its own, so that it plays along with the whole. */
-export const isFollowing = ({ _pattern: pattern, _isCopy: isCopy }: PartDescriptor): boolean => pattern === undefined && isCopy !== true
+/** Whether a layer has nothing of its own to play, so that it plays along with the whole. A sample that fits some bars has. */
+export const isFollowing = (part: PartDescriptor): boolean =>
+  part._pattern === undefined && part._isCopy !== true && fittedBars(part) === undefined
 
 const hasNotes = ({ _notes: notes = [] }: PartDescriptor): boolean => notes.length > 0
 
@@ -179,11 +180,17 @@ const soundsLike = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartD
   return { ...filterOf(layer, whole), ...(movements.length === 0 ? {} : { _modulations: movements }) }
 }
 
+/** The bars that a sample fits count for its layers as well. */
+const rhythmPropsOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
+  const bars = barsOf(layer) ?? barsOf(whole)
+  return { ...firstOf(RHYTHM, layer, whole), ...(bars === undefined ? {} : { _stretch: bars }) }
+}
+
 /** A layer with something of its own to play stays as it is. Any other plays along with the whole. */
 const joined = (layer: PartDescriptor, whole: PartDescriptor): PartDescriptor => {
   if (!isFollowing(layer)) return layer
   const fields: Partial<PartDescriptor> = {
-    ...firstOf(RHYTHM, layer, whole),
+    ...rhythmPropsOf(layer, whole),
     _speed: (whole._speed ?? 1) * (layer._speed ?? 1),
     _nudge: (whole._nudge ?? 0) + (layer._nudge ?? 0),
     ...soundsLike(layer, whole),

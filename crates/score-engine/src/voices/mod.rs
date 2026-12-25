@@ -237,7 +237,7 @@ impl Instrument {
 
     /// True when a note goes on until the next one starts, whatever its length.
     pub fn never_stops(&self) -> bool {
-        matches!(self, Self::Sample(settings) if settings.looped)
+        matches!(self, Self::Sample(settings) if settings.is_looped())
     }
 
     /// The voice of a note, unless this plays none.

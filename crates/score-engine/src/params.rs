@@ -68,7 +68,12 @@ impl<'a> Params<'a> {
     }
 
     pub fn flag(self, name: &str) -> bool {
-        self.get(name, Value::as_bool).unwrap_or(false)
+        self.choice(name).unwrap_or(false)
+    }
+
+    /// On or off, or `None` when the song does not say.
+    pub fn choice(self, name: &str) -> Option<bool> {
+        self.get(name, Value::as_bool)
     }
 
     pub fn text(self, name: &str) -> Option<&'a str> {

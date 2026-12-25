@@ -228,9 +228,20 @@ const tidy = (tick: number): number => Math.max(0, Math.round(tick * 1e9) / 1e9)
 /** One step of the pattern, counted from the start of the song, and when it plays in 16ths from the bar line. */
 type Place = { readonly position: number; readonly tick: number }
 
+/** The bars that a sample without a pattern fits. It starts again after them. The rate stays within what the engine plays. */
+export const fittedBars = ({ _pattern, instrumentType, props }: PartDescriptor): number | undefined => {
+  const { fit, rate = 1 } = props as { readonly fit?: number; readonly rate?: number }
+  return instrumentType === 'sample' && _pattern === undefined && fit !== undefined ? fit / Math.min(Math.max(rate, 0.01), 100) : undefined
+}
+
+/** The bars one round of the pattern takes, when the song says so. */
+export const barsOf = (part: PartDescriptor): number | undefined => part._stretch ?? fittedBars(part)
+
 /** Pattern steps for each 16th note. `.stretch()` picks the speed that makes the pattern fit. */
-const speedOf = (part: PartDescriptor, length: number): number =>
-  (part._speed ?? 1) * (part._stretch === undefined ? 1 : length / (part._stretch * STEPS_PER_BAR))
+const speedOf = (part: PartDescriptor, length: number): number => {
+  const bars = barsOf(part)
+  return (part._speed ?? 1) * (bars === undefined ? 1 : length / (bars * STEPS_PER_BAR))
+}
 
 /** The first step at or after a bar line. A bar ends where the next one starts, so no step is lost or played twice. */
 const firstAt = (bar: number, speed: number): number => Math.ceil(bar * STEPS_PER_BAR * speed - TINY)

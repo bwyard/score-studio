@@ -58,6 +58,25 @@ pub fn bar(plan: &Value) -> Box<Bar> {
     prepared.bar
 }
 
+/// A sound file as a record, and one that follows the tempo.
+fn samples(number: u64) -> [Value; 2] {
+    let is_odd = number % 2 == 1;
+    [
+        track(
+            "sample",
+            "sample",
+            json!({ "path": "tone.wav", "rate": 1.3, "loop": is_odd }),
+            json!([{ "beat": 0 }, { "beat": 2 }]),
+        ),
+        track(
+            "stretched",
+            "sample",
+            json!({ "path": "tone.wav", "fit": 0.4, "loop": !is_odd }),
+            json!([{ "beat": 0 }, { "beat": 1.5, "pitch": 3 }]),
+        ),
+    ]
+}
+
 /// A test signal that uses every voice and effect. Not music.
 pub fn everything(number: u64) -> Value {
     let beats = json!([{ "beat": 0 }, { "beat": 1 }, { "beat": 2 }, { "beat": 3 }]);
@@ -122,6 +141,7 @@ pub fn everything(number: u64) -> Value {
     let mut space = track("space", "bus", json!({}), json!([]));
     space["effects"] =
         json!([{ "effect": "reverb", "params": { "size": 0.2 * (number % 5) as f64, "mix": 1 } }]);
+    let [sample, stretched] = samples(number);
     plan(
         number,
         vec![
@@ -137,12 +157,8 @@ pub fn everything(number: u64) -> Value {
             ),
             track("noise", "hihat", json!({}), json!([{ "beat": 0.5 }])),
             sax,
-            track(
-                "sample",
-                "sample",
-                json!({ "path": "tone.wav", "rate": 1.3, "loop": number % 2 == 1 }),
-                json!([{ "beat": 0 }, { "beat": 2 }]),
-            ),
+            sample,
+            stretched,
             drone,
             synth,
             track("kick808", "kick808", json!({}), json!([{ "beat": 0 }])),

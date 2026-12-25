@@ -873,7 +873,9 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `path` |  | The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. | *needed* |
-| `rate` | `.rate()` | How fast it plays. 2 is twice as fast and an octave higher. From 0.01 to 100. | `1` |
+| `rate` | `.rate()` | How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100. | `1` |
+| `fit` | `.fit()` | The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it. |  |
+| `keyLock` | `.keyLock()` | `true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false` plays it as a record. With `fit` it is on unless you say `false`. | `false` |
 | `loop` | `.loop()` | `true` plays it over and over until the next hit. | `false` |
 | `attack` | `.attack()` | Seconds it takes to fade in. From 0 to 60. | `0` |
 | `decay` | `.decay()` | Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`. |  |
@@ -883,6 +885,7 @@ Its options. Write them after the notes, or use the command.
 ```js
 Sample('./samples/clap.wav').play('- x - x')
 Sample({ path: './samples/break.flac', rate: 0.9, loop: true })
+Sample('./samples/break.flac').fit(2).pitch(-3)
 ```
 
 ### `Theremin(pitch?)`
@@ -2057,7 +2060,8 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 
 ### `.pitch(semitones)`
 
-Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does,
+unless it has `.fit()` or `.keyLock()`.
 A hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.
 
 - `semitones`: Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.

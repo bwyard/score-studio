@@ -1,3 +1,4 @@
+use crate::hits::hits;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -12,10 +13,14 @@ pub type Frame = [f32; 2];
 /// It stays in memory until the program ends, so the audio thread can hold one without ever having
 /// to free it.
 #[derive(Clone, Copy)]
-pub struct Sound(&'static [Frame]);
+pub struct Sound {
+    frames: &'static [Frame],
+    hits: &'static [u32],
+}
 
 impl Sound {
-    /// Values that are not numbers become silence, and absurdly loud ones are brought down.
+    /// Values that are not numbers become silence, and absurdly loud ones are brought down. Finds the hits in it too, so
+    /// call it before the sound reaches the audio thread.
     #[must_use]
     pub fn new(mut frames: Vec<Frame>) -> Self {
         for x in frames.iter_mut().flatten() {
@@ -25,24 +30,32 @@ impl Sound {
                 x.clamp(-LOUDEST, LOUDEST)
             };
         }
-        Self(frames.leak())
+        Self {
+            hits: hits(&frames).leak(),
+            frames: frames.leak(),
+        }
     }
 
     pub(crate) fn frames(self) -> &'static [Frame] {
-        self.0
+        self.frames
+    }
+
+    /// The first frame of every hit, in order.
+    pub(crate) fn hits(self) -> &'static [u32] {
+        self.hits
     }
 }
 
 impl PartialEq for Sound {
     /// The same sound in memory, not just an equal one.
     fn eq(&self, other: &Self) -> bool {
-        std::ptr::eq(self.0, other.0)
+        std::ptr::eq(self.frames, other.frames)
     }
 }
 
 impl fmt::Debug for Sound {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Sound({} frames)", self.0.len())
+        write!(f, "Sound({} frames)", self.frames.len())
     }
 }
 
