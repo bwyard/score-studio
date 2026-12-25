@@ -1,59 +1,178 @@
 //! Where the hits in a sound file are, found once when it is loaded.
+//!
+//! It listens in eight bands, so a soft hi-hat shows above a loud bass. A hit is where most of them get louder than they
+//! were for longer than one wave of a bass, and by more than is usual around it. This is known as spectral flux.
 
 use crate::convert::approximate;
 use crate::sound::Frame;
+use std::f32::consts::TAU;
 
 /// Frames in one piece of the sound, about a millisecond.
 const PIECE: usize = 64;
-/// Pieces before a hit that have to be quieter, 16 ms.
-const BEFORE: usize = 12;
-/// Pieces in which a hit gets to its loudest.
-const RISE: usize = 3;
+/// Bands of an octave each. The highest is around a quarter of the sample rate.
+const BANDS: usize = 8;
+/// How narrow a band is.
+const NARROW: f32 = 0.35;
+/// Frames that go through the bands before the start, which are the last ones of the file.
+const WARM_UP: usize = 4_800;
+/// Pieces before a hit that are quieter. 37 ms, so that not every wave of a bass counts as a hit.
+const BEFORE: usize = 28;
+/// Pieces that show how far it rises.
+const GROWS: usize = 20;
+/// It has started when it has risen by this share of that.
+const STARTED: f32 = 0.3;
 /// Pieces on both sides that rise less than a hit does.
-const AROUND: usize = 8;
-/// How much louder a hit is than what comes before it, as a natural logarithm of the energy. About 7 dB.
-const LOUDER: f32 = 1.6;
-/// How far below the loudest piece a hit can be, on the same scale. About 39 dB.
-const QUIETEST: f32 = 9.0;
+const AROUND: usize = 23;
+/// Pieces on both sides that say what is usual, a tenth of a second.
+const USUAL: usize = 75;
+/// How much a hit rises on average over the bands, as a natural logarithm of the energy.
+const LEAST: f32 = 0.3;
+/// How many times more that is than usual.
+const ABOVE: f32 = 2.5;
+/// What counts as silence, next to the energy of the loudest band and piece.
+const SILENCE: f32 = 1e-5;
 /// Frames between two hits.
 const APART: u32 = 1_500;
-/// A hit has started when it gets to this share of its first peak.
+/// Pieces in which the front of a hit is.
+const FRONT: usize = 3;
+/// The front is where it gets to this share of its first peak.
 const NEAR_PEAK: f32 = 0.2;
 /// Frames before that which belong to it too.
-const MARGIN: u32 = 24;
+const MARGIN: usize = 24;
+
+type Bands = [f32; BANDS];
+
+/// Lets the tones of one band through.
+#[derive(Clone, Copy)]
+struct Band {
+    gain: f32,
+    last: f32,
+    last_but_one: f32,
+    /// The last two frames that went in, and that came out.
+    heard: [Frame; 2],
+    given: [Frame; 2],
+}
+
+impl Band {
+    /// The first is seven octaves below the last.
+    fn all() -> [Self; BANDS] {
+        let mut turn = TAU / 4.0;
+        let mut bands = [(); BANDS].map(|()| {
+            let width = turn.sin() * NARROW;
+            let band = Self {
+                gain: width / (1.0 + width),
+                last: 2.0 * turn.cos() / (1.0 + width),
+                last_but_one: (width - 1.0) / (1.0 + width),
+                heard: [[0.0; 2]; 2],
+                given: [[0.0; 2]; 2],
+            };
+            turn /= 2.0;
+            band
+        });
+        bands.reverse();
+        bands
+    }
+
+    /// The energy of what comes through. In place, because a file has millions of frames.
+    fn hear(&mut self, frame: Frame) -> f32 {
+        let [[_, _], [old_left, old_right]] = self.heard;
+        let [[left, right], [older_left, older_right]] = self.given;
+        let through = |now: f32, old: f32, last: f32, last_but_one: f32| {
+            self.gain * (now - old) + self.last * last + self.last_but_one * last_but_one
+        };
+        let given = [
+            through(frame[0], old_left, left, older_left),
+            through(frame[1], old_right, right, older_right),
+        ];
+        self.heard = [frame, self.heard[0]];
+        self.given = [given, self.given[0]];
+        given[0] * given[0] + given[1] * given[1]
+    }
+}
+
+/// The logarithm of the energy in each band, for each piece.
+fn energies(frames: &[Frame]) -> Vec<Bands> {
+    let mut bands = Band::all();
+    for frame in frames.iter().skip(frames.len().saturating_sub(WARM_UP)) {
+        for band in &mut bands {
+            band.hear(*frame);
+        }
+    }
+    let energies: Vec<Bands> = frames
+        .chunks(PIECE)
+        .map(|piece| {
+            let mut sums = [0.0; BANDS];
+            for frame in piece {
+                for (sum, band) in sums.iter_mut().zip(&mut bands) {
+                    *sum += band.hear(*frame);
+                }
+            }
+            let count = u32::try_from(piece.len()).map_or(1.0, approximate);
+            sums.map(|sum| sum / count)
+        })
+        .collect();
+    let loudest = energies.iter().flatten().copied().fold(0.0, f32::max);
+    let silence = loudest * SILENCE + 1e-12;
+    energies
+        .iter()
+        .map(|bands| bands.map(|energy| (energy + silence).ln()))
+        .collect()
+}
+
+/// Values from a place on. After the last one comes the first.
+fn round<T: Copy>(values: &[T], from: usize) -> impl Iterator<Item = T> {
+    let from = from.checked_rem(values.len()).unwrap_or(0);
+    values.iter().cycle().skip(from).copied()
+}
+
+/// The loudest that each band is.
+fn loudest(pieces: impl Iterator<Item = Bands>) -> Bands {
+    pieces.fold([f32::MIN; BANDS], |mut most, bands| {
+        for (most, energy) in most.iter_mut().zip(bands) {
+            *most = most.max(energy);
+        }
+        most
+    })
+}
+
+/// How much louder the bands are than before, on average. One that gets quieter does not count.
+fn rise(before: Bands, after: Bands) -> f32 {
+    let rises = before.iter().zip(after);
+    rises
+        .map(|(before, after)| (after - before).max(0.0))
+        .sum::<f32>()
+        / 8.0
+}
 
 /// The first frame of every hit, in order.
 ///
 /// The end counts as what comes before the start, because a loop plays it that way.
 pub fn hits(frames: &[Frame]) -> Vec<u32> {
-    // What changes from frame to frame is mostly high tones, so a hi-hat shows above a bass.
-    let before = frames.last().into_iter().chain(frames);
-    let changes: Vec<Frame> = frames
-        .iter()
-        .zip(before)
-        .map(|([left, right], [old_left, old_right])| [left - old_left, right - old_right])
+    let pieces = energies(frames);
+    let count = pieces.len();
+    // So many pieces back, on a file of any length.
+    let back = |n: usize, by: usize| n + count * by.div_ceil(count.max(1)) - by;
+    let before = |n: usize| loudest(round(&pieces, back(n, BEFORE)).take(BEFORE.min(count)));
+    let rises: Vec<f32> = (0..count)
+        .map(|n| rise(before(n), loudest(round(&pieces, n).take(GROWS))))
         .collect();
-    let (low_energy, high_energy) = (energy(frames), energy(&changes));
-    let loudest = low_energy.iter().copied().fold(f32::MIN, f32::max);
-    let rises: Vec<(f32, bool)> = (0..low_energy.len())
-        .map(|n| {
-            if most(&low_energy, n, RISE) < loudest - QUIETEST {
-                return (0.0, false);
-            }
-            let (low, high) = (rise(&low_energy, n), rise(&high_energy, n));
-            (low.max(high), high > low)
-        })
-        .collect();
-    let heights: Vec<f32> = rises.iter().map(|(rise, _)| *rise).collect();
-    let count = heights.len();
+    let around = |n: usize, side: usize| round(&rises, back(n, side)).take(2 * side + 1);
     let mut found: Vec<u32> = rises
         .iter()
+        .copied()
         .enumerate()
-        .filter(|(n, (rise, _))| {
-            let around = most(&heights, n + count - AROUND.min(count), 2 * AROUND + 1);
-            *rise > LOUDER && *rise >= around
+        .filter(|(n, rise)| {
+            let usual = around(*n, USUAL).sum::<f32>() / 151.0;
+            *rise > LEAST && *rise > ABOVE * usual && around(*n, AROUND).all(|x| x <= *rise)
         })
-        .map(|(n, (_, is_high))| front(if *is_high { &changes } else { frames }, n * PIECE))
+        .map(|(n, whole)| {
+            let before = before(n);
+            let quiet = round(&pieces, n)
+                .take(GROWS)
+                .take_while(|bands| rise(before, *bands) < STARTED * whole)
+                .count();
+            front(frames, (n + quiet % GROWS) * PIECE)
+        })
         .collect();
     // One that starts across the end is at the start.
     found.sort_unstable();
@@ -65,47 +184,22 @@ pub fn hits(frames: &[Frame]) -> Vec<u32> {
     })
 }
 
-/// Just before the sound first gets near the loudest it is in the pieces from `start` on.
-fn front(sound: &[Frame], start: usize) -> u32 {
-    let near = || {
-        let round = sound.iter().cycle().skip(start).take(RISE * PIECE);
-        round.map(|[left, right]| left.abs().max(right.abs()))
+/// Just before the sound first gets near its peak in the pieces from `start` on. It goes by how much it changes from
+/// frame to frame, which is mostly high tones.
+fn front(frames: &[Frame], start: usize) -> u32 {
+    let changes = |from: usize, count: usize| {
+        let from = from + frames.len();
+        round(frames, from)
+            .zip(round(frames, from - 1))
+            .take(count)
+            .map(|([left, right], [old_left, old_right])| {
+                (left - old_left).abs().max((right - old_right).abs())
+            })
     };
-    let peak = near().fold(0.0, f32::max);
-    let quiet = near().take_while(|x| *x < peak * NEAR_PEAK).count();
-    let place = (start + quiet).checked_rem(sound.len()).unwrap_or(0);
-    u32::try_from(place)
-        .unwrap_or(u32::MAX)
-        .saturating_sub(MARGIN)
-}
-
-/// The logarithm of the energy of each piece, on both sides together.
-fn energy(sound: &[Frame]) -> Vec<f32> {
-    sound
-        .chunks(PIECE)
-        .map(|piece| {
-            let count = u32::try_from(piece.len()).map_or(1.0, approximate);
-            (piece.iter().flatten().map(|x| x * x).sum::<f32>() / count + 1e-9).ln()
-        })
-        .collect()
-}
-
-/// The largest of `count` values from place `from` on. After the last one comes the first.
-fn most(values: &[f32], from: usize, count: usize) -> f32 {
-    let from = from.checked_rem(values.len()).unwrap_or(0);
-    values
-        .iter()
-        .cycle()
-        .skip(from)
-        .take(count)
-        .copied()
-        .fold(f32::MIN, f32::max)
-}
-
-fn rise(values: &[f32], n: usize) -> f32 {
-    let count = values.len();
-    let before = BEFORE.min(count);
-    most(values, n, RISE) - most(values, n + count - before, before)
+    let peak = changes(start, FRONT * PIECE).fold(0.0, f32::max);
+    let quiet = changes(start, FRONT * PIECE).take_while(|x| *x < peak * NEAR_PEAK);
+    let place = (start + quiet.count()).checked_rem(frames.len());
+    u32::try_from(place.unwrap_or(0).saturating_sub(MARGIN)).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -132,7 +226,7 @@ mod tests {
         assert_eq!(found.len(), starts.len(), "{found:?}");
         for (found, start) in found.iter().zip(starts) {
             assert!(
-                (start.saturating_sub(48)..=start + 8).contains(found),
+                (start.saturating_sub(48)..=start.saturating_sub(8)).contains(found),
                 "{found} for {start}"
             );
         }
@@ -188,6 +282,77 @@ mod tests {
     #[test]
     fn hits_do_not_crowd_each_other() {
         assert_eq!(hits(&struck(&[10_000, 10_700], 30_000)).len(), 1);
-        assert_eq!(hits(&struck(&[10_000, 13_000], 30_000)).len(), 2);
+        assert_eq!(hits(&struck(&[10_000, 14_500], 30_000)).len(), 2);
+    }
+
+    #[test]
+    fn a_loop_that_starts_in_the_middle_of_a_wave_has_no_hit_there() {
+        let wave = |n: u32| (approximate(n % 480) / 480.0 * TAU).cos();
+        let tone: Vec<Frame> = (0..48_000).map(|n| [wave(n); 2]).collect();
+        assert_eq!(hits(&tone), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn a_small_rise_between_loud_hits_is_none() {
+        let sound: Vec<Frame> = (0..60_000_u32)
+            .map(|n| {
+                let fall = |start: u32, size: f32| {
+                    let since = n.checked_sub(start).map(approximate);
+                    since.map_or(0.0, |since| size * (-since / 1_500.0).exp())
+                };
+                let loud = [10_000, 20_000, 30_000, 40_000].map(|start| fall(start, 4.0));
+                let level = 0.5 + loud.iter().sum::<f32>() + fall(27_000, 0.5);
+                [level * (approximate(n) * 0.05).sin(); 2]
+            })
+            .collect();
+        let found = hits(&sound);
+        assert!(found.len() >= 4, "{found:?}");
+        assert!(
+            !found.iter().any(|hit| (26_000..29_000).contains(hit)),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn steady_noise_has_few() {
+        // Its low bands go up and down all the time, as chance has it.
+        let noise = |n: u32| {
+            let mixed = (n ^ (n >> 7)).wrapping_mul(0x9E37_79B1);
+            let mixed = (mixed ^ (mixed >> 15)).wrapping_mul(0x85EB_CA77);
+            approximate((mixed ^ (mixed >> 13)) & 0xFFFF) / 32_768.0 - 1.0
+        };
+        let sound: Vec<Frame> = (0..96_000).map(|n| [noise(n); 2]).collect();
+        let found = hits(&sound);
+        assert!(found.len() <= 6, "{found:?}");
+    }
+
+    #[test]
+    fn a_hit_in_a_loud_hiss_is_placed_at_its_front() {
+        let sound: Vec<Frame> = struck(&[0, 20_050], 40_000)
+            .iter()
+            .zip(0_u32..)
+            .map(|([x, _], n)| [x * 4.0 + 0.05 * (approximate(n) * 2.0).sin(); 2])
+            .collect();
+        let found = hits(&sound);
+        assert!(
+            found.iter().any(|hit| (20_002..=20_050).contains(hit)),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_sound_that_takes_twenty_milliseconds_to_swell_is_a_hit() {
+        let sound: Vec<Frame> = (0..48_000_u32)
+            .map(|n| {
+                let since = n.checked_sub(20_000).map_or(0.0, approximate);
+                let level = 0.5 + 0.18 * (since / 960.0).min(1.0) * (-since / 9_000.0).exp();
+                [level * (approximate(n) * 0.05).sin(); 2]
+            })
+            .collect();
+        let found = hits(&sound);
+        assert!(
+            found.iter().any(|hit| (19_500..=21_000).contains(hit)),
+            "{found:?}"
+        );
     }
 }

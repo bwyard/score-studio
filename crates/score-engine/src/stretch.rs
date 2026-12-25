@@ -8,21 +8,23 @@ use crate::convert::{exact, narrow, whole};
 use crate::sound::{Frame, Sound};
 
 /// Seconds it may be early or late between hits.
-const DRIFT: f64 = 0.03;
+const DRIFT: f64 = 0.012;
 /// Seconds on both sides in which it looks for a place that is alike.
-const SEARCH: f64 = 0.02;
+const SEARCH: f64 = 0.015;
 /// Seconds of a crossfade, which is also how much of the sound is compared.
 const FADE: f64 = 0.02;
 /// A crossfade takes at most this share of the time until the next hit.
 const FADE_SHARE: f64 = 0.125;
-/// The share of the sound between two hits that is played before the second one without a jump.
-const MOST_OF_IT: f64 = 0.8;
+/// Seconds that a hit may be off without a jump.
+const ON_TIME: f64 = 0.002;
+/// Seconds that it may start late, to find a place where the sound goes on well.
+const EASE: f64 = 0.003;
+/// Seconds that are compared for that.
+const EASED: f64 = 0.005;
 /// Seconds of a crossfade into a hit.
 const HIT_FADE: f64 = 0.001_5;
 /// Seconds of a hit that are always played as they are.
-const WHOLE: f64 = 0.04;
-/// Seconds of a hit that are never played again.
-const FRONT: f64 = 0.006;
+const WHOLE: f64 = 0.02;
 /// Seconds it may be off without going back before the next hit comes too early.
 const NEARLY: f64 = 0.001;
 /// The first look tries so many places, and compares so many points at each.
@@ -208,9 +210,17 @@ impl Stretch {
         while tape.hit(now.hits).is_some_and(|hit| hit <= now.wanted) {
             now.hits += 1;
         }
-        if now.hits > self.hits && (now.at - now.wanted).abs() > 1.0 {
+        if now.hits > self.hits && (now.at - now.wanted).abs() > ON_TIME * sample_rate {
             // On a frame, because a place between two dulls the high tones.
-            now.jump(now.wanted.round(), HIT_FADE * sample_rate)
+            let search = Search {
+                low: now.wanted - EASE * sample_rate,
+                middle: now.wanted,
+                high: now.wanted,
+                width: EASE * sample_rate,
+                faded: EASED * sample_rate,
+            };
+            let to = search.best(tape, now.at).unwrap_or(now.wanted);
+            now.jump(to.round(), HIT_FADE * sample_rate)
         } else {
             now
         }
@@ -220,7 +230,7 @@ impl Stretch {
     fn kept_near(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
         let last = self.hits.checked_sub(1).and_then(|hit| tape.hit(hit));
         let first = match last {
-            Some(last) => last + FRONT * sample_rate,
+            Some(last) => last,
             None if tape.looped => f64::MIN,
             None => 0.0,
         };
@@ -280,7 +290,7 @@ struct Until {
     latest: f64,
     /// From here it plays up to the hit without another jump.
     in_one_go: f64,
-    /// Time to go there: late enough that it is neither too far back nor before the hit that has just been heard.
+    /// Time to go there: late enough that it is not too far back.
     is_last_call: bool,
 }
 
@@ -294,9 +304,7 @@ impl Until {
             .min(between / 4.0);
         // How much faster the waves go by than the tempo.
         let ahead = (pace.pitch - pace.tempo).max(1e-9);
-        let call = (2.0 * FADE * sample_rate)
-            .min(DRIFT * sample_rate / ahead)
-            .min(MOST_OF_IT * between);
+        let call = (2.0 * FADE * sample_rate).min(DRIFT * sample_rate / ahead);
         Self {
             hit,
             left,
@@ -532,7 +540,8 @@ mod tests {
         let is_right = found.len() == COUNT as usize
             && found.iter().zip(0_u32..).all(|(found, n)| {
                 let off = exact(*found as u64) - f64::from(n) * f64::from(apart) / tempo;
-                off.abs() < 96.0
+                // Three milliseconds, and the margin of a hit.
+                off.abs() < 168.0 / pitch.min(1.0)
             });
         (!is_right).then(|| format!("{found:?}, {apart} apart at {tempo} and {pitch}"))
     }
@@ -564,7 +573,7 @@ mod tests {
 
     #[test]
     fn close_hits_are_on_time_too() {
-        for apart in [1_600, 2_000, 3_000] {
+        for apart in [2_000, 3_000] {
             for tempo in [0.5, 0.75, 1.0, 1.25] {
                 assert_eq!(wrong_hits(apart, tempo, 1.0), None);
             }
@@ -585,7 +594,7 @@ mod tests {
             let seconds = exact(*found as u64) / 48_000.0;
             let place = 48_000.0 * (0.5 * seconds + seconds * seconds / 2.0);
             assert!(
-                (place - f64::from(n) * 6_000.0).abs() < 150.0,
+                (place - f64::from(n) * 6_000.0).abs() < 200.0,
                 "hit {n} is at {place}"
             );
         }
@@ -616,5 +625,162 @@ mod tests {
             }
         }
         assert_eq!(play(tape(vec![], true), 10, at(0.5, 1.0)), [[0.0; 2]; 10]);
+    }
+
+    /// Where it leaves the file and where it goes on, each time it does not simply play on.
+    fn jumps(tape: Tape, samples: usize, pace: Pace) -> Vec<(Stretch, Stretch)> {
+        (0..samples)
+            .scan(Stretch::START, |stretch, _| {
+                let before = *stretch;
+                *stretch = before.step(tape, pace, RATE).1;
+                Some((before, *stretch))
+            })
+            .filter(|(before, after)| (after.at - before.at - pace.pitch).abs() > 1e-6)
+            .collect()
+    }
+
+    /// Low tones that repeat after 1537 frames and are never alike in between.
+    fn tones() -> Vec<Frame> {
+        (0..15_370_u32)
+            .map(|n| {
+                let turn = approximate(n % 1_537) / 1_537.0 * std::f32::consts::TAU;
+                [[7.0, 11.0, 16.0].map(|times| (turn * times).sin() / 3.0)]
+                    .map(|all| all.iter().sum())
+                    .repeat(2)
+            })
+            .map(|sides| [sides[0], sides[1]])
+            .collect()
+    }
+
+    #[test]
+    fn it_goes_on_at_the_very_frame_that_is_alike() {
+        let search = Search {
+            low: 4_900.0,
+            middle: 5_300.0,
+            high: 6_300.0,
+            width: 720.0,
+            faded: 960.0,
+        };
+        assert_eq!(search.best(tape(tones(), true), 4_000.0), Some(5_537.0));
+    }
+
+    #[test]
+    fn of_two_places_that_are_as_good_it_takes_the_nearer_one() {
+        let search = Search {
+            low: 9_000.0,
+            middle: 10_100.0,
+            high: 11_200.0,
+            width: 1_100.0,
+            faded: 960.0,
+        };
+        assert_eq!(search.best(tape(tone(), true), 480.0), Some(10_080.0));
+    }
+
+    #[test]
+    fn the_start_of_a_hit_is_played_whole_and_never_again() {
+        let hits = knocks_and(|_| 0.0);
+        for tempo in [0.5, 0.7, 1.4, 2.0] {
+            let all = jumps(tape(hits.clone(), true), 90_000, Pace { tempo, pitch: 1.0 });
+            assert!(all.len() > 8, "{} at {tempo}", all.len());
+            for (before, after) in all
+                .iter()
+                .filter(|(before, after)| before.hits == after.hits)
+            {
+                let hit = tape(hits.clone(), true).hit(before.hits.saturating_sub(1));
+                let hit = hit.unwrap_or(0.0);
+                assert!(
+                    before.at > hit + 959.0,
+                    "left {} at {tempo}",
+                    before.at - hit
+                );
+                assert!(
+                    after.at > hit + 287.0,
+                    "back to {} at {tempo}",
+                    after.at - hit
+                );
+            }
+        }
+    }
+
+    /// Knocks 12000 frames apart, with something under them.
+    fn knocks_and(under: impl Fn(u32) -> f32) -> Vec<Frame> {
+        (0..48_000_u32)
+            .map(|n| {
+                let since = approximate(n % 12_000);
+                [0.2 * (since * 2.5).sin() * (-since / 400.0).exp() + under(n); 2]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hit_starts_on_a_frame_where_the_sound_under_it_goes_on() {
+        // 400 Hz.
+        let under = |n: u32| 0.5 * (approximate(n % 120) / 120.0 * std::f32::consts::TAU).sin();
+        let sound = tape(knocks_and(under), true);
+        for tempo in [1.13, 1.37] {
+            let all = jumps(sound, 200_000, Pace { tempo, pitch: 1.0 });
+            let at_hits: Vec<_> = all
+                .iter()
+                .filter(|(before, after)| before.hits < after.hits)
+                .collect();
+            assert_ne!(at_hits.len(), 0, "none at {tempo}");
+            for (before, after) in at_hits {
+                assert!((after.at - after.at.round()).abs() < 1e-9, "{}", after.at);
+                let apart = (after.at - 1.0 - before.at).rem_euclid(120.0);
+                assert!(apart.min(120.0 - apart) < 8.0, "{apart} at {tempo}");
+            }
+        }
+    }
+
+    #[test]
+    fn it_goes_to_the_side_that_it_drifts_away_from() {
+        for (tempo, side) in [(0.8, -1.0), (1.25, 1.0)] {
+            let all = jumps(tape(tone(), true), 96_000, Pace { tempo, pitch: 1.0 });
+            assert_ne!(all.len(), 0);
+            for (_, after) in all {
+                assert!((after.at - after.wanted) * side > 0.0, "{after:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn after_another_pitch_a_hit_still_starts_on_a_frame() {
+        let sound = tape(knocks_and(|_| 0.0), true);
+        let due = Stretch {
+            wanted: 12_000.0,
+            at: 11_500.3,
+            hits: 1,
+            ..Stretch::START
+        };
+        let now = due.on_the_hit(sound, RATE);
+        assert_eq!((now.hits, now.at.fract()), (2, 0.0));
+    }
+
+    #[test]
+    fn a_crossfade_starts_and_ends_gently() {
+        let halves = (0..20_000_u32).map(|n| [if n < 10_000 { 0.0 } else { 1.0 }; 2]);
+        let start = Stretch {
+            at: 15_000.0,
+            wanted: 15_000.0,
+            from: 5_000.0,
+            fade_left: 100,
+            fade: 100,
+            hits: 9,
+        };
+        let sound = tape(halves.collect(), false);
+        let (levels, _) = (0..100).fold((Vec::new(), start), |(mut levels, now), _| {
+            let (frame, next) = now.step(
+                sound,
+                Pace {
+                    tempo: 1.0,
+                    pitch: 1.0,
+                },
+                RATE,
+            );
+            levels.push(frame[0]);
+            (levels, next)
+        });
+        assert!(levels[2] < 0.002 && levels[98] > 0.998, "{levels:?}");
+        assert!((levels[50] - 0.5).abs() < 1e-3);
     }
 }

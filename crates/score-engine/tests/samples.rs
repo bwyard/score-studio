@@ -232,3 +232,16 @@ fn a_file_that_fits_fades_out_at_its_end_for_as_long_as_the_song_says() {
     let loud = |from: f32| level(&left[at(from)..at(from + 0.1)], 200.0);
     assert!(loud(1.35) > 0.3 && loud(1.7) < 0.25 && loud(1.85) < 0.1);
 }
+
+#[test]
+fn a_file_fits_down_to_a_sixteenth_of_a_bar() {
+    // Half a second at 120 BPM would be a quarter of a bar.
+    let short = play(
+        json!({ "path": "tone.wav", "fit": 0.0625 }),
+        json!([{ "beat": 0 }]),
+        0.5,
+    );
+    let left = side(&short, 0);
+    assert!(left[at(0.05)..at(0.12)].iter().any(|x| x.abs() > 0.1));
+    assert!(left[at(0.13)..].iter().all(|x| *x == 0.0));
+}

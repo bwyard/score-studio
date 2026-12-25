@@ -101,8 +101,8 @@ Low-pass and high-pass resonance is in decibels, as in Web Audio. Band-pass reso
 `sample('break.wav').fit(2)` lasts two bars at every tempo and keeps its pitch, as key lock on a DJ player does. `.pitch()` then moves only the pitch.
 
 - **It works while it plays.** For every sample the engine asks where in the file the tempo wants it to be, so the tempo can change in the middle of a note. No stretched copy is made ahead of time.
-- **The file is played as it is** until it is 30 ms early or late. Then it goes on from a place nearby where the sound is alike, with a crossfade of at most 20 ms. At its own tempo and pitch it is the file, bit for bit.
-- **Every hit starts on time and is heard once**, up to a pitch three octaves above the tempo. Hits are found when the file is loaded. After a hit, 40 ms are played before anything is skipped or repeated, unless the next hit is too close. Two hits within 30 ms count as one, so a drag slows down with the sound around it.
+- **The file is played as it is** until it is 12 ms early or late. Then it goes on from a place nearby where the sound is alike, with a crossfade of at most 20 ms. At its own tempo and pitch it is the file, bit for bit.
+- **Every hit that is found starts within about 3 ms of its time and is heard once**, up to a pitch three octaves above the tempo. Hits are found when the file is loaded, by listening in eight bands. A very quiet one under a loud sound can be missed. After a hit, 20 ms are played before anything is skipped or repeated, unless the next hit is too close. Two hits within about 40 ms count as one, so a drag slows down with the sound around it.
 - **A sudden jump in tempo or pitch** just before a hit can still bring that one hit a few milliseconds early.
 - **`.keyLock(false)`** plays it as a record: faster is higher. `.keyLock()` on a file without `.fit()` lets `.pitch()` and `.rate()` move on their own.
 
