@@ -94,7 +94,7 @@ bass('a2*8', { wave: 'square', envDepth: 5000 })
 fm('a3*4').modIndex(6).modDecay(.1)
 ```
 
-Text between `<` and `>` gives a setting another value in each bar. It works for all options, and for `attack`, `decay`, `sustain`, `release`, `res`, `tone`, `dur` and `glide`:
+Text between `<` and `>` gives a setting another value in each bar. It works for all options that shape the sound, and for `attack`, `decay`, `sustain`, `release`, `res`, `tone`, `dur` and `glide`:
 
 ```js
 bass('a2*8').envDepth('<1000 5000>').wave('<saw@3 square>')
@@ -1604,7 +1604,7 @@ bass('a2*8').use(it => it.cut(400).res(5))
 
 Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
 
-- `options`: Names and values. Commands that take one value work as names too, such as `cut`. A value can be text such as `'<1000 5000>'`, with one for each bar.
+- `options`: Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text such as `'<1000 5000>'`, with one for each bar.
 
 ```js
 bass('a2*8').set({ wave: 'square', envDepth: 5000 })

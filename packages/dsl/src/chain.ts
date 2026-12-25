@@ -25,7 +25,7 @@ import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
-import { optionCommands, optionFields, OPTIONS, withOptions } from './options.js'
+import { optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
 import { inTurn, moving, setTo, valuesFrom, withoutTurns, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
@@ -426,7 +426,8 @@ export const createPart = (
     open: (isOpen = true) => {
       const type = (isOpen === true ? OPENED : CLOSED)[desc.instrumentType] ?? desc.instrumentType
       const changed = { ...desc, instrumentType: type, type }
-      return cp(OPTIONS[type]?.['open'] === undefined ? changed : { ...changed, ...optionFields(changed, 'open', isOpen) })
+      if (OPTIONS[type]?.['open'] !== undefined) return cp({ ...changed, ...optionFields(changed, 'open', isOpen) })
+      return typeof isOpen === 'boolean' ? cp(changed) : problem('open', isOpen, 'Use true or false.')
     },
 
     // ── Visual ────────────────────────────────────────────────────────────────

@@ -119,7 +119,7 @@ const word = <F extends (...args: never[]) => unknown>(name: string, run: F): F 
 /** `open` also takes a value. */
 const opening = (name: string): unknown => new Proxy(sound([{ name, args: [] }]), {
   apply: (command, _this, args: ReadonlyArray<unknown>) =>
-    ['boolean', 'string'].includes(typeof args[0]) ? sound([{ name, args }]) : Reflect.apply(command, undefined, args) as unknown,
+    args[0] === undefined || isPart(args[0]) || Array.isArray(args[0]) ? Reflect.apply(command, undefined, args) as unknown : sound([{ name, args }]),
 })
 
 const freeCommand = (name: string): unknown => name === 'open' ? opening(name) : BARE.has(name)
@@ -431,9 +431,8 @@ const readGiven = (trackName: string, given: ReadonlyArray<unknown>): { readonly
   const args = given.filter(one => !isOptions(one))
   const [name, example] = NEEDED[trackName] ?? []
   const [first, ...others] = options
-  // With its options in the first place, there is nothing else that could be it.
-  if (name === undefined || first === undefined || first !== given[0]) return { args, options }
-  const { [name]: needed, ...rest } = first
+  if (name === undefined || (given[0] !== undefined && !isOptions(given[0]))) return { args, options }
+  const { [name]: needed, ...rest } = first ?? {}
   return needed === undefined
     ? refuse(`${trackName} needs its ${name}`, `Write it first, e.g. ${String(example)}.`)
     : { args: [needed, ...args], options: [rest, ...others] }

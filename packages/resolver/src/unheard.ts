@@ -30,11 +30,18 @@ const changedIn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray
     .filter(([name, value]) => typeof value !== 'function' && !OF_NOTES.has(name) && !(name === 'props' && sameProps(part, changed)) && value !== (part as unknown as Readonly<Record<string, unknown>>)[name])
     .map(([name]) => COMMANDS[name] ?? `.${name.replace('_', '')}()`)
 
+/** A part with every value that it got for some bar. */
+const withEachTurn = (part: PartDescriptor, changed: PartDescriptor): ReadonlyArray<PartDescriptor> => {
+  const known = Object.values(part._turns ?? {})
+  const added = Object.values(changed._turns ?? {}).filter(turns => !known.includes(turns))
+  return [changed, ...added.flatMap(({ values, fields }) => [...new Set(values)].map(value => ({ ...changed, ...fields(changed, value) })))]
+}
+
 /** What a chunk asks for that a piece of a bar cannot have. */
 const unheardInChunks = (part: PartDescriptor): ReadonlyArray<string> => withChance('variants', () => (part._chunks ?? []).flatMap(({ change }) => {
   const changed = withAddedChanges(part, change(part))
   return [
-    ...changedIn(part, changed).map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
+    ...[...new Set(withEachTurn(part, changed).flatMap(one => changedIn(part, one)))].map(what => `${what} in .chunk() does nothing, as it belongs to the whole bar`),
     ...(part._filter?.frequency === undefined && changed._filter?.frequency !== undefined ? ['.cut() in .chunk() needs a .cut() on the part as well'] : []),
   ]
 }))

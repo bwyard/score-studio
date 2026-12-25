@@ -65,7 +65,7 @@ const COMMANDS: Readonly<Record<string, string>> = {
   'volume': 'volume', 'pattern': 'pattern', 'sequence': 'pattern', 'notes': 'notes', 'note': 'note', 'duration': 'dur',
   'tone': 'tone', 'attack': 'attack', 'decay': 'decay', 'sustain': 'sustain', 'release': 'release',
   'cutoff': 'cut', 'filter.frequency': 'cut', 'slideTime': 'glide',
-  'vol': 'vol', 'vel': 'vel', 'velocity': 'velocity', 'cut': 'cut', 'res': 'res', 'resonance': 'res', 'pan': 'pan', 'dur': 'dur', 'glide': 'glide',
+  'vol': 'vol', 'vel': 'vel', 'velocity': 'vel', 'cut': 'cut', 'res': 'res', 'resonance': 'res', 'pan': 'pan', 'dur': 'dur', 'glide': 'glide',
   'pitch': 'pitch', 'oct': 'oct', 'octave': 'octave', 'swing': 'swing', 'humanize': 'humanize', 'degrade': 'degrade',
 }
 
@@ -106,7 +106,8 @@ export const commandFor = (path: string): string => {
 /** Names that songs write short. */
 const SHORT: Readonly<Record<string, string>> = { saw: 'sawtooth', tri: 'triangle' }
 
-const problem = (command: string, given: unknown, fix: string): never => {
+/** Explain a value that does not work. */
+export const problem = (command: string, given: unknown, fix: string): never => {
   throw ScoreError(`${command} — that does not work here. ${fix}`, { received: given, fix, docs: '' })
 }
 
@@ -180,14 +181,19 @@ const withEffects = (part: ChainablePart, given: unknown): ChainablePart =>
 const explainUnknown = (type: string, path: string): string => {
   const inside = Object.keys(OPTIONS[type] ?? {}).filter(name => name.startsWith(`${path}.`))
   return inside.length === 0
-    ? `It has ${known(type)}. The rest are commands, e.g. .room(.3).`
+    ? `It has ${known(type)}, and takes attack, decay, sustain, release, cut, res, pan and dur. The rest are commands, e.g. .room(.3).`
     : `It is a group with ${inside.map(name => name.slice(path.length + 1)).join(', ')}, e.g. .${commandFor(inside[0] ?? '')}().`
 }
+
+/** An option can also have the name of its command. */
+const pathOf = (type: string, name: string): string =>
+  own(OPTIONS[type], name) === undefined ? optionCommands(type).find(([command]) => command === name)?.[1] ?? name : name
 
 const withOption = (part: ChainablePart, [name, value]: readonly [string, unknown]): ChainablePart => {
   if (name === 'effects') return withEffects(part, value)
   const type = part.instrumentType
-  const path = own(OPTIONS[type], name) === undefined ? optionCommands(type).find(([command]) => command === name)?.[1] ?? name : name
+  if (name === 'open' && type === 'hihatopen808') return part.open(value as boolean)
+  const path = pathOf(type, name)
   if (own(OPTIONS[type], path) !== undefined) return part._as?.(optionFields(part, path, value)) as ChainablePart
   const command = own(part as unknown as Commands, commandBehind(path) ?? '')
   if (command !== undefined) return command(value)

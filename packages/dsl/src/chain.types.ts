@@ -366,7 +366,7 @@ export type ShortMethods<T> = {
   /**
    * Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
    *
-   * @param options - Names and values. Commands that take one value work as names too, such as `cut`. A value can be text such as `'<1000 5000>'`, with one for each bar.
+   * @param options - Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text such as `'<1000 5000>'`, with one for each bar.
    * @example `bass('a2*8').set({ wave: 'square', envDepth: 5000 })`
    * @example `bass('a2*8').set({ envDepth: '<1000 5000>' })`
    */

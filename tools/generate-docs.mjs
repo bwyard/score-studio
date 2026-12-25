@@ -657,7 +657,7 @@ bass('a2*8', { wave: 'square', envDepth: 5000 })
 fm('a3*4').modIndex(6).modDecay(.1)
 \`\`\`
 
-Text between \`<\` and \`>\` gives a setting another value in each bar. It works for all options, and for \`attack\`, \`decay\`, \`sustain\`, \`release\`, \`res\`, \`tone\`, \`dur\` and \`glide\`:
+Text between \`<\` and \`>\` gives a setting another value in each bar. It works for all options that shape the sound, and for \`attack\`, \`decay\`, \`sustain\`, \`release\`, \`res\`, \`tone\`, \`dur\` and \`glide\`:
 
 \`\`\`js
 bass('a2*8').envDepth('<1000 5000>').wave('<saw@3 square>')

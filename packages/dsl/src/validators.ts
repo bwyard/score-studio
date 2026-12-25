@@ -10,6 +10,7 @@
 import type { ModulationDescriptor } from './modulation.js'
 import { z }          from 'zod'
 import { ScoreError } from '@score/core'
+import { noteName } from './notes.js'
 import { pitchClasses } from './theory.js'
 
 /** `'8'` and `'8n'` are an eighth note, `'8t'` a triplet eighth and `'8.'` a dotted one. */
@@ -232,8 +233,12 @@ export const validateFadeBars = (bars: unknown, method: string): number =>
 // ── Pitch / notes ─────────────────────────────────────────────────────────────
 
 /** `.note(pitch)` — non-empty note string e.g. "C4". */
-export const validateNote = (pitch: unknown): string =>
-  parse(schemaNoteString, pitch, 'note', 'Use a note string e.g. .note("C4") or .note("A3").')
+export const validateNote = (pitch: unknown): string => {
+  const fix = "Use one note, e.g. .note('c4'). For more, write what it plays, e.g. .play('<c4 e4>')."
+  const name = parse(schemaNoteString, pitch, 'note', fix)
+  if (noteName(name) !== undefined) return name
+  throw ScoreError(`note() — '${name}' is not a note. ${fix}`, { received: pitch, fix, docs: '' })
+}
 
 /** `.notes(arr)` — non-empty array of note strings or MIDI numbers. */
 export const validateNotes = (arr: unknown): (string | number)[] =>

@@ -1,6 +1,6 @@
 import type { TrackPlan } from '@score/bar-plan'
 import { LIVE_INSTRUMENTS, OPTIONS, Song, Synth } from '@score/dsl'
-import { resolveBar } from '@score/resolver'
+import { resolveBar, unheard } from '@score/resolver'
 import { describe, expect, it } from 'vitest'
 import { readLiveSong } from '../src/song-file.js'
 
@@ -82,6 +82,14 @@ describe('options in a live song', () => {
     ["kick('x', { frequency: 40 })", "kick('x').frequency(40)"],
     ["synth('a2', { vol: .5, cut: 500, res: 5, pan: .5, dur: .2 })", "synth('a2').vol(.5).cut(500).res(5).pan(.5).dur(.2)"],
     ["sub('a2', { filterDecay: .2 })", "sub('a2').filterDecay(.2)"],
+    ["synth('a2', { velocity: '1 .5' })", "synth('a2').vel('1 .5')"],
+    ["synth('a2', { pitch: 3 })", "synth('a2').pitch(3)"],
+    ["synth('a2', { oct: 1 })", "synth('a2').oct(1)"],
+    ["synth('a2', { octave: -1 })", "synth('a2').octave(-1)"],
+    ["seed(1)\nsynth('a2*8', { swing: .3 })", "seed(1)\nsynth('a2*8').swing(.3)"],
+    ["seed(1)\nsynth('a2*8', { humanize: .02 })", "seed(1)\nsynth('a2*8').humanize(.02)"],
+    ["seed(1)\nsynth('a2*8', { degrade: .5 })", "seed(1)\nsynth('a2*8').degrade(.5)"],
+    ["theremin('a4 c5', { glide: 60 })", "theremin('a4 c5').glide(60)"],
     ["synth('a2', { ampAdsr: { decay: .2 } })", "synth('a2').decay(.2)"],
     ["synth('a2', { gain: .5, vol: .5 })", "synth('a2').vol(.25)"],
     ["bass('a2 c3', { slideTime: .4 }).slide([4])", "bass('a2 c3').glide(.4).slide([4])"],
@@ -98,6 +106,7 @@ describe('options in a live song', () => {
     ["hat808('x').open(false)", 'hihat808', false],
     ["hat808('x').open().open(false)", 'hihat808', false],
     ["hat808('x').open()", 'hihatopen808', undefined],
+    ["ohat('x', { open: false })", 'hihat808', false],
   ])('close a hi-hat again: %s', (code, instrument, open) => {
     expect(track(code)?.instrument).toBe(instrument)
     expect(track(code)?.params['open']).toBe(open)
@@ -105,6 +114,8 @@ describe('options in a live song', () => {
 
   it('open a hi-hat in some bars', () => {
     expect(inBars("hat('x*8').open().every(2, open(false))", 'open')).toEqual([false, true, false, true])
+    expect(inBars("hat808('x').open('<false true>')", 'open')).toEqual([false, true, false, true])
+    expect(inBars("hat('x').use(open('<false true>'))", 'open')).toEqual([false, true, false, true])
     expect(inBars("hat('x*8').every(2, open)", 'open')).toEqual([true, undefined, true, undefined])
   })
 
@@ -183,6 +194,13 @@ describe('a setting with another value for each bar', () => {
     expect(lengths[1]?.slice(2)).toEqual([0.1, 0.1])
   })
 
+  it.each([
+    ["dur('<.05 .1>')", []],
+    ["wave('<saw square>')", [expect.stringContaining('a setting of the instrument in .chunk() does nothing')]],
+  ])('says when a piece of a bar cannot have it: %s', (change, expected) => {
+    expect(unheard(readLiveSong(`bass('a2*4').wave('saw').chunk(4, ${change})`))).toEqual(expected)
+  })
+
   it('stays quick in layers of layers', () => {
     const song = readLiveSong("a = fm('a2').modIndex('<1@32 5@32>')\nb = synth('a2').res('<1@32 5@32>').layer(a)\nc = sub('a2').res('<1@32 5@32>').layer(b)")
     const start = performance.now()
@@ -206,7 +224,7 @@ describe('a setting with another value for each bar', () => {
 
 describe('a mistake in an option', () => {
   it.each([
-    ["kick('x', { deacy: 1 })", /kick has no option called deacy.*It has volume, synth\. The rest are commands/],
+    ["kick('x', { deacy: 1 })", /kick has no option called deacy.*It has volume, synth, and takes attack, decay, .*The rest are commands/],
     ["bass('a2', { wave: 'sine' })", /wave.*Use 'sawtooth', 'square'/],
     ["fm('a2').modIndex(100)", /modIndex.*from 0 to 40/],
     ["fm('a2').modIndex('<2 100>')", /modIndex.*from 0 to 40/],
@@ -238,6 +256,14 @@ describe('a mistake in an option', () => {
     ["arp({ mode: 'down' })", /arp needs its notes/],
     ["bass('a2').set()", /no list of options/],
     ["hat('x').open(5)", /open.*Use true, false/],
+    ["hat('x').every(2, open(5))", /open.*Use true, false/],
+    ["kick('x').open('foo')", /open.*Use true or false/],
+    ["kick('x', { open: true })", /no option called open/],
+    ["arp()", /arp needs its notes/],
+    ["sample()", /sample needs its path/],
+    ["synth('a2').note('zz')", /'zz' is not a note/],
+    ["synth('a2').fill(8, set({ note: '<c4 e4>' }))", /is not a note.*play\('<c4 e4>'\)/],
+    ["theremin('a4', { glide: 61 })", /glide.*0–60/],
     ["fm('a2').modIndex(lfo(1))", /'<…>' with one for each bar/],
     ["bass('a2').envDepth('lots')", /envDepth.*from -20000 to 20000/],
     ["kick('x').wave('square')", /wave/],
