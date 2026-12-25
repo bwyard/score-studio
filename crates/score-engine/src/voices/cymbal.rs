@@ -1,6 +1,7 @@
 //! Hats, cymbals and what is shaken: noise through three bands, and tones that do not share a key.
 
 use super::hihat::{Band, DETUNE};
+use super::line::{EVERY, Line};
 use super::strike::{Strike, fall};
 use super::{most, tuned, white_noise};
 use crate::convert::approximate;
@@ -57,7 +58,7 @@ static CLOSED: Metal = Metal {
     ],
     ringing_bend: 4.0,
     struck: NONE,
-    struck_seconds: 1.0,
+    struck_seconds: 0.0,
     fade: fade(0.0003, 0.12, 4.0),
     level: 0.2,
 };
@@ -75,7 +76,7 @@ static OPEN: Metal = Metal {
     ],
     ringing_bend: 5.0,
     struck: NONE,
-    struck_seconds: 1.0,
+    struck_seconds: 0.0,
     fade: fade(0.002, 0.6, 5.0),
     level: 0.17,
 };
@@ -111,7 +112,7 @@ static RIDE: Metal = Metal {
     ],
     ringing_bend: 2.0,
     struck: NONE,
-    struck_seconds: 1.0,
+    struck_seconds: 0.0,
     fade: fade(0.0003, 1.3, 4.0),
     level: 0.15,
 };
@@ -124,7 +125,7 @@ static SHAKER: Metal = Metal {
     ringing: [(0.0, 0.0); RINGING],
     ringing_bend: 0.0,
     struck: NONE,
-    struck_seconds: 1.0,
+    struck_seconds: 0.0,
     fade: fade(0.022, 0.08, 3.0),
     level: 0.3,
 };
@@ -137,7 +138,7 @@ static TAMBOURINE: Metal = Metal {
     ringing: [(0.0, 0.0); RINGING],
     ringing_bend: 0.0,
     struck: NONE,
-    struck_seconds: 1.0,
+    struck_seconds: 0.0,
     fade: fade(0.004, 0.17, 3.0),
     level: 0.2,
 };
@@ -187,6 +188,9 @@ pub struct Cymbal {
     bands: [Band; 3],
     ringing: [f32; RINGING],
     struck: [f32; STRUCK],
+    /// Fade of the noise, and of the tones.
+    hiss_fade: Line,
+    tone_fade: Line,
 }
 
 impl Cymbal {
@@ -204,12 +208,21 @@ impl Cymbal {
             bands: [low, middle, top],
             ringing: [place; RINGING],
             struck: [0.0; STRUCK],
+            hiss_fade: Line::at(1.0),
+            tone_fade: Line::at(1.0),
         }
     }
 
     pub fn step(mut self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let CymbalSettings { metal, fade, .. } = self.settings;
         let age = approximate(self.age) / sample_rate;
+        if self.age.is_multiple_of(EVERY) {
+            let then = age + approximate(EVERY) / sample_rate;
+            let left = |bend| fall(1.0, 0.0, fade.length, bend, then);
+            self.hiss_fade = self.hiss_fade.towards(left(fade.bend));
+            self.tone_fade = self.tone_fade.towards(left(metal.ringing_bend));
+        }
+        let hiss_level = (age / fade.attack).min(1.0) * self.hiss_fade.now();
         // Each band has noise of its own, so that their power adds up whatever their phases.
         let mut hiss = 0.0;
         for (band, (_, _, level)) in self.bands.iter_mut().zip(metal.bands) {
@@ -220,11 +233,16 @@ impl Cymbal {
             hiss += passed * level;
         }
         let ringing = sines(&mut self.ringing, &metal.ringing, sample_rate, motion);
-        let struck = sines(&mut self.struck, &metal.struck, sample_rate, motion);
-        let sound = self.settings.hiss * hiss * fade.level(age)
-            + self.settings.tones
-                * (ringing * fall(1.0, 0.0, fade.length, metal.ringing_bend, age)
-                    + struck * (-age / metal.struck_seconds).exp() * fade.level(age));
+        let mut tones = ringing * self.tone_fade.now();
+        // Inaudible after this, and most have none.
+        if age < 12.0 * metal.struck_seconds {
+            tones += sines(&mut self.struck, &metal.struck, sample_rate, motion)
+                * (-age / metal.struck_seconds).exp()
+                * hiss_level;
+        }
+        let sound = self.settings.hiss * hiss * hiss_level + self.settings.tones * tones;
+        self.hiss_fade = self.hiss_fade.next();
+        self.tone_fade = self.tone_fade.next();
         self.age = self.age.saturating_add(1);
         (sound, (!fade.is_over(age)).then_some(self))
     }

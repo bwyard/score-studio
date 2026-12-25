@@ -137,11 +137,15 @@ impl Skin {
             }
         }
         let (_, level, seconds) = drum.stick;
-        let (hiss, noise) = white_noise(self.noise);
-        let (passed, stick) = self.stick.step(hiss, sample_rate, motion);
-        let sound = (tones + passed * level * (-age / seconds).exp()) * fade.level(age);
-        self.noise = noise;
-        self.stick = stick;
+        // Inaudible after this.
+        if age < 12.0 * seconds {
+            let (hiss, noise) = white_noise(self.noise);
+            let (passed, stick) = self.stick.step(hiss, sample_rate, motion);
+            tones += passed * level * (-age / seconds).exp();
+            self.noise = noise;
+            self.stick = stick;
+        }
+        let sound = tones * fade.level(age);
         self.age = self.age.saturating_add(1);
         (sound, (!fade.is_over(age)).then_some(self))
     }
