@@ -248,7 +248,8 @@ fn an_operator_above_what_can_be_heard_is_silent() {
     operators[0] = (12.0, 1.0);
     let of = |hz| peak(&play(steady(32, 0.0, 0.0, operators), hz, 0.3)[at(0.1)..]);
     assert!(of(440.0) > 0.9);
-    assert!(of(2_000.0) < 1e-6);
+    // 25.2 kHz would come back at 22.8 kHz.
+    assert!(of(2_100.0) < 1e-6);
 }
 
 #[test]
@@ -406,4 +407,68 @@ fn every_sound_is_another_one_and_none_is_too_loud() {
         }
     }
     assert_eq!(play(json!({}), 220.0, 0.5), heard[0]);
+}
+
+/// Settings in the layout where none bends another and the sixth bends itself.
+fn alone(feedback: f64, operators: [(f64, f64); 6]) -> Value {
+    steady(32, 0.0, feedback, operators)
+}
+
+const SILENT: (f64, f64) = (1.0, 0.0);
+
+#[test]
+fn a_loop_gets_quieter_with_the_envelope_of_the_operator_it_starts_at() {
+    let of = |feedback: f64, sustain: f64| {
+        let mut params = alone(
+            feedback,
+            [SILENT, SILENT, SILENT, SILENT, SILENT, (1.0, 1.0)],
+        );
+        params["op6"]["sustain"] = json!(sustain);
+        brightness(&play(params, 220.0, 0.6)[at(0.2)..], 220.0)
+    };
+    let half = of(1.0, 0.5);
+    assert!((half / of(0.5, 1.0) - 1.0).abs() < 0.02, "{half}");
+    assert!(half < 0.7 * of(1.0, 1.0), "{half}");
+}
+
+#[test]
+fn a_fixed_operator_stays_where_it_is_when_the_note_moves() {
+    let mut params = alone(
+        0.0,
+        [(1.0, 1.0), (1.0, 1.0), SILENT, SILENT, SILENT, SILENT],
+    );
+    params["pitchFrom"] = json!(12);
+    params["pitchFall"] = json!(60);
+    for fixed in [150.0_f32, 15_000.0] {
+        params["op2"]["fixed"] = json!(fixed);
+        let heard = play(params.clone(), 400.0, 0.4);
+        let heard = &heard[at(0.1)..];
+        assert!(
+            level(heard, fixed) > 0.4,
+            "{fixed}: {}",
+            level(heard, fixed)
+        );
+        assert!(level(heard, 400.0) < 0.1);
+    }
+}
+
+#[test]
+fn a_high_sine_leaves_the_overtones_of_a_low_wave_alone() {
+    let of = |level_of_high: f64| {
+        let mut params = alone(
+            0.0,
+            [
+                (1.0, 0.5),
+                (32.0, level_of_high),
+                SILENT,
+                SILENT,
+                SILENT,
+                SILENT,
+            ],
+        );
+        params["op1"]["wave"] = json!("half");
+        level(&play(params, 440.0, 0.6)[at(0.1)..], 880.0)
+    };
+    assert!(of(0.0) > 0.05);
+    assert!((of(0.5) / of(0.0) - 1.0).abs() < 1e-3);
 }
