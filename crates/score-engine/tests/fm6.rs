@@ -568,7 +568,11 @@ fn a_loop_goes_from_a_sine_over_a_saw_to_noise() {
             .map(|n| level(heard, 110.0 * (n as f32 + 0.5)))
             .fold(0.0, f64::max)
     };
-    assert!(between(&of(6.3)) > 20.0 * between(&saw));
+    // Rounding decides which noise it is, so this differs from one computer to another.
+    for feedback in [5.0, 6.3, 7.0] {
+        let noise = between(&of(feedback));
+        assert!(noise > 10.0 * between(&saw), "{feedback}: {noise}");
+    }
 }
 
 #[test]
