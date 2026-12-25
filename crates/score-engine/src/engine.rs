@@ -355,8 +355,8 @@ impl Slot {
                 kept.gain
             },
             kind,
-            // Another instrument has nothing to slide from, and neither has one that was silent.
-            heights: if kept.kind == kind && kept.mix.gain > 0.0 {
+            // Another instrument has nothing to slide from.
+            heights: if kept.kind == kind {
                 kept.heights
             } else {
                 Heights::NONE

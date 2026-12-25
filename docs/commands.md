@@ -2058,7 +2058,7 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 ### `.pitch(semitones)`
 
 Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
-A hi-hat gets quieter far above its own pitch, because most of it is then too high to hear.
+A hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.
 
 - `semitones`: Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
@@ -2081,7 +2081,7 @@ tri('a3 c4 e4').octave(1)
 ### `.glide(seconds)`
 
 Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
-A slide that is cut short goes on from where it was. The first note of a track that was silent for a bar or changed its instrument does not slide.
+A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
 
 - `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
 

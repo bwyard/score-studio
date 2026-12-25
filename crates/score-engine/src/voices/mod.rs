@@ -573,6 +573,20 @@ mod tests {
     }
 
     #[test]
+    fn a_square_of_a_drum_is_as_loud_as_ever_until_it_nears_the_highest_pitch() {
+        let level = |hz: f32| metal(0.25, hz, 1e9, 0.5, Motion::STILL).0;
+        for (hz, wanted) in [
+            (800.0, 1.0),
+            (15_900.0, 1.0),
+            (18_000.0, 0.5),
+            (20_000.0, 0.0),
+            (40_000.0, 0.0),
+        ] {
+            assert!((level(hz).abs() - wanted).abs() < 1e-3, "{hz} Hz");
+        }
+    }
+
+    #[test]
     fn every_instrument_has_its_own_volume() {
         // The resolver has the same numbers, and a test there reads the same file.
         let volumes: std::collections::BTreeMap<String, f32> =

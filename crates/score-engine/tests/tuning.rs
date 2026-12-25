@@ -369,7 +369,7 @@ fn another_instrument_on_the_same_track_does_not_slide_from_the_last_one() {
 }
 
 #[test]
-fn a_track_that_was_silent_or_away_starts_without_a_slide() {
+fn only_a_track_that_was_away_starts_without_a_slide() {
     let note = |hz: f32, glide: f32| {
         let mut sine = hits("sine", glide);
         sine["notes"][0]["frequency"] = json!(hz);
@@ -387,13 +387,18 @@ fn a_track_that_was_silent_or_away_starts_without_a_slide() {
     muted["muted"] = json!(true);
     let mut resting = note(880.0, 0.4);
     resting["notes"] = json!([]);
+    let mut turned_down = resting.clone();
+    turned_down["gain"] = json!(0);
     assert_eq!(back(vec![], 0.4), back(vec![], 0.0));
-    assert_eq!(back(vec![muted.clone()], 0.4), back(vec![muted], 0.0));
+    let rested = back(vec![resting.clone()], 0.4);
     assert_ne!(
-        back(vec![resting.clone()], 0.4),
+        rested,
         back(vec![resting], 0.0),
         "a rest is part of the melody"
     );
+    // However a song writes that rest.
+    assert_eq!(back(vec![muted], 0.4), rested);
+    assert_eq!(back(vec![turned_down], 0.4), rested);
 }
 
 #[test]
@@ -409,6 +414,20 @@ fn a_slide_that_is_cut_short_goes_on_from_where_it_was() {
     let (up, down) = (pitch(&heard, 0.93, 0.97), pitch(&heard, 1.02, 1.06));
     assert!(close(up, 220.0 * 4.0_f32.powf(0.45)), "{up}");
     assert!(close(down, 440.0 * 0.5_f32.powf(0.04)), "{down}");
+}
+
+#[test]
+fn a_slide_keeps_its_own_length_when_the_next_bar_has_another() {
+    let sine = |glide: f32, notes: Value| {
+        let params = json!({ "wave": "sine", "glide": glide, "envelope": { "release": 0.005 } });
+        track("a", "synth", params, notes)
+    };
+    let note = |beat: f32, hz: f32| json!({ "beat": beat, "frequency": hz, "seconds": 0.9 });
+    // Half of the way up when the bar ends.
+    let first = sine(2.0, json!([note(0.0, 220.0), note(2.0, 880.0)]));
+    let heard = after(first, sine(0.1, json!([note(0.0, 440.0)])));
+    let start = pitch(&heard, 0.006, 0.03);
+    assert!((425.0..445.0).contains(&start), "{start}");
 }
 
 #[test]
@@ -539,6 +558,8 @@ fn the_fades_of_a_sound_file_meet_its_end() {
         level(&long, 0.01) > 0.9 && near(level(&long, 0.25), 0.5),
         "all of a short file fades"
     );
+    let low = file(json!({ "release": 9 }), json!({ "beat": 0, "pitch": -12 }));
+    assert!(near(level(&low, 0.25), 0.75), "it lasts a second");
     let none = file(
         json!({ "release": 0 }),
         json!({ "beat": 0, "seconds": 0.2 }),

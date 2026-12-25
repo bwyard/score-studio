@@ -77,6 +77,12 @@ describe('a drum under a melody', () => {
     ])
   })
 
+  it('hands the movement on to its own layers', () => {
+    expect(movements("bass('a1').vibrato(5).layer(kick808().layer(sub()))")).toEqual([
+      ['bass-303', 'pitch'], ['kick808'], ['subsynth', 'pitch'], ['bus'], ['bus'],
+    ])
+  })
+
   it('still takes the filter, and has its own movement', () => {
     expect(movements("bass('a1').vibrato(5).wobble(4).layer(kick808().vibrato(3))")).toEqual([
       ['bass-303', 'pitch', 'filter'], ['kick808', 'filter', 'pitch'], ['bus'],

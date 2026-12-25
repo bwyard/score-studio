@@ -159,7 +159,7 @@ export const movementOf = (
 ): Pick<TrackPlan, 'movement'> => {
   const { part, moment } = source
   const written = movementsOf(part)
-  if (written.length === 0) return {}
+  if (written.every(({ isForLayers }) => isForLayers === true)) return {}
   const { bar, bpm, seed } = moment
   const look = ({ at }: Line): PartDescriptor => at(bar)
   const ramps = originsOf(source, look, rampKind)
@@ -171,9 +171,10 @@ export const movementOf = (
   const since = (origin: Origin | undefined) => (): number =>
     bar - (origin === undefined ? 0 : Math.max(comesIn(song, ownerOf(origin), tracks, bar), starts[origin.key] ?? 0))
   return {
-    movement: written.map((one, index) => {
+    movement: written.flatMap((one, index) => {
+      if (one.isForLayers === true) return []
       const { key = '', line } = kinds[index] ?? {}
-      return { setting: LEVELS[one.param], ...planned(one, { bar, bpm, since: since(ramps[index]), seed: hash(`${String(line?.moment.seed ?? seed)}/${key}`) }) }
+      return [{ setting: LEVELS[one.param], ...planned(one, { bar, bpm, since: since(ramps[index]), seed: hash(`${String(line?.moment.seed ?? seed)}/${key}`) }) }]
     }),
   }
 }
