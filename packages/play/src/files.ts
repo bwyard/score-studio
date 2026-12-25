@@ -7,10 +7,11 @@ import type { BarPlan } from '@score/bar-plan'
  * @param folder - The song's folder.
  * @returns A function that gives a bar with the full path of every sound file in it.
  */
-export const withFilesFrom = (folder: string) => (plan: BarPlan): BarPlan => ({
-  ...plan,
-  tracks: plan.tracks.map(track =>
-    track.instrument === 'sample' && typeof track.params['path'] === 'string'
-      ? { ...track, params: { ...track.params, path: resolve(folder, track.params['path']) } }
-      : track),
-})
+export const withFilesFrom = (folder: string) => (plan: BarPlan): BarPlan => {
+  const found = <T extends { readonly params?: Readonly<Record<string, unknown>> }>(one: T): T =>
+    typeof one.params?.['path'] === 'string' ? { ...one, params: { ...one.params, path: resolve(folder, one.params['path']) } } : one
+  return {
+    ...plan,
+    tracks: plan.tracks.map(track => track.instrument === 'sample' ? { ...found(track), notes: track.notes.map(found) } : track),
+  }
+}

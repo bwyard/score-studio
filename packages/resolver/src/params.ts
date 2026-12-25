@@ -1,7 +1,9 @@
-import type { EffectPlan, TrackPlan } from '@score/bar-plan'
+import type { EffectPlan, NotePlan, TrackPlan } from '@score/bar-plan'
 import type { PartDescriptor } from '@score/dsl'
+import { hasOwnFilter } from '@score/instruments'
 import { onlyGetsSends } from './buses.js'
 import type { SourceTrack } from './tracks.js'
+import { partAt, partAtFirst } from './values.js'
 
 /** Props the resolver has already turned into notes. */
 const USED_BY_NOTES: ReadonlySet<string> = new Set(['notes', 'note', 'mode', 'rate', 'accentSteps', 'slideSteps'])
@@ -14,46 +16,78 @@ const defined = (params: Params): Params =>
 /** Where a filter is that the song adds without saying where, in Hz. */
 const HALF_OPEN = 1000
 
-/** Instruments with a filter in every note. For the others it comes first of the effects. */
-const OWN_FILTER: ReadonlySet<string> = new Set([
-  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable',
-])
-
-/** Of those, the ones that have it only when the song says so. */
+/** Instruments with a filter in every note that have it only when the song says so. */
 const WITHOUT_FILTER: ReadonlySet<string> = new Set(['synth', 'arp'])
 
 const movesFilter = ({ _modulations: modulations = [] }: PartDescriptor): boolean => modulations.some(({ param }) => param === 'filter')
 
-/** Also when only `.every()` moves it, so the tone stays the same in the bars between. */
+/** Also when only `.every()` moves it, so the tone stays the same in the bars between. It tries every change, so it is worked out once. */
 const everMovesFilter = ({ variants }: SourceTrack): boolean => variants().some(movesFilter)
 
 const acidFilter = ({ props, _filter: filter = {} }: PartDescriptor): Params =>
   ({ cutoff: filter.frequency ?? props['cutoff'], resonance: filter.Q ?? props['resonance'] })
 
-const filterParams = (track: SourceTrack): Params => {
-  const { part } = track
+const filterParams = (part: PartDescriptor, isMoved: boolean): Params => {
   const { instrumentType, props, _filter } = part
   if (instrumentType === 'bass-303') return acidFilter(part)
-  if (!OWN_FILTER.has(instrumentType)) return {}
+  if (!hasOwnFilter(instrumentType)) return {}
   const usual = WITHOUT_FILTER.has(instrumentType) ? { frequency: HALF_OPEN } : {}
-  const isAsked = _filter !== undefined || (WITHOUT_FILTER.has(instrumentType) && everMovesFilter(track))
+  const isAsked = _filter !== undefined || (WITHOUT_FILTER.has(instrumentType) && isMoved)
   return isAsked ? { filter: { ...usual, ...(props['filter'] as object | undefined), ..._filter } } : {}
 }
 
-const envelopeParams = ({ part, instrument }: SourceTrack): Params =>
-  instrument.kind === 'drum' ? { ...part._adsr } : { envelope: part._adsr }
-
-/** Instrument settings, without anything already expressed as notes or mix. */
-export const paramsOf = (track: SourceTrack): Params => {
-  const { part, instrument } = track
-  const isUsed = (key: string): boolean => instrument.kind !== 'drum' && USED_BY_NOTES.has(key)
-  return defined({
+/** Reads the settings of any part that the instrument of a track plays. */
+const settingsFor = (track: SourceTrack): (part: PartDescriptor) => Params => {
+  const isDrum = track.instrument.kind === 'drum'
+  const isMoved = everMovesFilter(track)
+  const isUsed = (key: string): boolean => !isDrum && USED_BY_NOTES.has(key)
+  return part => defined({
     ...Object.fromEntries(Object.entries(part.props).filter(([key]) => !isUsed(key))),
-    ...envelopeParams(track),
-    ...filterParams(track),
+    ...(isDrum ? { ...part._adsr } : { envelope: part._adsr }),
+    ...filterParams(part, isMoved),
     tone: part._tone ?? part.props['tone'],
     glide: part._glide ?? part.props['glide'],
   })
+}
+
+/** Instrument settings, without anything already expressed as notes or mix. */
+export const paramsOf = (track: SourceTrack): Params => settingsFor(track)(partAtFirst(track.part))
+
+/** Where the filter is comes with the touch of a note, in octaves from where the track has it, if it has one. */
+const withFilterOf = (part: PartDescriptor, { _filter: main }: PartDescriptor): PartDescriptor => {
+  const { frequency } = main ?? {}
+  return part._filter === undefined || frequency === undefined ? part : { ...part, _filter: { ...part._filter, frequency } }
+}
+
+const isSame = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
+
+type Own = Pick<NotePlan, 'params'>
+
+const difference = (usual: Params, own: Params): Own => {
+  const names = [...new Set([...Object.keys(usual), ...Object.keys(own)])].filter(name => !isSame(usual[name], own[name]))
+  return names.length === 0 ? {} : { params: Object.fromEntries(names.map(name => [name, own[name] ?? null])) }
+}
+
+/**
+ * The settings that notes have different from their track, because of text or a chunk.
+ *
+ * @param track - The track.
+ * @returns For the part that plays in a piece of the bar, and then for the place where a note is written, in 16ths
+ *   from the start of the song: those settings, with `null` for one that only the track has.
+ */
+export const ownParamsOf = (track: SourceTrack): (part: PartDescriptor) => (place: number) => Own => {
+  const { part: main, bits } = track
+  if (bits.every(({ part }) => part === main && part._perNote === undefined)) return () => () => ({})
+  const settingsOf = settingsFor(track)
+  const usual = settingsOf(partAtFirst(main))
+  return part => {
+    // Another instrument would need another track, so `unheard` names it.
+    if (part.instrumentType !== main.instrumentType) return () => ({})
+    const at = (place: number): Own => difference(usual, settingsOf(withFilterOf(partAt(part, place), main)))
+    if (part._perNote !== undefined) return at
+    const same = at(0)
+    return () => same
+  }
 }
 
 const BEATS_IN_WHOLE_NOTE = 4
@@ -70,7 +104,7 @@ const atTempo = (params: Params, bpm: number): Params =>
 
 const filterEffect = (track: SourceTrack): ReadonlyArray<EffectPlan> => {
   const { part } = track
-  if (OWN_FILTER.has(part.instrumentType)) return []
+  if (hasOwnFilter(part.instrumentType)) return []
   if (part._filter === undefined && !everMovesFilter(track)) return []
   return [{ effect: 'filter', params: defined({ frequency: HALF_OPEN, ...part._filter, moves: true }) }]
 }

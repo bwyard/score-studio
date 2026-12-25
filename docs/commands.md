@@ -1420,7 +1420,7 @@ bass('a2*8').cut(500).cut(lfo(1))
 
 Set the resonance: how much the filter sings at its cutoff.
 
-- `amount`: From 0.1 to 30. Or text such as `'<5 20>'`, with one for each bar.
+- `amount`: From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance.
 
 ```js
 bass('a2*8').cut(500).res(15)
@@ -1606,11 +1606,11 @@ bass('a2*8').use(it => it.cut(400).res(5))
 
 Set options of the instrument: the ones in its table. Each of them is also a command, which the table names.
 
-- `options`: Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text such as `'<1000 5000>'`, with one for each bar.
+- `options`: Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text: `'1000 5000'` has one for each half of the bar, and `'<1000 5000>'` one for each bar.
 
 ```js
 bass('a2*8').set({ wave: 'square', envDepth: 5000 })
-bass('a2*8').set({ envDepth: '<1000 5000>' })
+fm('a2*4').set({ modIndex: '1 4 8 2' })
 ```
 
 ## Rhythm
@@ -1786,8 +1786,9 @@ kick('x*4').rarely(p => p.stutter(2))
 
 Change one piece of the bar: the first in the first bar, the next in the bar after it, and so on, round and round.
 
-It changes the notes, their level, their place and their filter. `.cut()` in it needs one on the part itself as
-well. Effects belong to the whole bar, so they do nothing here.
+It changes the notes and every setting of the instrument. Where the filter is on the whole track, as on drums, `fm`
+and `sample`, `.cut()` in it needs one on the part itself as well, and `.res()` does nothing. Effects belong to the
+whole bar, so they do nothing here.
 
 - `pieces`: How many pieces the bar has.
 - `change`: What to do with the part in that piece.
@@ -2087,7 +2088,7 @@ tri('a3 c4 e4').octave(1)
 Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
 A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
 
-- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
+- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.
 
 ```js
 bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)
@@ -2100,7 +2101,7 @@ Hold every note for a fixed time, instead of the length of its envelope.
 
 Does nothing on the drums and `theremin`.
 
-- `seconds`: How long a note is held. Or text such as `'<.1 .6>'`, with one for each bar.
+- `seconds`: How long a note is held. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.
 
 ```js
 synth('c3').hits(0, 8).dur(0.6)
@@ -2147,7 +2148,7 @@ Set how long a note takes to reach full level.
 
 Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `organ`, `pluck`, `string` and `theremin`.
 
-- `seconds`: `0.005` is a sharp start, `0.5` a slow one. Or text such as `'<0 .5>'`, with one for each bar.
+- `seconds`: `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.
 
 ```js
 sax('a3').attack(0.8)
@@ -2159,7 +2160,7 @@ Set how long a note takes to fall from full level to its sustain level.
 
 Does nothing on `organ` and `theremin`.
 
-- `seconds`: Time in seconds. Or text such as `'<.1 .4>'`, with one for each bar.
+- `seconds`: Time in seconds. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
 
 ```js
 synth('c3').decay(0.2)
@@ -2171,7 +2172,7 @@ Set the level a note stays at while it is held.
 
 Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `organ`, `pluck`, `string`, `theremin` and `wurli`.
 
-- `level`: From 0 to 1. Or text such as `'<.2 .8>'`, with one for each bar.
+- `level`: From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.
 
 ```js
 synth('c3').sustain(0.4)
@@ -2183,7 +2184,7 @@ Set how long a note takes to fade out after it ends.
 
 Does nothing on the drums, `organ` and `theremin`.
 
-- `seconds`: Time in seconds. Or text such as `'<.1 2>'`, with one for each bar.
+- `seconds`: Time in seconds. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.
 
 ```js
 sax('a3').release(2)
@@ -2272,7 +2273,7 @@ Set how bright the noise of a snare or clap is, or the sound of a cowbell.
 
 Works on `snare`, `snare909`, `clap` and `cowbell`.
 
-- `frequency`: In Hz, from 20 to 20000. Or text such as `'<2000 8000>'`, with one for each bar.
+- `frequency`: In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
 
 ```js
 snare(2).tone(4000)
@@ -2595,7 +2596,7 @@ kick(4).model('909')
 
 Let a closed hi-hat ring, as an open one does.
 
-- `isOpen`: `true` without it. Or text such as `'<false true>'`, with one for each bar.
+- `isOpen`: `true` without it. Or text: `'false true'` has one for each half of the bar, and `'<false true>'` one for each bar.
 
 ```js
 hat(4).open()

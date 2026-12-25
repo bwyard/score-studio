@@ -6,8 +6,8 @@ use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
 use crate::voices::{Instrument, Missing, Note};
 use score_plan::{BarPlan, EffectPlan, MovementSetting, NotePlan, TrackPlan};
-use serde_json::Value;
-use std::collections::{BTreeSet, HashSet};
+use serde_json::{Map, Value};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use thiserror::Error;
 
@@ -33,6 +33,25 @@ pub(crate) struct Event {
     pub track: usize,
     pub note: Note,
     pub touch: Touch,
+    /// Which of the manners of its track it has. None is the usual one.
+    pub manner: Option<usize>,
+}
+
+/// An instrument with its settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Manner {
+    pub instrument: Instrument,
+    /// Seconds a note takes to slide from the pitch of the one before.
+    pub glide: f32,
+}
+
+impl Manner {
+    fn new(params: Params, instrument: Instrument) -> Self {
+        Self {
+            instrument,
+            glide: glide(params, instrument),
+        }
+    }
 }
 
 /// What is different about one note of a track.
@@ -90,16 +109,26 @@ pub(crate) struct Mix {
 #[derive(Clone, Debug)]
 pub(crate) struct Track {
     pub id: u64,
-    pub instrument: Instrument,
+    /// How its notes sound, unless they say otherwise.
+    pub usual: Manner,
+    /// How some of its notes sound.
+    pub manners: Box<[Manner]>,
     pub mix: Mix,
     pub choke_group: Option<u64>,
-    /// Seconds a note takes to slide from the pitch of the one before.
-    pub glide: f32,
     pub duck: Option<Duck>,
     pub movements: Box<[Movement]>,
     pub effects: Wanted,
     pub out: Option<u64>,
     pub sends: Box<[Send]>,
+}
+
+impl Track {
+    pub fn manner(&self, event: &Event) -> &Manner {
+        event
+            .manner
+            .and_then(|place| self.manners.get(place))
+            .unwrap_or(&self.usual)
+    }
 }
 
 /// Some of the sound of a track, for a bus with this id.
@@ -269,27 +298,27 @@ pub fn prepare(
     }
 
     let time = Time::of(plan, sample_rate);
-    let playable: Vec<(&TrackPlan, Instrument)> = plan
+    let playable: Vec<(&TrackPlan, Manners)> = plan
         .tracks
         .iter()
         .filter_map(|track| {
             let params = Params::new(&track.params);
             let instrument =
                 Instrument::read(&track.instrument, params, |params| find(params, sounds));
-            Some((track, instrument.ok()?))
+            Some((track, Manners::read(track, instrument.ok()?, sounds)))
         })
         .collect();
     let events = playable
         .iter()
         .enumerate()
-        .flat_map(|(index, (track, instrument))| events(&time, index, track, instrument));
+        .flat_map(|(index, (track, manners))| events(&time, index, track, manners));
     Ok(Prepared {
         bar: Box::new(Bar {
             number: time.number,
             length: time.length,
             tracks: playable
                 .iter()
-                .map(|(track, instrument)| {
+                .map(|(track, manners)| {
                     let sample_rate = approximate(sample_rate);
                     let ids = playable.iter().map(|(track, _)| track.id.as_str());
                     let duck = track.duck.as_ref();
@@ -298,7 +327,8 @@ pub fn prepare(
                     Track {
                         out: out(track, &buses),
                         sends: sends(track, &buses).map(|send| send.1).collect(),
-                        ..read_track(track, *instrument, duck, sample_rate)
+                        manners: manners.others.clone().into(),
+                        ..read_track(track, manners.usual, duck, sample_rate)
                     }
                 })
                 .collect(),
@@ -321,7 +351,8 @@ pub fn sound_paths(plan: &BarPlan) -> impl Iterator<Item = &str> {
     plan.tracks
         .iter()
         .filter(|track| &*track.instrument == "sample")
-        .filter_map(|track| Params::new(&track.params).text("path"))
+        .flat_map(|track| std::iter::once(&track.params).chain(Kinds::of(track).all))
+        .filter_map(|params| Params::new(params).text("path"))
 }
 
 fn find(params: Params, sounds: &Sounds) -> Result<Sound, Missing> {
@@ -337,6 +368,78 @@ fn find(params: Params, sounds: &Sounds) -> Result<Sound, Missing> {
         Some(Err(reason)) => Err(missing(path, reason)),
         None => Err(missing(path, "it has not been loaded")),
     }
+}
+
+/// Every way the notes of a track sound.
+struct Manners {
+    usual: Manner,
+    others: Vec<Manner>,
+    /// Which of the others each note has.
+    of_notes: Vec<Option<usize>>,
+}
+
+impl Manners {
+    fn read(track: &TrackPlan, instrument: Instrument, sounds: &Sounds) -> Self {
+        let Kinds { all, of_notes } = Kinds::of(track);
+        let usual = Manner::new(Params::new(&track.params), instrument);
+        let read = |own: &Map<String, Value>| {
+            let all = with(&track.params, own);
+            let params = Params::new(&all);
+            Instrument::read(&track.instrument, params, |params| find(params, sounds))
+                .map_or(usual, |instrument| Manner::new(params, instrument))
+        };
+        Self {
+            usual,
+            others: all.into_iter().map(read).collect(),
+            of_notes,
+        }
+    }
+
+    fn get(&self, place: Option<usize>) -> &Manner {
+        place
+            .and_then(|place| self.others.get(place))
+            .unwrap_or(&self.usual)
+    }
+}
+
+/// The settings that notes have of their own. Many have the same, so each kind is there once.
+struct Kinds<'a> {
+    all: Vec<&'a Map<String, Value>>,
+    /// Which of them each note has.
+    of_notes: Vec<Option<usize>>,
+}
+
+impl<'a> Kinds<'a> {
+    fn of(track: &'a TrackPlan) -> Self {
+        let mut known = HashMap::new();
+        let mut all = Vec::new();
+        let of_notes = track
+            .notes
+            .iter()
+            .map(|NotePlan { params, .. }| {
+                (!params.is_empty()).then(|| {
+                    *known.entry(written(params)).or_insert_with(|| {
+                        all.push(params);
+                        all.len() - 1
+                    })
+                })
+            })
+            .collect();
+        Self { all, of_notes }
+    }
+}
+
+fn written(params: &Map<String, Value>) -> String {
+    serde_json::to_string(params).unwrap_or_default()
+}
+
+/// The settings of a track, as one of its notes has them: the last value of a name counts.
+fn with(params: &Map<String, Value>, own: &Map<String, Value>) -> Map<String, Value> {
+    params
+        .iter()
+        .chain(own)
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect()
 }
 
 struct Time {
@@ -372,13 +475,15 @@ fn in_order(events: Vec<Event>) -> Vec<Event> {
     sorted
 }
 
-fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument) -> Vec<Event> {
+fn events(time: &Time, index: usize, track: &TrackPlan, manners: &Manners) -> Vec<Event> {
     if track.muted {
         return Vec::new();
     }
     let id = hash(time.seed, track.id.as_bytes());
     let bar = hash(id, &time.number.to_le_bytes());
-    let events = track.notes.iter().zip(0_u64..).map(|(note, position)| {
+    let notes = track.notes.iter().zip(&manners.of_notes).zip(0_u64..);
+    let events = notes.map(|((note, manner), position)| {
+        let instrument = &manners.get(*manner).instrument;
         let seconds = note
             .seconds
             .unwrap_or_else(|| f64::from(instrument.default_seconds()));
@@ -390,6 +495,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
             at: time.start(note.beat),
             track: index,
             touch: Touch::read(note),
+            manner: *manner,
             note: Note {
                 frequency,
                 bend,
@@ -401,7 +507,9 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
             },
         }
     });
-    hold(time, &in_order(events.collect()), instrument.never_stops())
+    let is_endless =
+        |event: &Event| event.note.gate == 0 && manners.get(event.manner).instrument.never_stops();
+    hold(time, &in_order(events.collect()), is_endless)
 }
 
 /// The frequency of a note, and how many times higher it plays. A drum has only the second.
@@ -427,9 +535,9 @@ fn gate(samples: f64, time: &Time) -> u32 {
     whole(samples.clamp(0.0, MOST_SECONDS * time.sample_rate))
 }
 
-/// Hold each sliding note, or `every` note, until the next one starts. After the last note of the bar that is taken
+/// Hold each sliding note, and each one that is endless, until the next one starts. After the last note of the bar that is taken
 /// to be the first note of the same bar again, so a note cannot be left hanging.
-fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
+fn hold(time: &Time, events: &[Event], is_endless: impl Fn(&Event) -> bool) -> Vec<Event> {
     let first = events.first().map_or(0.0, |event| event.at) + time.length;
     let next_starts = events
         .iter()
@@ -441,8 +549,7 @@ fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
         .zip(next_starts)
         .map(|(event, next)| {
             let held = next - event.at + SLIDE_OVERLAP * time.sample_rate;
-            let is_endless = every && event.note.gate == 0;
-            let gate = if is_endless || event.note.slide {
+            let gate = if is_endless(event) || event.note.slide {
                 event.note.gate.max(gate(held, time))
             } else {
                 event.note.gate
@@ -501,18 +608,13 @@ fn skipped_buses(track: &TrackPlan, buses: &[&str]) -> Vec<Skipped> {
         .collect()
 }
 
-fn read_track(
-    track: &TrackPlan,
-    instrument: Instrument,
-    duck: Option<Duck>,
-    sample_rate: f32,
-) -> Track {
+fn read_track(track: &TrackPlan, usual: Manner, duck: Option<Duck>, sample_rate: f32) -> Track {
     let params = Params::new(&track.params);
     let gain = match track.gain {
         Some(gain) => narrow(gain).clamp(0.0, MOST_GAIN),
         None => params
             .number("gain", 0.0..=4.0)
-            .unwrap_or(instrument.default_gain()),
+            .unwrap_or(usual.instrument.default_gain()),
     };
     let gain = if track.muted { 0.0 } else { gain };
     let place = narrow(track.pan.unwrap_or(0.0));
@@ -521,7 +623,8 @@ fn read_track(
         out: None,
         sends: Box::default(),
         id: hash(0, track.id.as_bytes()),
-        instrument,
+        usual,
+        manners: Box::default(),
         mix: Mix {
             gain,
             pan: place,
@@ -530,7 +633,6 @@ fn read_track(
                 [fade.from, fade.to].map(|level| narrow(level).clamp(0.0, 1.0))
             }),
         },
-        glide: glide(Params::new(&track.params), instrument),
         choke_group: track
             .choke_group
             .as_ref()
@@ -539,7 +641,7 @@ fn read_track(
         movements: track
             .movement
             .iter()
-            .filter(|movement| can_move(movement.setting, instrument, &effects))
+            .filter(|movement| can_move(movement.setting, usual.instrument, &effects))
             .map(Movement::read)
             .collect(),
         effects: Wanted::new(effects, sample_rate),
@@ -573,11 +675,30 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
     };
     // `read_track` uses these.
     let _ = (params.number("gain", 0.0..=4.0), glide(params, instrument));
+    // What only some notes have counts as well.
+    let kinds = Kinds::of(track).all;
+    let silent = kinds.iter().filter_map(|own| {
+        let all = with(&track.params, own);
+        let params = Params::noting(&all, &asked);
+        let _ = glide(params, instrument);
+        match Instrument::read(&track.instrument, params, |params| find(params, sounds)) {
+            Err(Missing::Sound { path, reason }) => Some(Skipped::Sound {
+                track: id.clone(),
+                path,
+                reason,
+            }),
+            _ => None,
+        }
+    });
+    let silent: Vec<Skipped> = silent.collect();
     let asked = asked.into_inner();
     let settings = track
         .params
         .iter()
+        .chain(kinds.into_iter().flatten())
         .flat_map(|(name, value)| unused(name, value, &asked))
+        .collect::<BTreeSet<String>>()
+        .into_iter()
         .map(|name| Skipped::Setting {
             track: id.clone(),
             name,
@@ -594,7 +715,12 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
             track: id.clone(),
             name: movement.setting.to_string(),
         });
-    settings.chain(effects).chain(movements).collect()
+    silent
+        .into_iter()
+        .chain(settings)
+        .chain(effects)
+        .chain(movements)
+        .collect()
 }
 
 fn read_effects(track: &TrackPlan, sample_rate: f32) -> Vec<Settings> {
@@ -665,6 +791,25 @@ fn hash(start: u64, bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn settings_that_many_notes_share_are_read_once() {
+        let note = |index: f64| json!({ "beat": 0, "params": { "modIndex": index } });
+        let track: TrackPlan = serde_json::from_value(json!({
+            "id": "one", "instrument": "fmsynth", "params": {}, "effects": [], "muted": false,
+            "notes": [note(1.0), note(2.0), note(1.0), { "beat": 1 }]
+        }))
+        .unwrap();
+        let sounds = Sounds::new();
+        let instrument = Instrument::read("fmsynth", Params::new(&track.params), |params| {
+            find(params, &sounds)
+        })
+        .unwrap();
+        let manners = Manners::read(&track, instrument, &sounds);
+        assert_eq!(manners.others.len(), 2);
+        assert_eq!(manners.of_notes, [Some(0), Some(1), Some(0), None]);
+    }
 
     #[test]
     fn a_filter_moves_by_the_same_number_of_octaves_up_and_down_and_stops_where_it_should() {

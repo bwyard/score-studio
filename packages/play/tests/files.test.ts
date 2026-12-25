@@ -22,6 +22,12 @@ describe('withFilesFrom', () => {
     expect(plan.tracks[0]?.notes.map(({ beat }) => beat)).toEqual([1, 3])
   })
 
+  it('finds the file of a single note', () => {
+    const plan = withFilesFrom(resolve('/songs'))(firstBar(Sample('a.wav').hits(0, 4, 8, 12).chunk(2, () => Sample('b.wav').hits(0, 4, 8, 12))))
+    expect(plan.tracks[0]?.params['path']).toBe(resolve('/songs/a.wav'))
+    expect(plan.tracks[0]?.notes.map(({ params }) => params?.['path'])).toEqual([resolve('/songs/b.wav'), resolve('/songs/b.wav'), undefined, undefined])
+  })
+
   it('leaves full paths and other instruments alone', () => {
     const full = resolve('/anywhere/clap.wav')
     const plan = firstBar(Sample(full), Kick(4))

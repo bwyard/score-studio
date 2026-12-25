@@ -1,11 +1,11 @@
 import { isPhrase, onlyHits, soundOf, wholeOf } from '@score/dsl'
 import type { PartDescriptor, Phrase } from '@score/dsl'
-import { findInstrument } from '@score/instruments'
+import { findInstrument, hasOwnFilter } from '@score/instruments'
 import { barsOf, fittedBars, isHit, NO_BEND, partInBar, piecesOf, variantsOf, withEveryChange } from './steps.js'
 import type { Moment, Piece } from './steps.js'
 import { STEPS_PER_BAR } from './time.js'
 import { DRONE_PITCH } from './pitch.js'
-import { panOf, pitchAt, textAt, volumeOf } from './values.js'
+import { panOf, partAtFirst, pitchAt, textAt, volumeOf } from './values.js'
 
 /** How a part plays: in any bar, in the pieces of a bar, and in whatever a song asks of it. */
 export type Behaviour = {
@@ -47,7 +47,7 @@ const seenAs = (behaviour: Behaviour, view: (part: PartDescriptor) => PartDescri
 
 /** Everything a bus has no use for. */
 const EMPTY: Partial<PartDescriptor> = { ...Object.fromEntries([
-  '_pattern', '_notes', '_values', '_filter', '_adsr', '_tone', '_glide', '_chokeGroup', '_layers', '_chunks', '_every', '_volume', '_pan', '_modulations',
+  '_pattern', '_notes', '_values', '_filter', '_adsr', '_tone', '_glide', '_perNote', '_chokeGroup', '_layers', '_chunks', '_every', '_volume', '_pan', '_modulations',
 ].map(name => [name, undefined])), props: {} }
 
 /** What all the layers of a part go through together: a bus with its level, effects and routes. */
@@ -166,11 +166,12 @@ const taken = (layer: PartDescriptor, { param, source }: Written): Written =>
 export const sharedMovements = ({ _modulations: movements = [] }: PartDescriptor): ReadonlyArray<number> =>
   movements.flatMap((movement, i) => isShared(movement) ? [i] : [])
 
-/** A layer that says nothing about where its filter is has it where the whole does. */
+/** A layer that says nothing about where its filter is has it where the whole does. One filter for all notes has the first resonance. */
 const filterOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
   const filter = layer._filter?.frequency === undefined ? whole._values?.filter : undefined
+  const { _filter: usual } = hasOwnFilter(layer.instrumentType) ? whole : partAtFirst(whole)
   return {
-    ...(whole._filter === undefined && layer._filter === undefined ? {} : { _filter: { ...whole._filter, ...layer._filter } }),
+    ...(usual === undefined && layer._filter === undefined ? {} : { _filter: { ...usual, ...layer._filter } }),
     _values: { ...(filter === undefined ? {} : { filter }), ...layer._values },
   }
 }
@@ -186,6 +187,15 @@ const rhythmPropsOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<Pa
   return { ...firstOf(RHYTHM, layer, whole), ...(bars === undefined ? {} : { _stretch: bars }) }
 }
 
+/** The text for notes that a layer takes from its whole, where it says nothing itself. */
+const textFrom = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
+  const isOpen: Readonly<Record<string, boolean>> = {
+    res: layer._filter?.Q === undefined, dur: sharesNotes(layer) && layer._dur === undefined, glide: sharesNotes(layer) && layer._glide === undefined,
+  }
+  const shared = Object.entries(whole._perNote ?? {}).filter(([command]) => isOpen[command] === true)
+  return shared.length === 0 ? {} : { _perNote: { ...Object.fromEntries(shared), ...layer._perNote } }
+}
+
 /** A layer with something of its own to play stays as it is. Any other plays along with the whole. */
 const joined = (layer: PartDescriptor, whole: PartDescriptor): PartDescriptor => {
   if (!isFollowing(layer)) return layer
@@ -194,6 +204,7 @@ const joined = (layer: PartDescriptor, whole: PartDescriptor): PartDescriptor =>
     _speed: (whole._speed ?? 1) * (layer._speed ?? 1),
     _nudge: (whole._nudge ?? 0) + (layer._nudge ?? 0),
     ...soundsLike(layer, whole),
+    ...textFrom(layer, whole),
     ...(sharesNotes(layer) ? melodyOf(layer, whole) : { _pattern: rhythmOf(whole) }),
   }
   return layer._as?.(fields) ?? { ...layer, ...fields }

@@ -1,21 +1,36 @@
 import type { NotePlan } from '@score/bar-plan'
 import type { PartDescriptor, Phrase } from '@score/dsl'
-import { findInstrument } from '@score/instruments'
+import { findInstrument, hasOwnFilter } from '@score/instruments'
 import type { Piece } from './steps.js'
 import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 
 type Setting = keyof NonNullable<PartDescriptor['_values']>
 
-const valueAt = ({ bars, events }: Phrase, place: number): number | undefined => {
+const valueAt = ({ bars, events }: Phrase, place: number): string | number | undefined => {
   const at = place % (bars * STEPS_PER_BAR)
   const [value] = events.flatMap(event => at >= event.at - NEARLY && at < event.at + event.length - NEARLY ? [event.value] : [])
-  return typeof value === 'number' ? value : undefined
+  return value
 }
 
 const valueOf = ({ _values: values }: PartDescriptor, setting: Setting, place: number): number | undefined => {
   const phrase = values?.[setting]
-  return phrase === undefined ? undefined : valueAt(phrase, place)
+  const value = phrase === undefined ? undefined : valueAt(phrase, place)
+  return typeof value === 'number' ? value : undefined
 }
+
+type PerNote = NonNullable<PartDescriptor['_perNote']>[string]
+
+const withValues = (part: PartDescriptor, valueFor: (setting: PerNote) => string | number | undefined): PartDescriptor =>
+  Object.values(part._perNote ?? {}).reduce((current, setting) => {
+    const value = valueFor(setting)
+    return value === undefined ? current : { ...current, ...setting.fields(current, value) }
+  }, part)
+
+/** A part with the settings that text gives a note written at a place, in 16ths from the start of the song. */
+export const partAt = (part: PartDescriptor, place: number): PartDescriptor => withValues(part, ({ phrase }) => valueAt(phrase, place))
+
+/** A part with the first value of every text, which its track has. The notes count from there. */
+export const partAtFirst = (part: PartDescriptor): PartDescriptor => withValues(part, ({ phrase }) => phrase.events[0]?.value)
 
 type Touch = Pick<NotePlan, 'level' | 'pan' | 'filter'>
 
@@ -56,10 +71,14 @@ const levelAt = (part: PartDescriptor, place: number): number => {
 const panAt = (part: PartDescriptor, place: number): number =>
   part._values?.pan === undefined ? 0 : (valueOf(part, 'pan', place) ?? part._pan ?? 0) - panOf(part)
 
-/** The track has its filter at the first value, so the others count in octaves from there. */
+/**
+ * The track has its filter at the first value, so the others count in octaves from there. Without a filter on the track,
+ * they count from the one that the note brings.
+ */
 const filterAt = (part: PartDescriptor, main: PartDescriptor, place: number): number => {
   const cutoff = valueOf(part, 'filter', place) ?? part._filter?.frequency
-  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (main._filter?.frequency ?? cutoff)))
+  const brought = hasOwnFilter(part.instrumentType) ? part._filter?.frequency : undefined
+  return cutoff === undefined ? 0 : settle(Math.log2(cutoff / (main._filter?.frequency ?? brought ?? cutoff)))
 }
 
 /** What the text of a part says about the level and place of a note. */
