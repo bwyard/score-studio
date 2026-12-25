@@ -228,6 +228,19 @@ mod tests {
     }
 
     #[test]
+    fn an_overtone_fades_out_over_the_last_fifth_below_the_highest() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let highest = HIGHEST * 48_000.0;
+        let [all, half, none] = [0.75, 0.9, 1.0].map(|share| {
+            let mut piano = Piano::start(settings, NOTE);
+            piano.ring(48_000.0, share * highest / stretched(1.0, piano.stiff), 1.0);
+            piano.levels[0]
+        });
+        assert!((half / all - 0.5).abs() < 1e-3, "{half} of {all}");
+        assert!(none < 1e-3 * all, "{none}");
+    }
+
+    #[test]
     fn a_block_goes_on_where_the_one_before_it_stopped() {
         let settings = PianoSettings::read(Params::new(&Map::new()));
         let mut piano = Piano::start(settings, NOTE);
