@@ -6,6 +6,7 @@ mod brass;
 mod clap909;
 mod cowbell808;
 mod fm;
+mod fm6;
 mod harmonics;
 mod hihat;
 mod hihat808;
@@ -31,6 +32,7 @@ use brass::{Brass, BrassSettings};
 use clap909::{Clap909, Clap909Settings};
 use cowbell808::{Cowbell808, Cowbell808Settings};
 use fm::{Fm, FmSettings};
+use fm6::{Fm6, Fm6Settings};
 use harmonics::{Organ, Plucked, StringSettings};
 use hihat::{Hihat, HihatSettings};
 use hihat808::{Hihat808, Hihat808Settings};
@@ -61,6 +63,8 @@ pub struct Note {
     pub bend: f32,
     /// Samples until release.
     pub gate: u32,
+    /// How hard it is played, where 1 is as usual. How loud that is has been worked out already.
+    pub velocity: f32,
     pub accent: bool,
     pub slide: bool,
     pub seed: u32,
@@ -98,6 +102,8 @@ pub enum Instrument {
     /// Pads, supersaws, stabs: oscillators a little out of tune through one filter.
     Stack(StackSettings),
     Fm(FmSettings),
+    /// Six operators in one of 32 layouts.
+    Fm6(Fm6Settings),
     Plucked(StringSettings),
     Organ,
     Sample(SampleSettings),
@@ -123,6 +129,7 @@ impl Instrument {
             "arp" => Ok(Self::Synth(SynthSettings::arp(params))),
             "subsynth" => Ok(Self::Stack(StackSettings::subsynth(params))),
             "hammond" => Ok(Self::Organ),
+            "fm6" => Ok(Self::Fm6(Fm6Settings::read(params))),
             "kick909" => Ok(Self::Kick909(Kick909Settings::read(params))),
             "snare" => Ok(Self::Snare(SnareSettings::read(params))),
             "hihat" => Ok(Self::Hihat(HihatSettings::read(params))),
@@ -155,6 +162,7 @@ impl Instrument {
             | Self::Synth(_)
             | Self::Stack(_)
             | Self::Fm(_)
+            | Self::Fm6(_)
             | Self::Brass(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
@@ -175,6 +183,7 @@ impl Instrument {
             }
             Self::Stack(settings) => settings.level.attack + settings.level.decay,
             Self::Fm(settings) => settings.level.attack + settings.level.decay,
+            Self::Fm6(settings) => settings.level.attack + settings.level.decay,
             Self::Brass(settings) => settings.level.attack + settings.level.decay,
             Self::Pickup(settings) => settings.attack + settings.held,
             // A plucked string rings out, the lowest ones a few times longer.
@@ -227,6 +236,7 @@ impl Instrument {
             Self::Synth(_)
             | Self::Stack(_)
             | Self::Fm(_)
+            | Self::Fm6(_)
             | Self::Plucked(_)
             | Self::Brass(_)
             | Self::Pickup(_)
@@ -250,6 +260,7 @@ impl Instrument {
             Self::Cowbell808(settings) => Voice::Cowbell808(Cowbell808::start(*settings)),
             Self::Stack(settings) => Voice::Stack(Stack::start(*settings, note)),
             Self::Fm(settings) => Voice::Fm(Fm::start(*settings, note)),
+            Self::Fm6(settings) => Voice::Fm6(Fm6::start(*settings, note)),
             Self::Plucked(settings) => Voice::Plucked(Plucked::start(*settings, note)),
             Self::Brass(settings) => Voice::Brass(Brass::start(*settings, note)),
             Self::Pickup(settings) => Voice::Pickup(Pickup::start(*settings, note)),
@@ -280,6 +291,7 @@ pub enum Voice {
     Cowbell808(Cowbell808),
     Stack(Stack),
     Fm(Fm),
+    Fm6(Fm6),
     Plucked(Plucked),
     Organ(Organ),
     Brass(Brass),
@@ -296,7 +308,7 @@ pub enum Voice {
 impl Voice {
     /// Move on by one frame. Returns its sound, and whether the note goes on.
     ///
-    /// Each voice still takes itself and returns the next one. Only the result is written back in
+    /// Most voices still take themselves and return the next one. Only the result is written back in
     /// place, because moving it in and out of this type costs up to a third of the sound itself.
     pub fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
         match self {
@@ -307,6 +319,10 @@ impl Voice {
             Self::Cowbell808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Stack(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
             Self::Fm(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Fm6(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                ([sound.unwrap_or(0.0); 2], sound.is_some())
+            }
             Self::Plucked(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Organ(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Brass(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -512,6 +528,7 @@ mod tests {
             "rhodes",
             "wurlitzer",
             "dx7-lead",
+            "fm6",
             "pluck",
             "karplus",
             "guitar",
@@ -524,6 +541,7 @@ mod tests {
                 frequency: Some(220.0),
                 bend: 1.0,
                 gate: RATE / 10,
+                velocity: 1.0,
                 accent: false,
                 slide: false,
                 seed: 1,
@@ -561,6 +579,7 @@ mod tests {
                     frequency: None,
                     bend: 1.0,
                     gate: 0,
+                    velocity: 1.0,
                     accent: false,
                     slide: false,
                     seed: 1,

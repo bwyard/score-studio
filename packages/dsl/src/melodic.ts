@@ -8,12 +8,13 @@ import { ScoreError } from '@score/core'
 import { createPart } from './chain.js'
 import type { ChainablePart, ChainMethods, PartDescriptor } from './chain.js'
 import { fromProps } from './fromProps.js'
+import { problem } from './options.js'
 import type { Movable, Values } from './setting.js'
 import { patternFields } from './shape.js'
 import { isPitch, namesIn, readPhrase } from './notation.js'
 import { readChord } from './theory.js'
 import type {
-  SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps,
+  SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
 } from './types.js'
@@ -162,6 +163,44 @@ export const FMSynth = (pitch?: string | FMSynthDSLProps): FMSynthPart =>
       ...pitched(pitch),
     }, makeFMSynth),
   )
+
+// ── FM6 ───────────────────────────────────────────────────────────────────────
+
+/** A part with the command that only {@link FM6} has. */
+export interface FM6Part extends PartDescriptor, ChainMethods<FM6Part> {
+  /**
+   * Change one of the six waves. Each option also has a command, such as `.op2Ratio(14)`.
+   *
+   * @param number - Which one, from 1 to 6.
+   * @param options - Any of `ratio`, `detune`, `fixed`, `level`, `attack`, `decay`, `sustain`, `release` and `wave`.
+   * @example `fm6('c4 e4').op(2, { ratio: 3, level: .6 })`
+   */
+  readonly op: (number: number, options: NonNullable<FM6Props['op1']>) => FM6Part
+}
+
+const OPERATORS: ReadonlyArray<unknown> = [1, 2, 3, 4, 5, 6]
+
+const makeFM6 = (base: ChainablePart): FM6Part => ({
+  ...(base as unknown as FM6Part),
+  op: (number, options) => OPERATORS.includes(number)
+    ? base.set({ [`op${String(number)}`]: options }) as unknown as FM6Part
+    : problem('op', number, 'Use a number from 1 to 6, and then its options, e.g. .op(2, { ratio: 3 }).'),
+})
+
+/**
+ * Six waves that bend each other, like a DX7: electric pianos, bells, basses, brass and organs. `.sound()` picks one to start from.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * FM6('a3 - c4 -').sound('bell')
+ * FM6('c4').algorithm(2).op(2, { ratio: 3.5, level: 0.4 }).modIndex(8)
+ * ```
+ */
+export const FM6 = (pitch?: string | FM6Props): FM6Part =>
+  makeFM6(createPart({ instrumentType: 'fm6', ...pitched(pitch) }, makeFM6))
 
 // ── Bass303 ───────────────────────────────────────────────────────────────────
 

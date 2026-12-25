@@ -534,6 +534,108 @@ export type SubSynthDSLProps = Melodic & {
   readonly adsr?: Envelope
 }
 
+/** One of the six waves of {@link FM6}. */
+type Operator = Envelope & {
+  /** Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal. */
+  readonly ratio?: number
+  /** How far it is out of tune, in hundredths of a semitone. From -1200 to 1200. */
+  readonly detune?: number
+  /** A pitch in Hz that stays the same for every note, instead of `ratio`. From 0.1 to 20000. Without it, its pitch follows the note. */
+  readonly fixed?: number
+  /** How loud it is, or how far it bends the ones it is connected to. From 0 to 1. */
+  readonly level?: number
+  /** Its shape: `'half'` is a sine with silence in place of its lower half, `'full'` one with that half turned up. */
+  readonly wave?: 'sine' | 'half' | 'full' | 'triangle'
+}
+
+/** Options of {@link FM6}. */
+export type FM6Props = Melodic & {
+  /**
+   * The sound to start from. It decides what every other option is without it.
+   *
+   * @defaultValue 'epiano'
+   */
+  readonly sound?: 'epiano' | 'bell' | 'bass' | 'organ' | 'brass' | 'pluck'
+  /**
+   * How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. From 1 to 32. A whole number.
+   *
+   * @defaultValue 5
+   */
+  readonly algorithm?: number
+  /**
+   * How far a wave at `level` 1 bends another, so how bright all of it is. From 0 to 40.
+   *
+   * @defaultValue 5
+   */
+  readonly modIndex?: number
+  /**
+   * How much one wave bends itself, which makes it rough. From 0 to 1.
+   *
+   * @defaultValue 0
+   */
+  readonly feedback?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How far from its pitch a note starts, in semitones. From -48 to 48.
+   *
+   * @defaultValue 0
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to get to its pitch from there. From 0 to 60.
+   *
+   * @defaultValue 0.05
+   */
+  readonly pitchFall?: number
+  /**
+   * How each note swells and dies away, on top of the envelopes of the six.
+   *
+   * @defaultValue `{ attack: 0.002, decay: 0.5, sustain: 1, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+  /**
+   * The first operator: one wave with its own pitch and envelope.
+   *
+   * @defaultValue `{ ratio: 1, detune: 0, level: 1, attack: 0.001, decay: 2.5, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op1?: Operator
+  /**
+   * Operator 2, with the same options as `op1`.
+   *
+   * @defaultValue `{ ratio: 14, detune: 0, level: 0.12, attack: 0.001, decay: 0.25, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op2?: Operator
+  /**
+   * Operator 3, with the same options as `op1`.
+   *
+   * @defaultValue `{ ratio: 1, detune: 3, level: 0.8, attack: 0.001, decay: 2.5, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op3?: Operator
+  /**
+   * Operator 4, with the same options as `op1`.
+   *
+   * @defaultValue `{ ratio: 1, detune: 0, level: 0.28, attack: 0.001, decay: 1.6, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op4?: Operator
+  /**
+   * Operator 5, with the same options as `op1`.
+   *
+   * @defaultValue `{ ratio: 1, detune: -4, level: 0.6, attack: 0.001, decay: 2, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op5?: Operator
+  /**
+   * Operator 6, with the same options as `op1`.
+   *
+   * @defaultValue `{ ratio: 1, detune: 4, level: 0.12, attack: 0.001, decay: 1.2, sustain: 0, release: 0.3, wave: 'sine' }`
+   */
+  readonly op6?: Operator
+}
+
 /** Options of {@link FMSynth}. */
 export type FMSynthDSLProps = Melodic & {
   /**
@@ -560,6 +662,12 @@ export type FMSynthDSLProps = Melodic & {
    * @defaultValue 0
    */
   readonly feedback?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
   /**
    * How each note swells and dies away.
    *
@@ -652,6 +760,12 @@ export type DX7LeadProps = Melodic & {
    * @defaultValue 0.4
    */
   readonly feedback?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
   /**
    * When each note is bright.
    *
@@ -774,7 +888,7 @@ export type InstrumentDescriptor = {
     | Kick808DSLProps | Kick909DSLProps
     | Hihat808DSLProps | HihatOpen808DSLProps
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
-    | SubSynthDSLProps | FMSynthDSLProps
+    | SubSynthDSLProps | FMSynthDSLProps | FM6Props
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string

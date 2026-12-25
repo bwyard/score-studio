@@ -232,7 +232,11 @@ export const layerOf = (whole: Behaviour, { key, layer: fallback, momentAt }: La
       silent: inner.silent || outer.silent,
       shift: (place: number) => {
         const shifts = [inner.shift(place), outer.shift(place), textAt(outer.part, place)]
-        return { level: shifts.reduce((product, { level }) => product * level, 1), pan: shifts.reduce((sum, { pan }) => sum + pan, 0) }
+        return {
+          level: shifts.reduce((product, { level }) => product * level, 1),
+          pan: shifts.reduce((sum, { pan }) => sum + pan, 0),
+          velocity: shifts.reduce((product, { velocity }) => product * velocity, 1),
+        }
       },
       bend,
     })).filter(({ from, to }) => from < to)

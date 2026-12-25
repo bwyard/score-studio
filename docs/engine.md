@@ -35,6 +35,7 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable` |
 | 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
 | A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
+| Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
@@ -45,6 +46,19 @@ The brass and electric pianos are formulas with numbers fitted to recordings:
 - **Brass** follows the curve of Fletcher and Tarnopolsky, ["Blowing pressure, power, and spectrum in trumpet playing"](https://www.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf) (1999): overtones get louder up to a pitch that belongs to the instrument, 1.4 to 1.6 kHz on a trumpet, and quieter above it. The numbers come from the [University of Iowa recordings](https://theremin.music.uiowa.edu/MIS.html). The flugelhorn had no recordings and is a guess between trumpet and horn.
 - **Electric pianos** use the field of a small magnet. Six other formulas were tried, some with more settings, and none was clearly better on keys it had not been fitted to. The numbers come from [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman and the [Wurlitzer EP200](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, both CC BY. No sound of theirs is in this repository.
 - **The clavinet** has the missing overtones its pickup causes, after [a study of the instrument](https://aaltodoc.aalto.fi/items/55f52afb-f5f2-43d4-8c18-617bef3e9eba). The acoustic guitar fades as slowly as the Iowa recordings. The other strings, the organ and the synths follow no recording.
+
+### Six operators
+
+`fm6` is built like a DX7, but is no copy of one:
+
+- **The 32 layouts** are the same, with the same numbers. They were checked against the table in Google's [music synthesizer for Android](https://github.com/google/music-synthesizer-for-android), whose authors measured a real one.
+- **The loop** of an operator that bends itself uses the mean of its last two samples, as [the hardware does](https://github.com/google/music-synthesizer-for-android/blob/master/wiki/Dx7Hardware.wiki). At 1 it bends by one radian, close to a sawtooth. A DX7 goes on to about three, where it turns into noise.
+- **`level` is a plain share**, and `modIndex` is how many radians a level of 1 bends. On a DX7 the level is in steps of 0.75 dB, so 8 steps less is half as far.
+- **Envelopes** have an attack, decay, sustain and release. A DX7 has four levels and four rates, and can make high notes shorter and softer, which this does not.
+- **High notes are bent less**, all operators by the same share, when their overtones would not fit below 45% of the sample rate and come back as false lower tones.
+- **The sounds** are our own settings, and follow no recording and no DX7 patch.
+
+A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 

@@ -48,7 +48,7 @@ const literal = text => {
 const RANGE = /From (-?[\d.]+) to (-?[\d.]+)\./
 
 const isGroup = (checker, type) =>
-  (type.flags & ts.TypeFlags.Object) !== 0 && !checker.isArrayType(type) && type.getCallSignatures().length === 0
+  (type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) !== 0 && !checker.isArrayType(type) && type.getCallSignatures().length === 0
 
 /** The words an option can be, or `true` and `false`. */
 const choicesOf = type => (type.isUnion() ? type.types : [type]).flatMap(one => {
@@ -279,10 +279,13 @@ const NEEDS = {
   'Gate.ratio': { threshold: -14 },
   'Compressor.release': { threshold: -40 },
   'Sample.keyLock': { rate: 2 },
+  'FM6.pitchFall': { pitchFrom: 12 },
   'Bass303.accentAmount': { accentSteps: [0, 8] },
   'Bass303.slideTime': { slideSteps: [2, 3, 5], pattern: ['a2', 0, 'e3', 'a2', 0, 'c3'] },
   'Bass303.filterAdsr.release': { duration: 0.05, ampAdsr: { release: 0.5 } },
 }
+/** What has to be done to a part before an option is heard. */
+const PLAYED = { touch: part => part.vel('.3') }
 const HITS = [1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 /** Options that have no default, or that decide which notes there are, which has tests where they are resolved. */
 const NOT_SOUND = ['volume', 'pattern', 'effects', 'notes', 'path', 'sequence', 'duration']
@@ -305,6 +308,10 @@ const STEPS = {
   'Gate.release': [INSIDE, 0.5],
   'Gate.threshold': [0.7, INSIDE],
   'Delay.time': [INSIDE],
+  'FM6.algorithm': [0.5, 0.5],
+  // It stays at its loudest, so this only decides how long a note without a length is.
+  'FM6.envelope.decay': [INSIDE],
+  'FM6.op1.release': [INSIDE],
   'StereoWidener.width': [undefined, INSIDE],
 }
 const LONG = /(?:^|.)(?:envelope|adsr|ampAdsr).release$/
@@ -326,8 +333,9 @@ const trackOf = part => {
 const trialsOf = (item, option) => {
   const needs = NEEDS[`${item.name}.${option.name}`] ?? {}
   const group = option.name.includes('.') ? nested(option.name.replace(/\.\w+$/, ''), {}) : {}
-  const without = trackOf(partWith(item, { ...group, ...needs }))
-  const given = value => trackOf(partWith(item, { ...needs, ...nested(option.name, value) }))
+  const played = PLAYED[option.name] ?? (part => part)
+  const without = trackOf(played(partWith(item, { ...group, ...needs })))
+  const given = value => trackOf(played(partWith(item, { ...needs, ...nested(option.name, value) })))
   // Some values past a range are refused, which is fine too.
   const past = value => {
     try { return [given(value)] } catch (error) {
@@ -403,7 +411,7 @@ const commandTrials = ({ instrument, methods }) => methods.flatMap(item => {
 export const optionTrials = ({ groups, functions }) => Object.fromEntries([
   ...functions.filter(item => isInstrument(item) || item.file === 'descriptors').flatMap(item => [
     ...(isInstrument(item) ? usualTrials(item) : []),
-    ...item.options.filter(option => option.choices !== undefined && !NOT_SOUND.includes(option.name))
+    ...item.options.filter(option => option.choices !== undefined && !NOT_SOUND.includes(option.name) && !isAgain(option))
       .map(option => [`${item.name}.${option.name}`, trialsOf(item, option)]),
   ]),
   ...groups.filter(({ instrument }) => instrument !== undefined).flatMap(commandTrials),
@@ -521,7 +529,14 @@ const code = value => `\`${typeof value === 'string' ? `'${value}'` : String(val
 
 /** Options without a command of their own. */
 const WITHOUT_COMMAND = ['effects', 'path', 'gain', 'sequence']
-const commandOf = ({ name, choices }) => choices === undefined || WITHOUT_COMMAND.includes(name) ? '' : `\`.${dsl.commandFor(name)}()\``
+const commandOf = ({ name, choices }) => {
+  const number = /^op([1-6])$/.exec(name)?.[1]
+  if (number !== undefined) return `\`.op(${number}, …)\``
+  return choices === undefined || WITHOUT_COMMAND.includes(name) ? '' : `\`.${dsl.commandFor(name)}()\``
+}
+
+/** Five of the six operators of an instrument have the options of the first. */
+const isAgain = ({ name }) => /^op[2-6]\./.test(name)
 
 const optionTable = (options, isForInstrument) => {
   const row = (name, command, ...others) => `| ${[name, ...(isForInstrument ? [command] : []), ...others].join(' | ')} |`
@@ -530,7 +545,7 @@ const optionTable = (options, isForInstrument) => {
     return usual === undefined ? '' : code(Number.isFinite(usual) ? Number(usual.toFixed(3)) : usual)
   }
   return [row('Option', 'Command', 'What it does', 'Default'), row('---', '---', '---', '---').replaceAll(' ', ''),
-    ...options.map(option => row(`\`${option.name}\``, commandOf(option), option.about.replaceAll('|', '\\|'), defaultOf(option)))].join('\n')
+    ...options.filter(option => !isAgain(option)).map(option => row(`\`${option.name}\``, commandOf(option), option.about.replaceAll('|', '\\|'), defaultOf(option)))].join('\n')
 }
 
 /** Names that a function takes and its page has to list. */

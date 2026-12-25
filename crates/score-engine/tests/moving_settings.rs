@@ -59,6 +59,18 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "modIndex": 4 }),
         ),
         (
+            "fm6",
+            "index",
+            json!({ "modIndex": 8 }),
+            json!({ "modIndex": 4 }),
+        ),
+        (
+            "fm6",
+            "detune",
+            json!({ "op1": { "detune": 40 } }),
+            json!({ "op1": { "detune": 20 }, "op3": { "detune": 1.5 }, "op5": { "detune": -2 }, "op6": { "detune": 2 } }),
+        ),
+        (
             "supersaw",
             "detune",
             json!({ "detune": 40 }),
