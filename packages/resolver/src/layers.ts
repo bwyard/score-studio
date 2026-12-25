@@ -190,7 +190,7 @@ const rhythmPropsOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<Pa
 /** The text for notes that a layer takes from its whole, where it says nothing itself. */
 const textFrom = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
   const isOpen: Readonly<Record<string, boolean>> = {
-    res: hasOwnFilter(layer.instrumentType) && layer._filter?.Q === undefined, dur: sharesNotes(layer) && layer._dur === undefined, glide: sharesNotes(layer) && layer._glide === undefined,
+    res: layer._filter?.Q === undefined, dur: sharesNotes(layer) && layer._dur === undefined, glide: sharesNotes(layer) && layer._glide === undefined,
   }
   const shared = Object.entries(whole._perNote ?? {}).filter(([command]) => isOpen[command] === true)
   return shared.length === 0 ? {} : { _perNote: { ...Object.fromEntries(shared), ...layer._perNote } }

@@ -106,6 +106,7 @@ describe('a setting with a value for each note', () => {
     const played = notes("synth('a2*4').chunk(2, cut('400 800').res(5))", 1)
     expect(played.map(({ params }) => params)).toEqual([undefined, undefined, ...Array<unknown>(2).fill({ filter: { frequency: 400, Q: 5 } })])
     expect(notes("synth('a2*2').chunk(1, cut('400 800'))").map(({ filter }) => filter)).toEqual([undefined, 1])
+    expect(notes("kick('x*2').chunk(1, cut('400 800'))").map(({ filter }) => filter)).toEqual([undefined, undefined])
     expect(notes("synth('a2*2').res(4).chunk(2, cut(800))").map(({ filter, params }) => [filter, params])).toEqual([[undefined, { filter: { frequency: 800, Q: 4 } }], [undefined, undefined]])
   })
 
@@ -124,6 +125,7 @@ describe('a setting with a value for each note', () => {
     expect(lengths('fm()')).toEqual([0.1, 0.5])
     expect(lengths('fm().dur(.3)')).toEqual([0.3, 0.3])
     expect(lengths("fm().dur('.2 .4')")).toEqual([0.2, 0.4])
+    expect(heard("sub('a2 a2').res(9).res('~ 20').layer(synth().cut(900))", 'filter', 0, 'synth')).toEqual([{ frequency: 900, Q: 9 }, { frequency: 900, Q: 20 }])
     const slides = (layer: string) => heard(`synth('a2 a2').glide('.1 .5').layer(${layer})`, 'glide', 0, 'fmsynth')
     expect(slides('fm()')).toEqual([0.1, 0.5])
     expect(slides('fm().glide(.3)')).toEqual([0.3, 0.3])
