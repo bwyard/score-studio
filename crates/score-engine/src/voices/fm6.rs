@@ -173,12 +173,12 @@ const PIANO: Fm6Settings = Fm6Settings {
     pitch_from: 0.0,
     pitch_fall: 0.05,
     operators: [
-        operator(1.0, 0.0, 1.0, struck(2.5)),
-        operator(14.0, 0.0, 0.12, struck(0.25)),
-        operator(1.0, 3.0, 0.8, struck(2.5)),
-        operator(1.0, 0.0, 0.28, struck(1.6)),
-        operator(1.0, -4.0, 0.6, struck(2.0)),
-        operator(1.0, 4.0, 0.12, struck(1.2)),
+        operator(1.0, 0.0, 1.0, struck(9.0)),
+        operator(14.0, 0.0, 0.08, struck(0.6)),
+        operator(1.0, 3.0, 0.8, struck(9.0)),
+        operator(1.0, 0.0, 0.4, struck(12.0)),
+        operator(1.0, -4.0, 0.6, struck(7.0)),
+        operator(1.0, 4.0, 0.3, struck(8.0)),
     ],
     waves: [Wave::Sine; OPERATORS],
 };

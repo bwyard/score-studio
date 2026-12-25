@@ -601,37 +601,37 @@ export type FM6Props = Melodic & {
   /**
    * The first operator: one wave with its own pitch and envelope.
    *
-   * @defaultValue `{ ratio: 1, detune: 0, level: 1, attack: 0.001, decay: 2.5, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 1, detune: 0, level: 1, attack: 0.001, decay: 9, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op1?: Operator
   /**
    * Operator 2, with the same options as `op1`.
    *
-   * @defaultValue `{ ratio: 14, detune: 0, level: 0.12, attack: 0.001, decay: 0.25, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 14, detune: 0, level: 0.08, attack: 0.001, decay: 0.6, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op2?: Operator
   /**
    * Operator 3, with the same options as `op1`.
    *
-   * @defaultValue `{ ratio: 1, detune: 3, level: 0.8, attack: 0.001, decay: 2.5, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 1, detune: 3, level: 0.8, attack: 0.001, decay: 9, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op3?: Operator
   /**
    * Operator 4, with the same options as `op1`.
    *
-   * @defaultValue `{ ratio: 1, detune: 0, level: 0.28, attack: 0.001, decay: 1.6, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 1, detune: 0, level: 0.4, attack: 0.001, decay: 12, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op4?: Operator
   /**
    * Operator 5, with the same options as `op1`.
    *
-   * @defaultValue `{ ratio: 1, detune: -4, level: 0.6, attack: 0.001, decay: 2, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 1, detune: -4, level: 0.6, attack: 0.001, decay: 7, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op5?: Operator
   /**
    * Operator 6, with the same options as `op1`.
    *
-   * @defaultValue `{ ratio: 1, detune: 4, level: 0.12, attack: 0.001, decay: 1.2, sustain: 0, release: 0.3, wave: 'sine' }`
+   * @defaultValue `{ ratio: 1, detune: 4, level: 0.3, attack: 0.001, decay: 8, sustain: 0, release: 0.3, wave: 'sine' }`
    */
   readonly op6?: Operator
 }

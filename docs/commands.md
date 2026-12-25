@@ -1111,7 +1111,7 @@ Its options. Write them after the notes, or use the command.
 | `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
 | `op1` | `.op(1, …)` | The first operator: one wave with its own pitch and envelope. |  |
 | `op1.attack` | `.op1Attack()` | Seconds until it is at its highest. From 0 to 60. | `0.001` |
-| `op1.decay` | `.op1Decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `2.5` |
+| `op1.decay` | `.op1Decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `9` |
 | `op1.sustain` | `.op1Sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0` |
 | `op1.release` | `.op1Release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
 | `op1.ratio` | `.op1Ratio()` | Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal. | `1` |
