@@ -152,8 +152,14 @@ const melodyOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDes
   props: { ...layer.props, ...Object.fromEntries(Object.entries(whole.props).filter(([name]) => NOTE_PROPS.includes(name))) },
 })
 
+type Written = NonNullable<PartDescriptor['_modulations']>[number]
+
 /** Whether a movement is one that a layer takes from its whole. */
-const isShared = ({ param }: NonNullable<PartDescriptor['_modulations']>[number]): boolean => param === 'filter' || param === 'pitch'
+const isShared = ({ param }: Written): boolean => param === 'filter' || param === 'pitch'
+
+/** A drum has a pitch of its own, and only hands that of its whole on to its layers. */
+const taken = (layer: PartDescriptor, { param, source }: Written): Written =>
+  ({ param, source, ...(param === 'pitch' && kindOf(layer) === 'drum' ? { isForLayers: true } : {}) })
 
 /** Places of the movements that a layer takes from its whole, which it has before its own. */
 export const sharedMovements = ({ _modulations: movements = [] }: PartDescriptor): ReadonlyArray<number> =>
@@ -169,7 +175,7 @@ const filterOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDes
 }
 
 const soundsLike = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
-  const movements = [...(whole._modulations ?? []).filter(isShared), ...(layer._modulations ?? [])]
+  const movements = [...(whole._modulations ?? []).filter(isShared).map(movement => taken(layer, movement)), ...(layer._modulations ?? [])]
   return { ...filterOf(layer, whole), ...(movements.length === 0 ? {} : { _modulations: movements }) }
 }
 

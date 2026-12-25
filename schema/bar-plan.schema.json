@@ -119,7 +119,8 @@
       "required": ["beat"],
       "properties": {
         "beat": { "description": "Start, in beats from the start of the bar. Swing and jitter are already included.", "type": "number", "minimum": 0 },
-        "frequency": { "description": "Pitch in Hz. Absent for drums, and when the instrument should use its own default.", "type": "number", "exclusiveMinimum": 0 },
+        "frequency": { "description": "Pitch in Hz. Absent when the instrument should use its own default. A drum or a sound file is tuned to it.", "type": "number", "exclusiveMinimum": 0 },
+        "pitch": { "description": "Semitones above the pitch the instrument has by itself, for a drum or a sound file. Absent means 0.", "type": "number" },
         "seconds": { "description": "Time until release. Absent when the sound rings out by itself.", "type": "number", "minimum": 0 },
         "accent": { "description": "Play this note harder.", "type": "boolean" },
         "level": { "description": "Loudness of this note, on top of the level of the track. Absent means 1.", "type": "number", "minimum": 0 },

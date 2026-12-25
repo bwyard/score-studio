@@ -172,9 +172,13 @@ export type NotePlan = {
  */
   readonly beat: number
 /**
- * Pitch in Hz. Absent for drums, and when the instrument should use its own default.
+ * Pitch in Hz. Absent when the instrument should use its own default. A drum or a sound file is tuned to it.
  */
   readonly frequency?: number
+/**
+ * Semitones above the pitch the instrument has by itself, for a drum or a sound file. Absent means 0.
+ */
+  readonly pitch?: number
 /**
  * Time until release. Absent when the sound rings out by itself.
  */
@@ -550,9 +554,13 @@ export const barPlanSchema: object = {
           "minimum": 0
         },
         "frequency": {
-          "description": "Pitch in Hz. Absent for drums, and when the instrument should use its own default.",
+          "description": "Pitch in Hz. Absent when the instrument should use its own default. A drum or a sound file is tuned to it.",
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "pitch": {
+          "description": "Semitones above the pitch the instrument has by itself, for a drum or a sound file. Absent means 0.",
+          "type": "number"
         },
         "seconds": {
           "description": "Time until release. Absent when the sound rings out by itself.",

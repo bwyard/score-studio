@@ -1,33 +1,49 @@
 use super::Note;
+use super::strike::{CURVED, fall};
 use crate::convert::{approximate, exact, narrow};
+use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::{Frame, Sound};
 
 /// Seconds a sample that is let go takes to fall silent.
 const FADE: f32 = 0.005;
+/// Seconds it takes to reach a level of `sustain`, when the song does not say.
+const DECAY: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SampleSettings {
     sound: Sound,
     rate: f64,
     pub looped: bool,
+    attack: f32,
+    /// The level it falls to, and how long that takes.
+    falls: Option<(f32, f32)>,
+    release: Option<f32>,
 }
 
 impl SampleSettings {
     pub fn read(params: Params, sound: Sound) -> Self {
+        let decay = params.seconds("decay");
+        let sustain = params.number("sustain", 0.0..=1.0);
         Self {
             sound,
             rate: f64::from(params.number("rate", 0.01..=100.0).unwrap_or(1.0)),
             looped: params.flag("loop"),
+            attack: params.seconds("attack").unwrap_or(0.0),
+            falls: (decay.is_some() || sustain.is_some())
+                .then(|| (sustain.unwrap_or(0.0), decay.unwrap_or(DECAY))),
+            release: params.seconds("release"),
         }
     }
 }
 
-/// A sound file. What it plays depends only on how long ago it started.
+/// A sound file. A higher pitch plays it faster, as a record does.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     settings: SampleSettings,
     age: u32,
+    /// Where it is in the sound, in frames.
+    position: f64,
     /// Samples until it is let go. `None` plays to the end.
     gate: Option<u32>,
 }
@@ -37,32 +53,75 @@ impl Sample {
         Self {
             settings,
             age: 0,
+            position: 0.0,
             gate: (note.gate > 0).then_some(note.gate),
         }
     }
 
-    pub fn step(self, sample_rate: f32) -> (Frame, Option<Self>) {
-        let position = f64::from(self.age) * self.settings.rate;
-        let level = match self.gate {
-            Some(gate) if self.age > gate => {
-                1.0 - approximate(self.age - gate) / (FADE * sample_rate)
-            }
-            _ => 1.0,
-        };
-        let length = exact(self.settings.sound.frames().len() as u64);
-        let over = length == 0.0 || level <= 0.0 || (!self.settings.looped && position >= length);
+    pub fn step(self, sample_rate: f32, motion: Motion) -> (Frame, Option<Self>) {
+        let Self {
+            settings, position, ..
+        } = self;
+        let speed = settings.rate * f64::from(motion.pitch);
+        let age = approximate(self.age) / sample_rate;
+        let length = exact(settings.sound.frames().len() as u64);
+        let seconds = |frames: f64| narrow(frames / speed) / sample_rate;
+        let let_go = self
+            .let_go(sample_rate)
+            .min(settings.closing(seconds(length - position), seconds(length)));
+        let over = length == 0.0
+            || let_go <= 0.0
+            || settings.is_gone(age)
+            || (!settings.looped && position >= length);
         if over {
             return ([0.0; 2], None);
         }
         let next = Self {
             age: self.age.saturating_add(1),
+            position: position + speed,
             ..self
         };
-        (self.settings.at(position).map(|x| x * level), Some(next))
+        let level = let_go * settings.level(age);
+        (settings.at(position).map(|x| x * level), Some(next))
+    }
+
+    /// Its level once it is let go, after its length.
+    fn let_go(&self, sample_rate: f32) -> f32 {
+        let Some(over) = self.gate.and_then(|gate| self.age.checked_sub(gate)) else {
+            return 1.0;
+        };
+        let seconds = self.settings.release.unwrap_or(FADE).max(1e-4);
+        1.0 - approximate(over) / (seconds * sample_rate)
     }
 }
 
 impl SampleSettings {
+    /// Its level towards the end of the sound, `left` seconds from now and `whole` from the start.
+    fn closing(&self, left: f32, whole: f32) -> f32 {
+        match self.release.map(|seconds| seconds.min(whole)) {
+            Some(seconds) if !self.looped && left < seconds => left / seconds,
+            _ => 1.0,
+        }
+    }
+
+    /// Its level at an age in seconds, while it is held.
+    fn level(&self, age: f32) -> f32 {
+        let rise = if age < self.attack {
+            age / self.attack
+        } else {
+            1.0
+        };
+        self.falls.map_or(rise, |(level, seconds)| {
+            rise * fall(1.0, level, seconds, CURVED, age - self.attack)
+        })
+    }
+
+    /// Whether it has fallen silent for good.
+    fn is_gone(&self, age: f32) -> bool {
+        self.falls
+            .is_some_and(|(level, seconds)| level <= 0.0 && age >= self.attack + seconds)
+    }
+
     /// The sound at a position between two frames, on a smooth curve through the four around it.
     fn at(&self, position: f64) -> Frame {
         let frames = self.sound.frames();
@@ -117,6 +176,7 @@ mod tests {
         );
         let note = Note {
             frequency: None,
+            bend: 1.0,
             gate,
             accent: false,
             slide: false,
@@ -126,7 +186,7 @@ mod tests {
         let mut voice = Some(Sample::start(settings, note));
         (0..steps)
             .map_while(|_| {
-                let (frame, next) = voice?.step(RATE);
+                let (frame, next) = voice?.step(RATE, Motion::STILL);
                 voice = next;
                 next.map(|_| frame)
             })
@@ -188,6 +248,13 @@ mod tests {
         assert_eq!(short.get(100), Some(&[1.0; 2]));
         assert!((short.get(102).expect("a fade")[0] - 0.6).abs() < 1e-5);
         assert_eq!(short.len(), 105);
+    }
+
+    #[test]
+    fn a_sound_that_has_faded_away_is_over() {
+        let faded = |params: Value| heard(vec![[1.0; 2]; 500], &params, 0, 500).len();
+        assert!((100..=102).contains(&faded(json!({ "decay": 0.1 }))));
+        assert_eq!(faded(json!({ "decay": 0.1, "sustain": 0.5 })), 500);
     }
 
     #[test]

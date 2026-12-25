@@ -5,7 +5,7 @@ export type EnvelopeTimes = { readonly attack: number; readonly decay: number; r
 
 /**
  * How an instrument plays:
- * - `drum`: one-shot, no pitch
+ * - `drum`: one-shot, with a pitch of its own that a song can tune
  * - `pitched`: one note per hit, held for `envelope` unless the song sets a duration
  * - `plucked`: one note per hit, rings out by itself
  * - `arpeggio`: each hit takes the next note of a chord
@@ -40,19 +40,19 @@ const OSCILLATOR = { attack: 0.005, decay: 0.08, release: 0.05 } as const
 
 /** Every instrument the engine plays, by the name songs use for it. */
 export const INSTRUMENTS = {
-  'kick':          { gain: 0.85, kind: 'drum', pattern: KICK },
-  'kick808':       { gain: 0.9, kind: 'drum', pattern: KICK },
-  'kick909':       { gain: 0.9, kind: 'drum', pattern: KICK },
-  'kickHardstyle': { gain: 0.9, kind: 'drum', pattern: KICK },
-  'kickHardcore':  { gain: 0.9, kind: 'drum', pattern: KICK },
-  'snare':         { gain: 0.5, kind: 'drum', pattern: SNARE },
-  'snare909':      { gain: 0.5, kind: 'drum', pattern: SNARE },
-  'clap909':       { gain: 0.5, kind: 'drum', pattern: SNARE },
-  'hihat':         { gain: 0.25, kind: 'drum', pattern: HIHAT },
-  'hihat808':      { gain: 0.7, kind: 'drum', pattern: HIHAT },
-  'hihatopen808':  { gain: 0.7, kind: 'drum', pattern: HIHAT },
-  'cowbell808':    { gain: 0.7, kind: 'drum', pattern: HIHAT },
-  'sample':        { gain: 1, kind: 'drum', pattern: ONCE },
+  'kick':          { gain: 0.85, kind: 'drum', pattern: KICK, octave: 1, single: true },
+  'kick808':       { gain: 0.9, kind: 'drum', pattern: KICK, octave: 1, single: true },
+  'kick909':       { gain: 0.9, kind: 'drum', pattern: KICK, octave: 1, single: true },
+  'kickHardstyle': { gain: 0.9, kind: 'drum', pattern: KICK, octave: 1, single: true },
+  'kickHardcore':  { gain: 0.9, kind: 'drum', pattern: KICK, octave: 1, single: true },
+  'snare':         { gain: 0.5, kind: 'drum', pattern: SNARE, single: true },
+  'snare909':      { gain: 0.5, kind: 'drum', pattern: SNARE, single: true },
+  'clap909':       { gain: 0.5, kind: 'drum', pattern: SNARE, octave: 4, single: true },
+  'hihat':         { gain: 0.25, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
+  'hihat808':      { gain: 0.7, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
+  'hihatopen808':  { gain: 0.7, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
+  'cowbell808':    { gain: 0.7, kind: 'drum', pattern: HIHAT, octave: 5, single: true },
+  'sample':        { gain: 1, kind: 'drum', pattern: ONCE, octave: 4, single: true },
   'synth':         { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: OSCILLATOR },
   'subsynth':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'fmsynth':       { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },

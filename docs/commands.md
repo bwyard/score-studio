@@ -548,6 +548,7 @@ Its options. Write them after the notes, or use the command.
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. Without it that is 0.25 more than `pitchDrop`. | `0.35` |
 | `synth` |  | The sound of the drum itself. |  |
 | `synth.frequency` | `.frequency()` | The pitch it falls to, in Hz. From 1 to 20000. | `50` |
 | `synth.pitchDrop` | `.pitchDrop()` | Seconds it takes to fall there. From 0 to 60. | `0.1` |
@@ -874,6 +875,10 @@ Its options. Write them after the notes, or use the command.
 | `path` |  | The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work. | *needed* |
 | `rate` | `.rate()` | How fast it plays. 2 is twice as fast and an octave higher. From 0.01 to 100. | `1` |
 | `loop` | `.loop()` | `true` plays it over and over until the next hit. | `false` |
+| `attack` | `.attack()` | Seconds it takes to fade in. From 0 to 60. | `0` |
+| `decay` | `.decay()` | Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`. |  |
+| `sustain` | `.sustain()` | The level it falls to, from 0 to 1. With a `decay` it falls to silence without it. |  |
+| `release` | `.release()` | Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it. |  |
 
 ```js
 Sample('./samples/clap.wav').play('- x - x')
@@ -1400,8 +1405,6 @@ hat('x*8').vol(0.5).vel('[1 .6]*4')
 
 Set the cutoff: how much of the highs the filter lets through. The resonance stays as it is.
 
-Does nothing on `sax`.
-
 - `hz`: Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.
 
 ```js
@@ -1414,8 +1417,6 @@ bass('a2*8').cut(500).cut(lfo(1))
 
 Set the resonance: how much the filter sings at its cutoff.
 
-Does nothing on `sax`.
-
 - `amount`: From 0.1 to 30. Or text such as `'<5 20>'`, with one for each bar.
 
 ```js
@@ -1425,8 +1426,6 @@ bass('a2*8').cut(500).res(15)
 ### `.oct(octaves)`
 
 Move the notes by octaves.
-
-Does nothing on the drums and `sample`.
 
 - `octaves`: Up, or down when negative.
 
@@ -2025,9 +2024,7 @@ Which notes a part plays. `'a2'` and `'A2'` are the same note.
 
 ### `.note(pitch)`
 
-Play one pitch on every hit.
-
-Does nothing on the drums and `sample`.
+Play one pitch on every hit. It also tunes a drum or a sound file: a hi-hat, clap or file is as it always is at `c4`.
 
 - `pitch`: A note name, e.g. `'c3'`, `'f#2'`, `'bb4'`.
 
@@ -2039,8 +2036,6 @@ synth().note('c3').hits(0, 6, 12)
 
 Take notes in turn, one for each hit. Without a pattern, each note gets a step.
 
-Does nothing on the drums and `sample`.
-
 - `notes`: Note names or frequencies in Hz. `'R'` is a rest.
 
 ```js
@@ -2050,8 +2045,6 @@ bass().notes(['a2', 'c3', 'e3']).hits(0, 3, 6, 10)
 ### `.scale(name, root)`
 
 Move every note to the nearest one in a scale.
-
-Does nothing on the drums and `sample`.
 
 - `name`: A scale, e.g. `'minor'`, `'dorian'`, `'minor pentatonic'`.
 - `root`: Its first note, without an octave.
@@ -2064,22 +2057,20 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 
 ### `.pitch(semitones)`
 
-Move every note up or down.
-
-Does nothing on the drums and `sample`.
+Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+A hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.
 
 - `semitones`: Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
 ```js
 bass('a2').pitch(-5)
 bass('a2*8').pitch('<0 0 5 7>')
+kick808('x*4').pitch('0 0 3 5')
 ```
 
 ### `.octave(octaves)`
 
 Move every note by whole octaves.
-
-Does nothing on the drums and `sample`.
 
 - `octaves`: From -4 to 4.
 
@@ -2089,21 +2080,21 @@ tri('a3 c4 e4').octave(1)
 
 ### `.glide(seconds)`
 
-Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
+Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
+A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
 
-Works on `bass` and `theremin`.
-
-- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
+- `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
 
 ```js
 bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)
+kick808('c1*3 g1').glide(0.1)
 ```
 
 ### `.dur(seconds)`
 
 Hold every note for a fixed time, instead of the length of its envelope.
 
-Does nothing on the drums, `sample` and `theremin`.
+Does nothing on the drums and `theremin`.
 
 - `seconds`: How long a note is held. Or text such as `'<.1 .6>'`, with one for each bar.
 
@@ -2150,7 +2141,7 @@ hat('x*8').pan('-.5 .5')
 
 Set how long a note takes to reach full level.
 
-Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `organ`, `pluck`, `sample`, `string` and `theremin`.
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `organ`, `pluck`, `string` and `theremin`.
 
 - `seconds`: `0.005` is a sharp start, `0.5` a slow one. Or text such as `'<0 .5>'`, with one for each bar.
 
@@ -2162,7 +2153,7 @@ sax('a3').attack(0.8)
 
 Set how long a note takes to fall from full level to its sustain level.
 
-Does nothing on `kick`, `organ`, `sample` and `theremin`.
+Does nothing on `organ` and `theremin`.
 
 - `seconds`: Time in seconds. Or text such as `'<.1 .4>'`, with one for each bar.
 
@@ -2174,7 +2165,7 @@ synth('c3').decay(0.2)
 
 Set the level a note stays at while it is held.
 
-Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `organ`, `pluck`, `sample`, `string`, `theremin` and `wurli`.
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `organ`, `pluck`, `string`, `theremin` and `wurli`.
 
 - `level`: From 0 to 1. Or text such as `'<.2 .8>'`, with one for each bar.
 
@@ -2186,7 +2177,7 @@ synth('c3').sustain(0.4)
 
 Set how long a note takes to fade out after it ends.
 
-Does nothing on the drums, `organ`, `sample` and `theremin`.
+Does nothing on the drums, `organ` and `theremin`.
 
 - `seconds`: Time in seconds. Or text such as `'<.1 2>'`, with one for each bar.
 
@@ -2263,8 +2254,6 @@ Tone and effects. Effects work in the order they are written.
 ### `.filter(frequency, q?)`
 
 Take away everything above a frequency.
-
-Does nothing on `sax`.
 
 - `frequency`: In Hz, from 20 to 20000.
 - `q`: How much to boost the sound just at that frequency, in decibels from 0.1 to 30. It stays as it was without it.
@@ -2462,7 +2451,7 @@ Play other sounds along with this one, as one instrument. The volume, pan, effec
 then work on all of them together, wherever they are written.
 
 A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
 copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
 - `layers`: Other parts, or functions that change a copy of this one.
@@ -2525,8 +2514,6 @@ sax('a3').breathe()
 
 Bend the pitch up and down quickly, as a singer does. It does not follow the tempo.
 
-Does nothing on the drums and `sample`.
-
 - `rate`: Times a second. 5 sounds natural.
 - `depth`: How far to bend each way, in semitones. 0.3 without it.
 
@@ -2547,8 +2534,6 @@ synth('c4').flutter()
 ### `.drift(amount?)`
 
 Let the pitch wander a little, as old analogue synths do.
-
-Does nothing on the drums and `sample`.
 
 - `amount`: The furthest it goes, in semitones. 0.3 without it.
 

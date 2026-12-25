@@ -100,6 +100,7 @@ mod tests {
         let settings = ThereminSettings::read(Params::new(params.as_object().expect("settings")));
         let note = Note {
             frequency: Some(hz),
+            bend: 1.0,
             gate: 100,
             accent: false,
             slide: false,
@@ -131,6 +132,7 @@ mod tests {
     fn note(gate: u32, slide: bool) -> Note {
         Note {
             frequency: Some(200.0),
+            bend: 1.0,
             gate,
             accent: false,
             slide,
@@ -173,6 +175,7 @@ mod tests {
         // A wave of 1,000 Hz, so a peak is never more than 5 samples away.
         let high = Note {
             frequency: Some(1_000.0),
+            bend: 1.0,
             ..note(500, false)
         };
         let mut voice = Some(Theremin::start(settings, high));

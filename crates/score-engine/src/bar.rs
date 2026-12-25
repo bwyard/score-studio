@@ -93,6 +93,8 @@ pub(crate) struct Track {
     pub instrument: Instrument,
     pub mix: Mix,
     pub choke_group: Option<u64>,
+    /// Seconds a note takes to slide from the pitch of the one before.
+    pub glide: f32,
     pub duck: Option<Duck>,
     pub movements: Box<[Movement]>,
     pub effects: Wanted,
@@ -380,13 +382,18 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
         let seconds = note
             .seconds
             .unwrap_or_else(|| f64::from(instrument.default_seconds()));
+        // Without a length a sound file plays to its end, and one of 0 is not that.
+        let shortest =
+            u32::from(matches!(instrument, Instrument::Sample(_)) && note.seconds.is_some());
+        let (frequency, bend) = pitch(note, instrument);
         Event {
             at: time.start(note.beat),
             track: index,
             touch: Touch::read(note),
             note: Note {
-                frequency: frequency(note),
-                gate: gate(seconds * time.sample_rate, time),
+                frequency,
+                bend,
+                gate: gate(seconds * time.sample_rate, time).max(shortest),
                 accent: note.accent.unwrap_or(false),
                 slide: note.slide.unwrap_or(false),
                 seed: lower_half(hash(bar, &position.to_le_bytes())),
@@ -397,8 +404,23 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
     hold(time, &in_order(events.collect()), instrument.never_stops())
 }
 
-fn frequency(note: &NotePlan) -> Option<f32> {
-    note.frequency.map(|hz| narrow(hz).clamp(1.0, 20_000.0))
+/// The frequency of a note, and how many times higher it plays. A drum has only the second.
+fn pitch(note: &NotePlan, instrument: &Instrument) -> (Option<f32>, f32) {
+    let hz = note.frequency.map(|hz| narrow(hz).clamp(1.0, 20_000.0));
+    let bend = ratio(note.pitch.map_or(0.0, narrow) / 12.0);
+    match instrument.own_pitch() {
+        Some(own) => (None, bend * hz.map_or(1.0, |hz| hz / own)),
+        None => (hz, bend),
+    }
+}
+
+/// `.glide()` for all instruments that do not slide in a way of their own.
+fn glide(params: Params, instrument: Instrument) -> f32 {
+    if instrument.can_bend() && !instrument.slides_by_itself() {
+        params.seconds("glide").unwrap_or(0.0)
+    } else {
+        0.0
+    }
 }
 
 fn gate(samples: f64, time: &Time) -> u32 {
@@ -419,7 +441,8 @@ fn hold(time: &Time, events: &[Event], every: bool) -> Vec<Event> {
         .zip(next_starts)
         .map(|(event, next)| {
             let held = next - event.at + SLIDE_OVERLAP * time.sample_rate;
-            let gate = if every || event.note.slide {
+            let is_endless = every && event.note.gate == 0;
+            let gate = if is_endless || event.note.slide {
                 event.note.gate.max(gate(held, time))
             } else {
                 event.note.gate
@@ -507,6 +530,7 @@ fn read_track(
                 [fade.from, fade.to].map(|level| narrow(level).clamp(0.0, 1.0))
             }),
         },
+        glide: glide(Params::new(&track.params), instrument),
         choke_group: track
             .choke_group
             .as_ref()
@@ -547,8 +571,8 @@ fn skipped(track: &TrackPlan, sounds: &Sounds) -> Vec<Skipped> {
         }
         Ok(instrument) => instrument,
     };
-    // `read_track` uses this one.
-    let _ = params.number("gain", 0.0..=4.0);
+    // `read_track` uses these.
+    let _ = (params.number("gain", 0.0..=4.0), glide(params, instrument));
     let asked = asked.into_inner();
     let settings = track
         .params

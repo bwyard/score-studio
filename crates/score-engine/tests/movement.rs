@@ -282,9 +282,10 @@ fn what_cannot_move_is_named() {
         let prepared = prepare(&plan, SAMPLE_RATE, &Sounds::new()).expect("a playable plan");
         prepared.skipped.iter().map(ToString::to_string).collect()
     };
-    let pitch = "a: this instrument has no pitch to move yet";
     let filter = "a: this instrument has no filter to move yet";
-    assert_eq!(left_out("kick", json!({})), [pitch, filter]);
+    assert_eq!(left_out("kick", json!({})), [filter]);
+    let pitch = "a: this instrument has no pitch to move yet";
+    assert_eq!(left_out("bus", json!({})), [pitch, filter]);
     assert_eq!(left_out("theremin", json!({})), [filter]);
     assert_eq!(left_out("synth", json!({})), [filter]);
     for (instrument, params) in [

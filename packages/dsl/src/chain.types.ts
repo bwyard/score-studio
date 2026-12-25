@@ -163,6 +163,8 @@ export type PartDescriptor = {
   readonly _modulations?:   ReadonlyArray<{
     readonly param:  MovingSetting
     readonly source: ModulationDescriptor
+    /** Set on one that only the layers of this part take. */
+    readonly isForLayers?: boolean
   }>
   // ── Visual — per-track visual override ─────────────────────────────────────
   // @score/visuals reads this from TrackVisualState and merges over InstrumentVisualMap defaults.
@@ -676,7 +678,7 @@ export type ArrangementMethods<T> = {
 /** Which notes a part plays. `'a2'` and `'A2'` are the same note. */
 export type PitchMethods<T> = {
   /**
-   * Play one pitch on every hit.
+   * Play one pitch on every hit. It also tunes a drum or a sound file: a hi-hat, clap or file is as it always is at `c4`.
    *
    * @param pitch - A note name, e.g. `'c3'`, `'f#2'`, `'bb4'`.
    * @example `synth().note('c3').hits(0, 6, 12)`
@@ -698,11 +700,13 @@ export type PitchMethods<T> = {
    */
   readonly scale:       (name: string, root: string) => T
   /**
-   * Move every note up or down.
+   * Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+   * A hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.
    *
    * @param semitones - Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
    * @example `bass('a2*8').pitch('<0 0 5 7>')`
+   * @example `kick808('x*4').pitch('0 0 3 5')`
    */
   readonly pitch:       (semitones: Movable) => T
   /**
@@ -713,10 +717,12 @@ export type PitchMethods<T> = {
    */
   readonly octave:      (octaves: number) => T
   /**
-   * Set how long it takes to slide from one note to the next. A `theremin` slides to every note, a `bass` to the steps you give to `.slide()`.
+   * Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
+   * A slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.
    *
-   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command. Or text such as `'<.05 .2>'`, with one for each bar.
+   * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
+   * @example `kick808('c1*3 g1').glide(0.1)`
    */
   readonly glide:       (seconds: Values) => T
   /**
@@ -989,7 +995,7 @@ export type SoundMethods<T> = {
    * then work on all of them together, wherever they are written.
    *
    * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-   * the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+   * the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
    * copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
    *
    * @param layers - Other parts, or functions that change a copy of this one.

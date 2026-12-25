@@ -38,7 +38,7 @@ use kick::{Kick, KickSettings};
 use kick808::{Kick808, Kick808Settings};
 use kick909::{Kick909, Kick909Settings};
 use pickup::{Pickup, PickupSettings};
-use prime_osc::{AdsrStage, AdsrState};
+use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
 use sample::{Sample, SampleSettings};
 use snare::{Snare, SnareSettings};
@@ -50,10 +50,15 @@ use theremin::{Theremin, ThereminSettings};
 /// The most notes any instrument plays at once.
 pub const MOST_NOTES: u32 = 16;
 
+/// What a sound without a clear pitch counts as, so that a C4 plays it as it is.
+const MIDDLE_C: f32 = 261.625_58;
+
 /// What a note asks of an instrument.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
     pub frequency: Option<f32>,
+    /// How many times higher than that it plays, or than the pitch of its own that a drum has.
+    pub bend: f32,
     /// Samples until release.
     pub gate: u32,
     pub accent: bool,
@@ -181,19 +186,29 @@ impl Instrument {
 
     /// True when its pitch can move while it plays.
     pub fn can_bend(&self) -> bool {
-        matches!(
-            self,
-            Self::Synth(_)
-                | Self::Sax(_)
-                | Self::Bass303(_)
-                | Self::Theremin(_)
-                | Self::Stack(_)
-                | Self::Fm(_)
-                | Self::Plucked(_)
-                | Self::Brass(_)
-                | Self::Pickup(_)
-                | Self::Organ
-        )
+        !matches!(self, Self::Bus)
+    }
+
+    /// The pitch in Hz that a drum or a sound file has by itself. The others play the pitch of their note.
+    pub fn own_pitch(&self) -> Option<f32> {
+        match self {
+            Self::Kick(settings) => Some(settings.hz),
+            Self::Kick808(settings) => Some(settings.end_hz),
+            Self::Kick909(settings) => Some(settings.end_hz),
+            Self::Snare(_) => Some(snare::PITCH),
+            Self::Snare909(_) => Some(snare909::PITCH),
+            Self::Cowbell808(_) => Some(cowbell808::PITCH),
+            Self::Clap909(_) | Self::Hihat(_) | Self::Hihat808(_) | Self::Sample(_) => {
+                Some(MIDDLE_C)
+            }
+            _ => None,
+        }
+        .map(|hz| hz.max(1.0))
+    }
+
+    /// True when it slides between notes in a way of its own, instead of the one all others share.
+    pub fn slides_by_itself(&self) -> bool {
+        matches!(self, Self::Bass303(_) | Self::Theremin(_))
     }
 
     pub fn has_filter(&self) -> bool {
@@ -285,25 +300,25 @@ impl Voice {
     /// place, because moving it in and out of this type costs up to a third of the sound itself.
     pub fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
         match self {
-            Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Kick808(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Snare909(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Clap909(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Cowbell808(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Kick808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Snare909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Clap909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Cowbell808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Stack(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
             Self::Fm(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Plucked(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Organ(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Brass(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Pickup(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
-            Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate)),
-            Self::Hihat808(voice) => mono(voice, |voice| voice.step(sample_rate)),
+            Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Hihat(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Hihat808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Synth(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
-            Self::Sample(voice) => replace(voice, |voice| voice.step(sample_rate)),
+            Self::Sample(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
         }
     }
 
@@ -385,6 +400,22 @@ fn mono<V: Copy>(voice: &mut V, step: impl Fn(V) -> (f32, Option<V>)) -> (Frame,
         let (sample, next) = step(voice);
         ([sample; 2], next)
     })
+}
+
+/// The highest pitch of a drum.
+const HIGHEST: f32 = 20_000.0;
+
+/// A frequency of a drum at the pitch of its note.
+fn tuned(hz: f32, motion: Motion) -> f32 {
+    (hz * motion.pitch).min(HIGHEST)
+}
+
+/// A square wave of a drum with several. Towards the highest pitch it falls silent, or all of them would end up there
+/// as one loud tone.
+fn metal(phase: f32, hz: f32, sample_rate: f32, width: f32, motion: Motion) -> (f32, f32) {
+    let (square, phase) = pulse_step(phase, tuned(hz, motion), sample_rate, width);
+    let level = (5.0 * (1.0 - hz * motion.pitch / HIGHEST)).clamp(0.0, 1.0);
+    (square * level, phase)
 }
 
 /// A frequency that moves, kept where the oscillators and filters work.
@@ -481,6 +512,7 @@ mod tests {
         ] {
             let note = Note {
                 frequency: Some(220.0),
+                bend: 1.0,
                 gate: RATE / 10,
                 accent: false,
                 slide: false,
@@ -505,6 +537,52 @@ mod tests {
                 "{name} goes on for {} samples in silence",
                 length - last_heard
             );
+        }
+    }
+
+    /// An octave down at half the sample rate, every wave and filter is where it was, sample by sample.
+    #[test]
+    fn all_of_a_hi_hat_is_tuned() {
+        const RATE: f32 = 48_000.0;
+        for name in ["hihat", "hihat808", "hihatopen808"] {
+            let settings = json!({ "decay": 60, "open": true });
+            let heard = |rate: f32, pitch: f32| -> Vec<f32> {
+                let note = Note {
+                    frequency: None,
+                    bend: 1.0,
+                    gate: 0,
+                    accent: false,
+                    slide: false,
+                    seed: 1,
+                    time: 0.0,
+                };
+                let motion = Motion {
+                    pitch,
+                    ..Motion::STILL
+                };
+                let mut voice = instrument(name, &settings).start(note).expect("a voice");
+                (0..2_000)
+                    .map(|_| voice.advance(rate, motion).0[0])
+                    .collect()
+            };
+            let (usual, low) = (heard(RATE, 1.0), heard(RATE / 2.0, 0.5));
+            for (usual, low) in usual.iter().zip(&low).skip(100) {
+                assert!((usual - low).abs() < 0.005, "{name}: {usual} and {low}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_square_of_a_drum_is_as_loud_as_ever_until_it_nears_the_highest_pitch() {
+        let level = |hz: f32| metal(0.25, hz, 1e9, 0.5, Motion::STILL).0;
+        for (hz, wanted) in [
+            (800.0, 1.0),
+            (15_900.0, 1.0),
+            (18_000.0, 0.5),
+            (20_000.0, 0.0),
+            (40_000.0, 0.0),
+        ] {
+            assert!((level(hz).abs() - wanted).abs() < 1e-3, "{hz} Hz");
         }
     }
 

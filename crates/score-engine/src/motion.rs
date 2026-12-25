@@ -72,11 +72,11 @@ impl Motion {
                     ..motion
                 },
                 MovementSetting::Pitch => Self {
-                    pitch: motion.pitch * ratio(value / 12.0),
+                    pitch: within(motion.pitch * ratio(value / 12.0)),
                     ..motion
                 },
                 MovementSetting::Filter => Self {
-                    filter: motion.filter * ratio(value),
+                    filter: within(motion.filter * ratio(value)),
                     ..motion
                 },
             }
@@ -148,6 +148,11 @@ impl Moving {
             ..self
         }
     }
+}
+
+/// Many movements together go no further than one.
+fn within(times: f32) -> f32 {
+    times.clamp(ratio(-MOST_OCTAVES), ratio(MOST_OCTAVES))
 }
 
 /// How many times higher a number of octaves is.

@@ -116,10 +116,10 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 |---|---|
 | Level | Multiplied. It takes at most 5 ms to jump the whole way, so a square wave does not click |
 | Pan | Added to the pan of the track, with the same loudness everywhere |
-| Pitch | In semitones, on everything but drums and sound files |
+| Pitch | In semitones |
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 
-Notes that are sounding move too. Drums and sound files have no pitch that moves yet, and the engine says so. Their filter is an effect, which moves too.
+Notes that are sounding move too. A drum keeps its length when its pitch moves, and a sound file plays faster and slower. Their filter is an effect, which moves too.
 
 ## Sound files
 

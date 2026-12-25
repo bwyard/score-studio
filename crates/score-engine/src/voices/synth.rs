@@ -22,6 +22,13 @@ const SAX: AdsrParams = AdsrParams {
     release: 0.08,
 };
 
+/// The filter that makes a saw sound like a reed.
+const REED: Filter = Filter {
+    keep: Keep::Band,
+    hz: 1_200.0,
+    q: 2.0,
+};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Wave {
     Sine,
@@ -114,8 +121,19 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// `Q` is in decibels for low-pass and high-pass, and a plain ratio for band-pass, as in Web Audio.
+    /// What a filter has when the song does not say.
+    const PLAIN: Self = Self {
+        keep: Keep::Low,
+        hz: 2_000.0,
+        q: 1.0,
+    };
+
     pub fn read(params: Params) -> Self {
+        Self::read_or(params, Self::PLAIN)
+    }
+
+    /// `Q` is in decibels for low-pass and high-pass, and a plain ratio for band-pass, as in Web Audio.
+    fn read_or(params: Params, usual: Self) -> Self {
         let keep = params
             .one_of(
                 "type",
@@ -125,16 +143,16 @@ impl Filter {
                     ("highpass", Keep::High),
                 ],
             )
-            .unwrap_or(Keep::Low);
+            .unwrap_or(usual.keep);
         let q = match keep {
-            Keep::Band => params.number("Q", 0.01..=100.0).unwrap_or(1.0),
+            Keep::Band => params.number("Q", 0.01..=100.0).unwrap_or(usual.q),
             Keep::Low | Keep::High => resonance(params.number("Q", -30.0..=30.0).unwrap_or(1.0)),
         };
         Self {
             keep,
             hz: params
                 .number("frequency", 1.0..=20_000.0)
-                .unwrap_or(2_000.0),
+                .unwrap_or(usual.hz),
             q,
         }
     }
@@ -180,6 +198,8 @@ pub struct SynthSettings {
     wave: Wave,
     hz: f32,
     filter: Option<Filter>,
+    /// Multiplies what the filter lets through.
+    boost: f32,
 }
 
 impl SynthSettings {
@@ -191,6 +211,7 @@ impl SynthSettings {
             filter: params
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
+            boost: 1.0,
         }
     }
 
@@ -212,15 +233,17 @@ impl SynthSettings {
     }
 
     pub fn sax(params: Params) -> Self {
+        let filter = Filter::read_or(params.group("filter"), REED);
         Self {
             level: params.group("envelope").envelope(SAX),
             wave: Wave::Saw,
             hz: 440.0,
-            filter: Some(Filter {
-                keep: Keep::Band,
-                hz: 1_200.0,
-                q: 2.0,
-            }),
+            // A narrower band lets less through, so this keeps the loudness while the middle of it stands out.
+            boost: match filter.keep {
+                Keep::Band => (filter.q / REED.q).sqrt(),
+                Keep::Low | Keep::High => 1.0,
+            },
+            filter: Some(filter),
         }
     }
 }
@@ -271,7 +294,10 @@ impl Synth {
             gate: self.gate.saturating_sub(1),
             ..self
         };
-        (filtered * gain, (!has_ended(&level)).then_some(next))
+        (
+            filtered * settings.boost * gain,
+            (!has_ended(&level)).then_some(next),
+        )
     }
 }
 

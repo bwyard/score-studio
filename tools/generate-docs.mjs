@@ -295,7 +295,9 @@ const STEPS = {
   'Chorus.voices': [0.5, 0.5],
   'Phaser.stages': [0.2, 0.2],
   'Bass303.slideTime': [INSIDE, 0.95],
+  'Kick.decay': [INSIDE, 0.95],
   'Kick909.decay': [INSIDE, 0.8],
+  'Sample.release': [INSIDE, 0.995],
   'Snare909.noiseDecay': [INSIDE, 0.8],
   'Snare909.toneDecay': [INSIDE, 0.8],
   'Gate.release': [INSIDE, 0.5],
@@ -416,7 +418,7 @@ const TRIED = {
   tone: part => part.tone(3000),
   cut: part => part.cut(300),
   res: part => part.res(10),
-  glide: part => part.glide(0.2),
+  glide: part => part.pitch('0 5 0 7').glide(0.2),
   note: part => part.note('e5'),
   octave: part => part.octave(1),
   pitch: part => part.pitch(5),
@@ -425,7 +427,7 @@ const TRIED = {
   wobble: part => part.wobble(4),
 }
 /** What such a command needs on the part to be heard. */
-const BEFORE = { release: part => part.dur(0.05) }
+const BEFORE = { release: part => part.dur(0.05), glide: part => part.pitch('0 5 0 7') }
 const SAME_AS = { oct: 'octave', filter: 'cut', notes: 'note', scale: 'pitch', drift: 'vibrato' }
 
 const kindOf = name => findInstrument(dsl.LIVE_INSTRUMENTS[name].make('a4').instrumentType).kind

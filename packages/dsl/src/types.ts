@@ -27,6 +27,12 @@ type Waveform = 'sine' | 'triangle' | 'square' | 'sawtooth'
 
 /** Options of {@link Kick}. */
 export type KickProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60. Without it that is 0.25 more than `pitchDrop`.
+   *
+   * @defaultValue 0.35
+   */
+  readonly decay?: number
   /** The sound of the drum itself. */
   readonly synth?: {
     /**
@@ -389,6 +395,18 @@ export type SampleProps = Drum & {
    * @defaultValue false
    */
   readonly loop?: boolean
+  /**
+   * Seconds it takes to fade in. From 0 to 60.
+   *
+   * @defaultValue 0
+   */
+  readonly attack?: number
+  /** Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`. */
+  readonly decay?: number
+  /** The level it falls to, from 0 to 1. With a `decay` it falls to silence without it. */
+  readonly sustain?: number
+  /** Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it. */
+  readonly release?: number
 }
 
 /** Options of {@link Theremin}. */
