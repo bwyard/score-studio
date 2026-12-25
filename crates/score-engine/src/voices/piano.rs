@@ -4,13 +4,14 @@
 //! pace of its own, first fast and then slowly, because its strings soon stop pushing the bridge together.
 
 use super::harmonics::HIGHEST;
-use super::line::{EVERY, Line};
+use super::line::EVERY;
 use super::{Note, moved, white_noise};
 use crate::convert::{approximate, narrow};
 use crate::motion::Motion;
 use crate::params::Params;
 use crate::sound::Frame;
 use prime_osc::lfo_sine;
+use std::f32::consts::TAU;
 
 const OVERTONES: usize = 32;
 /// The A below middle C, for which the numbers here are.
@@ -58,6 +59,9 @@ impl PianoSettings {
     }
 }
 
+/// Samples that are worked out at once. A sine that turns by the same angle every time needs no sine for each of them.
+const TOGETHER: usize = EVERY as usize;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piano {
     settings: PianoSettings,
@@ -67,9 +71,10 @@ pub struct Piano {
     hammer: f32,
     /// How often the string has gone around. It stays exact for as long as a note lasts.
     turns: f64,
-    levels: [Line; OVERTONES],
-    knock: Line,
+    levels: [f32; OVERTONES],
+    knock: f32,
     knocked: f32,
+    ready: [Frame; TOGETHER],
     seed: u32,
     age: u32,
     gate: u32,
@@ -86,6 +91,11 @@ fn struck(n: f32, hz: f32, hammer: f32) -> f32 {
     place / n.powf(0.6) * (-n * hz / hammer).exp()
 }
 
+/// The sine and the cosine of a number of turns.
+fn turned(turns: f32) -> [f32; 2] {
+    (turns * TAU).sin_cos().into()
+}
+
 impl Piano {
     pub fn start(settings: PianoSettings, note: Note) -> Self {
         let hz = note.frequency.unwrap_or(MIDDLE);
@@ -96,76 +106,147 @@ impl Piano {
             stiff: STIFF * (hz / MIDDLE).powf(1.3),
             hammer,
             turns: 0.0,
-            levels: [Line::at(0.0); OVERTONES],
-            knock: Line::at(0.0),
+            levels: [0.0; OVERTONES],
+            knock: 0.0,
             knocked: 0.0,
+            ready: [[0.0; 2]; TOGETHER],
             seed: note.seed,
             age: 0,
             gate: note.gate,
         }
     }
 
-    /// Seconds the lowest tone takes to fade. Lower strings ring longer.
-    fn fades(&self) -> f32 {
-        self.settings.length * (MIDDLE / self.hz).sqrt()
-    }
-
-    /// How loud everything is `seconds` after the hammer hit, when the key was let go at some moment.
+    /// How much is left after the key was let go, if it was, at the end of the next samples.
     fn let_go(&self, sample_rate: f32) -> f32 {
         let since = approximate((self.age + EVERY).saturating_sub(self.gate)) / sample_rate;
         (-TO_SILENCE * since / self.settings.release).exp()
     }
 
-    /// Work out how loud every overtone is after the next [`EVERY`] samples. Returns the loudest.
-    fn look_ahead(&mut self, sample_rate: f32, hz: f32) -> f32 {
+    /// Work out the next [`TOGETHER`] samples of the string at `hz`. Returns how loud its loudest overtone is at the end.
+    fn ring(&mut self, sample_rate: f32, hz: f32, let_go: f32) -> f32 {
         let seconds = approximate(self.age + EVERY) / sample_rate;
-        let let_go = self.let_go(sample_rate);
-        let pace = TO_SILENCE / self.fades();
+        // Lower strings ring longer.
+        let pace = TO_SILENCE / (self.settings.length * (MIDDLE / self.hz).sqrt());
         let highest = HIGHEST * sample_rate;
         let mut loudest = 0.0_f32;
-        for (line, n) in self.levels.iter_mut().zip(1_u8..) {
+        for (level, n) in self.levels.iter_mut().zip(1_u8..) {
+            let odd = !n.is_multiple_of(2);
             let n = f32::from(n);
+            let ratio = stretched(n, self.stiff);
             let damped = pace * (1.0 + n * self.hz / DAMPED);
             let fast = (-damped * seconds).exp();
             let slow = (-damped * SLOWER * seconds).exp();
-            let faded = (1.0 - AFTER) * fast + AFTER * slow;
             // One that is too high to be heard fades out before it comes back as a false lower one.
-            let room = (5.0 * (1.0 - stretched(n, self.stiff) * hz / highest)).clamp(0.0, 1.0);
-            let level = struck(n, self.hz, self.hammer) * faded * let_go * room;
-            *line = line.towards(level);
-            loudest = loudest.max(level);
+            let room = (5.0 * (1.0 - ratio * hz / highest)).clamp(0.0, 1.0);
+            let next = struck(n, self.hz, self.hammer)
+                * ((1.0 - AFTER) * fast + AFTER * slow)
+                * let_go
+                * room;
+            let before = std::mem::replace(level, next);
+            loudest = loudest.max(next);
+            if before.max(next) <= 1e-5 {
+                continue;
+            }
+            let change = (next - before) / approximate(EVERY);
+            let [mut sine, mut cosine] = turned(narrow((self.turns * f64::from(ratio)).fract()));
+            let [by_sine, by_cosine] = turned(hz * ratio / sample_rate);
+            let aside = if odd { -SPREAD } else { SPREAD };
+            let sides = [1.0 - aside, 1.0 + aside];
+            let mut now = before;
+            for frame in &mut self.ready {
+                let tone = sine * now;
+                *frame = [frame[0] + tone * sides[0], frame[1] + tone * sides[1]];
+                [sine, cosine] = [
+                    sine * by_cosine + cosine * by_sine,
+                    cosine * by_cosine - sine * by_sine,
+                ];
+                now += change;
+            }
         }
-        let knock = KNOCK * (-TO_SILENCE * seconds / KNOCK_SECONDS).exp() * let_go;
-        self.knock = self.knock.towards(knock * self.hammer / HAMMER);
-        loudest.max(knock)
+        self.turns += f64::from(hz / sample_rate) * f64::from(EVERY);
+        loudest
+    }
+
+    /// Add the hammer to the next samples. Returns how loud it is at the end.
+    fn hit(&mut self, sample_rate: f32, let_go: f32) -> f32 {
+        let seconds = approximate(self.age + EVERY) / sample_rate;
+        let next =
+            KNOCK * self.hammer / HAMMER * (-TO_SILENCE * seconds / KNOCK_SECONDS).exp() * let_go;
+        let change = (next - self.knock) / approximate(EVERY);
+        for frame in &mut self.ready {
+            let (noise, seed) = white_noise(self.seed);
+            self.seed = seed;
+            self.knocked += KNOCK_BRIGHT * (noise - self.knocked);
+            *frame = frame.map(|side| VOLUME * (side + self.knocked * self.knock));
+            self.knock += change;
+        }
+        next
     }
 
     /// The next sample, or nothing when the note is over.
     pub fn step(&mut self, sample_rate: f32, motion: Motion) -> Option<Frame> {
-        let hz = moved(self.hz, motion.pitch);
-        if self.age.is_multiple_of(EVERY) && self.look_ahead(sample_rate, hz) < 1e-4 {
-            return None;
-        }
-        let mut sound = [0.0; 2];
-        for (line, n) in self.levels.iter_mut().zip(1_u8..) {
-            let level = line.now();
-            *line = line.next();
-            if level <= 1e-5 {
-                continue;
+        let place = self.age as usize % TOGETHER;
+        if place == 0 {
+            self.ready = [[0.0; 2]; TOGETHER];
+            let let_go = self.let_go(sample_rate);
+            let string = self.ring(sample_rate, moved(self.hz, motion.pitch), let_go);
+            if string.max(self.hit(sample_rate, let_go)) < 1e-4 {
+                return None;
             }
-            let turns = self.turns * f64::from(stretched(f32::from(n), self.stiff));
-            let tone = level * lfo_sine(narrow(turns.fract()));
-            let side = if n.is_multiple_of(2) { SPREAD } else { -SPREAD };
-            let [left, right] = sound;
-            sound = [left + tone * (1.0 - side), right + tone * (1.0 + side)];
         }
-        let (noise, seed) = white_noise(self.seed);
-        self.seed = seed;
-        self.knocked += KNOCK_BRIGHT * (noise - self.knocked);
-        let knock = self.knocked * self.knock.now();
-        self.knock = self.knock.next();
-        self.turns += f64::from(hz / sample_rate);
         self.age = self.age.saturating_add(1);
-        Some(sound.map(|side| VOLUME * (side + knock)))
+        self.ready.get(place).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Map;
+
+    const NOTE: Note = Note {
+        frequency: Some(3_520.0),
+        bend: 1.0,
+        gate: 48_000,
+        velocity: 1.0,
+        accent: false,
+        slide: false,
+        seed: 1,
+        time: 0.0,
+    };
+
+    #[test]
+    fn overtones_that_would_fold_back_are_silent() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let mut piano = Piano::start(settings, NOTE);
+        piano.ring(48_000.0, 3_520.0, 1.0);
+        // Of a string this short the sixth is at 25.5 kHz.
+        let [first, .., fifth, sixth] = *piano.levels.first_chunk::<6>().expect("six overtones");
+        assert!(first > 0.1 && fifth > 0.0);
+        assert_eq!(sixth, 0.0);
+        assert!(piano.levels.iter().skip(5).all(|level| *level <= 0.0));
+    }
+
+    #[test]
+    fn a_block_goes_on_where_the_one_before_it_stopped() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let mut piano = Piano::start(settings, NOTE);
+        let string: Vec<Frame> = (0..100)
+            .flat_map(|_| {
+                piano.ready = [[0.0; 2]; TOGETHER];
+                piano.ring(48_000.0, 220.0, 1.0);
+                piano.age += EVERY;
+                piano.ready
+            })
+            .collect();
+        // Of a curve this slow, three samples in a row are nearly on a line, also where two blocks meet.
+        let bend = |at: usize| match string.get(at - 1..=at + 1) {
+            Some([a, b, c]) => (a[0] - 2.0 * b[0] + c[0]).abs(),
+            _ => 0.0,
+        };
+        let (inside, between): (Vec<usize>, Vec<usize>) =
+            (100..1_590).partition(|n| (1..TOGETHER - 1).contains(&(n % TOGETHER)));
+        let most = |places: Vec<usize>| places.into_iter().map(bend).fold(0.0, f32::max);
+        assert!(most(between) < 1.2 * most(inside));
     }
 }
