@@ -548,7 +548,7 @@ Its options. Write them after the notes, or use the command.
 | `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
-| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.35` |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. Without it that is 0.25 more than `pitchDrop`. | `0.35` |
 | `synth` |  | The sound of the drum itself. |  |
 | `synth.frequency` | `.frequency()` | The pitch it falls to, in Hz. From 1 to 20000. | `50` |
 | `synth.pitchDrop` | `.pitchDrop()` | Seconds it takes to fall there. From 0 to 60. | `0.1` |
@@ -2058,6 +2058,7 @@ tri('a3 b3 c#4 d4').scale('minor', 'a')
 ### `.pitch(semitones)`
 
 Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+A hi-hat gets quieter far above its own pitch, because most of it is then too high to hear.
 
 - `semitones`: Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
 
@@ -2080,6 +2081,7 @@ tri('a3 c4 e4').octave(1)
 ### `.glide(seconds)`
 
 Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
+A slide that is cut short goes on from where it was. The first note of a track that was silent for a bar or changed its instrument does not slide.
 
 - `seconds`: How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
 
@@ -2449,7 +2451,7 @@ Play other sounds along with this one, as one instrument. The volume, pan, effec
 then work on all of them together, wherever they are written.
 
 A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
 copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
 - `layers`: Other parts, or functions that change a copy of this one.

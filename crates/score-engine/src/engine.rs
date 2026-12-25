@@ -6,6 +6,7 @@ use crate::motion::{Moment, Motion, Movement, Moving};
 use crate::sound::Frame;
 use crate::voices::{Instrument, MOST_NOTES, Note, Voice};
 use rayon::prelude::*;
+use std::mem::{Discriminant, discriminant};
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.
 const SLOTS: usize = 2 * MAX_TRACKS;
@@ -36,22 +37,20 @@ struct Now {
 /// How many times higher a note sounds than its voice plays by itself, on its way from the pitch before it.
 #[derive(Clone, Copy, Debug)]
 struct Bend {
-    now: f32,
+    now: f64,
     to: f32,
     /// Multiplies it for every sample, so it moves by equal intervals.
-    step: f32,
+    step: f64,
     samples_left: u32,
 }
 
 impl Bend {
-    /// `from` is how many times higher the note before was.
-    fn new(to: f32, from: Option<f32>, seconds: f32, sample_rate: f32) -> Self {
-        let samples = whole(f64::from(seconds * sample_rate));
-        let from = from.filter(|_| samples > 0).unwrap_or(1.0);
+    /// `from` is how many times higher than `to` it starts.
+    fn new(to: f32, from: f64, samples: u32) -> Self {
         Self {
-            now: to * from,
+            now: f64::from(to) * from,
             to,
-            step: from.powf(-1.0 / approximate(samples.max(1))),
+            step: from.powf(-1.0 / f64::from(samples.max(1))),
             samples_left: samples,
         }
     }
@@ -60,7 +59,7 @@ impl Bend {
         match self.samples_left {
             0 => self,
             1 => Self {
-                now: self.to,
+                now: f64::from(self.to),
                 samples_left: 0,
                 ..self
             },
@@ -73,13 +72,36 @@ impl Bend {
     }
 }
 
+/// The pitch of a note, and how many times higher it started.
+#[derive(Clone, Copy, Debug)]
+struct Height {
+    hz: f32,
+    from: f64,
+}
+
+impl Height {
+    const NONE: Self = Self { hz: 0.0, from: 1.0 };
+
+    /// The pitch a slide of `samples` has got to.
+    fn after(self, passed: u64, samples: u32) -> f32 {
+        let left = u64::from(samples).saturating_sub(passed);
+        if left == 0 || samples == 0 {
+            return self.hz;
+        }
+        self.hz * narrow(self.from.powf(exact(left) / f64::from(samples)))
+    }
+}
+
 /// How high the last notes of a track are, for the ones that slide from them. Notes that start together are a chord,
 /// and each note of the next one slides from its own.
 #[derive(Clone, Copy, Debug)]
 struct Heights {
     since: u64,
-    now: [f32; MOST_NOTES as usize],
+    /// How long the slides of the chord take.
+    samples: u32,
+    now: [Height; MOST_NOTES as usize],
     count: usize,
+    /// Where the chord before had got to when this one started.
     before: [f32; MOST_NOTES as usize],
     counted: usize,
 }
@@ -87,32 +109,37 @@ struct Heights {
 impl Heights {
     const NONE: Self = Self {
         since: 0,
-        now: [0.0; MOST_NOTES as usize],
+        samples: 0,
+        now: [Height::NONE; MOST_NOTES as usize],
         count: 0,
         before: [0.0; MOST_NOTES as usize],
         counted: 0,
     };
 
-    /// With one more note, and the height that it slides from.
-    fn with(self, height: f32, sample: u64) -> (Self, Option<f32>) {
+    /// With one more note, and how many times higher than its own pitch that starts.
+    fn with(self, hz: f32, sample: u64, samples: u32) -> (Self, f64) {
         let chord = if self.since == sample {
             self
         } else {
+            let passed = sample.saturating_sub(self.since);
             Self {
                 since: sample,
+                samples,
                 count: 0,
-                before: self.now,
+                before: self.now.map(|height| height.after(passed, self.samples)),
                 counted: self.count,
                 ..self
             }
         };
-        let last = chord.counted.checked_sub(1);
-        let from = last.and_then(|last| chord.before.get(chord.count.min(last)).copied());
+        let last = chord.counted.checked_sub(1).filter(|_| samples > 0);
+        let from = last
+            .and_then(|last| chord.before.get(chord.count.min(last)))
+            .map_or(1.0, |before| f64::from(*before) / f64::from(hz));
         let mut now = chord.now;
         let Some(place) = now.get_mut(chord.count) else {
             return (chord, from);
         };
-        *place = height;
+        *place = Height { hz, from };
         let next = Self {
             now,
             count: chord.count + 1,
@@ -122,12 +149,10 @@ impl Heights {
     }
 }
 
-/// How high a note is, compared with the others of its track. Unknown when an instrument plays its usual note.
+/// The pitch of a note. Unknown when an instrument plays its usual note.
 fn height(note: Note, instrument: &Instrument) -> Option<f32> {
-    match instrument.own_pitch() {
-        Some(_) => Some(note.bend),
-        None => note.frequency.map(|hz| hz * note.bend),
-    }
+    let hz = instrument.own_pitch().or(note.frequency)?;
+    Some(hz * note.bend)
 }
 
 /// One sounding note, and how far it has been cut off.
@@ -155,7 +180,7 @@ impl Sounding {
         }
         let motion = Motion {
             filter: motion.filter * self.touch.filter,
-            pitch: motion.pitch * self.bend.now,
+            pitch: motion.pitch * narrow(self.bend.now),
             ..motion
         };
         self.bend = self.bend.step();
@@ -221,6 +246,8 @@ struct Slot {
     /// How much of the last block it sounded for.
     lasted: usize,
     notes: u32,
+    /// Which instrument played the last bar.
+    kind: Option<Discriminant<Instrument>>,
     heights: Heights,
     voices: [Option<Sounding>; VOICES],
 }
@@ -278,6 +305,7 @@ impl Slot {
         routed: 0,
         lasted: 0,
         notes: 0,
+        kind: None,
         heights: Heights::NONE,
         voices: [None; VOICES],
     };
@@ -296,6 +324,12 @@ impl Slot {
                 ..self.mix
             },
             ducking: self.ducking.leave_bar(),
+            // After a bar without the track, it has nothing to slide from.
+            heights: if self.track.is_some() {
+                self.heights
+            } else {
+                Heights::NONE
+            },
             ..self
         }
     }
@@ -303,6 +337,7 @@ impl Slot {
     fn enter_bar(self, place: usize, track: &Track, now: Now) -> Self {
         let same_track = self.id == track.id;
         let kept = if same_track { self } else { Self::EMPTY };
+        let kind = Some(discriminant(&track.instrument));
         Self {
             id: track.id,
             track: Some(place),
@@ -318,6 +353,13 @@ impl Slot {
                 track.mix.level.map(|level| level * track.mix.fade[0])
             } else {
                 kept.gain
+            },
+            kind,
+            // Another instrument has nothing to slide from, and neither has one that was silent.
+            heights: if kept.kind == kind && kept.mix.gain > 0.0 {
+                kept.heights
+            } else {
+                Heights::NONE
             },
             ..kept
         }
@@ -453,12 +495,11 @@ impl Slot {
         let Some(voice) = instrument.start(event.note) else {
             return self;
         };
-        let height = height(event.note, instrument);
-        let (heights, before) = height.map_or((self.heights, None), |height| {
-            self.heights.with(height, now.sample)
+        let samples = whole(f64::from(track.glide * now.sample_rate));
+        let (heights, from) = height(event.note, instrument).map_or((self.heights, 1.0), |hz| {
+            self.heights.with(hz, now.sample, samples)
         });
-        let from = before.zip(height).map(|(before, height)| before / height);
-        let bend = Bend::new(event.note.bend, from, track.glide, now.sample_rate);
+        let bend = Bend::new(event.note.bend, from, samples);
         let order = self.notes.wrapping_add(1);
         // A silent track takes its level at once, so the front of the note is not softened.
         let gain = if idle { self.target(moment) } else { self.gain };
@@ -1080,5 +1121,26 @@ fn limit(sample: f32) -> f32 {
         sample
     } else {
         (KNEE + (1.0 - KNEE) * (over / (1.0 - KNEE)).tanh()).copysign(sample)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_slide_stays_in_tune_and_lands_on_its_note() {
+        const SAMPLES: u32 = 60 * 48_000;
+        let cents = |a: f64, b: f64| 1_200.0 * (a / b).log2().abs();
+        for semitones in [-1.0_f64, 1.0, 12.0] {
+            let from = (semitones / 12.0).exp2();
+            let mut bend = Bend::new(2.0, from, SAMPLES);
+            for sample in 0..SAMPLES {
+                let left = f64::from(SAMPLES - sample) / f64::from(SAMPLES);
+                assert!(cents(bend.now, 2.0 * from.powf(left)) < 0.01, "at {sample}");
+                bend = bend.step();
+            }
+            assert_eq!((bend.now, bend.step().now), (2.0, 2.0));
+        }
     }
 }

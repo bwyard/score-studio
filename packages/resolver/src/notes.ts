@@ -86,9 +86,9 @@ const withPitches = ({ bend }: Piece, voice: Voice, place: number, note: StepVal
 // ── One function per kind of instrument ───────────────────────────────────────
 
 /** How a drum is tuned for a hit: to a note, or by semitones from the pitch it has by itself. */
-const tunedTo = ({ part, bend }: Piece, voice: Voice, { place, value, order }: Hit, notes: Notes): Pick<NotePlan, 'frequency' | 'pitch'> => {
+const tunedTo = ({ part }: Piece, voice: Voice, { place, value, order }: Hit, notes: Notes): Pick<NotePlan, 'frequency' | 'pitch'> => {
   const note = typeof value === 'string' && part._mapNotesFn === undefined ? value : notes[order % notes.length]
-  const offset = pitchAt(part, place) + bend(place)
+  const offset = pitchAt(part, place)
   const [frequency] = note === undefined || note === 1 ? [] : pitchesOf(note, voice, offset)
   if (frequency !== undefined) return { frequency }
   const pitch = settle(offset + (part._octave ?? 0) * SEMITONES)

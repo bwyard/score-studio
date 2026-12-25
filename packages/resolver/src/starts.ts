@@ -23,10 +23,13 @@ type Look = (line: Line) => PartDescriptor
 const isOfWhole = ({ param }: Movement): boolean => param === 'volume' || param === 'pan'
 
 /** For each movement of a layer, its place among those of the whole. -1 for one of its own. */
-const placesIn = (movements: ReadonlyArray<Movement>, { outer, follows }: Line, look: Look): ReadonlyArray<number> => {
+const placesIn = (line: Line, look: Look): ReadonlyArray<number> => {
+  const { outer, follows } = line
+  const layer = look(line)
+  const { _modulations: movements = [] } = layer
   if (outer === undefined) return movements.map(() => -1)
   const around = look(outer)
-  const shared = follows === true ? sharedMovements(around) : []
+  const shared = follows === true ? sharedMovements(layer, around) : []
   return movements.map((movement, i) => (isOfWhole(movement) ? undefined : shared[i]) ?? (around._modulations ?? []).indexOf(movement))
 }
 
@@ -36,7 +39,7 @@ const placesIn = (movements: ReadonlyArray<Movement>, { outer, follows }: Line, 
  */
 export const originsOf = (line: Line, look: Look, kindOf: (movement: Movement) => string | undefined): ReadonlyArray<Origin | undefined> => {
   const { _modulations: movements = [] } = look(line)
-  const places = placesIn(movements, line, look)
+  const places = placesIn(line, look)
   const theirs = line.outer === undefined ? [] : originsOf(line.outer, look, kindOf)
   const kinds = movements.map(kindOf)
   return kinds.map((kind, i) => {

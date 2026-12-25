@@ -65,8 +65,10 @@ impl Sample {
         let speed = settings.rate * f64::from(motion.pitch);
         let age = approximate(self.age) / sample_rate;
         let length = exact(settings.sound.frames().len() as u64);
-        let left = narrow((length - position) / speed) / sample_rate;
-        let let_go = self.let_go(left, sample_rate);
+        let seconds = |frames: f64| narrow(frames / speed) / sample_rate;
+        let let_go = self
+            .let_go(sample_rate)
+            .min(settings.closing(seconds(length - position), seconds(length)));
         let over = length == 0.0
             || let_go <= 0.0
             || settings.is_gone(age)
@@ -83,21 +85,25 @@ impl Sample {
         (settings.at(position).map(|x| x * level), Some(next))
     }
 
-    /// Its level once it is let go: after its length, or else towards the end of the sound, `left` seconds from now.
-    fn let_go(&self, left: f32, sample_rate: f32) -> f32 {
-        let release = self.settings.release;
-        match (self.gate, release) {
-            (Some(gate), _) if self.age > gate => {
-                let seconds = release.unwrap_or(FADE).max(1e-4);
-                1.0 - approximate(self.age - gate) / (seconds * sample_rate)
-            }
-            (None, Some(seconds)) if !self.settings.looped && left < seconds => left / seconds,
-            _ => 1.0,
-        }
+    /// Its level once it is let go, after its length.
+    fn let_go(&self, sample_rate: f32) -> f32 {
+        let Some(over) = self.gate.and_then(|gate| self.age.checked_sub(gate)) else {
+            return 1.0;
+        };
+        let seconds = self.settings.release.unwrap_or(FADE).max(1e-4);
+        1.0 - approximate(over) / (seconds * sample_rate)
     }
 }
 
 impl SampleSettings {
+    /// Its level towards the end of the sound, `left` seconds from now and `whole` from the start.
+    fn closing(&self, left: f32, whole: f32) -> f32 {
+        match self.release.map(|seconds| seconds.min(whole)) {
+            Some(seconds) if !self.looped && left < seconds => left / seconds,
+            _ => 1.0,
+        }
+    }
+
     /// Its level at an age in seconds, while it is held.
     fn level(&self, age: f32) -> f32 {
         let rise = if age < self.attack {

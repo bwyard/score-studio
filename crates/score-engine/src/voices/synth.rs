@@ -198,6 +198,8 @@ pub struct SynthSettings {
     wave: Wave,
     hz: f32,
     filter: Option<Filter>,
+    /// Multiplies what the filter lets through.
+    boost: f32,
 }
 
 impl SynthSettings {
@@ -209,6 +211,7 @@ impl SynthSettings {
             filter: params
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
+            boost: 1.0,
         }
     }
 
@@ -230,11 +233,17 @@ impl SynthSettings {
     }
 
     pub fn sax(params: Params) -> Self {
+        let filter = Filter::read_or(params.group("filter"), REED);
         Self {
             level: params.group("envelope").envelope(SAX),
             wave: Wave::Saw,
             hz: 440.0,
-            filter: Some(Filter::read_or(params.group("filter"), REED)),
+            // A narrower band lets less through, so this keeps the loudness while the middle of it stands out.
+            boost: match filter.keep {
+                Keep::Band => (filter.q / REED.q).sqrt(),
+                Keep::Low | Keep::High => 1.0,
+            },
+            filter: Some(filter),
         }
     }
 }
@@ -285,7 +294,10 @@ impl Synth {
             gate: self.gate.saturating_sub(1),
             ..self
         };
-        (filtered * gain, (!has_ended(&level)).then_some(next))
+        (
+            filtered * settings.boost * gain,
+            (!has_ended(&level)).then_some(next),
+        )
     }
 }
 

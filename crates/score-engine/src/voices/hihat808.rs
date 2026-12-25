@@ -1,10 +1,9 @@
 use super::hihat::{LEVEL, fade};
 use super::strike::Strike;
-use super::{mean, tuned};
+use super::{mean, metal, tuned};
 use crate::convert::approximate;
 use crate::motion::Motion;
 use crate::params::Params;
-use prime_osc::pulse_step;
 use prime_signal::{SvfState, svf_step};
 
 /// Pitches and pulse width of the oscillators in the TR-808, from Werner, Abel and Smith (2014).
@@ -35,8 +34,7 @@ struct Square {
 
 impl Square {
     fn step(self, sample_rate: f32, motion: Motion) -> (f32, Self) {
-        let hz = tuned(self.hz, motion);
-        let (sample, phase) = pulse_step(self.phase, hz, sample_rate, WIDTH);
+        let (sample, phase) = metal(self.phase, self.hz, sample_rate, WIDTH, motion);
         (sample, Self { phase, ..self })
     }
 }
@@ -66,11 +64,11 @@ impl Hihat808 {
         let level = self.settings.level;
         let age = approximate(self.age) / sample_rate;
         let steps = self.squares.map(|square| square.step(sample_rate, motion));
-        let metal = mean(steps.map(|(sample, _)| sample));
+        let ringing = mean(steps.map(|(sample, _)| sample));
         let (band_hz, band_q) = BAND;
         let (banded, band) = svf_step(
             self.band,
-            metal,
+            ringing,
             tuned(band_hz, motion),
             band_q,
             sample_rate,

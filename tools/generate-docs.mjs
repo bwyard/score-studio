@@ -297,6 +297,7 @@ const STEPS = {
   'Bass303.slideTime': [INSIDE, 0.95],
   'Kick.decay': [INSIDE, 0.95],
   'Kick909.decay': [INSIDE, 0.8],
+  'Sample.release': [INSIDE, 0.995],
   'Snare909.noiseDecay': [INSIDE, 0.8],
   'Snare909.toneDecay': [INSIDE, 0.8],
   'Gate.release': [INSIDE, 0.5],

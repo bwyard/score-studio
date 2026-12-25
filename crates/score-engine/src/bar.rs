@@ -382,6 +382,9 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
         let seconds = note
             .seconds
             .unwrap_or_else(|| f64::from(instrument.default_seconds()));
+        // Without a length a sound file plays to its end, and one of 0 is not that.
+        let shortest =
+            u32::from(matches!(instrument, Instrument::Sample(_)) && note.seconds.is_some());
         let (frequency, bend) = pitch(note, instrument);
         Event {
             at: time.start(note.beat),
@@ -390,7 +393,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, instrument: &Instrument)
             note: Note {
                 frequency,
                 bend,
-                gate: gate(seconds * time.sample_rate, time),
+                gate: gate(seconds * time.sample_rate, time).max(shortest),
                 accent: note.accent.unwrap_or(false),
                 slide: note.slide.unwrap_or(false),
                 seed: lower_half(hash(bar, &position.to_le_bytes())),

@@ -699,6 +699,7 @@ export type PitchMethods<T> = {
   readonly scale:       (name: string, root: string) => T
   /**
    * Move every note up or down. A drum keeps its length, and a sound file plays faster when it is higher, as a record does.
+   * A hi-hat gets quieter far above its own pitch, because most of it is then too high to hear.
    *
    * @param semitones - Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.
    * @example `bass('a2').pitch(-5)`
@@ -715,6 +716,7 @@ export type PitchMethods<T> = {
   readonly octave:      (octaves: number) => T
   /**
    * Set how long it takes to slide from the pitch of the last note to the next one. A `bass` only slides to the steps you give to `.slide()`.
+   * A slide that is cut short goes on from where it was. The first note of a track that was silent for a bar or changed its instrument does not slide.
    *
    * @param seconds - How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text such as `'<.05 .2>'`, with one for each bar.
    * @example `bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)`
@@ -991,7 +993,7 @@ export type SoundMethods<T> = {
    * then work on all of them together, wherever they are written.
    *
    * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-   * the same filter unless it has its own. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+   * the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
    * copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
    *
    * @param layers - Other parts, or functions that change a copy of this one.

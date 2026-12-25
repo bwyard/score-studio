@@ -1,5 +1,5 @@
 import type { NotePlan } from '@score/bar-plan'
-import { resolveBar, unheard } from '@score/resolver'
+import { resolveBar, startsAfter, unheard } from '@score/resolver'
 import { describe, expect, it } from 'vitest'
 import { readLiveSong } from '../src/song-file.js'
 
@@ -65,4 +65,32 @@ describe('a sound file', () => {
 
 it('has nothing to say about pitch, slides and fades that are heard', () => {
   expect(unheard(readLiveSong("kick808('x').pitch(3).glide(.1).vibrato(5)\nsample('a.wav').pitch(3).release(.1)"))).toEqual([])
+})
+
+describe('a drum under a melody', () => {
+  const movements = (code: string): ReadonlyArray<ReadonlyArray<string>> =>
+    resolveBar(readLiveSong(code), 0).tracks.map(({ instrument, movement = [] }) => [instrument, ...movement.map(({ setting }) => setting)])
+
+  it.each(['vibrato(5, 1)', 'pitch(lfo(1, 12))', 'drift(1)'])('does not move with .%s', change => {
+    expect(movements(`bass('a1 a1').${change}.layer(kick808(), sample('a.wav'), sub())`)).toEqual([
+      ['bass-303', 'pitch'], ['kick808'], ['sample'], ['subsynth', 'pitch'], ['bus'],
+    ])
+  })
+
+  it('still takes the filter, and has its own movement', () => {
+    expect(movements("bass('a1').vibrato(5).wobble(4).layer(kick808().vibrato(3))")).toEqual([
+      ['bass-303', 'pitch', 'filter'], ['kick808', 'filter', 'pitch'], ['bus'],
+    ])
+  })
+})
+
+it('starts the ramp of a drum when it is added, and not when that of the melody was', () => {
+  const song = (layer: string) => readLiveSong(`bass('a1').modulate('pitch', ramp(8)).layer(${layer})`)
+  const starts = startsAfter({ song: song('kick808()'), starts: {} }, song("kick808().modulate('pitch', ramp(8))"), 4)
+  expect(Object.values(starts)).toEqual([4])
+})
+
+it('plays the root of a chord in the octave of the drum', () => {
+  expect(frequencies("kick808('Cm7')")).toEqual([33])
+  expect(frequencies("snare('Cm7')")).toEqual([131])
 })

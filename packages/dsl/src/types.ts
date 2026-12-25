@@ -28,7 +28,7 @@ type Waveform = 'sine' | 'triangle' | 'square' | 'sawtooth'
 /** Options of {@link Kick}. */
 export type KickProps = Drum & {
   /**
-   * Seconds it lasts. From 0 to 60.
+   * Seconds it lasts. From 0 to 60. Without it that is 0.25 more than `pitchDrop`.
    *
    * @defaultValue 0.35
    */

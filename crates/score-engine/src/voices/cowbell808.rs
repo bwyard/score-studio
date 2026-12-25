@@ -1,8 +1,7 @@
-use super::tuned;
+use super::{metal, tuned};
 use crate::convert::approximate;
 use crate::motion::Motion;
 use crate::params::Params;
-use prime_osc::pulse_step;
 use prime_signal::{SvfState, svf_step};
 
 /// The two squares of the TR-808 it shares with the hi-hat, from Werner, Abel and Smith (2014).
@@ -59,7 +58,7 @@ impl Cowbell808 {
             .iter_mut()
             .zip(SQUARES)
             .map(|(place, hz)| {
-                let (square, phase) = pulse_step(*place, tuned(hz, motion), sample_rate, 0.5);
+                let (square, phase) = metal(*place, hz, sample_rate, 0.5, motion);
                 *place = phase;
                 square
             })

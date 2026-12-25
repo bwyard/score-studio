@@ -38,7 +38,7 @@ use kick::{Kick, KickSettings};
 use kick808::{Kick808, Kick808Settings};
 use kick909::{Kick909, Kick909Settings};
 use pickup::{Pickup, PickupSettings};
-use prime_osc::{AdsrStage, AdsrState};
+use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
 use sample::{Sample, SampleSettings};
 use snare::{Snare, SnareSettings};
@@ -402,9 +402,20 @@ fn mono<V: Copy>(voice: &mut V, step: impl Fn(V) -> (f32, Option<V>)) -> (Frame,
     })
 }
 
+/// The highest pitch of a drum.
+const HIGHEST: f32 = 20_000.0;
+
 /// A frequency of a drum at the pitch of its note.
 fn tuned(hz: f32, motion: Motion) -> f32 {
-    (hz * motion.pitch).min(20_000.0)
+    (hz * motion.pitch).min(HIGHEST)
+}
+
+/// A square wave of a drum with several. Towards the highest pitch it falls silent, or all of them would end up there
+/// as one loud tone.
+fn metal(phase: f32, hz: f32, sample_rate: f32, width: f32, motion: Motion) -> (f32, f32) {
+    let (square, phase) = pulse_step(phase, tuned(hz, motion), sample_rate, width);
+    let level = (5.0 * (1.0 - hz * motion.pitch / HIGHEST)).clamp(0.0, 1.0);
+    (square * level, phase)
 }
 
 /// A frequency that moves, kept where the oscillators and filters work.
