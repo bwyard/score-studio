@@ -8,7 +8,7 @@ import type { InstrumentType } from '@score/instruments'
 type Common = {
   /** How loud, as in `.vol()`. Its usual volume without it. */
   readonly volume?: number
-  /** Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. None without it. */
+  /** Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. */
   readonly effects?: ReadonlyArray<EffectDescriptor>
 }
 

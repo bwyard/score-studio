@@ -93,7 +93,7 @@ This writes 64 bars, and one more in which the last notes ring out, to a 24-bit 
 sample('./samples/clap.wav', '~ x ~ x')
 ```
 
-In a song with imports, `Sample({ path: './samples/break.flac', rate: 0.9, loop: true })` has more settings.
+Settings go after it: `sample('./samples/break.flac', { rate: 0.9, loop: true })`.
 
 Paths start from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.
 

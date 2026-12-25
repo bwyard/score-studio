@@ -25,7 +25,8 @@ import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
-import { moving, setTo, valuesFrom, withoutValues } from './setting.js'
+import { optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
+import { inTurn, moving, setTo, valuesFrom, withoutTurns, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
   validateBend,         validateBus,         validateMovement,
@@ -149,6 +150,10 @@ const softened = (amount: number): EffectDescriptor =>
 const wetness = (amount: number | undefined, method: string): number | undefined =>
   amount === undefined ? undefined : validateSoundAmount(amount, method)
 
+/** Hi-hats that are another instrument when they are open. */
+const OPENED: Readonly<Partial<Record<string, string>>> = { hihat808: 'hihatopen808' }
+const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat808' }
+
 // ── createPart ────────────────────────────────────────────────────────────────
 
 /**
@@ -217,8 +222,17 @@ export const createPart = (
   // New notes replace those written in the text, and keep its rhythm.
   const rhythmOnly: Partial<PartDescriptor> = isPhrase(desc._pattern) ? { _pattern: onlyHits(desc._pattern) } : {}
 
+  /** A setting with one value, or one for each bar. */
+  const setting = (command: string, given: unknown, fields: (part: PartDescriptor, value: unknown) => Partial<PartDescriptor>): ChainablePart =>
+    cp({ ...desc, ...inTurn(desc, command, given, fields) })
+
+  const envelope = (command: keyof NonNullable<PartDescriptor['_adsr']>, given: unknown, check = (value: unknown) => validateAdsrTime(value, command)): ChainablePart =>
+    setting(command, given, ({ _adsr }, value) => ({ _adsr: { ..._adsr, [command]: check(value) } }))
+
   const part: ChainablePart = {
     ...desc,
+    ...Object.fromEntries(optionCommands(desc.instrumentType).map(([command, path]) => [command, (given: unknown) => cp({ ...desc, ...optionFields(desc, path, given) })])),
+    set: (...options) => (options.length === 0 ? [undefined] : options).reduce(withOptions, buildExtensions(part)),
     connect:    (_dest: BackendNode) => part,
     disconnect: () => part,
     dispose:    () => undefined,
@@ -240,7 +254,7 @@ export const createPart = (
       const text = typeof level === 'string' ? level : String(check(level))
       return cp({ ...desc, ...valuesFrom(desc, 'velocity', text, check).fields })
     },
-    res:    amount => cp({ ...desc, _filter: { ...desc._filter, Q: validateRes(amount) } }),
+    res:    amount => setting('res', amount, ({ _filter }, value) => ({ _filter: { ..._filter, Q: validateRes(value) } })),
     oct:    octaves => part.octave(octaves),
     echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
     crunch: amount => part.distortion(amount),
@@ -324,28 +338,28 @@ export const createPart = (
     scale:      (name, root) => cp({ ...desc, _scale:       validateScale(name, root) }),
     pitch:      semitones    => cp({ ...desc, ...setTo(desc, semitones, { setting: 'pitch', check: validatePitch, fixed: _pitchOffset => ({ _pitchOffset }) }) }),
     octave:     (n)          => cp({ ...desc, _octave:      validateOctave(n) }),
-    glide:      (time)       => cp({ ...desc, _glide:       validateGlide(time) }),
-    dur:        (time)       => cp({ ...desc, _dur:         validateDur(time) }),
+    glide:      time         => setting('glide', time, (_, value) => ({ _glide: validateGlide(value) })),
+    dur:        time         => setting('dur', time, (_, value) => ({ _dur: validateDur(value) })),
     mapNotes:   (fn)         => cp({ ...desc, _mapNotesFn:  fn }),
 
     // ── Timbre ────────────────────────────────────────────────────────────────
     // tone: set the bandpass filter centre frequency (Hz) on instruments that
     // support it (Snare, Snare909). Silently ignored on other instruments.
-    tone:    (hz) => cp({ ...desc, _tone: validateTone(hz) }),
+    tone:    hz => setting('tone', hz, (_, value) => ({ _tone: validateTone(value) })),
 
     // ── Amplitude ─────────────────────────────────────────────────────────────
     volume:  level => cp({ ...desc, ...setTo(desc, level, { setting: 'volume', check: validateVolume, fixed: _volume => ({ _volume }) }) }),
-    attack:  (s) => cp({ ...desc, _adsr: { ...desc._adsr, attack:  validateAdsrTime(s, 'attack') } }),
-    decay:   (s) => cp({ ...desc, _adsr: { ...desc._adsr, decay:   validateAdsrTime(s, 'decay') } }),
-    sustain: (v) => cp({ ...desc, _adsr: { ...desc._adsr, sustain: validateSustain(v) } }),
-    release: (s) => cp({ ...desc, _adsr: { ...desc._adsr, release: validateAdsrTime(s, 'release') } }),
+    attack:  s => envelope('attack', s),
+    decay:   s => envelope('decay', s),
+    sustain: v => envelope('sustain', v, validateSustain),
+    release: s => envelope('release', s),
     duckWith:  (source, { amount, attack, release } = {}) => ducking('duckWith', source, { amount, attack, release }),
     pumpWith:  (source, release) => ducking('pumpWith', source, { release }),
     swellWith: source => ducking('swellWith', source, { mode: 'reverse' }),
     sidechain: (source, opts) => ducking('sidechain', source, opts),
 
     // ── Tone ──────────────────────────────────────────────────────────────────
-    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
+    filter:   (freq, q)          => cp({ ...desc, ...withoutValues(desc, 'filter'), ...(q === undefined ? {} : withoutTurns(desc, 'res')), _filter: { ...desc._filter, ...validateFilter(freq, q) } }),
     lowcut:   hz                 => cp({ ...desc, ...appendFx(desc, makeFx('filter', { type: 'highpass', frequency: validateCut(hz, 'lowcut') })) }),
     eq:       (low, mid, high)   => cp({ ...desc, ...appendFx(desc, makeFx('eq', validateEq(low, mid, high))) }),
     bit:      (bits)             => cp({ ...desc, ...appendFx(desc, makeFx('bitcrusher',  { bits:  validateBit(bits) })) }),
@@ -409,14 +423,11 @@ export const createPart = (
       const newType = `${desc.instrumentType}${v}`
       return cp({ ...desc, instrumentType: newType, type: newType, _model: v })
     },
-    open: () => {
-      // Maps base instrument types to their open counterparts.
-      // Add new open variants here as they are registered in INSTRUMENT_REGISTRY.
-      const OPEN_INSTRUMENT_MAP: Readonly<Partial<Record<string, string>>> = {
-        'hihat808': 'hihatopen808',
-      }
-      const openType = OPEN_INSTRUMENT_MAP[desc.instrumentType] ?? desc.instrumentType
-      return cp({ ...desc, instrumentType: openType, type: openType })
+    open: (isOpen = true) => {
+      const type = (isOpen === true ? OPENED : CLOSED)[desc.instrumentType] ?? desc.instrumentType
+      const changed = { ...desc, instrumentType: type, type }
+      if (OPTIONS[type]?.['open'] !== undefined) return cp({ ...changed, ...optionFields(changed, 'open', isOpen) })
+      return typeof isOpen === 'boolean' ? cp(changed) : problem('open', isOpen, 'Use true or false.')
     },
 
     // ── Visual ────────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import type { PatternInput } from '@score/pattern'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { Bus } from './bus.js'
 import { isPart } from './every.js'
+import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
   AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
@@ -83,6 +84,7 @@ const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dis
 
 const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth()]
   .flatMap(part => Object.entries(part).filter(([, value]) => typeof value === 'function').map(([name]) => name))
+  .concat(Object.keys(OPTIONS).flatMap(optionCommands).map(([name]) => name))
   .filter(name => !NOT_COMMANDS.has(name)))
 
 /** Commands that take nothing, so they also work without brackets: `.every(4, rev)`. */
@@ -114,7 +116,13 @@ const isMarked = (value: unknown, type: string): boolean =>
 /** A function of the scope that knows its name, to explain itself when it is used without brackets. */
 const word = <F extends (...args: never[]) => unknown>(name: string, run: F): F => Object.assign(run, { _type: 'Word', word: name })
 
-const freeCommand = (name: string): unknown => BARE.has(name)
+/** `open` also takes a value. */
+const opening = (name: string): unknown => new Proxy(sound([{ name, args: [] }]), {
+  apply: (command, _this, args: ReadonlyArray<unknown>) =>
+    args[0] === undefined || isPart(args[0]) || Array.isArray(args[0]) ? Reflect.apply(command, undefined, args) as unknown : sound([{ name, args }]),
+})
+
+const freeCommand = (name: string): unknown => name === 'open' ? opening(name) : BARE.has(name)
   ? sound([{ name, args: [] }])
   : word(name, (...args: ReadonlyArray<unknown>) => sound([{ name, args }]))
 
@@ -409,6 +417,27 @@ const explainStray = (value: unknown): void => {
   if (isMarked(value, 'Sound')) refuse('A command needs a track', "Put it after an instrument, e.g. bass('a2*8').cut(400), or give it a name: dark = cut(400).")
 }
 
+/** What some instruments cannot do without, which can also be an option. */
+const NEEDED: Readonly<Partial<Record<string, readonly [option: string, example: string]>>> = {
+  sample: ['path', "sample('clap.wav', { rate: .5 })"],
+  arp:    ['notes', "arp('c4 e4 g4', { mode: 'down' })"],
+}
+
+type Options = Readonly<Record<string, unknown>>
+
+/** What is between the brackets of an instrument: what it plays, and options. */
+const readGiven = (trackName: string, given: ReadonlyArray<unknown>): { readonly args: ReadonlyArray<unknown>; readonly options: ReadonlyArray<Options> } => {
+  const options = given.filter(isOptions) as ReadonlyArray<Options>
+  const args = given.filter(one => !isOptions(one))
+  const [name, example] = NEEDED[trackName] ?? []
+  const [first, ...others] = options
+  if (name === undefined || (given[0] !== undefined && !isOptions(given[0]))) return { args, options }
+  const { [name]: needed, ...rest } = first ?? {}
+  return needed === undefined
+    ? refuse(`${trackName} needs its ${name}`, `Write it first, e.g. ${String(example)}.`)
+    : { args: [needed, ...args], options: [rest, ...others] }
+}
+
 /**
  * Start collecting a live song.
  *
@@ -421,9 +450,12 @@ export const createStage = (): Stage => {
     { bpm: 120, tracks: [], sections: [], holds: [], isHushed: false }
 
   const instruments = Object.entries(LIVE_INSTRUMENTS).map(([trackName, { make, most }]) => [trackName, Object.assign(
-    (...args: ReadonlyArray<unknown>) => args.length > most
-      ? refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2".')
-      : (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName),
+    (...given: ReadonlyArray<unknown>) => {
+      const { args, options } = readGiven(trackName, given)
+      if (args.length > most) refuse(`${trackName} takes ${String(most)} thing${most === 1 ? '' : 's'} between its brackets, not ${String(args.length)}`, 'Put everything it plays in one text, e.g. "x x*2", and options after it.')
+      const part = (make as (...given: ReadonlyArray<unknown>) => ChainablePart)(...args).name(trackName)
+      return options.length === 0 ? part : part.set(...options)
+    },
     { _type: 'Instrument', trackName },
   )] as const)
 

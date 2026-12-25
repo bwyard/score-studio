@@ -10,6 +10,7 @@
 import type { ModulationDescriptor } from './modulation.js'
 import { z }          from 'zod'
 import { ScoreError } from '@score/core'
+import { noteName } from './notes.js'
 import { pitchClasses } from './theory.js'
 
 /** `'8'` and `'8n'` are an eighth note, `'8t'` a triplet eighth and `'8.'` a dotted one. */
@@ -26,7 +27,10 @@ const schemaSpeedMultiplier = z.number().refine(n => Math.abs(n) >= 1 / FASTEST 
 
 const schemaProbability     = z.number().min(0).max(1)
 
-const schemaTimingSeconds   = z.number().min(0)
+const schemaTimingSeconds   = z.number().finite().min(0)
+
+/** As in the options of an envelope. */
+const schemaEnvelopeSeconds = z.number().min(0).max(60)
 
 const schemaNudge           = z.number().min(0).max(100)
 
@@ -127,7 +131,7 @@ const schemaFeedback        = z.number().min(0).max(0.99)
 
 const schemaDurTime         = z.number().min(0).max(60)
 
-const schemaGlideTime       = z.number().min(0).max(10)
+const schemaGlideTime       = z.number().min(0).max(60)
 
 // ── Internal parse helper ─────────────────────────────────────────────────────
 
@@ -229,8 +233,12 @@ export const validateFadeBars = (bars: unknown, method: string): number =>
 // ── Pitch / notes ─────────────────────────────────────────────────────────────
 
 /** `.note(pitch)` — non-empty note string e.g. "C4". */
-export const validateNote = (pitch: unknown): string =>
-  parse(schemaNoteString, pitch, 'note', 'Use a note string e.g. .note("C4") or .note("A3").')
+export const validateNote = (pitch: unknown): string => {
+  const fix = "Use one note, e.g. .note('c4'). For more, write what it plays, e.g. .play('<c4 e4>')."
+  const name = parse(schemaNoteString, pitch, 'note', fix)
+  if (noteName(name) !== undefined) return name
+  throw ScoreError(`note() — '${name}' is not a note. ${fix}`, { received: pitch, fix, docs: '' })
+}
 
 /** `.notes(arr)` — non-empty array of note strings or MIDI numbers. */
 export const validateNotes = (arr: unknown): (string | number)[] =>
@@ -254,9 +262,9 @@ export const validatePitch = (semitones: unknown): number =>
 export const validateOctave = (n: unknown): number =>
   parse(schemaOctave, n, 'octave', 'Use an integer -4 to +4 e.g. .octave(-1).')
 
-/** `.glide(time)` — seconds 0–10. */
+/** `.glide(time)` — seconds 0–60. */
 export const validateGlide = (time: unknown): number =>
-  parse(schemaGlideTime, time, 'glide', 'Use a number in seconds 0–10 e.g. .glide(0.05).')
+  parse(schemaGlideTime, time, 'glide', 'Use a number in seconds 0–60 e.g. .glide(0.05).')
 
 /** `.dur(time)` — seconds 0–60. */
 export const validateDur = (time: unknown): number =>
@@ -274,7 +282,7 @@ export const validateTone = (hz: unknown): number =>
 
 /** `.attack(s)` / `.decay(s)` / `.release(s)` — seconds &gt;= 0. */
 export const validateAdsrTime = (s: unknown, method: string): number =>
-  parse(schemaTimingSeconds, s, method, `Use a non-negative number in seconds e.g. .${method}(0.01).`)
+  parse(schemaEnvelopeSeconds, s, method, `Use a number of seconds from 0 to 60, e.g. .${method}(0.01).`)
 
 /** `.sustain(v)` — 0–1. */
 export const validateSustain = (v: unknown): number =>

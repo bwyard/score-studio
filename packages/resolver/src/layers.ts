@@ -17,7 +17,7 @@ export type Behaviour = {
   readonly variants: () => ReadonlyArray<PartDescriptor>
   /** With every change at once. */
   readonly everything: () => PartDescriptor
-  /** Whether it is the same part in every bar. */
+  /** Whether no change of some bars can give it other hits. */
   readonly isSteady: boolean
 }
 

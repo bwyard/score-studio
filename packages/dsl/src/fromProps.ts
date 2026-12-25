@@ -16,6 +16,7 @@ const CHAIN_FIELDS: Readonly<Record<string, string>> = {
   ampAdsr:  '_adsr',
   duration: '_dur',
   dur:      '_dur',
+  slideTime: '_glide',
   swing:    '_swing',
   humanize: '_humanize',
   degrade:  '_degrade',

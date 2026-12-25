@@ -35,7 +35,7 @@ const FUNCTIONS = [
   ['Making your own', 'dsl', ['chain', 'sequence']],
 ]
 /** Exported for other packages. Songs do not need them. */
-const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers']
+const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers', 'options']
 /** Shown as lists, next to the function that takes them. */
 const ONLY_LISTS = ['SCALE_NAMES', 'CHORD_TYPES']
 
@@ -515,8 +515,19 @@ const call = ({ name, parameters }) =>
 
 const code = value => `\`${typeof value === 'string' ? `'${value}'` : String(value)}\``
 
-const optionTable = options => ['| Option | What it does | Default |', '|---|---|---|', ...options
-  .map(({ name, about, usual, optional }) => `| \`${name}\` | ${about.replaceAll('|', '\\|')} | ${optional ? usual === undefined ? '' : code(Number.isFinite(usual) ? Number(usual.toFixed(3)) : usual) : '*needed*'} |`)].join('\n')
+/** Options without a command of their own. */
+const WITHOUT_COMMAND = ['effects', 'path', 'gain', 'sequence']
+const commandOf = ({ name, choices }) => choices === undefined || WITHOUT_COMMAND.includes(name) ? '' : `\`.${dsl.commandFor(name)}()\``
+
+const optionTable = (options, isForInstrument) => {
+  const row = (name, command, ...others) => `| ${[name, ...(isForInstrument ? [command] : []), ...others].join(' | ')} |`
+  const defaultOf = ({ usual, optional }) => {
+    if (!optional) return '*needed*'
+    return usual === undefined ? '' : code(Number.isFinite(usual) ? Number(usual.toFixed(3)) : usual)
+  }
+  return [row('Option', 'Command', 'What it does', 'Default'), row('---', '---', '---', '---').replaceAll(' ', ''),
+    ...options.map(option => row(`\`${option.name}\``, commandOf(option), option.about.replaceAll('|', '\\|'), defaultOf(option)))].join('\n')
+}
 
 /** Names that a function takes and its page has to list. */
 const LISTS = {
@@ -549,8 +560,8 @@ const entry = (item, { before = '', silent, isForAll = false }) => [
   ...(isForAll ? worksOn(item.name) : []),
   ...(isInstrument(item) ? [playsUsually(item)] : []),
   ...(item.params.length === 0 ? [] : [item.params.map(({ name, about }) => `- \`${name}\`: ${about}`).join('\n')]),
-  ...(isInstrument(item) && item.options.length > 0 ? ['In a song with imports it also takes these options:'] : []),
-  ...(item.options.length === 0 ? [] : [optionTable(item.options)]),
+  ...(isInstrument(item) && item.options.length > 0 ? ['Its options. Write them after the notes, or use the command.'] : []),
+  ...(item.options.length === 0 ? [] : [optionTable(item.options, isInstrument(item))]),
   ...(LISTS[item.name] === undefined ? [] : [listed(LISTS[item.name])]),
   ...(item.returns === undefined || isInstrument(item) ? [] : [`Returns: ${item.returns}`]),
   `\`\`\`js\n${item.examples.join('\n')}\n\`\`\``,
@@ -636,6 +647,21 @@ ${notationTable()}
 \`key('a minor')\` sets the key for notes written as numbers. [Any scale](functions.md#scalename-root-opts) works, such as \`key('f# dorian')\`, and without one it is C major. \`.scale('minor', 'e')\` gives one track another.
 
 For drums a number also works: \`kick(4)\` spreads four hits over the bar.
+
+### Options
+
+Every instrument has settings of its own, which are in a table with [the instrument](#melodic-instruments). Write them after the notes, or use the command:
+
+\`\`\`js
+bass('a2*8', { wave: 'square', envDepth: 5000 })
+fm('a3*4').modIndex(6).modDecay(.1)
+\`\`\`
+
+Text between \`<\` and \`>\` gives a setting another value in each bar. It works for all options that shape the sound, and for \`attack\`, \`decay\`, \`sustain\`, \`release\`, \`res\`, \`tone\`, \`dur\` and \`glide\`:
+
+\`\`\`js
+bass('a2*8').envDepth('<1000 5000>').wave('<saw@3 square>')
+\`\`\`
 
 ### Names
 
@@ -731,7 +757,7 @@ The number is a length in bars. A section without names plays every track. The f
 
 ### Songs with imports
 
-A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song. One pitch alone, as in \`Bass303('a2')\`, plays on every 16th there. In a live song \`bass('a2')\` is one long note. The options of instruments, as in \`Kick({ decay: 0.3 })\`, only work here. In a live song, use the commands.
+A file with \`import\` or \`export\` in it is an ordinary module, which can use [every function](functions.md) and other files. The instruments have the longer names of the table above, the tempo, key and seed go into \`Song()\`, and the file ends with the song. One pitch alone, as in \`Bass303('a2')\`, plays on every 16th there. In a live song \`bass('a2')\` is one long note. Options go in the place of the notes, as in \`Kick({ pattern: [1, 0, 0, 0], decay: 0.3 })\`, or after them with \`.set()\`. Only \`.set()\` and the commands take a value for each bar and check what you write.
 
 \`\`\`js
 import { Song, Kick, Bass303 } from '@score/dsl'
