@@ -1,9 +1,14 @@
 //! Effects, one stereo frame at a time: [`Reverb`], [`Echo`], [`Chorus`], [`Flanger`], [`Phaser`], [`Distortion`],
-//! [`Limiter`] and [`Grains`].
+//! [`Limiter`], [`Grains`] and [`Resonator`], a body that rings.
 //!
-//! An effect takes all of its memory in `new`. After that nothing allocates, so `step` can run on an audio thread. The
-//! settings are given with every frame, and a changed one glides to its new value instead of
-//! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//! An effect takes all of its memory in `new`. After that nothing allocates, so every `step`, `silence` and `jump_to`,
+//! and [`Resonator::strike`], can run on an audio thread. The settings are given with every frame, and a changed one
+//! glides to its new value instead of clicking: a level goes two thirds of the way in 20 ms, and so does all that
+//! shapes a resonator. A length fades in over 50 ms.
+//!
+//! A sound that is sent through a [`Resonator`] is only filtered, and never gets more than 6.5 dB louder if it is
+//! steady. Drums come out soft for that, unless they get a [`boost`](ResonatorSettings::boost), which goes for held
+//! tones too, or are played by [`Resonator::strike`].
 //!
 //! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled
 //! when it begins.
@@ -89,6 +94,7 @@ mod hold;
 mod limiter;
 mod past;
 mod phaser;
+mod resonator;
 mod reverb;
 mod sweep;
 #[cfg(test)]
@@ -102,6 +108,7 @@ pub use grains::{Grains, GrainsSettings};
 pub use limiter::{Limiter, LimiterSettings};
 pub use past::Past;
 pub use phaser::{Phaser, PhaserSettings};
+pub use resonator::{Resonator, ResonatorSettings};
 pub use reverb::{Reverb, ReverbSettings};
 
 /// Left and right.
