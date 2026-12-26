@@ -114,7 +114,9 @@ fn packages(flag: &str, names: &[&str]) -> Vec<String> {
 }
 
 fn mutants(ctx: &Ctx) -> Vec<Step> {
+    // Relative, so every mutated copy builds in its own folder. In a shared one they use each other's builds.
     let run = Cmd::cargo(&["mutants", "--test-tool", "nextest", "--cargo-arg=--locked"])
+        .env("CARGO_TARGET_DIR", "target")
         .args(packages("--package", MUTATION_PACKAGES))
         .args(
             ctx.shard
@@ -451,6 +453,19 @@ mod tests {
         assert!(shared(Some("3/10"), None));
         assert!(shared(Some("3/10"), Some("origin/main")));
         assert!(!shared(None, Some("origin/main")));
+    }
+
+    #[test]
+    fn given_mutants_when_they_run_then_each_copy_builds_in_a_folder_of_its_own() {
+        for base_ref in [None, Some("origin/main".to_owned())] {
+            let ctx = Ctx {
+                base_ref,
+                ..Ctx::default()
+            };
+            let steps = mutants(&ctx);
+            let last = format!("{:?}", steps.last());
+            assert!(last.contains(r#"("CARGO_TARGET_DIR", "target")"#), "{last}");
+        }
     }
 
     #[test]

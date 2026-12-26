@@ -4,7 +4,7 @@
 //! Jot and Chaigne, "Digital delay networks for designing artificial reverberators", 1991). Each loop loses just
 //! enough for the sound to fall by 60 dB in the time that `length` says.
 
-use crate::glide::{Fade, Pace};
+use crate::glide::{Fade, Pace, has_arrived};
 use crate::{Frame, Past, clean, heard, mix, playable, samples, within};
 
 /// For left and right.
@@ -73,7 +73,7 @@ impl ReverbSettings {
     /// The most samples that the room can be silent before it sounds again.
     #[must_use]
     pub fn longest_silence(self, sample_rate: f32) -> usize {
-        let settings = self.within_reach();
+        let (settings, sample_rate) = (self.within_reach(), playable(sample_rate));
         let longest = |seconds: &Pair<f32>| seconds[0].max(seconds[1]);
         let line = SECONDS.iter().map(longest).fold(0.0, f32::max) * settings.scale();
         let smears = SMEAR.iter().map(longest).sum::<f32>();
@@ -81,55 +81,78 @@ impl ReverbSettings {
     }
 }
 
-/// What glides.
+/// How one line goes around.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Levels {
+struct Loop {
+    /// How much of the sound is left after it.
+    left: f32,
+    length: usize,
+}
+
+/// What the settings come down to.
+#[derive(Clone, Copy, Debug)]
+struct Shape {
     amount: f32,
-    /// How much of the sound is left after each loop.
-    left: [Pair<f32>; PAIRS],
     /// How much of the highs each loop lets through.
     bright: f32,
+    wait: usize,
+    loops: [Pair<Loop>; PAIRS],
 }
 
-impl Levels {
-    fn of(settings: ReverbSettings) -> Self {
-        let left =
-            |seconds: f32| 10.0_f32.powf(-3.0 * seconds * settings.scale() / settings.length);
+impl Shape {
+    fn of(settings: ReverbSettings, sample_rate: f32) -> Self {
+        let around = |seconds: f32| {
+            let seconds = seconds * settings.scale();
+            Loop {
+                left: 10.0_f32.powf(-3.0 * seconds / settings.length),
+                length: samples(seconds, sample_rate).max(1),
+            }
+        };
+        Self::with(settings, sample_rate, SECONDS.map(|pair| pair.map(around)))
+    }
+
+    fn with(settings: ReverbSettings, sample_rate: f32, loops: [Pair<Loop>; PAIRS]) -> Self {
         Self {
             amount: settings.amount,
-            left: SECONDS.map(|pair| pair.map(left)),
             bright: 1.0 - (1.0 - settings.brightness) * MOST_DAMPING,
-        }
-    }
-
-    fn toward(&mut self, wanted: &Self, pace: Pace) {
-        self.amount = pace.toward(self.amount, wanted.amount);
-        self.bright = pace.toward(self.bright, wanted.bright);
-        for (left, wanted) in self
-            .left
-            .iter_mut()
-            .flatten()
-            .zip(wanted.left.iter().flatten())
-        {
-            *left = pace.toward(*left, *wanted);
-        }
-    }
-}
-
-/// What fades.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Lengths {
-    loops: [Pair<usize>; PAIRS],
-    wait: usize,
-}
-
-impl Lengths {
-    fn of(settings: ReverbSettings, sample_rate: f32) -> Self {
-        let around = |seconds: f32| samples(seconds * settings.scale(), sample_rate).max(1);
-        Self {
-            loops: SECONDS.map(|pair| pair.map(around)),
             wait: samples(settings.wait, sample_rate) + 1,
+            loops,
         }
+    }
+}
+
+/// One of the delays, on its way to its settings.
+#[derive(Clone, Debug)]
+struct Line {
+    past: Past<f32>,
+    /// What it gave last, without some of its highs.
+    dull: f32,
+    left: f32,
+    length: Fade<usize>,
+}
+
+impl Line {
+    fn silent(longest: usize, Loop { left, length }: Loop) -> Self {
+        Self {
+            past: Past::silent(longest),
+            dull: 0.0,
+            left,
+            length: Fade::still(length),
+        }
+    }
+
+    /// What comes out of it now.
+    fn leaving(&mut self, bright: f32) -> f32 {
+        let late = self.length.hear(|length| self.past.ago(*length));
+        self.dull = heard(self.dull + (late - self.dull) * bright);
+        self.dull * self.left
+    }
+
+    /// One sample closer to where it should be. True when it is there.
+    fn turn(&mut self, wanted: Loop, pace: Pace) -> bool {
+        self.left = pace.toward(self.left, wanted.left);
+        self.length.toward(wanted.length, pace);
+        self.length.is_at(wanted.length) && has_arrived(self.left, wanted.left)
     }
 }
 
@@ -140,69 +163,87 @@ pub struct Reverb {
     pace: Pace,
     settings: ReverbSettings,
     /// Where the settings lead.
-    wanted: (Levels, Lengths),
+    wanted: Shape,
     /// False when everything has arrived there.
     is_moving: bool,
-    levels: Levels,
-    lengths: [Pair<Fade<usize>>; PAIRS],
+    amount: f32,
+    bright: f32,
     wait: Fade<usize>,
-    lines: [Pair<Past<f32>>; PAIRS],
-    smears: [Pair<(Past<f32>, usize)>; 2],
     waits: Pair<Past<f32>>,
-    /// What each line gave last, without some of its highs.
-    dull: [Pair<f32>; PAIRS],
+    smears: [Pair<(Past<f32>, usize)>; 2],
+    lines: [Pair<Line>; PAIRS],
 }
 
 impl Reverb {
-    /// An empty room. It has memory for every setting, so that a change while it plays needs none.
+    /// An empty room. It has memory for every setting, about a quarter of a megabyte at 48 kHz, so that a change while it
+    /// plays needs none.
+    ///
+    /// The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
     pub fn new(settings: ReverbSettings, sample_rate: f32) -> Self {
         let sample_rate = playable(sample_rate);
-        let line = |seconds: f32| Past::silent(samples(seconds, sample_rate) + 1);
-        let smear = |seconds: f32| (line(seconds), samples(seconds, sample_rate).max(1));
-        let reachable = settings.within_reach();
-        let wanted = (Levels::of(reachable), Lengths::of(reachable, sample_rate));
+        let longest = |seconds: f32| samples(seconds, sample_rate) + 1;
+        let settings = settings.within_reach();
+        let wanted = Shape::of(settings, sample_rate);
+        let [first, second, third, fourth] = SECONDS;
+        let [one, two, three, four] = wanted.loops;
+        let line = |seconds: f32, around: Loop| Line::silent(longest(seconds), around);
+        let pair = |[a, b]: Pair<f32>, [x, y]: Pair<Loop>| [line(a, x), line(b, y)];
         Self {
             sample_rate,
             pace: Pace::at(sample_rate),
             settings,
             wanted,
-            levels: wanted.0,
             is_moving: false,
-            lengths: wanted.1.loops.map(|pair| pair.map(Fade::still)),
-            wait: Fade::still(wanted.1.wait),
-            lines: SECONDS.map(|pair| pair.map(line)),
-            smears: SMEAR.map(|pair| pair.map(smear)),
-            waits: [LONGEST_WAIT; 2].map(line),
-            dull: [[0.0; 2]; PAIRS],
+            amount: wanted.amount,
+            bright: wanted.bright,
+            wait: Fade::still(wanted.wait),
+            waits: [LONGEST_WAIT; 2].map(|seconds| Past::silent(longest(seconds))),
+            smears: SMEAR.map(|pair| {
+                pair.map(|seconds| {
+                    let length = samples(seconds, sample_rate).max(1);
+                    (Past::silent(longest(seconds)), length)
+                })
+            }),
+            lines: [
+                pair(first, one),
+                pair(second, two),
+                pair(third, three),
+                pair(fourth, four),
+            ],
+        }
+    }
+
+    /// Take these settings at once, without gliding. While something is heard, that clicks.
+    ///
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
+    /// the next sound begins with the old settings.
+    pub fn jump_to(&mut self, settings: ReverbSettings) {
+        self.want(settings);
+        self.is_moving = false;
+        self.amount = self.wanted.amount;
+        self.bright = self.wanted.bright;
+        self.wait = Fade::still(self.wanted.wait);
+        let loops = self.wanted.loops.iter().flatten();
+        for (line, wanted) in self.lines.iter_mut().flatten().zip(loops) {
+            line.left = wanted.left;
+            line.length = Fade::still(wanted.length);
         }
     }
 
     /// The next frame.
     pub fn step(&mut self, input: Frame, settings: ReverbSettings) -> Frame {
-        self.turn(settings);
+        self.want(settings);
+        if self.is_moving {
+            self.turn();
+        }
         let input = clean(input);
         let entering = self.enter(input);
-        let mut leaving = [[0.0; 2]; PAIRS];
-        for ((((leaving, lines), dull), left), lengths) in leaving
-            .iter_mut()
-            .zip(&self.lines)
-            .zip(&mut self.dull)
-            .zip(self.levels.left)
-            .zip(&self.lengths)
-        {
-            for ((((leaving, line), dull), left), length) in leaving
-                .iter_mut()
-                .zip(lines)
-                .zip(dull)
-                .zip(left)
-                .zip(lengths)
-            {
-                let late = length.hear(|length| line.ago(*length));
-                *dull = heard(*dull + (late - *dull) * self.levels.bright);
-                *leaving = *dull * left;
-            }
-        }
+        let bright = self.bright;
+        let leaving = self
+            .lines
+            .each_mut()
+            .map(|pair| pair.each_mut().map(|line| line.leaving(bright)));
         // A Householder matrix: every line hears all the others, and no energy is lost or added.
         let shared = leaving.iter().flatten().sum::<f32>() * 2.0 / 8.0;
         let mut room = [0.0; 2];
@@ -210,40 +251,47 @@ impl Reverb {
             for (((line, leaving), entering), room) in
                 lines.iter_mut().zip(leaving).zip(entering).zip(&mut room)
             {
-                line.append(heard(leaving - shared + entering * sign));
+                line.past.append(heard(leaving - shared + entering * sign));
                 *room += leaving * sign;
             }
         }
-        mix(input, room, self.levels.amount)
+        mix(input, room, self.amount)
+    }
+
+    /// Note where these settings lead.
+    fn want(&mut self, settings: ReverbSettings) {
+        if self.settings == settings {
+            return;
+        }
+        let settings = settings.within_reach();
+        if self.settings == settings {
+            return;
+        }
+        let loops_stay = has_arrived(self.settings.length, settings.length)
+            && has_arrived(self.settings.size, settings.size);
+        self.wanted = if loops_stay {
+            Shape::with(settings, self.sample_rate, self.wanted.loops)
+        } else {
+            Shape::of(settings, self.sample_rate)
+        };
+        self.settings = settings;
+        self.is_moving = true;
     }
 
     /// Bring everything one sample closer to the settings.
-    fn turn(&mut self, settings: ReverbSettings) {
-        if self.settings != settings {
-            self.settings = settings;
-            let reachable = settings.within_reach();
-            self.wanted = (
-                Levels::of(reachable),
-                Lengths::of(reachable, self.sample_rate),
-            );
-            self.is_moving = true;
+    fn turn(&mut self) {
+        let (wanted, pace) = (&self.wanted, self.pace);
+        self.amount = pace.toward(self.amount, wanted.amount);
+        self.bright = pace.toward(self.bright, wanted.bright);
+        self.wait.toward(wanted.wait, pace);
+        let mut is_there = self.wait.is_at(wanted.wait)
+            && has_arrived(self.amount, wanted.amount)
+            && has_arrived(self.bright, wanted.bright);
+        let loops = wanted.loops.iter().flatten();
+        for (line, wanted) in self.lines.iter_mut().flatten().zip(loops) {
+            is_there &= line.turn(*wanted, pace);
         }
-        if self.is_moving {
-            self.move_on();
-        }
-    }
-
-    fn move_on(&mut self) {
-        let (levels, lengths) = &self.wanted;
-        self.levels.toward(levels, self.pace);
-        self.wait.toward(lengths.wait, self.pace);
-        let mut has_arrived = self.levels == *levels && self.wait.is_at(lengths.wait);
-        let loops = self.lengths.iter_mut().flatten();
-        for (length, wanted) in loops.zip(lengths.loops.iter().flatten()) {
-            length.toward(*wanted, self.pace);
-            has_arrived &= length.is_at(*wanted);
-        }
-        self.is_moving = !has_arrived;
+        self.is_moving = !is_there;
     }
 
     /// The sound as it enters the room: later, and smeared.
@@ -539,6 +587,64 @@ mod tests {
                 .sum();
             assert!((sum / expected - 1.0).abs() < 0.03, "{sum}, not {expected}");
         }
+    }
+
+    #[test]
+    fn it_jumps_to_settings_without_a_glide() {
+        let turned = ReverbSettings {
+            amount: 0.7,
+            length: 1.0,
+            brightness: 0.9,
+            size: 0.8,
+            wait: 0.05,
+        };
+        let mut room = Reverb::new(ROOM, RATE);
+        room.jump_to(turned);
+        assert!(!room.is_moving);
+        let heard: Vec<Frame> = (0..samples(0.5, RATE))
+            .map(|n| room.step([if n == 0 { 1.0 } else { 0.0 }; 2], turned))
+            .collect();
+        assert!(heard == answer(turned, 0.5));
+    }
+
+    #[test]
+    fn turned_on_every_sample_it_neither_clicks_nor_grows() {
+        let sizes = |n: u16| ReverbSettings {
+            amount: 0.5,
+            length: 30.0,
+            size: f32::from(n % 97) / 97.0,
+            ..ROOM
+        };
+        for rate in [8_000.0, RATE, 192_000.0] {
+            let mut room = Reverb::new(sizes(0), rate);
+            let mut n = 0_u16;
+            let bend = sharpest_bend(|input, is_turned| {
+                n = n.wrapping_add(u16::from(is_turned));
+                let frame = room.step(input, sizes(n));
+                assert!(frame[0].abs() < 3.0);
+                frame
+            });
+            assert!(bend < 4.0, "{bend} at {rate}");
+        }
+    }
+
+    #[test]
+    fn no_sound_is_too_loud_to_recover_from() {
+        let mut room = Reverb::new(
+            ReverbSettings {
+                length: 0.3,
+                ..ROOM
+            },
+            RATE,
+        );
+        for _ in 0..20_000 {
+            assert!(room.step([f32::MAX; 2], room.settings)[0].is_finite());
+        }
+        let after: Vec<Frame> = (0..samples(5.0, RATE))
+            .map(|_| room.step([0.0; 2], room.settings))
+            .collect();
+        assert!(after.iter().flatten().all(|x| x.is_finite()));
+        assert_eq!(after.last(), Some(&[0.0; 2]));
     }
 
     #[test]
