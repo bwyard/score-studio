@@ -1156,7 +1156,7 @@ Sax('a3 - c4 d4').dur(0.35)
 
 ### `Arp(notes)`
 
-Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise.
+Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise. A rest between the notes takes a hit as well, however long it is: `'c4 ~ g4'`.
 
 In a live song it is `arp`. Its usual pattern is `'xxxx xxxx xxxx xxxx'`. Its usual volume is 0.25.
 
@@ -1169,7 +1169,7 @@ Its options. Write them after the notes, or use the command.
 | `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. |  |
-| `notes` | `.notes()` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. | *needed* |
+| `notes` | `.notes()` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest. | *needed* |
 | `mode` | `.mode()` | The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any. | `'up'` |
 | `rate` | `.rate()` | How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000. | `1` |
 | `wave` | `.wave()` | The wave it plays. | `'triangle'` |
@@ -1910,6 +1910,7 @@ Set what the part plays. Text fills one bar, however many steps it has.
 ```js
 kick().play('x x x [x x]')
 bass().play('a2 ~ c3 [a2 e3]')
+arp('a3 ~ e4').play('x*8')
 hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 ```
 
@@ -2642,7 +2643,7 @@ synth('c3').hits(0, 8).dur(0.6)
 
 Change the list of notes with your own function. It runs in every bar.
 
-- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
+- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest, also for layers that play along.
 
 ```js
 synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
@@ -2987,7 +2988,7 @@ Play other sounds along with this one, as one instrument. The volume, pan, effec
 then work on all of them together, wherever they are written.
 
 A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. All of these are silent where the part is. One with a rhythm of its own, such as `clap('~ x')`, goes on. A function gets a
 copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
 - `layers`: Other parts, or functions that change a copy of this one.
@@ -2995,6 +2996,7 @@ copy of the part as it is so far. Every layer takes one of the 128 tracks of a s
 ```js
 supersaw('a3 c4 e4 c4').layer(sub().octave(-1))
 kick909(4).layer(snare(2).volume(0.5))
+arp('a3 c4 e4').layer(clap('~ x ~ x'))
 synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ```
 

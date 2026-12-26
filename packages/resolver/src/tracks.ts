@@ -3,7 +3,7 @@ import type { PartDescriptor, SongDefinition, TrackProps } from '@score/dsl'
 import { findInstrument, INSTRUMENTS } from '@score/instruments'
 import type { InstrumentEntry } from '@score/instruments'
 import { readyBuses } from './buses.js'
-import { behaviourOf, goesAlong, isArpeggio, isFollowing, isThere, itself, layerOf, layersOf, sharesChances, together } from './layers.js'
+import { behaviourOf, isArpeggio, isFollowing, isThere, itself, layerOf, layersOf, sharesChances, sharesNotes, together } from './layers.js'
 import type { Behaviour } from './layers.js'
 import { withChance } from './random.js'
 import { chancesOf, variantsOf } from './steps.js'
@@ -24,8 +24,6 @@ export type SourceTrack = Behaviour & {
   readonly isSilent?: boolean | undefined
   /** For a layer: whether it plays an arpeggio along with its track. */
   readonly inTurn?: boolean
-  /** For a layer that has only the rhythm of an arpeggio: that arpeggio in a bar. */
-  readonly arpeggio?: ((bar: number) => PartDescriptor) | undefined
   /** The part with every change, before its layers are taken apart. Only the first of those has it. */
   readonly whole?: () => PartDescriptor
   readonly moment: Moment
@@ -110,14 +108,13 @@ const apart = (line: Line): ReadonlyArray<SourceTrack> => {
     const momentAt = (bar: number): Moment => ({ ...unshared, track: `${id}/${name}`, bar, seed: fallback._seed ?? moment.seed })
     // A copy has the changes of the whole, and makes them in the same bars.
     const changesAt = (bar: number): Moment => ({ ...momentAt(bar), ...(fallback._isCopy === true ? chances : {}) })
-    const layer = layerOf(line, { key, layer: fallback, momentAt: changesAt })
+    const layer = layerOf(line, { key, layer: fallback, momentAt: changesAt, around: { moment, takesTurns } })
     return apart({
       ...voice(`${id}/${name}`, layer),
       moment: { ...momentAt(moment.bar), ...chances },
       whole: layer.everything,
       isSilent: line.isSilent === true || !isThere(line, key, moment.bar),
-      inTurn: takesTurns && goesAlong(fallback) === 'notes',
-      arpeggio: goesAlong(fallback) === undefined ? undefined : takesTurns ? line.at : line.arpeggio,
+      inTurn: takesTurns && sharesNotes(fallback),
       outer: line,
       follows: isFollowing(fallback),
     })
@@ -126,7 +123,7 @@ const apart = (line: Line): ReadonlyArray<SourceTrack> => {
   return [
     inItsBar({ ...line, ...together(line), id: all, whole: line.everything, usual: usualOf(written) }),
     // It keeps its id, so that a layer added while it plays does not change how it sounds.
-    inItsBar({ ...voice(id, itself(line)), ...kept, isSilent: line.isSilent, inTurn: line.inTurn === true, arpeggio: line.arpeggio, isLevelled: true }),
+    inItsBar({ ...voice(id, itself(line)), ...kept, isSilent: line.isSilent, inTurn: line.inTurn === true, isLevelled: true }),
     ...layered,
   ]
 }
