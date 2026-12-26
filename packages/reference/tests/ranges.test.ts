@@ -78,9 +78,6 @@ const past = ({ isWhole }: Setting, [least, most]: readonly [number, number]): R
   return [least - step, most + step]
 }
 
-/** The language takes these from the first number on, but the engine plays no song with them. */
-const REFUSED_LATER: ReadonlyArray<string> = ['bpm(tempo)', 'Song.bpm', 'Song(propsOrBpm)']
-
 describe('every range', () => {
   it('is of something that was found', () => { expect(ranged.length).toBeGreaterThan(400) })
 
@@ -88,7 +85,7 @@ describe('every range', () => {
     expect(range.filter(value => !isAccepted(one, value))).toEqual([])
   })
 
-  it.each(ranged.filter(({ key }) => !REFUSED_LATER.includes(key)).map(one => [one.name, one.range, one] as const))('of %s ends where the language does: %j', (_name, range, one) => {
+  it.each(ranged.map(one => [one.name, one.range, one] as const))('of %s ends where the language does: %j', (_name, range, one) => {
     // What the language does not refuse, the engine has to play like the end.
     const accepted = past(one.setting, range).filter((value, end) => isAccepted(one, value) && one.make(value) !== one.make(range[end] ?? value))
     expect(accepted.length === 0 || heardByTheEngine.includes(one.key), `${String(accepted)} works, and fixtures/options.json has no ${one.key}`).toBe(true)

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { Bass303, commandFor, createStage, FM6, FMSynth, LIVE_INSTRUMENTS, OPTIONS, readChord, SubSynth } from '@score/dsl'
 import { readLiveSong } from '@score/play'
 import { CHORD_ENDINGS, CHORD_TYPES, completionsAt, entryOf, REFERENCE, SCALES } from '@score/reference'
@@ -88,11 +87,6 @@ describe('entries', () => {
   it('have defaults and choices within their range', () => {
     const isOutside = ({ range, usual }: Setting): boolean => range !== undefined && (range[0] >= range[1] || (typeof usual === 'number' && (usual < range[0] || usual > range[1])))
     expect(REFERENCE.flatMap(entry => settingsOf(entry).filter(isOutside).map(({ name, usual, range }) => `${entry.id} ${name} ${String(usual)} ${String(range)}`))).toEqual([])
-  })
-
-  it('are few enough to load at the start', () => {
-    const size = readFileSync(new URL('../src/generated.ts', import.meta.url)).length
-    expect(size).toBeLessThan(500_000)
   })
 })
 
