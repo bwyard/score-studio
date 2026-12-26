@@ -58,7 +58,8 @@ export const wordEntry = ({ seen, uses }) => item => compact({
 })
 
 /** Functions that a live song has as well. A name that is also a command is that there. */
-const inLiveSongs = ({ name }) => Object.hasOwn(STAGE, name) && !Object.hasOwn(dsl.Kick(), name) && !LIVE.includes(name)
+const inLiveSongs = ({ name }) => Object.hasOwn(STAGE, name) && !Object.hasOwn(dsl.Kick(), name) && !OF_OPTIONS.has(name) && !LIVE.includes(name)
+const OF_OPTIONS = new Set(Object.values(dsl.OPTIONS).flatMap(options => Object.keys(options).map(dsl.commandFor)))
 const STAGE = dsl.createStage().scope
 
 export const titleOf = ({ pack, file }) => [...COMMANDS, ...FUNCTIONS].find(([, from, files]) => from === pack && files.includes(file))?.[0]
