@@ -111,6 +111,8 @@ impl Distortion {
     }
 
     /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         self.before = [0.0; 2];
     }

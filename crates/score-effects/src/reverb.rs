@@ -35,7 +35,8 @@ pub struct ReverbSettings {
     /// Seconds until the sound has fallen by 60 dB, from 0.05 to 30.
     ///
     /// A long room adds up what is held. At 30 seconds and full brightness and amount, a chord can get 6 times as loud,
-    /// and a single tone that fits the room 60 times (36 dB). Put a [`Limiter`](crate::Limiter) behind it.
+    /// and a single tone that fits the room 80 times (38 dB), or 160 times (44 dB) at a `size` of 0. Put a
+    /// [`Limiter`](crate::Limiter) behind it.
     pub length: f32,
     /// How long the highs stay, from 0, where they go first, to 1, where they go with the rest.
     pub brightness: f32,
@@ -263,6 +264,8 @@ impl Reverb {
     }
 
     /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         self.waits.iter_mut().for_each(Past::silence);
         for (past, _) in self.smears.iter_mut().flatten() {

@@ -111,6 +111,8 @@ impl Limiter {
 
     /// Forget all sound, which is as quick as a step. While something is heard, that clicks. Nothing is turned down any
     /// more.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         self.taken = 0.0;
     }
