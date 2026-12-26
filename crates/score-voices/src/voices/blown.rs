@@ -174,7 +174,8 @@ impl Blown {
         };
         self.wave.open(open, corner, sample_rate, motion);
         let rounding = Loss::rounding(ROUNDED, 3_000.0, rate);
-        let air = settings.air * settings.air;
+        let air = (settings.air * motion.air).clamp(0.0, 1.0);
+        let air = air * air;
         let steps = whole(f64::from(self.wave.steps)) as usize;
         let half = self.wave.steps / 2.0;
         let waves = self.wave.seconds(sample_rate) * rate / self.wave.steps;

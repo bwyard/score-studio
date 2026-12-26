@@ -77,6 +77,8 @@ pub struct Knobs {
     pub drive: f32,
     /// Added to where a string is bowed, from -1 to 1. Down is towards the bridge.
     pub position: f32,
+    /// Multiplies how much of the breath in a pipe is heard, from 0 to 4.
+    pub air: f32,
     /// Seconds that a bar takes, from 0.05 to 600, for a sound that is fitted to bars.
     pub bar: f32,
 }
@@ -92,6 +94,7 @@ impl Default for Knobs {
             detune: 1.0,
             drive: 1.0,
             position: 0.0,
+            air: 1.0,
             bar: 2.0,
         }
     }
@@ -121,6 +124,7 @@ impl Knobs {
             detune: times(self.detune),
             drive: times(self.drive),
             position: within(self.position, -1.0, 1.0, 0.0),
+            air: times(self.air),
             tempo: 1.0 / (bar * f64::from(sample_rate)),
         }
     }
@@ -372,6 +376,7 @@ impl LiveNote {
             detune: closer(now.detune, wanted.detune, share),
             drive: closer(now.drive, wanted.drive, share),
             position: closer(now.position, wanted.position, share),
+            air: closer(now.air, wanted.air, share),
             tempo: faster(now.tempo, wanted.tempo, share),
         };
         self.is_turning = self.now != self.wanted;

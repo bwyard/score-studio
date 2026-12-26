@@ -355,6 +355,110 @@ fn a_low_note_that_is_turned_far_up_stops_at_two_thousand() {
     }
 }
 
+/// Every knob at its ends, one at a time.
+fn ends() -> [Knobs; 10] {
+    let usual = Knobs::default();
+    [0.0, 1.0]
+        .map(|end| {
+            [
+                Knobs {
+                    drive: 4.0 * end,
+                    ..usual
+                },
+                Knobs {
+                    position: 2.0 * end - 1.0,
+                    ..usual
+                },
+                Knobs {
+                    air: 4.0 * end,
+                    ..usual
+                },
+                Knobs {
+                    filter: 20.0 * end - 10.0,
+                    ..usual
+                },
+                Knobs {
+                    pitch: 48.0 * end - 24.0,
+                    ..usual
+                },
+            ]
+        })
+        .as_flattened()
+        .try_into()
+        .unwrap()
+}
+
+/// So the bound on what is played by hand, from 1.85 on, is never in the way of a note that is hit as usual.
+#[test]
+fn a_held_note_stays_far_below_the_bound_with_every_setting_and_knob() {
+    for sound in SOUNDS {
+        for (place, (name, instrument)) in ways(sound).into_iter().enumerate() {
+            // In turn, or it would take minutes.
+            for n in (place as u8 % 5..KEYS).step_by(5) {
+                let mut note = press(&instrument, key(n), 1.0, RATE);
+                hear(&mut note, samples(0.1, RATE));
+                for knobs in ends() {
+                    note.turn(knobs);
+                    let most = peak(&hear(&mut note, 4_800));
+                    assert!(
+                        most < HIGHEST_PEAK,
+                        "{name}, {} Hz, {knobs:?}: {most}",
+                        key(n)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_hardest_hit_at_the_highest_level_keeps_within_the_bound() {
+    for sound in SOUNDS {
+        for (name, instrument) in ways(sound) {
+            for hz in [27.5, 110.0, 440.0, 1_760.0] {
+                let mut note = press(&instrument, hz, 4.0, RATE);
+                note.turn(Knobs {
+                    level: 4.0,
+                    ..Knobs::default()
+                });
+                let most = peak(&hear(&mut note, 24_000));
+                assert!((1.0..=2.201).contains(&most), "{name}, {hz} Hz: {most}");
+            }
+        }
+    }
+}
+
+/// The same key again and again. Each press is a note of its own, and the ones before are still fading.
+#[test]
+fn a_repeated_note_does_not_pile_up_or_click() {
+    for sound in SOUNDS {
+        for hz in [55.0, 440.0, 1_760.0] {
+            for (every, most) in [(1_200, 2.3), (4_800, 1.3)] {
+                let instrument = set(sound, &[]);
+                let mut notes: Vec<LiveNote> = Vec::new();
+                let sum: Vec<f32> = (0..48_000)
+                    .map(|n| {
+                        if n % every == 0 {
+                            notes.iter_mut().for_each(LiveNote::release);
+                            notes.retain(|note| !note.is_over());
+                            notes.push(press(&instrument, hz, 1.0, RATE));
+                        }
+                        notes.iter_mut().map(|note| note.step()[0]).sum()
+                    })
+                    .collect();
+                let mut held = press(&instrument, hz, 1.0, RATE);
+                let one = hear(&mut held, 48_000);
+                let louder = peak(&sum) / peak(&one);
+                let sharper = sharpest(&sum) / sharpest(&one);
+                let name = format!("{sound:?} at {hz} Hz, every {every}");
+                assert!(louder < most, "{name}: {louder} times as loud");
+                assert!(sharper < most, "{name}: {sharper} times as sharp");
+                assert!(notes.len() < 12, "{name}: {}", notes.len());
+            }
+        }
+    }
+}
+
 /// How sharply a wave bends. A click bends it more than its own overtones do.
 fn sharpest(sound: &[f32]) -> f32 {
     sound
@@ -380,15 +484,23 @@ fn nothing_clicks_when_it_starts_is_turned_or_is_let_go() {
                 filter: 4.0 * much - 2.0,
                 ..usual
             },
-            _ => Knobs {
+            3 => Knobs {
                 pitch: 14.0 * much - 7.0,
+                ..usual
+            },
+            4 => Knobs {
+                air: 4.0 * much,
+                ..usual
+            },
+            _ => Knobs {
+                level: 0.2 + 0.8 * much,
                 ..usual
             },
         }
     };
     for sound in SOUNDS {
         for hz in [55.0, 220.0, 440.0, 1_320.0] {
-            for knob in 0..4 {
+            for knob in 0..6 {
                 for ends in [[0.0, 1.0], [1.0, 0.0]] {
                     let mut note = press(&set(sound, &[]), hz, 1.0, RATE);
                     // The bow and the breath are rough while they start.
@@ -786,13 +898,18 @@ fn a_knob_that_is_turned_gets_to_the_same_sound_as_the_setting() {
         position: 0.5,
         ..usual
     };
+    let airy = Knobs { air: 3.0, ..usual };
     for (sound, name, first, last, knobs) in [
         (SOUNDS[0], "pressure", 0.8, 0.4, half),
         (SOUNDS[0], "position", 0.2, 0.7, away),
         (SOUNDS[4], "breath", 0.8, 0.4, half),
         (SOUNDS[5], "breath", 0.8, 0.4, half),
+        (SOUNDS[4], "air", 0.3, 0.9, airy),
+        (SOUNDS[5], "air", 0.3, 0.9, airy),
     ] {
-        let highs = |sound: &[f32]| above(sound, 1_500.0);
+        // Breath is only heard by itself where the note has little.
+        let from = if name == "air" { 8_000.0 } else { 1_500.0 };
+        let highs = |sound: &[f32]| above(sound, from);
         let wanted = highs(&turned(sound, (name, last), usual, usual));
         let before = highs(&turned(sound, (name, first), usual, usual));
         assert!((before - wanted).abs() > 0.8, "{sound:?} {name}");

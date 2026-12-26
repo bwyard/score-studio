@@ -745,7 +745,9 @@ mod tests {
         let mut wave = wave(440.0, 1.0, u32::MAX);
         assert!(wave.is_new());
         wave.fill([1.0; TOGETHER], RATE);
-        wave.stroke.age = u32::MAX;
+        (wave.stroke.age, wave.stroke.gate) = (u32::MAX, 1);
+        wave.hold();
+        assert_eq!(wave.stroke.gate, u32::MAX);
         wave.next();
         assert!(!wave.is_new() && !wave.is_over() && wave.is_empty());
         assert!(wave.seconds(RATE) > 1_000.0);
