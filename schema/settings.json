@@ -1,0 +1,3102 @@
+{
+  "effects": {
+    "autopan": {
+      "depth": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "rate": {
+        "least": 0,
+        "most": 50,
+        "unit": "Hz",
+        "usual": 1
+      },
+      "shape": {
+        "choices": [
+          "sine",
+          "triangle"
+        ],
+        "usual": "sine"
+      }
+    },
+    "bitcrusher": {
+      "bits": {
+        "least": 1,
+        "most": 32,
+        "usual": 8
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      }
+    },
+    "chorus": {
+      "depth": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "rate": {
+        "least": 0,
+        "most": 50,
+        "unit": "Hz",
+        "usual": 0.8
+      },
+      "voices": {
+        "isWhole": true,
+        "least": 2,
+        "most": 4,
+        "usual": 3
+      }
+    },
+    "compressor": {
+      "attack": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.003
+      },
+      "knee": {
+        "least": 0,
+        "most": 40,
+        "unit": "dB",
+        "usual": 6
+      },
+      "makeup": {
+        "least": 0,
+        "most": 40,
+        "unit": "dB",
+        "usual": 0
+      },
+      "ratio": {
+        "least": 1,
+        "most": 100,
+        "usual": 4
+      },
+      "release": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.25
+      },
+      "threshold": {
+        "least": -120,
+        "most": 0,
+        "unit": "dB",
+        "usual": -24
+      }
+    },
+    "delay": {
+      "feedback": {
+        "least": 0,
+        "most": 0.95,
+        "usual": 0.3
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "time": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.25
+      }
+    },
+    "distortion": {
+      "amount": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "mode": {
+        "choices": [
+          "soft",
+          "hard",
+          "foldback"
+        ],
+        "usual": "soft"
+      }
+    },
+    "eq": {
+      "high": {
+        "least": -40,
+        "most": 40,
+        "unit": "dB",
+        "usual": 0
+      },
+      "low": {
+        "least": -40,
+        "most": 40,
+        "unit": "dB",
+        "usual": 0
+      },
+      "mid": {
+        "least": -40,
+        "most": 40,
+        "unit": "dB",
+        "usual": 0
+      }
+    },
+    "filter": {
+      "Q": {
+        "least": 0,
+        "most": 30,
+        "unit": "dB"
+      },
+      "frequency": {
+        "least": 20,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 1000
+      },
+      "gain": {
+        "least": -40,
+        "most": 40,
+        "unit": "dB",
+        "usual": 0
+      },
+      "type": {
+        "choices": [
+          "lowpass",
+          "highpass",
+          "bandpass",
+          "notch",
+          "allpass",
+          "peaking",
+          "lowshelf",
+          "highshelf"
+        ],
+        "usual": "lowpass"
+      }
+    },
+    "flanger": {
+      "depth": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "feedback": {
+        "least": 0,
+        "most": 0.95,
+        "usual": 0.5
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "rate": {
+        "least": 0,
+        "most": 50,
+        "unit": "Hz",
+        "usual": 0.25
+      }
+    },
+    "gate": {
+      "attack": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "ratio": {
+        "least": 1,
+        "most": 100,
+        "usual": 10
+      },
+      "release": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "threshold": {
+        "least": -120,
+        "most": 0,
+        "unit": "dB",
+        "usual": -40
+      }
+    },
+    "limiter": {
+      "ceiling": {
+        "least": -60,
+        "most": 0,
+        "unit": "dB",
+        "usual": -0.3
+      },
+      "release": {
+        "least": 0,
+        "most": 5,
+        "unit": "s",
+        "usual": 0.1
+      }
+    },
+    "phaser": {
+      "depth": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "feedback": {
+        "least": 0,
+        "most": 0.95,
+        "usual": 0.3
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "rate": {
+        "least": 0,
+        "most": 50,
+        "unit": "Hz",
+        "usual": 1
+      },
+      "stages": {
+        "isWhole": true,
+        "least": 2,
+        "most": 12,
+        "usual": 4
+      }
+    },
+    "reverb": {
+      "damp": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      },
+      "decay": {
+        "least": 0.05,
+        "most": 30,
+        "unit": "s",
+        "usual": 2
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "preDelay": {
+        "least": 0,
+        "most": 0.5,
+        "unit": "s",
+        "usual": 0
+      },
+      "size": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "saturation": {
+      "drive": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "stereo-widener": {
+      "width": {
+        "least": 0,
+        "most": 2,
+        "usual": 1
+      }
+    }
+  },
+  "instruments": {
+    "acoustic-guitar": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 4
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "arp": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.005
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.7
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 1
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 2000
+      },
+      "filter.type": {
+        "choices": [
+          "lowpass",
+          "bandpass",
+          "highpass"
+        ],
+        "usual": "lowpass"
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 440
+      },
+      "wave": {
+        "choices": [
+          "sine",
+          "triangle",
+          "square",
+          "sawtooth"
+        ],
+        "usual": "triangle"
+      }
+    },
+    "bass-303": {
+      "accentAmount": {
+        "least": 1,
+        "most": 2,
+        "usual": 1.5
+      },
+      "ampAdsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.003
+      },
+      "ampAdsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "ampAdsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "ampAdsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "cutoff": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 400
+      },
+      "envDepth": {
+        "least": -20000,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 3000
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.003
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "filterAdsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.005
+      },
+      "filterAdsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "filterAdsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "filterAdsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 110
+      },
+      "glide": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.06
+      },
+      "resonance": {
+        "least": 0,
+        "most": 30,
+        "unit": "dB",
+        "usual": 12
+      },
+      "slideTime": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.06
+      },
+      "wave": {
+        "choices": [
+          "square",
+          "sawtooth"
+        ],
+        "usual": "sawtooth"
+      }
+    },
+    "bass-guitar": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 2.5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "bass808": {
+      "drive": {
+        "least": 0,
+        "most": 50,
+        "usual": 2
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.06
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 24
+      }
+    },
+    "blown": {
+      "air": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "breath": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.04
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.9
+      },
+      "sound": {
+        "choices": [
+          "flute",
+          "clarinet"
+        ],
+        "usual": "flute"
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "bowed": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.06
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.9
+      },
+      "position": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      },
+      "pressure": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "sound": {
+        "choices": [
+          "violin",
+          "viola",
+          "cello",
+          "bass"
+        ],
+        "usual": "violin"
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "clap909": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.6
+      },
+      "tone": {
+        "least": 100,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 1150
+      }
+    },
+    "clavinet": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.03
+      }
+    },
+    "conga": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.21
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.012
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 4
+      }
+    },
+    "cowbell808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.55
+      },
+      "q": {
+        "least": 0.1,
+        "most": 30,
+        "usual": 4.5
+      },
+      "tone": {
+        "least": 100,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 850
+      }
+    },
+    "crash": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1.2
+      }
+    },
+    "donk": {
+      "algorithm": {
+        "isWhole": true,
+        "least": 1,
+        "most": 32,
+        "usual": 8
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.55
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "feedback": {
+        "least": 0,
+        "most": 7,
+        "usual": 0
+      },
+      "modIndex": {
+        "least": 0,
+        "most": 40,
+        "usual": 9
+      },
+      "op1.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.0005
+      },
+      "op1.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "op1.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op1.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op1.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "op1.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op1.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "op1.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "op1.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op2.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op2.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.5
+      },
+      "op2.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op2.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op2.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "op2.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 2
+      },
+      "op2.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op2.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op2.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op3.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op3.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.4
+      },
+      "op3.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op3.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op3.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.35
+      },
+      "op3.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 3
+      },
+      "op3.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op3.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op3.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op4.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op4.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.35
+      },
+      "op4.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op4.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op4.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "op4.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 4
+      },
+      "op4.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op4.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op4.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op5.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op5.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "op5.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op5.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op5.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op5.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op5.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op5.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op5.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op6.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op6.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "op6.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op6.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op6.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op6.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op6.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op6.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op6.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.02
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 12
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "dx7-lead": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.004
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "feedback": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 220
+      },
+      "modAdsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "modAdsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.4
+      },
+      "modAdsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "modAdsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "modIndex": {
+        "least": 0,
+        "most": 40,
+        "usual": 2.2
+      },
+      "modRatio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "flugelhorn": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.04
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      }
+    },
+    "fm6": {
+      "algorithm": {
+        "isWhole": true,
+        "least": 1,
+        "most": 32,
+        "usual": 5
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "feedback": {
+        "least": 0,
+        "most": 7,
+        "usual": 0
+      },
+      "modIndex": {
+        "least": 0,
+        "most": 40,
+        "usual": 5
+      },
+      "op1.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op1.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 9
+      },
+      "op1.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op1.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op1.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "op1.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op1.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op1.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op1.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op2.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op2.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.6
+      },
+      "op2.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op2.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op2.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.08
+      },
+      "op2.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 14
+      },
+      "op2.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op2.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op2.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op3.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op3.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 9
+      },
+      "op3.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 3
+      },
+      "op3.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op3.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "op3.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op3.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op3.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op3.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op4.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op4.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 12
+      },
+      "op4.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 0
+      },
+      "op4.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op4.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      },
+      "op4.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op4.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op4.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op4.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op5.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op5.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 7
+      },
+      "op5.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": -4
+      },
+      "op5.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op5.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "op5.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op5.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op5.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op5.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "op6.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "op6.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 8
+      },
+      "op6.detune": {
+        "least": -1200,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 4
+      },
+      "op6.fixed": {
+        "least": 0.1,
+        "most": 20000,
+        "unit": "Hz"
+      },
+      "op6.level": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "op6.ratio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1
+      },
+      "op6.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "op6.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "op6.wave": {
+        "choices": [
+          "sine",
+          "half",
+          "full",
+          "triangle"
+        ],
+        "usual": "sine"
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 0
+      },
+      "sound": {
+        "choices": [
+          "epiano",
+          "bell",
+          "bass",
+          "organ",
+          "brass",
+          "pluck"
+        ],
+        "usual": "epiano"
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "fmsynth": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "feedback": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 220
+      },
+      "modAdsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "modAdsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "modAdsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "modAdsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      },
+      "modIndex": {
+        "least": 0,
+        "most": 40,
+        "usual": 3
+      },
+      "modRatio": {
+        "least": 0,
+        "most": 32,
+        "usual": 1.273
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "french-horn": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.06
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      }
+    },
+    "guitar": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 3.5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "hammond": {},
+    "hihat": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "open": {
+        "choices": [
+          true,
+          false
+        ],
+        "usual": false
+      }
+    },
+    "hihat808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "open": {
+        "choices": [
+          true,
+          false
+        ],
+        "usual": false
+      }
+    },
+    "hihat909": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "open": {
+        "choices": [
+          true,
+          false
+        ],
+        "usual": false
+      }
+    },
+    "hihatopen808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      }
+    },
+    "hihatopen909": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.6
+      }
+    },
+    "hoover": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 17
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.006
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.18
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": -1.9382001
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 8000
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 7
+      },
+      "sub": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      }
+    },
+    "karplus": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "kick": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.35
+      },
+      "synth.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 50
+      },
+      "synth.pitchDrop": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      }
+    },
+    "kick808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1.4
+      },
+      "drive": {
+        "least": 0,
+        "most": 50,
+        "usual": 0
+      },
+      "endFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 49.6
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "startFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 70
+      }
+    },
+    "kick909": {
+      "clickDecay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "clickLevel": {
+        "least": 0,
+        "most": 4,
+        "usual": 0.25
+      },
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.65
+      },
+      "endFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 56
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "startFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 290
+      }
+    },
+    "kickHardcore": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.32
+      },
+      "drive": {
+        "least": 0,
+        "most": 50,
+        "usual": 14
+      },
+      "endFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 58
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.09
+      },
+      "startFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 900
+      }
+    },
+    "kickHardstyle": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.42
+      },
+      "drive": {
+        "least": 0,
+        "most": 50,
+        "usual": 5
+      },
+      "endFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 52
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "startFreq": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 420
+      }
+    },
+    "noise": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 1
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 8000
+      },
+      "filter.type": {
+        "choices": [
+          "lowpass",
+          "bandpass",
+          "highpass"
+        ],
+        "usual": "lowpass"
+      }
+    },
+    "pad": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 12
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1.2
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": -1.9382001
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 700
+      }
+    },
+    "piano": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 3
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "pluck": {
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "rain": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "density": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.9
+      },
+      "ring": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "spread": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      }
+    },
+    "reese": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 25
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 0.8278539
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 1400
+      },
+      "sub": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.4
+      }
+    },
+    "rhodes": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s"
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      }
+    },
+    "ride": {
+      "bell": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1.3
+      }
+    },
+    "rimshot": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      }
+    },
+    "sample": {
+      "attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0
+      },
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s"
+      },
+      "fit": {
+        "least": 0.0625,
+        "most": 1024
+      },
+      "keyLock": {
+        "choices": [
+          true,
+          false
+        ],
+        "usual": false
+      },
+      "loop": {
+        "choices": [
+          true,
+          false
+        ],
+        "usual": false
+      },
+      "rate": {
+        "least": 0.01,
+        "most": 100,
+        "usual": 1
+      },
+      "release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s"
+      },
+      "sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share"
+      }
+    },
+    "sax": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.015
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "filter.Q": {
+        "least": 0.01,
+        "most": 100,
+        "usual": 2
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 1200
+      },
+      "filter.type": {
+        "choices": [
+          "lowpass",
+          "bandpass",
+          "highpass"
+        ],
+        "usual": "bandpass"
+      }
+    },
+    "shaker": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      }
+    },
+    "snare": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "tone": {
+        "least": 20,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 5000
+      }
+    },
+    "snare909": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.28
+      },
+      "noiseDecay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.28
+      },
+      "tone": {
+        "least": 20,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 6500
+      },
+      "toneDecay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.18
+      },
+      "toneNoiseRatio": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      }
+    },
+    "stab": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 10
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.25
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 3.521825
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 700
+      }
+    },
+    "stringmachine": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "cello": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      },
+      "ensemble": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.25
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.6
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.9
+      },
+      "viola": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "violin": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      }
+    },
+    "subsynth": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 8
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 1
+      },
+      "filter.adsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "filter.adsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "filter.adsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "filter.adsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "filter.envDepth": {
+        "least": 0,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 800
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 800
+      },
+      "filter.type": {
+        "choices": [
+          "lowpass",
+          "bandpass",
+          "highpass"
+        ],
+        "usual": "lowpass"
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 220
+      },
+      "unison": {
+        "choices": [
+          1,
+          2,
+          4
+        ],
+        "usual": 1
+      },
+      "wave": {
+        "choices": [
+          "sine",
+          "triangle",
+          "square",
+          "sawtooth"
+        ],
+        "usual": "sawtooth"
+      }
+    },
+    "supersaw": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 22
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": -3.0980394
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 15000
+      }
+    },
+    "synclead": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 7
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.003
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.85
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": -1.9382001
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 9000
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 0
+      },
+      "sync": {
+        "least": 1,
+        "most": 16,
+        "usual": 6
+      },
+      "syncAdsr.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.001
+      },
+      "syncAdsr.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.9
+      },
+      "syncAdsr.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "syncAdsr.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      }
+    },
+    "synth": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.005
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.08
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.7
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 1
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 2000
+      },
+      "filter.type": {
+        "choices": [
+          "lowpass",
+          "bandpass",
+          "highpass"
+        ],
+        "usual": "lowpass"
+      },
+      "frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 440
+      },
+      "wave": {
+        "choices": [
+          "sine",
+          "triangle",
+          "square",
+          "sawtooth"
+        ],
+        "usual": "sawtooth"
+      }
+    },
+    "tambourine": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.17
+      }
+    },
+    "theremin": {
+      "glide": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "vibratoDepth": {
+        "least": 0,
+        "most": 2000,
+        "unit": "cents",
+        "usual": 8
+      },
+      "vibratoRate": {
+        "least": 0,
+        "most": 100,
+        "unit": "Hz",
+        "usual": 5
+      }
+    },
+    "tom": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.5
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 5
+      }
+    },
+    "trombone": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.045
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      }
+    },
+    "trumpet": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.025
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.12
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      }
+    },
+    "wavetable": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 6
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": -3.0980394
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 6000
+      }
+    },
+    "wobble": {
+      "detune": {
+        "least": 0,
+        "most": 1200,
+        "unit": "cents",
+        "usual": 14
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.01
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "filter.Q": {
+        "least": -30,
+        "most": 30,
+        "unit": "dB",
+        "usual": 6.0206003
+      },
+      "filter.frequency": {
+        "least": 1,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 500
+      }
+    },
+    "wurlitzer": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.002
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s"
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.15
+      }
+    }
+  }
+}

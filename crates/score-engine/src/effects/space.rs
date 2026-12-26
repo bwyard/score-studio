@@ -17,7 +17,7 @@ pub fn echo(params: Params, amount: f32) -> EchoSettings {
 pub fn room(params: Params, amount: f32) -> ReverbSettings {
     let size = params
         .number_like("size", 0.0..=1.0, 0.5)
-        .unwrap_or_else(|| params.number_or("roomSize", 0.0..=1.0, 0.5));
+        .unwrap_or_else(|| params.number_also("roomSize", 0.0..=1.0).unwrap_or(0.5));
     ReverbSettings {
         amount,
         // Without a time, a larger room rings for longer.

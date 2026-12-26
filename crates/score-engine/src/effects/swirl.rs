@@ -39,7 +39,7 @@ pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
         amount,
         rate: rate(params, 0.8),
         depth: depth(params),
-        voices: params.number_or("voices", 2.0..=4.0, 3.0),
+        voices: params.whole_or("voices", 2.0..=4.0, 3.0),
     }
 }
 
@@ -57,7 +57,7 @@ pub fn phaser(params: Params, amount: f32) -> PhaserSettings {
         amount,
         rate: rate(params, 1.0),
         depth: depth(params),
-        stages: params.number_or("stages", 2.0..=12.0, 4.0),
+        stages: params.whole_or("stages", 2.0..=12.0, 4.0),
         feedback: params.number_or("feedback", 0.0..=0.95, 0.3),
     }
 }

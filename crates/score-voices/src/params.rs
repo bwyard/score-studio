@@ -21,6 +21,52 @@ pub struct Listed {
     /// What it is when nobody sets it. None when that cannot be said as a number or a word: then the instrument decides,
     /// such as a `sample` without a `decay`, which goes on at its level.
     pub usual: Option<Usual>,
+    /// What it is counted in.
+    pub unit: Unit,
+}
+
+/// What the number of a setting counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Unit {
+    /// Times a second.
+    Hertz,
+    /// Seconds.
+    Seconds,
+    /// Hundredths of a semitone.
+    Cents,
+    /// Semitones.
+    Semitones,
+    /// Decibels.
+    Decibels,
+    /// A part of the whole, from 0 to 1.
+    Share,
+    /// Nothing but itself, such as a ratio or how many. Also words and switches.
+    Plain,
+}
+
+impl Unit {
+    fn of(path: &str, accepts: &Accepts) -> Self {
+        let Accepts::Number(range) = accepts else {
+            return Self::Plain;
+        };
+        match path.rsplit('.').next().unwrap_or(path) {
+            "frequency" | "cutoff" | "startFreq" | "endFreq" | "tone" | "fixed" | "envDepth"
+            | "vibratoRate" => Self::Hertz,
+            "attack" | "decay" | "release" | "pitchDrop" | "pitchFall" | "clickDecay"
+            | "toneDecay" | "noiseDecay" | "slideTime" | "glide" | "time" | "preDelay" => {
+                Self::Seconds
+            }
+            "detune" | "vibratoDepth" => Self::Cents,
+            "pitchFrom" => Self::Semitones,
+            // For a band it is a ratio, which is never 0.
+            "Q" if *range.start() > 0.0 => Self::Plain,
+            "resonance" | "Q" | "threshold" | "knee" | "makeup" | "ceiling" | "low" | "mid"
+            | "high" | "gain" => Self::Decibels,
+            _ if *range == (0.0..=1.0) => Self::Share,
+            _ => Self::Plain,
+        }
+    }
 }
 
 /// What a setting is when nobody sets it.
@@ -135,11 +181,14 @@ impl<'a> Params<'a> {
 
     fn list(self, name: &str, usual: Option<Usual>, what: impl FnOnce() -> Accepts) {
         if let Some(takes) = self.takes {
+            let (path, accepts) = (self.path(name, self.outer), what());
+            let unit = Unit::of(&path, &accepts);
             takes.borrow_mut().insert(
-                self.path(name, self.outer),
+                path,
                 Listed {
-                    accepts: what(),
+                    accepts,
                     usual,
+                    unit,
                 },
             );
         }
@@ -177,7 +226,19 @@ impl<'a> Params<'a> {
         self.ranged(name, None, range)
     }
 
-    /// The same, for a setting that is as if it were `usual` when it is not set.
+    /// The same under an older name, which the list leaves out.
+    #[must_use]
+    pub fn number_also(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
+        self.kept(name, range)
+    }
+
+    /// On when it is set. Not for people, so the list leaves it out.
+    #[must_use]
+    pub fn is_marked(self, name: &str) -> bool {
+        self.get(name, Value::as_bool).unwrap_or(false)
+    }
+
+    /// The same as `number`, for a setting that is as if it were `usual` when it is not set.
     #[must_use]
     pub fn number_like(self, name: &str, range: RangeInclusive<f32>, usual: f32) -> Option<f32> {
         self.ranged(name, Some(usual), range)

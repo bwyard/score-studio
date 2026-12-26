@@ -50,11 +50,6 @@ fn resonance(decibels: f32) -> f32 {
     10.0_f32.powf(decibels / 20.0)
 }
 
-/// The decibels of a resonance.
-fn decibels(resonance: f32) -> f32 {
-    20.0 * resonance.log10()
-}
-
 impl Band {
     pub fn read(params: Params) -> Self {
         let kinds = [
@@ -69,17 +64,15 @@ impl Band {
         ];
         let kind = params.one_of_or("type", &kinds, Kind::LowPass);
         let hz = params.number_or("frequency", LOWEST..=HIGHEST, 1_000.0);
-        let q = |usual| params.number_like("Q", 0.0..=30.0, usual);
+        let q = || params.number("Q", 0.0..=30.0);
         let gain = || boost(params.number_or("gain", -MOST_DECIBELS..=MOST_DECIBELS, 0.0));
         Self {
             kind,
             hz,
             q: match kind {
-                Kind::LowPass | Kind::HighPass => {
-                    q(decibels(FRAC_1_SQRT_2)).map_or(FRAC_1_SQRT_2, resonance)
-                }
+                Kind::LowPass | Kind::HighPass => q().map_or(FRAC_1_SQRT_2, resonance),
                 Kind::LowShelf | Kind::HighShelf => FRAC_1_SQRT_2,
-                _ => q(1.0).unwrap_or(1.0).max(0.01),
+                _ => q().unwrap_or(1.0).max(0.01),
             },
             boost: match kind {
                 Kind::Peak | Kind::LowShelf | Kind::HighShelf => gain(),

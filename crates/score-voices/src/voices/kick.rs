@@ -22,10 +22,11 @@ impl KickSettings {
     /// Songs give these settings either directly or inside `synth`.
     pub fn read(params: Params) -> Self {
         let synth = params.group("synth");
-        let hz = |params: Params, usual| params.number_or("frequency", 1.0..=20_000.0, usual);
-        let drop_seconds = synth.seconds_or("pitchDrop", params.seconds_or("pitchDrop", 0.1));
+        let hz = params.number_also("frequency", 1.0..=20_000.0);
+        let drop = params.number_also("pitchDrop", 0.0..=60.0);
+        let drop_seconds = synth.seconds_or("pitchDrop", drop.unwrap_or(0.1));
         Self {
-            hz: hz(synth, hz(params, 50.0)),
+            hz: synth.number_or("frequency", 1.0..=20_000.0, hz.unwrap_or(50.0)),
             drop_seconds,
             level: Strike {
                 attack: 0.001,
