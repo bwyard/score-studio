@@ -19,9 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
 use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};
 

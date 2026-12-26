@@ -13,9 +13,7 @@
     reason = "small known numbers, exact comparisons on purpose, and a failure here is a failed test"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, bar, everything, play_bar};
+use crate::common::{SAMPLE_RATE, bar, everything, play_bar};
 use score_engine::{Engine, Frame, player};
 
 const BARS: u64 = 4;

@@ -19,9 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, peak, plan, play_bar, sound, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, peak, plan, play_bar, sound, track};
 use score_engine::{Engine, MAX_TRACKS, PrepareError, Sounds, prepare};
 use serde_json::{Value, json};
 
@@ -304,8 +302,9 @@ fn accepts_every_plan_the_resolver_writes() {
 /// The songs' side checks plans against the schema, so both must refuse the same ones.
 #[test]
 fn the_schema_has_the_limits_of_the_engine() {
-    let schema: Value = serde_json::from_str(include_str!("../../../schema/bar-plan.schema.json"))
-        .expect("the schema is JSON");
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../../schema/bar-plan.schema.json"))
+            .expect("the schema is JSON");
     let limits = &schema["properties"];
     assert_eq!(
         limits["tracks"]["maxItems"],

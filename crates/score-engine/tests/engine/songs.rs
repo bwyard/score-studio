@@ -19,9 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, level, play_bar, sounds};
+use crate::common::{self, SAMPLE_RATE, level, play_bar, sounds};
 use prime_signal::{SvfState, svf_step};
 use score_engine::{Engine, prepare};
 use score_plan::BarPlan;

@@ -19,9 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, frames, plan, sounds};
+use crate::common::{SAMPLE_RATE, at, frames, plan, sounds};
 use score_engine::{Engine, prepare};
 use serde::Deserialize;
 use serde_json::Value;
@@ -162,7 +160,7 @@ fn unmoved((name, commands): &(&String, &Commands)) -> Vec<(String, String)> {
 #[test]
 fn every_command_does_nothing_only_where_the_documentation_says() {
     let instruments: BTreeMap<String, Commands> =
-        serde_json::from_str(include_str!("../../../fixtures/instruments.json"))
+        serde_json::from_str(include_str!("../../../../fixtures/instruments.json"))
             .expect("instruments with their commands");
     assert!(instruments.len() > 35, "instruments are missing");
     let instruments: Vec<_> = instruments.iter().collect();
@@ -186,7 +184,7 @@ fn every_command_does_nothing_only_where_the_documentation_says() {
 #[test]
 fn every_option_has_the_default_and_the_range_that_the_documentation_says() {
     let options: BTreeMap<String, Trials> =
-        serde_json::from_str(include_str!("../../../fixtures/options.json"))
+        serde_json::from_str(include_str!("../../../../fixtures/options.json"))
             .expect("options with their trials");
     assert!(options.len() > 120, "options are missing");
     let options: Vec<_> = options.iter().collect();

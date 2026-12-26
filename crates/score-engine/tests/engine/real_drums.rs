@@ -14,9 +14,7 @@
 
 //! The drums against numbers measured from recordings of the machines they are named after.
 
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
 use score_engine::Engine;
 use serde_json::{Value, json};
 

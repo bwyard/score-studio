@@ -14,9 +14,7 @@
     reason = "small known numbers, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
+use crate::common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
 

@@ -19,9 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, bar, everything, frames, plan, track};
+use crate::common::{SAMPLE_RATE, bar, everything, frames, plan, track};
 use score_engine::{Bar, Engine, Feed, Player, player};
 use serde_json::json;
 use std::collections::BTreeMap;

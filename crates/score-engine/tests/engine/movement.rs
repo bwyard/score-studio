@@ -16,9 +16,7 @@
     reason = "small known numbers, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, plan, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, plan, track};
 use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};
 use std::f32::consts::TAU;

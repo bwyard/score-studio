@@ -17,9 +17,7 @@
     reason = "small known numbers, exact comparisons on purpose, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{at, bar, frames, plan, track};
+use crate::common::{self, at, bar, frames, plan, track};
 use score_engine::Engine;
 use serde_json::{Value, json};
 

@@ -16,9 +16,7 @@
     reason = "small known numbers, and helpers that read like a plan"
 )]
 
-mod common;
-
-use common::{SAMPLE_RATE, at, level, peak, plan, sound, track};
+use crate::common::{self, SAMPLE_RATE, at, level, peak, plan, sound, track};
 use score_engine::Engine;
 use serde_json::{Value, json};
 use std::f32::consts::FRAC_1_SQRT_2;

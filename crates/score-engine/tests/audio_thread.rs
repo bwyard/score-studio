@@ -19,6 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
+#[path = "engine/common.rs"]
 mod common;
 
 use common::{SAMPLE_RATE, bar, everything, plan};
