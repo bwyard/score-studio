@@ -52,7 +52,7 @@ impl SampleSettings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     settings: SampleSettings,
-    age: u32,
+    pub age: u32,
     place: Stretch,
     /// Samples until it is let go. `None` plays to the end.
     gate: Option<u32>,
@@ -100,6 +100,15 @@ impl Sample {
         };
         let level = let_go * settings.level(age);
         (frame.map(|x| x * level), Some(next))
+    }
+
+    /// Look for places to go on from only so often, in samples.
+    pub fn look_less(&mut self, pause: u32) {
+        self.place = self.place.with_pause(pause);
+    }
+
+    pub fn is_let_go(&self) -> bool {
+        self.gate.is_some_and(|gate| gate <= self.age)
     }
 
     /// Let it go now, if it goes round.

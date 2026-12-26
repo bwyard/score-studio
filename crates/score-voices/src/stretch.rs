@@ -117,6 +117,42 @@ impl Tape {
     }
 }
 
+impl Tape {
+    /// How many hits have started once it is at `wanted`, when `before` of them had already.
+    fn started(self, before: u64, wanted: f64) -> u64 {
+        let is_due = |number: u64| self.hit(number).is_some_and(|hit| hit <= wanted);
+        let mut number = before;
+        // One or two as a rule. A sound that goes by very fast can have thousands.
+        for _ in 0..4 {
+            if !is_due(number) {
+                return number;
+            }
+            number += 1;
+        }
+        let hits = self.sound.hits();
+        let (round, place) = if self.looped {
+            let round = (wanted / self.length()).floor();
+            (round, wanted - round * self.length())
+        } else {
+            (0.0, wanted)
+        };
+        let within = hits.partition_point(|hit| f64::from(*hit) <= place) as u64;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a whole number of rounds, 0 or more"
+        )]
+        let mut found = (round as u64 * hits.len() as u64 + within).max(number);
+        while found > number && !is_due(found - 1) {
+            found -= 1;
+        }
+        while is_due(found) {
+            found += 1;
+        }
+        found
+    }
+}
+
 /// How fast it goes, in frames of the file for each sample.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pace {
@@ -138,6 +174,10 @@ pub struct Stretch {
     fade: u32,
     /// Hits that have started.
     hits: u64,
+    /// Samples before it may search again, and how many that are after each search. A search costs as much as hundreds of
+    /// samples, so without this a sound that goes by very fast needs more than a processor has.
+    rest: u32,
+    pause: u32,
 }
 
 impl Stretch {
@@ -148,7 +188,13 @@ impl Stretch {
         fade_left: 0,
         fade: 1,
         hits: 0,
+        rest: 0,
+        pause: 0,
     };
+
+    pub fn with_pause(self, pause: u32) -> Self {
+        Self { pause, ..self }
+    }
 
     /// Where the tempo has got to, in frames of the file.
     pub fn wanted(self) -> f64 {
@@ -188,6 +234,7 @@ impl Stretch {
             at: now.at + pace.pitch,
             from: now.from + pace.pitch,
             fade_left: now.fade_left.saturating_sub(1),
+            rest: now.rest.saturating_sub(1),
             ..now
         };
         (frame, next)
@@ -206,22 +253,27 @@ impl Stretch {
 
     /// A hit that is due starts now, whatever was going on.
     fn on_the_hit(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
-        let mut now = self;
-        while tape.hit(now.hits).is_some_and(|hit| hit <= now.wanted) {
-            now.hits += 1;
-        }
+        let mut now = Self {
+            hits: tape.started(self.hits, self.wanted),
+            ..self
+        };
         // At a low pitch the same way through the file takes longer.
         let slow = pace.pitch.min(1.0) * sample_rate;
         if now.hits > self.hits && (now.at - now.wanted).abs() > ON_TIME * slow {
             // On a frame, because a place between two dulls the high tones.
-            let search = Search {
-                low: now.wanted - EASE * slow,
-                middle: now.wanted,
-                high: now.wanted,
-                width: EASE * slow,
-                faded: EASED * sample_rate,
+            let to = if now.rest > 0 {
+                now.wanted
+            } else {
+                now.rest = now.pause;
+                let search = Search {
+                    low: now.wanted - EASE * slow,
+                    middle: now.wanted,
+                    high: now.wanted,
+                    width: EASE * slow,
+                    faded: EASED * sample_rate,
+                };
+                search.best(tape, now.at).unwrap_or(now.wanted)
             };
-            let to = search.best(tape, now.at).unwrap_or(now.wanted);
             now.jump(to.round(), shortest_fade(pace) * sample_rate)
         } else {
             now
@@ -230,6 +282,9 @@ impl Stretch {
 
     /// Go on from another place when it is too far off, or would play the next hit too early.
     fn kept_near(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
+        if self.rest > 0 {
+            return self;
+        }
         let last = self.hits.checked_sub(1).and_then(|hit| tape.hit(hit));
         let first = match last {
             Some(last) => last,
@@ -281,9 +336,13 @@ impl Stretch {
             width,
             faded: fade * pace.pitch,
         };
+        let rested = Self {
+            rest: self.pause,
+            ..self
+        };
         search
             .best(tape, self.at)
-            .map_or(self, |to| self.jump(to, fade))
+            .map_or(rested, |to| rested.jump(to, fade))
     }
 }
 
@@ -482,6 +541,46 @@ mod tests {
             .windows(2)
             .filter(|w| w[0][0] <= 0.0 && w[1][0] > 0.0)
             .count()
+    }
+
+    /// Counting them one by one is what this is measured against.
+    #[test]
+    fn hits_are_counted_the_same_however_many_go_by_at_once() {
+        for looped in [false, true] {
+            let sound = tape(knocks(), looped);
+            assert!(sound.sound.hits().len() > 4);
+            for tempo in [1.0, 5_999.0, 6_000.0, 20_000.0, 48_000.0, 1_234_567.8] {
+                let (mut found, mut counted, mut wanted) = (0, 0, 0.0);
+                for _ in 0..50 {
+                    while sound.hit(counted).is_some_and(|hit| hit <= wanted) {
+                        counted += 1;
+                    }
+                    found = sound.started(found, wanted);
+                    assert_eq!(found, counted, "at {wanted} with loop {looped}");
+                    wanted += tempo;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_sound_that_goes_by_very_fast_is_searched_only_so_often() {
+        let sound = tape(knocks(), true);
+        for (tempo, pitch) in [(400.0, 1.0), (3_000.0, 0.5), (90_000.0, 1.0), (0.5, 4.0)] {
+            let mut now = Stretch::START.with_pause(240);
+            let (mut searches, mut since) = (0, 240);
+            for _ in 0..9_600 {
+                let (_, next) = now.step(sound, Pace { tempo, pitch }, RATE);
+                since += 1;
+                if next.rest == 239 {
+                    assert!(since >= 240, "{since} samples apart at {tempo}");
+                    (searches, since) = (searches + 1, 0);
+                }
+                now = next;
+            }
+            assert!((1..=40).contains(&searches), "{searches} at {tempo}");
+            assert!((now.at - now.wanted).abs() < 48_000.0 + 2.0 * tempo);
+        }
     }
 
     #[test]
@@ -837,6 +936,7 @@ mod tests {
             fade_left: 100,
             fade: 100,
             hits: 9,
+            ..Stretch::START
         };
         let sound = tape(halves.collect(), false);
         let (levels, _) = (0..100).fold((Vec::new(), start), |(mut levels, now), _| {

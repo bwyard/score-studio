@@ -44,7 +44,7 @@ pub struct StackSettings {
     /// Semitones above the note that it starts at, and the seconds it takes to get there.
     pitch_from: f32,
     pitch_fall: f32,
-    filter: Filter,
+    pub filter: Filter,
     /// Octaves the filter opens, and when.
     opening: f32,
     opens: AdsrParams,
@@ -282,7 +282,7 @@ struct Oscillator {
 pub struct Stack {
     settings: StackSettings,
     hz: f32,
-    age: u32,
+    pub age: u32,
     /// Where in its way a morphing wave is when the note starts, in seconds. The others start over with every note.
     began: f32,
     oscillators: [Oscillator; MOST],

@@ -19,5 +19,6 @@ mod player;
 pub use bar::{Bar, MAX_TRACKS, PrepareError, Prepared, Skipped, prepare, sound_paths};
 pub use engine::Engine;
 pub use player::{Feed, Played, Player, QUEUED_BARS, player, write_frame};
-pub use score_voices::{Frame, Sound, Sounds};
+pub use score_voices::engine::Sounds;
+pub use score_voices::{Frame, Sound};
 use score_voices::{convert, params};

@@ -5,7 +5,7 @@
 
 use crate::params::Params;
 use score_voices::Frame;
-use score_voices::louder;
+use score_voices::engine::louder;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 const LOWEST: f32 = 20.0;

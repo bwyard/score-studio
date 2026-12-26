@@ -1,0 +1,761 @@
+use super::*;
+use crate::instrument::Setting;
+use crate::sound::Sound;
+use proptest::prelude::*;
+
+const RATE: f32 = 48_000.0;
+/// With room for rounding.
+const LIMIT: f32 = MOST + 1e-5;
+
+type Settings<'a> = &'a [(&'a str, Setting<'a>)];
+
+fn tone(frames: u16) -> Sound {
+    Sound::new(
+        (0..frames)
+            .map(|n| [(f32::from(n) * 0.05).sin() * 0.5; 2])
+            .collect(),
+    )
+}
+
+/// Short bursts, so that there are hits to find.
+fn beats() -> Sound {
+    Sound::new(
+        (0..48_000_u32)
+            .map(|n| {
+                let age = f32::from(u16::try_from(n % 4_800).expect("small"));
+                [(age * 0.3).sin() * (-age / 300.0).exp(); 2]
+            })
+            .collect(),
+    )
+}
+
+fn named(name: &str, settings: Settings) -> Instrument {
+    Instrument::named(name, settings).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+fn of_sound(sound: Sound, settings: Settings) -> Instrument {
+    Instrument::of_sound(sound, settings).expect("a sound")
+}
+
+/// Every instrument that plays notes.
+fn all() -> Vec<(&'static str, Instrument)> {
+    Instrument::names()
+        .iter()
+        .map(|name| (*name, named(name, &[])))
+        .chain([("sample", of_sound(tone(4_800), &[("loop", true.into())]))])
+        .collect()
+}
+
+fn at(hz: f32) -> Key {
+    Key {
+        hz: Some(hz),
+        ..Key::default()
+    }
+}
+
+fn a3(instrument: &Instrument) -> LiveNote {
+    LiveNote::start(instrument, at(220.0), Knobs::default(), RATE)
+}
+
+fn heard(note: &mut LiveNote, samples: usize) -> Vec<Frame> {
+    (0..samples).map(|_| note.step()).collect()
+}
+
+/// Samples until it is over, or `most`.
+fn length(note: &mut LiveNote, most: usize) -> usize {
+    (0..most)
+        .take_while(|_| {
+            note.step();
+            !note.is_over()
+        })
+        .count()
+}
+
+fn loudest(frames: &[Frame]) -> f32 {
+    frames
+        .iter()
+        .flatten()
+        .fold(0.0, |most, x| most.max(x.abs()))
+}
+
+/// The furthest either side moves from one sample to the next.
+fn jump(frames: &[Frame]) -> f32 {
+    frames.windows(2).fold(0.0, |most, two| {
+        let side = |side: usize| (two[1][side] - two[0][side]).abs();
+        most.max(side(0)).max(side(1))
+    })
+}
+
+#[test]
+fn every_instrument_sounds_and_ends_after_its_key_is_let_go() {
+    for (name, instrument) in all() {
+        let mut note = a3(&instrument);
+        assert!(loudest(&heard(&mut note, 4_800)) > 0.01, "{name}");
+        note.release();
+        let seconds = length(&mut note, 20 * 48_000) / 48_000;
+        assert!(seconds < 15, "{name} goes on for {seconds} s");
+        assert_eq!(note.step(), [0.0; 2], "{name}");
+    }
+}
+
+#[test]
+fn a_key_can_be_held_for_as_long_as_one_likes_and_then_let_go() {
+    for name in ["hammond", "supersaw", "trumpet", "sax", "noise", "theremin"] {
+        let mut note = a3(&named(name, &[]));
+        let held = heard(&mut note, 5 * 48_000);
+        assert!(loudest(&held[4 * 48_000..]) > 0.01, "{name} while held");
+        note.release();
+        let after = heard(&mut note, 48_000);
+        assert!(loudest(&after[43_200..]) < 0.01, "{name} after");
+    }
+}
+
+/// A string is damped when its key is let go. Its level then falls from where it is, without a jump.
+#[test]
+fn letting_go_of_a_string_damps_it_from_where_it_is() {
+    for name in ["piano", "guitar", "rhodes"] {
+        let mut held = a3(&named(name, &[]));
+        heard(&mut held, 24_000);
+        let mut free = held.clone();
+        free.release();
+        let (held, free) = (heard(&mut held, 48_000), heard(&mut free, 48_000));
+        let apart = (held[0][0] - free[0][0]).abs();
+        assert!(apart < 0.01 * loudest(&held), "{name} jumps by {apart}");
+        assert!(
+            loudest(&free[24_000..]) < 0.3 * loudest(&held[24_000..]),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_note_let_go_after_some_time_is_the_same_as_one_that_was_that_long_from_the_start() {
+    for (name, instrument) in all().into_iter().filter(|(name, _)| *name != "sample") {
+        let mut live = a3(&instrument);
+        let instrument = instrument.kind;
+        let own = instrument.own_pitch();
+        let note = Note {
+            frequency: own.is_none().then_some(220.0),
+            bend: own.map_or(1.0, |own| 220.0 / own),
+            gate: 9_600,
+            velocity: 1.0,
+            accent: false,
+            slide: false,
+            seed: 0,
+            time: 0.0,
+        };
+        let mut voice = instrument.start(note).expect("a voice");
+        let gain = instrument.default_gain();
+        let motion = Motion {
+            pitch: note.bend,
+            tempo: live.now.tempo,
+            ..Motion::STILL
+        };
+        for n in 0..14_400 {
+            if n == 9_600 {
+                live.release();
+            }
+            let (frame, goes_on) = voice.advance(RATE, motion);
+            assert_eq!(live.step(), frame.map(|x| x * gain), "{name} at {n}");
+            if !goes_on {
+                break;
+            }
+        }
+    }
+}
+
+/// A key that is only tapped still gives a sound: the whole press can be shorter than one block of a sound card.
+#[test]
+fn a_tap_is_heard_and_ends() {
+    for (name, instrument) in all() {
+        let usual = {
+            let mut note = a3(&instrument);
+            let start = heard(&mut note, 960);
+            note.release();
+            [start, heard(&mut note, 24_000)].concat()
+        };
+        assert!(loudest(&usual) > 0.005, "{name}: {}", loudest(&usual));
+        for (steps, times) in [(0, 1), (0, 2), (1, 1), (1, 2), (500, 1)] {
+            let mut note = a3(&instrument);
+            let mut tap = heard(&mut note, steps);
+            for _ in 0..times {
+                note.release();
+            }
+            tap.extend(heard(&mut note, 24_960 - steps));
+            assert!(tap == usual, "{name} let go after {steps}");
+        }
+    }
+}
+
+#[test]
+fn a_note_let_go_while_it_still_rises_falls_from_there() {
+    let slow = named(
+        "synth",
+        &[
+            ("envelope.attack", 1.0.into()),
+            ("envelope.release", 0.1.into()),
+        ],
+    );
+    let mut note = a3(&slow);
+    let up = loudest(&heard(&mut note, 12_000));
+    note.release();
+    note.release();
+    let after = heard(&mut note, 5_000);
+    assert!(
+        loudest(&after) < 1.05 * up,
+        "{} after {up}",
+        loudest(&after)
+    );
+    assert!(note.is_over());
+}
+
+#[test]
+fn a_release_of_0_does_not_click() {
+    let release = ("envelope.release", Setting::Number(0.0));
+    let sine = &[("wave", "sine".into()), release];
+    let level = Sound::new(vec![[0.5; 2]; 4_800]);
+    let round = &[("loop", true.into()), ("release", 0.0.into())];
+    for (name, instrument) in [
+        ("synth", named("synth", sine)),
+        (
+            "bass-303",
+            named("bass-303", &[("cutoff", 200.0.into()), release]),
+        ),
+        ("sample", of_sound(level, round)),
+    ] {
+        let mut note = LiveNote::start(&instrument, at(50.0), Knobs::default(), RATE);
+        // Where the wave is far from 0.
+        heard(&mut note, 5_000);
+        let most = loudest(&heard(&mut note, 2_000));
+        let _ = (0..2_000).find(|_| note.step()[0].abs() > 0.9 * most);
+        note.release();
+        let after = heard(&mut note, 300);
+        assert!(
+            jump(&after) < 0.12 * loudest(&after),
+            "{name} moves by {} of {}",
+            jump(&after),
+            loudest(&after)
+        );
+        assert!(note.is_over(), "{name}");
+    }
+}
+
+const STILL: Knobs = Knobs {
+    level: 1.0,
+    pitch: 0.0,
+    filter: 0.0,
+    resonance: 1.0,
+    index: 1.0,
+    detune: 1.0,
+    drive: 1.0,
+    bar: 2.0,
+};
+
+#[test]
+fn a_turned_knob_is_heard_and_does_not_click() {
+    let dark: Settings = &[("filter.frequency", 400.0.into())];
+    let long: Settings = &[("envelope.sustain", 1.0.into())];
+    let slow: Settings = &[("envelope.decay", 60.0.into())];
+    let filter = |filter| Knobs { filter, ..STILL };
+    let resonance = |resonance| Knobs { resonance, ..STILL };
+    let level = |level| Knobs { level, ..STILL };
+    let pitch = |pitch| Knobs { pitch, ..STILL };
+    let detune = Knobs {
+        detune: 3.0,
+        ..STILL
+    };
+    let index = Knobs {
+        index: 3.0,
+        ..STILL
+    };
+    let drive = Knobs {
+        drive: 4.0,
+        ..STILL
+    };
+    let fitted = of_sound(tone(48_000), &[("fit", 1.0.into()), ("loop", true.into())]);
+    for (name, instrument, knobs) in [
+        ("synth", named("synth", dark), filter(3.0)),
+        ("synth", named("synth", dark), resonance(4.0)),
+        ("bass-303", named("bass-303", long), resonance(4.0)),
+        ("bass-303", named("bass-303", long), resonance(0.0)),
+        ("supersaw", named("supersaw", &[]), detune),
+        ("fmsynth", named("fmsynth", long), index),
+        ("hammond", named("hammond", &[]), level(0.2)),
+        ("hammond", named("hammond", &[]), level(4.0)),
+        ("hammond", named("hammond", &[]), pitch(7.0)),
+        ("bass808", named("bass808", slow), drive),
+        ("a fitted sound", fitted, pitch(7.0)),
+    ] {
+        let mut note = a3(&instrument);
+        heard(&mut note, 24_000);
+        let mut other = note.clone();
+        other.turn(knobs);
+        let before = heard(&mut note, 24_000);
+        let after = heard(&mut other, 24_000);
+        assert!(
+            before[12_000..] != after[12_000..],
+            "{knobs:?} is not heard"
+        );
+        // No rougher on its way than the sound is before or becomes.
+        let usual = jump(&before).max(jump(&after[12_000..]));
+        let most = jump(&after);
+        assert!(
+            most <= 1.15 * usual,
+            "{name} {knobs:?}: {most} instead of {usual}"
+        );
+    }
+}
+
+/// How close the end is depends on the tempo, and so does the level near it.
+#[test]
+fn a_new_tempo_near_the_end_of_a_sound_does_not_click() {
+    let sound = tone(48_000);
+    for lock in [true, false] {
+        let settings = &[
+            ("fit", 1.0.into()),
+            ("release", 0.5.into()),
+            ("keyLock", lock.into()),
+        ];
+        let instrument = of_sound(sound, settings);
+        for bar in [0.5, 1.0, 4.0, 8.0] {
+            let mut note = LiveNote::start(&instrument, Key::default(), STILL, RATE);
+            heard(&mut note, 84_000);
+            let mut other = note.clone();
+            other.turn(Knobs { bar, ..STILL });
+            let (before, after) = (note.step()[0], other.step()[0]);
+            assert!(
+                (before - after).abs() < 0.001,
+                "to {bar} s with lock {lock}: {before} and {after}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_knob_arrives() {
+    let knobs = Knobs {
+        level: 0.1,
+        pitch: 200.0,
+        filter: 19.0,
+        resonance: 3.9,
+        index: 0.0,
+        detune: 4.0,
+        drive: 0.3,
+        bar: 1.0,
+    };
+    let mut note = a3(&named("synth", &[]));
+    note.turn(knobs);
+    heard(&mut note, 48_000);
+    assert!(!note.is_turning);
+    assert_eq!(note.now, note.wanted);
+}
+
+/// The loudest of some low and high keys.
+fn peak(instrument: &Instrument, knobs: Knobs) -> f32 {
+    [55.0, 110.0, 220.0, 400.0, 880.0, 1_760.0]
+        .into_iter()
+        .fold(0.0, |most, hz| {
+            let mut note = LiveNote::start(instrument, at(hz), knobs, RATE);
+            loudest(&heard(&mut note, 12_000)).max(most)
+        })
+}
+
+/// Each of these is the level that a note may have, next to the same note with every knob as usual.
+#[test]
+fn no_knob_makes_a_note_much_louder() {
+    let ends = |end: f32| {
+        [
+            (
+                "pitch",
+                Knobs {
+                    pitch: 12.0 * end - 24.0,
+                    ..STILL
+                },
+            ),
+            (
+                "filter",
+                Knobs {
+                    filter: 5.0 * end - 10.0,
+                    ..STILL
+                },
+            ),
+            (
+                "resonance",
+                Knobs {
+                    resonance: end,
+                    ..STILL
+                },
+            ),
+            (
+                "half the resonance",
+                Knobs {
+                    resonance: end / 2.0,
+                    ..STILL
+                },
+            ),
+            (
+                "index",
+                Knobs {
+                    index: end,
+                    ..STILL
+                },
+            ),
+            (
+                "detune",
+                Knobs {
+                    detune: end,
+                    ..STILL
+                },
+            ),
+            (
+                "drive",
+                Knobs {
+                    drive: end,
+                    ..STILL
+                },
+            ),
+        ]
+    };
+    for (name, instrument) in all() {
+        let usual = peak(&instrument, STILL);
+        for end in [0.0, 4.0] {
+            for (knob, turned) in ends(end) {
+                let most = peak(&instrument, turned);
+                // Lower keys of a hi-hat are louder anyway.
+                let times = if knob == "pitch" { 2.5 } else { 1.6 };
+                assert!(
+                    most < times * usual,
+                    "{name}: {most} with {knob} at {end}, {usual} without"
+                );
+            }
+        }
+        let most = peak(
+            &instrument,
+            Knobs {
+                level: 4.0,
+                ..STILL
+            },
+        );
+        assert!(most <= LIMIT, "{name}: {most}");
+    }
+}
+
+#[test]
+fn a_filter_that_resonates_as_much_as_it_can_is_not_much_louder() {
+    let ringing: [(&str, Settings, f32); 5] = [
+        (
+            "bass-303",
+            &[("resonance", 30.0.into()), ("envelope.sustain", 1.0.into())],
+            1.8,
+        ),
+        (
+            "synth",
+            &[
+                ("filter.Q", 30.0.into()),
+                ("filter.frequency", 440.0.into()),
+            ],
+            0.25,
+        ),
+        (
+            "synth",
+            &[
+                ("filter.type", "highpass".into()),
+                ("filter.Q", 30.0.into()),
+                ("filter.frequency", 440.0.into()),
+            ],
+            0.25,
+        ),
+        ("pad", &[("filter.Q", 30.0.into())], 0.45),
+        ("noise", &[("filter.Q", 30.0.into())], 0.4),
+    ];
+    for (name, settings, usual) in ringing {
+        let instrument = named(name, settings);
+        for resonance in [1.0, 1.5, 4.0] {
+            let most = peak(&instrument, Knobs { resonance, ..STILL });
+            assert!(
+                most < 2.5 * usual && most <= LIMIT,
+                "{name}: {most} at {resonance}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_note_as_usual_is_not_held_back() {
+    for (name, instrument) in all() {
+        for octave in 0..8_u8 {
+            for step in [0.0, 1.0, 2.0] {
+                let hz = 27.5 * (f32::from(octave) + step / 3.0).exp2();
+                let mut note = LiveNote::start(&instrument, at(hz), STILL, RATE);
+                let most = loudest(&heard(&mut note, 12_000));
+                assert!(most < FULL, "{name} at {hz} Hz: {most}");
+                assert!(note.held >= 1.0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_note_that_is_too_loud_is_turned_down_without_an_edge_and_comes_back() {
+    let sine = named("synth", &[("wave", "sine".into())]);
+    let loud = Knobs {
+        level: 4.0,
+        ..STILL
+    };
+    let hard = Key {
+        velocity: 4.0,
+        ..at(220.0)
+    };
+    let mut note = LiveNote::start(&sine, hard, loud, RATE);
+    let frames = heard(&mut note, 48_000);
+    let most = loudest(&frames);
+    assert!((FULL..=LIMIT).contains(&most), "{most}");
+    // A sine of this height moves by less than this from sample to sample.
+    let step = MOST * std::f32::consts::TAU * 220.0 / RATE;
+    assert!(jump(&frames[4_800..]) < 1.1 * step);
+    note.turn(STILL);
+    heard(&mut note, 96_000);
+    assert_eq!(note.held, 1.0);
+}
+
+#[test]
+fn a_note_that_is_cut_off_fades_evenly_in_3_ms() {
+    let level = of_sound(Sound::new(vec![[0.5; 2]; 4_800]), &[("loop", true.into())]);
+    for velocity in [1.0, 4.0] {
+        let key = Key {
+            velocity,
+            ..Key::default()
+        };
+        let mut note = LiveNote::start(
+            &level,
+            key,
+            Knobs {
+                level: 4.0,
+                ..STILL
+            },
+            RATE,
+        );
+        let full = heard(&mut note, 2_000)[1_999][0];
+        note.cut();
+        for n in 0..144_u8 {
+            let wanted = full * (1.0 - f32::from(n) / 144.0);
+            let now = note.step()[0];
+            assert!((now - wanted).abs() < 0.01 * full, "{now} at {n}");
+        }
+        heard(&mut note, 2);
+        assert!(note.is_over());
+    }
+    for (name, instrument) in all() {
+        let mut note = a3(&instrument);
+        heard(&mut note, 2_000);
+        note.cut();
+        heard(&mut note, 146);
+        assert!(note.is_over(), "{name}");
+    }
+}
+
+#[test]
+fn a_harder_hit_is_louder_and_a_drum_follows_the_key() {
+    let kick = named("kick909", &[]);
+    let hit = |key: Key| heard(&mut LiveNote::start(&kick, key, STILL, RATE), 9_600);
+    let usual = hit(Key::default());
+    let soft = hit(Key {
+        velocity: 0.5,
+        ..Key::default()
+    });
+    assert!((loudest(&soft) - 0.5 * loudest(&usual)).abs() < 1e-3);
+    let own = kick.kind.own_pitch().expect("a pitch");
+    assert_eq!(hit(at(own)), usual);
+    assert_ne!(hit(at(2.0 * own)), usual);
+}
+
+#[test]
+fn twelve_semitones_are_an_octave() {
+    let sine = named("synth", &[("wave", "sine".into())]);
+    let waves = |knobs: Knobs| {
+        let mut note = LiveNote::start(&sine, at(220.0), knobs, RATE);
+        heard(&mut note, 48_000)
+            .windows(2)
+            .filter(|two| two[0][0] < 0.0 && two[1][0] >= 0.0)
+            .count()
+    };
+    for (pitch, wanted) in [(0.0, 220), (12.0, 440), (-12.0, 110), (24.0, 880)] {
+        let found = waves(Knobs { pitch, ..STILL });
+        assert!(found.abs_diff(wanted) <= 1, "{found} waves at {pitch}");
+    }
+}
+
+#[test]
+fn a_sound_plays_to_its_end_and_one_that_goes_round_until_it_is_let_go() {
+    let whole = of_sound(tone(4_800), &[]);
+    let mut note = LiveNote::start(&whole, Key::default(), STILL, RATE);
+    note.release();
+    heard(&mut note, 4_000);
+    assert!(!note.is_over());
+    heard(&mut note, 1_000);
+    assert!(note.is_over());
+    let round = of_sound(tone(4_800), &[("loop", true.into())]);
+    let mut note = LiveNote::start(&round, Key::default(), STILL, RATE);
+    assert!(loudest(&heard(&mut note, 48_000)[40_000..]) > 0.1);
+    note.release();
+    heard(&mut note, 480);
+    assert!(note.is_over());
+}
+
+#[test]
+fn a_fitted_sound_lasts_the_bars_that_were_asked_for() {
+    for (fit, bar, wanted) in [(1.0, 1.0, 48_000), (0.5, 3.0, 72_000), (2.0, 0.25, 24_000)] {
+        for lock in [true, false] {
+            let settings = &[("fit", fit.into()), ("keyLock", lock.into())];
+            let instrument = of_sound(beats(), settings);
+            let knobs = Knobs { bar, ..STILL };
+            let mut note = LiveNote::start(&instrument, Key::default(), knobs, RATE);
+            let found = length(&mut note, 100_000);
+            assert!(found.abs_diff(wanted) < 5, "{found} instead of {wanted}");
+        }
+    }
+    // Half of it at one tempo, and the other half at one that is twice as slow.
+    let instrument = of_sound(beats(), &[("fit", 1.0.into())]);
+    let mut note = LiveNote::start(
+        &instrument,
+        Key::default(),
+        Knobs { bar: 1.0, ..STILL },
+        RATE,
+    );
+    heard(&mut note, 24_000);
+    note.turn(STILL);
+    let found = length(&mut note, 100_000);
+    assert!(found.abs_diff(48_000) < 1_500, "{found}");
+}
+
+#[test]
+fn the_longest_release_takes_a_minute_at_every_sample_rate() {
+    for rate in [22_050.0, 192_000.0, 1e9] {
+        for name in ["synth", "bass-303", "pad"] {
+            let instrument = named(name, &[("envelope.release", 60.0.into())]);
+            let mut note = LiveNote::start(&instrument, at(220.0), STILL, rate);
+            let real = note.sample_rate;
+            heard(&mut note, 5_000);
+            note.release();
+            let most = 70 * 192_000;
+            let samples = u32::try_from(length(&mut note, most)).expect("a minute");
+            let seconds = f64::from(samples) / f64::from(real);
+            assert!(
+                (58.5..61.5).contains(&seconds),
+                "{name}: {seconds} at {rate}"
+            );
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+enum Act {
+    Play(usize),
+    Turn(Knobs),
+    Release,
+    Cut,
+}
+
+fn knobs() -> impl Strategy<Value = Knobs> {
+    let any = || prop_oneof![4 => -5.0_f32..5.0, 1 => any::<f32>()];
+    (any(), any(), any(), any(), any(), any(), any(), any()).prop_map(
+        |(level, pitch, filter, resonance, index, detune, drive, bar)| Knobs {
+            level,
+            pitch,
+            filter,
+            resonance,
+            index,
+            detune,
+            drive,
+            bar,
+        },
+    )
+}
+
+fn act() -> impl Strategy<Value = Act> {
+    prop_oneof![
+        6 => (0_usize..700).prop_map(Act::Play),
+        4 => knobs().prop_map(Act::Turn),
+        1 => Just(Act::Release),
+        1 => Just(Act::Cut),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(300) })]
+
+    #[test]
+    fn calls_in_any_order_do_no_harm(
+        which in 0..Instrument::names().len() + 2,
+        hz in 1.0_f32..20_000.0,
+        velocity in 0.0_f32..4.0,
+        rate in prop_oneof![Just(8_000.0_f32), Just(RATE), Just(192_000.0)],
+        first in knobs(),
+        acts in prop::collection::vec(act(), 1..24),
+    ) {
+        let instrument = match Instrument::names().get(which) {
+            Some(name) => named(name, &[]),
+            None => of_sound(beats(), &[
+                ("fit", 0.25.into()),
+                ("loop", (which % 2 == 0).into()),
+            ]),
+        };
+        let key = Key { hz: Some(hz), velocity, seed: 3 };
+        let mut note = LiveNote::start(&instrument, key, first, rate);
+        for act in acts {
+            let was_over = note.is_over();
+            match act {
+                Act::Turn(knobs) => note.turn(knobs),
+                Act::Release => note.release(),
+                Act::Cut => {
+                    note.cut();
+                    heard(&mut note, 600);
+                    prop_assert!(note.is_over());
+                }
+                Act::Play(samples) => {
+                    let most = loudest(&heard(&mut note, samples));
+                    prop_assert!(most <= LIMIT, "{most}");
+                    prop_assert!(!was_over || most <= 0.0);
+                }
+            }
+            prop_assert!(!was_over || note.is_over());
+        }
+    }
+}
+
+#[test]
+fn wild_values_do_no_harm() {
+    for (name, instrument) in all() {
+        for wild in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.0, 1e30] {
+            let knobs = Knobs {
+                level: wild,
+                pitch: wild,
+                filter: wild,
+                resonance: wild,
+                index: wild,
+                detune: wild,
+                drive: wild,
+                bar: wild,
+            };
+            let key = Key {
+                hz: Some(wild),
+                velocity: wild,
+                seed: u32::MAX,
+            };
+            for (knobs, rate) in [(knobs, RATE), (STILL, wild)] {
+                let mut note = LiveNote::start(&instrument, key, knobs, rate);
+                let mut frames = heard(&mut note, 400);
+                note.turn(STILL);
+                frames.extend(heard(&mut note, 400));
+                note.turn(knobs);
+                note.release();
+                frames.extend(heard(&mut note, 400));
+                let most = loudest(&frames);
+                assert!(
+                    frames.iter().flatten().all(|x| x.is_finite()) && most <= LIMIT,
+                    "{name} with {wild}: {most}"
+                );
+            }
+        }
+    }
+}

@@ -19,7 +19,7 @@ const RIGHT: u32 = 0x9E37_79B9;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoiseSettings {
     pub level: AdsrParams,
-    filter: Filter,
+    pub filter: Filter,
 }
 
 impl NoiseSettings {
@@ -51,7 +51,7 @@ pub struct Noise {
     level: AdsrState,
     gain: Line,
     opening: Line,
-    age: u32,
+    pub age: u32,
     pub gate: u32,
 }
 

@@ -3,7 +3,7 @@
 use crate::convert::{exact, narrow, whole};
 use prime_osc::{lfo_sawtooth, lfo_sine, lfo_square, lfo_triangle};
 use score_plan::{MovementPlan, MovementSetting, MovementSource, WaveShape};
-pub use score_voices::Motion;
+pub use score_voices::engine::Motion;
 
 /// The furthest a pitch or filter moves, in octaves.
 const MOST_OCTAVES: f32 = 20.0;

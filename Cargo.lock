@@ -1074,6 +1074,7 @@ dependencies = [
  "prime-osc",
  "prime-random",
  "prime-signal",
+ "proptest",
  "serde_json",
 ]
 

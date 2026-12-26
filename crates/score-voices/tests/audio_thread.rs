@@ -1,6 +1,6 @@
 //! Playing a note by hand never allocates or frees memory.
 
-use score_voices::{Instrument, Key, Knobs, LiveNote};
+use score_voices::{Instrument, Key, Knobs, LiveNote, Setting, Sound};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -32,11 +32,29 @@ static ALLOCATOR: Counting = Counting;
 
 #[test]
 fn a_note_starts_turns_and_ends_without_allocating() {
-    let names = [
-        "synth", "supersaw", "bass-303", "piano", "guitar", "rhodes", "trumpet", "hammond",
-        "fmsynth", "fm6", "noise", "kick909", "crash", "tom", "theremin",
+    let knocks = Sound::new(
+        (0..48_000_u32)
+            .map(|n| {
+                let age = f32::from(u16::try_from(n % 6_000).expect("small"));
+                [(age * 0.13).cos() * (-age / 400.0).exp(); 2]
+            })
+            .collect(),
+    );
+    let whole: &[(&str, Setting)] = &[];
+    let round = &[("loop", true.into())];
+    let fitted = &[("fit", 0.5.into())];
+    let fitted_round = &[
+        ("fit", 0.0625.into()),
+        ("loop", true.into()),
+        ("rate", 20.0.into()),
     ];
-    let instruments = names.map(|name| Instrument::named(name, &[]).expect(name));
+    let sounds = [whole, round, fitted, fitted_round]
+        .map(|settings| Instrument::of_sound(knocks, settings).expect("a sound"));
+    let instruments: Vec<Instrument> = Instrument::names()
+        .iter()
+        .map(|name| Instrument::named(name, &[]).expect(name))
+        .chain(sounds)
+        .collect();
     let before = CALLS.with(Cell::get);
     let mut loudest = 0.0_f32;
     for instrument in &instruments {
@@ -46,6 +64,9 @@ fn a_note_starts_turns_and_ends_without_allocating() {
                 2_400 => note.turn(Knobs {
                     pitch: 3.0,
                     filter: 1.0,
+                    resonance: 4.0,
+                    level: 4.0,
+                    bar: 0.5,
                     ..Knobs::default()
                 }),
                 4_800 => note.release(),

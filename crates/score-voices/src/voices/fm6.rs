@@ -439,7 +439,7 @@ pub struct Fm6 {
     pitch: Line,
     level: AdsrState,
     gain: Line,
-    age: u32,
+    pub age: u32,
     pub gate: u32,
 }
 

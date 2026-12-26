@@ -2,19 +2,24 @@ use crate::convert::narrow;
 use prime_osc::AdsrParams;
 use serde_json::{Map, Value};
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
 /// Names of the settings an instrument has asked for.
 pub type Asked = RefCell<BTreeSet<String>>;
+
+/// What each setting can be, by its full name.
+pub type Takes = RefCell<BTreeMap<String, String>>;
 
 /// Instrument settings as the song wrote them.
 #[derive(Clone, Copy, Debug)]
 pub struct Params<'a> {
     values: Option<&'a Map<String, Value>>,
     asked: Option<&'a Asked>,
-    /// Name of the group these settings are in.
+    takes: Option<&'a Takes>,
+    /// Name of the group these settings are in, and of the one around it.
     group: Option<&'a str>,
+    outer: Option<&'a str>,
 }
 
 impl<'a> Params<'a> {
@@ -24,16 +29,35 @@ impl<'a> Params<'a> {
         Self {
             values: Some(params),
             asked: None,
+            takes: None,
             group: None,
+            outer: None,
         }
     }
 
     /// Note every setting that is asked for in `asked`, to find the ones nothing uses.
     pub fn noting(params: &'a Map<String, Value>, asked: &'a Asked) -> Self {
         Self {
-            values: Some(params),
             asked: Some(asked),
-            group: None,
+            ..Self::new(params)
+        }
+    }
+
+    /// Note what every setting that is asked for can be.
+    pub fn listing(params: &'a Map<String, Value>, takes: &'a Takes) -> Self {
+        Self {
+            takes: Some(takes),
+            ..Self::new(params)
+        }
+    }
+
+    fn list(self, name: &str, what: impl FnOnce() -> String) {
+        if let Some(takes) = self.takes {
+            let path: Vec<&str> = [self.outer, self.group, Some(name)]
+                .into_iter()
+                .flatten()
+                .collect();
+            takes.borrow_mut().insert(path.join("."), what());
         }
     }
 
@@ -67,6 +91,9 @@ impl<'a> Params<'a> {
 
     /// A number kept within `range`, or `None` when the song does not set it.
     pub fn number(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
+        self.list(name, || {
+            format!("a number from {} to {}", range.start(), range.end())
+        });
         let value = self.get(name, Value::as_f64)?;
         Some(narrow(value).clamp(*range.start(), *range.end()))
     }
@@ -79,6 +106,7 @@ impl<'a> Params<'a> {
 
     /// On or off, or `None` when the song does not say.
     pub fn choice(self, name: &str) -> Option<bool> {
+        self.list(name, || "true or false".into());
         self.get(name, Value::as_bool)
     }
 
@@ -89,6 +117,13 @@ impl<'a> Params<'a> {
 
     /// The choice a word stands for.
     pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
+        self.list(name, || {
+            let words: Vec<String> = choices
+                .iter()
+                .map(|(word, _)| format!("'{word}'"))
+                .collect();
+            words.join(" or ")
+        });
         self.get(name, |value| {
             let word = value.as_str()?;
             let (_, choice) = choices.iter().find(|(choice, _)| *choice == word)?;
@@ -105,10 +140,14 @@ impl<'a> Params<'a> {
     /// The settings inside a setting.
     #[must_use]
     pub fn group(self, name: &'a str) -> Self {
+        self.list(name, || {
+            format!("settings of its own, each with a name like '{name}.…'")
+        });
         Self {
             values: self.get(name, Value::as_object),
-            asked: self.asked,
             group: Some(name),
+            outer: self.group,
+            ..self
         }
     }
 

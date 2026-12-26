@@ -1,0 +1,343 @@
+use crate::params::{Asked, Params, Takes};
+use crate::sound::Sound;
+use crate::voices::{self, Missing, NAMES};
+use serde_json::{Map, Value};
+use std::fmt;
+
+/// The shortest release. Less than this clicks.
+const RELEASE: f32 = 0.004;
+
+/// The value of a setting. The names are those of the song language.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Setting<'a> {
+    /// `("decay", 0.4.into())`
+    Number(f32),
+    /// `("wave", "sine".into())`
+    Word(&'a str),
+    /// `("open", true.into())`
+    Switch(bool),
+}
+
+impl From<f32> for Setting<'_> {
+    fn from(number: f32) -> Self {
+        Self::Number(number)
+    }
+}
+
+impl<'a> From<&'a str> for Setting<'a> {
+    fn from(word: &'a str) -> Self {
+        Self::Word(word)
+    }
+}
+
+impl From<bool> for Setting<'_> {
+    fn from(is_on: bool) -> Self {
+        Self::Switch(is_on)
+    }
+}
+
+impl Setting<'_> {
+    fn value(self) -> Value {
+        match self {
+            Self::Number(number) => number.into(),
+            Self::Word(word) => word.into(),
+            Self::Switch(is_on) => is_on.into(),
+        }
+    }
+}
+
+/// Why an instrument cannot be set up.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Unknown {
+    /// There is none with this name. [`Instrument::names`] has them all.
+    Instrument(String),
+    /// A `sample` plays a sound, so it is made with [`Instrument::of_sound`].
+    NeedsSound,
+    /// The instrument has no such setting.
+    Setting {
+        /// The name of the instrument.
+        instrument: String,
+        /// The setting that was asked for.
+        setting: String,
+        /// Those it has.
+        choices: Vec<String>,
+    },
+    /// The instrument has this setting, but it cannot be this.
+    Value {
+        /// The name of the instrument.
+        instrument: String,
+        /// The name of the setting.
+        setting: String,
+        /// What it can be, in words.
+        wanted: String,
+    },
+}
+
+impl fmt::Display for Unknown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Instrument(name) => write!(
+                f,
+                "there is no instrument '{name}', only {}",
+                NAMES.join(", ")
+            ),
+            Self::NeedsSound => {
+                write!(f, "a 'sample' needs a sound: use Instrument::of_sound")
+            }
+            Self::Setting {
+                instrument,
+                setting,
+                choices,
+            } if choices.is_empty() => {
+                write!(
+                    f,
+                    "'{instrument}' has no settings, so '{setting}' does nothing"
+                )
+            }
+            Self::Setting {
+                instrument,
+                setting,
+                choices,
+            } => write!(
+                f,
+                "'{instrument}' has no setting '{setting}', only {}",
+                choices.join(", ")
+            ),
+            Self::Value {
+                instrument,
+                setting,
+                wanted,
+            } => write!(f, "'{setting}' of '{instrument}' has to be {wanted}"),
+        }
+    }
+}
+
+impl std::error::Error for Unknown {}
+
+/// An instrument with its settings. Can be copied to the audio thread.
+///
+/// What needs the note before it is not here: the accent and slide of a bass-303, the glide of a theremin, and a morphing
+/// wave that goes on from note to note. With `wavetable`, every note starts at the same place of the morph.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Instrument {
+    pub(crate) kind: voices::Instrument,
+}
+
+impl Instrument {
+    /// Every name that [`Self::named`] knows, in the order of the alphabet.
+    #[must_use]
+    pub fn names() -> &'static [&'static str] {
+        &NAMES
+    }
+
+    /// An instrument of the song language. A setting inside a group has a dot in its name. A number outside the range of
+    /// its setting counts as the nearest one within it. May allocate, so call it away from the audio thread.
+    ///
+    /// ```
+    /// use score_voices::Instrument;
+    ///
+    /// assert!(Instrument::named("piano", &[]).is_ok());
+    /// assert!(Instrument::named("synth", &[("wave", "sine".into()), ("envelope.attack", 0.2.into())]).is_ok());
+    /// let wrong = Instrument::named("tom", &[("wobble", 1.0.into())]).map_err(|error| error.to_string());
+    /// assert_eq!(wrong, Err("'tom' has no setting 'wobble', only decay, pitchFall, pitchFrom".into()));
+    /// ```
+    pub fn named(name: &str, settings: &[(&str, Setting)]) -> Result<Self, Unknown> {
+        match name {
+            "sample" => Err(Unknown::NeedsSound),
+            _ if NAMES.contains(&name) => Self::set(name, settings, None),
+            _ => Err(Unknown::Instrument(name.into())),
+        }
+    }
+
+    /// An instrument that plays a sound, at its own speed for a C4. Its settings are those of `sample`.
+    ///
+    /// The sound has to be at the sample rate that is given to [`LiveNote::start`](crate::LiveNote::start), or it plays at
+    /// another speed and pitch.
+    pub fn of_sound(sound: Sound, settings: &[(&str, Setting)]) -> Result<Self, Unknown> {
+        Self::set("sample", settings, Some(sound))
+    }
+
+    fn set(
+        name: &str,
+        settings: &[(&str, Setting)],
+        sound: Option<Sound>,
+    ) -> Result<Self, Unknown> {
+        let values = tree(settings);
+        let read = |params: Params| {
+            voices::Instrument::read(name, params, |_| sound.ok_or(Missing::Instrument))
+        };
+        let asked = Asked::default();
+        let kind =
+            read(Params::noting(&values, &asked)).map_err(|_| Unknown::Instrument(name.into()))?;
+        let asked = asked.into_inner();
+        let Some((path, _)) = settings
+            .iter()
+            .find(|(path, _)| !asked.contains(ending(path)))
+        else {
+            return Ok(Self { kind });
+        };
+        // Some settings only count once there is a filter.
+        let mut values = values;
+        let filter = values.entry("filter").or_insert(Value::Null);
+        if !filter.is_object() {
+            *filter = Value::Object(Map::new());
+        }
+        let takes = Takes::default();
+        let _ = read(Params::listing(&values, &takes));
+        let takes = takes.into_inner();
+        Err(match takes.get(*path) {
+            Some(wanted) => Unknown::Value {
+                instrument: name.into(),
+                setting: (*path).into(),
+                wanted: wanted.clone(),
+            },
+            None => Unknown::Setting {
+                instrument: name.into(),
+                setting: (*path).into(),
+                choices: takes
+                    .keys()
+                    .filter(|key| {
+                        let group = format!("{key}.");
+                        !takes.keys().any(|other| other.starts_with(&group))
+                    })
+                    .cloned()
+                    .collect(),
+            },
+        })
+    }
+}
+
+/// How a setting is noted once it is used: by its own name and that of the group around it.
+fn ending(path: &str) -> &str {
+    path.rmatch_indices('.')
+        .nth(1)
+        .and_then(|(dot, _)| path.get(dot + 1..))
+        .unwrap_or(path)
+}
+
+/// The settings as a song has them, with groups inside each other.
+fn tree(settings: &[(&str, Setting)]) -> Map<String, Value> {
+    let mut values = Map::new();
+    for (path, setting) in settings {
+        let setting = match setting {
+            Setting::Number(seconds) if path.rsplit('.').next() == Some("release") => {
+                // Not `max`, which would make a number of what is none.
+                Setting::Number(if *seconds < RELEASE {
+                    RELEASE
+                } else {
+                    *seconds
+                })
+            }
+            other => *other,
+        };
+        put(&mut values, path, setting.value());
+    }
+    values
+}
+
+fn put(values: &mut Map<String, Value>, path: &str, value: Value) {
+    match path.split_once('.') {
+        None => {
+            values.insert(path.into(), value);
+        }
+        Some((group, rest)) => {
+            let group = values
+                .entry(group)
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Value::Object(group) = group {
+                put(group, rest, value);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn message(name: &str, settings: &[(&str, Setting)]) -> String {
+        Instrument::named(name, settings)
+            .expect_err("not an instrument")
+            .to_string()
+    }
+
+    #[test]
+    fn every_instrument_of_the_language_has_its_name_in_the_list() {
+        let all: BTreeMap<String, f32> =
+            serde_json::from_str(include_str!("../../../fixtures/gains.json")).expect("names");
+        let playable: Vec<String> = all
+            .into_keys()
+            .filter(|name| name != "bus" && name != "sample")
+            .collect();
+        assert_eq!(playable, Instrument::names());
+        for name in Instrument::names() {
+            assert!(Instrument::named(name, &[]).is_ok(), "{name}");
+        }
+    }
+
+    #[test]
+    fn what_does_not_exist_is_named_with_what_does() {
+        for name in ["bus", "banjo", "Piano"] {
+            let message = message(name, &[]);
+            assert!(message.starts_with(&format!("there is no instrument '{name}', only ")));
+            assert!(message.contains("acoustic-guitar, arp, bass-303, "));
+        }
+        assert_eq!(
+            message("sample", &[]),
+            "a 'sample' needs a sound: use Instrument::of_sound"
+        );
+        assert_eq!(
+            message("bass808", &[("cutoff", 1.0.into())]),
+            "'bass808' has no setting 'cutoff', only drive, envelope.attack, envelope.decay, envelope.release, \
+             envelope.sustain, pitchFall, pitchFrom"
+        );
+        assert_eq!(
+            message("hammond", &[("decay", 1.0.into())]),
+            "'hammond' has no settings, so 'decay' does nothing"
+        );
+        assert!(message("synth", &[("cutoff", 1.0.into())]).ends_with(
+            "only envelope.attack, envelope.decay, envelope.release, envelope.sustain, filter.Q, filter.frequency, \
+             filter.type, frequency, wave"
+        ));
+    }
+
+    #[test]
+    fn a_wrong_value_is_named_with_what_it_can_be() {
+        for (settings, wanted) in [
+            (
+                ("wave", Setting::Word("saw")),
+                "'wave' of 'synth' has to be 'sine' or 'triangle' or 'square' or 'sawtooth'",
+            ),
+            (
+                ("frequency", Setting::Number(f32::NAN)),
+                "'frequency' of 'synth' has to be a number from 1 to 20000",
+            ),
+            (
+                ("filter", Setting::Number(800.0)),
+                "'filter' of 'synth' has to be settings of its own, each with a name like 'filter.…'",
+            ),
+            (
+                ("filter.Q", Setting::Switch(true)),
+                "'filter.Q' of 'synth' has to be a number from -30 to 30",
+            ),
+        ] {
+            assert_eq!(message("synth", &[settings]), wanted);
+        }
+        assert_eq!(
+            message("hihat", &[("open", 1.0.into())]),
+            "'open' of 'hihat' has to be true or false"
+        );
+    }
+
+    #[test]
+    fn a_group_in_a_group_can_be_set() {
+        let usual = Instrument::named("subsynth", &[]).expect("a synth");
+        let slow = Instrument::named("subsynth", &[("filter.adsr.attack", 0.5.into())]);
+        assert_ne!(slow.expect("a synth"), usual);
+        let message = message("subsynth", &[("filter.adsr.attack", true.into())]);
+        assert!(message.starts_with("'filter.adsr.attack' of 'subsynth' has to be a number"));
+    }
+}
