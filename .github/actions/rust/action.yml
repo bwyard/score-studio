@@ -1,11 +1,19 @@
 name: Rust
 description: What every Rust job needs. The versions are pinned in the repository.
+inputs:
+  window:
+    description: Whether the job builds the app as well, which needs the headers of the browser it shows.
+    default: "false"
 runs:
   using: composite
   steps:
     - name: Install the audio headers
       shell: bash
       run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libasound2-dev
+    - name: Install the browser headers
+      if: inputs.window == 'true'
+      shell: bash
+      run: sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev
     - name: Install the toolchain
       shell: bash
       # The machine comes with a stable that can be a release behind, and installing does not update it.

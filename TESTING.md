@@ -30,13 +30,20 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
-| A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
+| A window that plays something else than the command line | `same-as-command-line.test.ts`, in Node and in the workers of the app: every example, every documented command, every name a song can import, and edits. Both have to send the engine the same lines |
+| An edit in the window that stops or breaks the music: a mistake, a loop without an end, many edits at once | `conductor.test.ts` for every order of events, `playing.spec.ts` in the built window |
+| Work that is lost after a crash, a full disk or a click on another song | `files.rs` in `score-host`, `desk.test.ts`, `files.spec.ts` |
+| A song that reads files, uses the network or controls the app | `room.spec.ts` lets a song try |
+| A light in the code at the wrong step, or before it is heard | `lights.test.ts`, `editor.test.ts`, `seeing.spec.ts` |
+| A window that somebody cannot see, read or use with the keyboard | `everybody.spec.ts` checks nine states at three sizes with axe, in Chromium and WebKit |
+| A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver and what the window decides |
 
 The tests of the engine are one program, `crates/score-engine/tests/engine`, with a file for each subject. A new file is a `mod` in its `main.rs`. As programs of their own each had to be linked after every change, and mutation tests do that hundreds of times. `audio_thread.rs` stays apart, because it counts what the whole program allocates.
 
 ## What no test covers
 
 - **Whether it sounds good.** The tests check numbers. Someone has to listen: `pnpm render` writes any song to a file.
+- **The app as a whole.** The tests of the window have a made-up Tauri behind them, and those of `score-host` a made-up window and device. Before a release, start the app on Windows, macOS and Linux, and play, edit, save and open a song.
 - **Real audio devices.** `conduct.rs` plays through a made-up one. Before a release, play a song on Windows, macOS and Linux.
 - **How fast it is on a real computer.** CI only compares: with `main` on the same machine, and all cores with one. Run the `load` example for real numbers: 32 tracks have to stay under 25% of real time.
 
@@ -47,7 +54,8 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask check` | Before a push. Format, lints, tests, dependencies |
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
-| `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
+| `pnpm test:window` | After changing the window. Needs its browsers once: `pnpm --filter @score/studio-app exec playwright install chromium webkit` |
+| `pnpm mutants` | After changing the resolver or `packages/studio`. The first time takes about half an hour, and after that only what changed is tried |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |

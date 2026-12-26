@@ -2,7 +2,7 @@
 
 Live coding for electronic music. Songs are JavaScript, sound is computed in Rust.
 
-This is the new home of [Score](https://github.com/bwyard/score). It is early: every instrument and effect of the song language makes sound. There is no app yet. To make music today, use the original.
+This is the new home of [Score](https://github.com/bwyard/score). It is early: every instrument and effect of the song language makes sound. The app is a first version without an installer, started from this repository.
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
@@ -20,6 +20,8 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/live` | Decides which bars to send when a song or its seed changes |
 | `packages/perform` | Reads songs and plays them through edits. The commands and the app share it. It needs no files and no Node |
 | `packages/studio` | What the app does, without a window: the room where a song runs, and playing and editing it |
+| `apps/studio` | The app: a window with an editor, in Svelte and [Tauri](https://tauri.app) |
+| `packages/ui` | The buttons, menus and dialogs of the window, and its colours |
 | `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
@@ -27,6 +29,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `crates/score-effects` | Reverb, delay, grains and a body that rings, also for other programs |
 | `crates/score-samples` | Reads sound files |
 | `crates/score-device` | Sends the sound to the speakers or to a file |
+| `crates/score-host` | The engine and the song files, for the window |
 | `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
@@ -35,7 +38,7 @@ The [commands](docs/commands.md) and [functions](docs/functions.md) pages explai
 
 ## Working on it
 
-Needs Node 22.15+, pnpm 10 and Rust. On Linux, also `libasound2-dev`.
+Needs Node 22.15+, pnpm 10 and Rust. On Linux, also `libasound2-dev` and `libwebkit2gtk-4.1-dev`.
 
 ```
 pnpm install
@@ -81,6 +84,18 @@ pnpm play song.js
 The sound is worked out 80 ms ahead, so a computer that is busy for a moment is not heard. `--ahead 40` reacts faster, and `--ahead 200` survives more.
 
 Save the file and the change is heard from the next bar. If an edit has a mistake, the old version keeps playing and the mistake is explained. Anything in the song that does nothing yet is named. Add a number to stop after that many bars.
+
+### In a window
+
+```
+pnpm studio
+```
+
+This builds and opens Score Studio: the code, Play, and what each track does. `Ctrl+Enter` plays an edit from the next bar, `Ctrl+.` stops, and `Ctrl+Shift+.` is silent at once. The steps light up as you hear them. `M` and `S` next to a track write `mute` and `solo` in the song. Unsaved work is there again after a crash. `F1` shows every key.
+
+A song in the window can use everything a song on the command line can, except its own modules, TypeScript and Node. It runs where it cannot reach files or the network. With `SCORE_OUTPUT=silent` the app plays without a sound device.
+
+It needs [what Tauri needs](https://tauri.app/start/prerequisites/).
 
 ### Writing it to a file
 
