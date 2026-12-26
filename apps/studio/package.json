@@ -22,6 +22,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
     "@lezer/highlight": "^1.2.5",
+    "@score/edits": "workspace:*",
     "@score/perform": "workspace:*",
     "@score/reference": "workspace:*",
     "@score/studio": "workspace:*",

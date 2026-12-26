@@ -41,6 +41,9 @@
       "path": "packages/reference"
     },
     {
+      "path": "packages/edits"
+    },
+    {
       "path": "packages/studio"
     }
   ]

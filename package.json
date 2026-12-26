@@ -29,6 +29,7 @@
     "@score/bar-plan": "workspace:*",
     "@score/core": "workspace:*",
     "@score/dsl": "workspace:*",
+    "@score/edits": "workspace:*",
     "@score/effects": "workspace:*",
     "@score/instruments": "workspace:*",
     "@score/live": "workspace:*",

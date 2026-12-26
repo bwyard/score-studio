@@ -17,6 +17,9 @@ importers:
       '@score/dsl':
         specifier: workspace:*
         version: link:packages/dsl
+      '@score/edits':
+        specifier: workspace:*
+        version: link:packages/edits
       '@score/effects':
         specifier: workspace:*
         version: link:packages/effects
@@ -122,6 +125,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@score/edits':
+        specifier: workspace:*
+        version: link:../../packages/edits
       '@score/perform':
         specifier: workspace:*
         version: link:../../packages/perform
@@ -206,6 +212,18 @@ importers:
       '@score/pattern':
         specifier: workspace:*
         version: link:../pattern
+
+  packages/edits:
+    dependencies:
+      '@score/dsl':
+        specifier: workspace:*
+        version: link:../dsl
+      '@score/instruments':
+        specifier: workspace:*
+        version: link:../instruments
+      '@score/reference':
+        specifier: workspace:*
+        version: link:../reference
 
   packages/effects:
     dependencies:
