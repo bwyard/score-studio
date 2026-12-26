@@ -57,11 +57,12 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
 | `pnpm test:window` | After changing the window. Needs its browsers once: `pnpm --filter @score/studio-app exec playwright install chromium webkit` |
 | `pnpm mutants` | After changing the resolver or `packages/studio`. The first time takes about half an hour, and after that only what changed is tried |
+| `pnpm mutants:reference` | After changing completion, help or search |
 | `cargo xtask coverage` | To find code no test reaches. `pnpm test:coverage` does it for TypeScript, without `packages/ui`: its tests run in a browser |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
 
-CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+CI runs these too, all but `pnpm mutants:reference`, which takes several minutes: run that yourself. Once a week it fuzzes for half an hour and mutates everything.
 
 When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test engine commands::`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 

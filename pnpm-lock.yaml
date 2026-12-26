@@ -41,6 +41,9 @@ importers:
       '@score/play':
         specifier: workspace:*
         version: link:packages/play
+      '@score/reference':
+        specifier: workspace:*
+        version: link:packages/reference
       '@score/resolver':
         specifier: workspace:*
         version: link:packages/resolver
@@ -267,6 +270,12 @@ importers:
       '@score/resolver':
         specifier: workspace:*
         version: link:../resolver
+
+  packages/reference:
+    devDependencies:
+      acorn:
+        specifier: ^8.19.2
+        version: 8.19.2
 
   packages/resolver:
     dependencies:

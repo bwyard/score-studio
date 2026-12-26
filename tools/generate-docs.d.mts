@@ -22,6 +22,11 @@ export type Comments = {
   readonly groups: ReadonlyArray<{ readonly instrument?: string; readonly title: string; readonly summary: string; readonly methods: ReadonlyArray<Documented> }>
   readonly functions: ReadonlyArray<Documented>
 }
+import type { CallExpression } from 'typescript'
+/** The first example, and what is around the call in it. */
+export declare const placeOf: (item: { readonly name: string; readonly examples: ReadonlyArray<string> }) => { readonly call: CallExpression } | undefined
+/** The values of a call with another one in some place. */
+export declare const valuesWith: (call: CallExpression, place: number, value: string) => ReadonlyArray<string>
 export declare const readComments: () => Comments
 export declare const runExample: (code: string) => ReadonlyArray<unknown>
 export declare const runItem: (item: Documented, code: string) => ReadonlyArray<unknown>

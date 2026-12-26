@@ -38,6 +38,9 @@
       "path": "packages/play"
     },
     {
+      "path": "packages/reference"
+    },
+    {
       "path": "packages/studio"
     }
   ]
