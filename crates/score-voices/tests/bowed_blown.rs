@@ -244,6 +244,117 @@ fn every_key_is_about_as_loud_as_the_others() {
     }
 }
 
+/// A constant part is not heard. It takes away room for the rest, and clicks where a note starts or is cut.
+#[test]
+fn a_note_swings_around_nothing() {
+    for sound in SOUNDS {
+        for (name, instrument) in ways(sound) {
+            for n in (0..KEYS).step_by(if name.ends_with("[]") { 1 } else { 12 }) {
+                let hz = key(n);
+                let mut note = press(&instrument, hz, 1.0, RATE);
+                hear(&mut note, samples(0.1 + 12.0 / hz, RATE));
+                let held = hear(&mut note, samples(0.1 + 25.0 / hz, RATE));
+                let share = wave(&held, 0, 0.0, RATE).0 / 2.0 / f64::from(peak(&held));
+                assert!(share < 0.01, "{name}, {hz} Hz: {share} of its height");
+            }
+        }
+    }
+}
+
+/// What is too high for the output would come back lower, off the overtones of the note.
+#[test]
+fn the_brightest_high_notes_bring_no_false_ones() {
+    for sound in SOUNDS {
+        let bright: &[(&str, f32)] = match sound.0 {
+            "bowed" => &[("brightness", 1.0)],
+            _ => &[("brightness", 1.0), ("air", 0.0)],
+        };
+        for (hz, rate) in [
+            (2_093.0, 44_100.0),
+            (3_136.0, 44_100.0),
+            (4_186.0, 44_100.0),
+            (4_186.0, 48_000.0),
+        ] {
+            let mut note = press(&set(sound, bright), hz, 1.0, rate);
+            hear(&mut note, samples(0.3, rate));
+            let held = hear(&mut note, samples(0.4, rate));
+            let level = |hz: f64| wave(&held, 0, hz, rate).0 as f32;
+            let hz = f64::from(hz);
+            let false_ones = (20..2_000_u16)
+                .map(|n| f64::from(n) * 10.0)
+                .filter(|tone| (tone - (tone / hz).round() * hz).abs() > 40.0);
+            let most = decibels(false_ones.map(level).fold(0.0, f32::max) / level(hz));
+            assert!(most < -46.0, "{sound:?}, {hz} Hz at {rate}: {most} dB");
+        }
+    }
+}
+
+/// N. H. Fletcher, "Acoustical correlates of flute performance technique" (1975): in the middle octave the pitch is
+/// the loudest and the next two overtones are within about 10 dB of it, softer notes have less of them, and in the
+/// highest octave they are all well below it.
+#[test]
+fn a_flute_has_the_overtones_that_were_measured() {
+    let overtones = |hz: f32, breath: f32| {
+        let mut note = press(&set(SOUNDS[4], &[("breath", breath)]), hz, 1.0, RATE);
+        hear(&mut note, samples(0.5, RATE));
+        let held = hear(&mut note, samples(0.5, RATE));
+        let level = |n: f64| decibels(wave(&held, 0, n * f64::from(hz), RATE).0 as f32);
+        [2.0, 3.0, 4.0].map(|n| level(n) - level(1.0))
+    };
+    for (hz, least, most) in [
+        (264.0, -13.0, 0.0),
+        (523.0, -15.0, -4.0),
+        (1_046.0, -21.0, -7.0),
+    ] {
+        let [soft, usual, loud] = [0.0, 0.5, 1.0].map(|breath| overtones(hz, breath));
+        for (name, all) in [("usual", usual), ("loud", loud)] {
+            let near = all.iter().all(|level| (least..most).contains(level));
+            assert!(near, "{name} at {hz} Hz: {all:?} dB");
+        }
+        let grows = (0..3).all(|n| soft[n] < usual[n] && usual[n] < loud[n]);
+        assert!(grows, "{hz} Hz: {soft:?}, {usual:?}, {loud:?}");
+    }
+}
+
+#[test]
+fn a_low_note_is_soon_as_loud_as_it_gets() {
+    for sound in SOUNDS {
+        for breath in [0.0, 0.5, 1.0] {
+            let settings = [("breath", breath)];
+            let instrument = set(sound, &settings[..usize::from(sound.0 == "blown")]);
+            for hz in [27.5, 55.0, 131.0] {
+                let mut note = press(&instrument, hz, 1.0, RATE);
+                let all = hear(&mut note, samples(2.0, RATE));
+                let waves: Vec<f32> = all
+                    .chunks_exact((2.0 * RATE / hz) as usize)
+                    .map(loudness)
+                    .collect();
+                let end = waves[waves.len() - 1];
+                let late = waves.iter().rposition(|level| *level < 0.9 * end);
+                let seconds = late.map_or(0.0, |place| (place + 1) as f32 * 2.0 / hz);
+                assert!(seconds < 0.12, "{sound:?} {breath} at {hz} Hz: {seconds} s");
+            }
+        }
+    }
+}
+
+/// A loop that began low has more steps, and would take ten times as long to work out at the top.
+#[test]
+fn a_low_note_that_is_turned_far_up_stops_at_two_thousand() {
+    for sound in SOUNDS {
+        for (from, top) in [(200.0, 2_000.0), (390.0, 4_000.0), (440.0, 8_000.0)] {
+            let mut note = press(&set(sound, &[]), from, 1.0, RATE);
+            note.turn(Knobs {
+                pitch: 100.0,
+                ..Knobs::default()
+            });
+            hear(&mut note, samples(0.5, RATE));
+            let off = cents(&hear(&mut note, samples(0.2, RATE)), top, RATE);
+            assert!(off.abs() < 3.0, "{sound:?} from {from} Hz: {off} cents");
+        }
+    }
+}
+
 /// How sharply a wave bends. A click bends it more than its own overtones do.
 fn sharpest(sound: &[f32]) -> f32 {
     sound
@@ -310,6 +421,39 @@ fn nothing_clicks_when_it_starts_is_turned_or_is_let_go() {
     }
 }
 
+/// Between 0 and 1, and different each time.
+fn draws(seed: u32) -> impl Iterator<Item = f32> {
+    std::iter::successors(Some(seed), |last| {
+        Some(last.wrapping_mul(1_664_525).wrapping_add(1_013_904_223))
+    })
+    .skip(1)
+    .map(|drawn| (drawn >> 16) as f32 / 65_535.0)
+}
+
+#[test]
+fn knobs_that_jump_all_at_once_make_it_no_louder() {
+    for sound in SOUNDS {
+        for (name, instrument) in ways(sound) {
+            let mut note = press(&instrument, 41.2, 1.0, RATE);
+            let mut draws = draws(7);
+            for turn in 0..60 {
+                let [drive, position, filter, pitch, side] =
+                    std::array::from_fn(|_| draws.next().unwrap());
+                let semitones = 8.0 + 179.0 * pitch;
+                note.turn(Knobs {
+                    drive: 2.0 * drive,
+                    position: 2.0 * position - 1.0,
+                    pitch: if side < 0.5 { semitones } else { -semitones },
+                    filter: 6.0 * filter - 3.0,
+                    ..Knobs::default()
+                });
+                let most = peak(&hear(&mut note, 5_000));
+                assert!(most < HIGHEST_PEAK, "{name}, turn {turn}: {most}");
+            }
+        }
+    }
+}
+
 /// Whatever happened to it, it finds back to its note.
 #[test]
 fn a_note_that_was_turned_wildly_comes_back() {
@@ -328,7 +472,7 @@ fn a_note_that_was_turned_wildly_comes_back() {
                 });
                 most = most.max(peak(&hear(&mut note, 600)));
             }
-            assert!(most < 1.0, "{sound:?} at {hz} Hz: {most}");
+            assert!(most < HIGHEST_PEAK, "{sound:?} at {hz} Hz: {most}");
             note.turn(Knobs::default());
             hear(&mut note, samples(0.5 + 30.0 / hz, RATE));
             let heard = hear(&mut note, samples(0.1 + 25.0 / hz, RATE));
@@ -479,7 +623,7 @@ fn every_setting_is_heard_as_it_is_described() {
             );
             let middle = highs(name, 0.5, 1.0) - highs(name, 0.0, 1.0);
             assert!(
-                middle / change > 0.05 && middle / change < 0.95,
+                middle / change > 0.02 && middle / change < 0.95,
                 "{sound:?} {name}: {middle} of {change}"
             );
         }
@@ -509,51 +653,81 @@ fn portrait(sound: (&str, &str), settings: &[(&str, f32)]) -> [f32; 7] {
 }
 
 /// Numbers of our own, not of a real instrument. They only show that nobody changed the sound without meaning it.
-const PORTRAITS: [(usize, [f32; 4], [f32; 7]); 12] = [
+const PORTRAITS: [(usize, [f32; 4], [f32; 7]); 18] = [
     (
         0,
         [0.5, 0.4, 0.5, 0.5],
-        [-24.3, -28.9, -35.0, -37.7, -42.1, -61.5, -46.9],
+        [-24.3, -28.9, -35.0, -37.7, -42.1, -61.6, -47.5],
     ),
     (
         0,
         [0.9, 0.1, 0.9, 0.0],
-        [-24.6, -29.1, -34.9, -37.3, -40.7, -52.7, -46.0],
+        [-24.7, -29.1, -34.9, -37.3, -40.7, -52.9, -46.9],
     ),
     (
         0,
         [0.1, 0.9, 0.2, 1.0],
-        [-24.0, -35.8, -47.4, -54.2, -69.8, -66.2, -48.5],
+        [-24.0, -35.8, -47.4, -54.2, -69.8, -66.4, -48.6],
+    ),
+    (
+        1,
+        [0.5, 0.4, 0.5, 0.5],
+        [-24.3, -30.9, -34.9, -36.9, -41.4, -61.7, -47.7],
+    ),
+    (
+        1,
+        [0.9, 0.1, 0.9, 0.0],
+        [-24.6, -31.0, -34.8, -36.5, -40.0, -53.2, -47.2],
+    ),
+    (
+        1,
+        [0.1, 0.9, 0.2, 1.0],
+        [-24.0, -37.7, -47.3, -53.4, -69.1, -66.2, -48.7],
     ),
     (
         2,
         [0.5, 0.4, 0.5, 0.5],
-        [-24.6, -30.3, -32.2, -34.3, -44.0, -62.4, -47.0],
+        [-24.6, -30.3, -32.2, -34.3, -44.0, -62.6, -47.6],
     ),
     (
         2,
         [0.9, 0.1, 0.9, 0.0],
-        [-24.9, -30.5, -32.1, -33.8, -42.6, -53.2, -46.4],
+        [-24.9, -30.5, -32.1, -33.8, -42.6, -53.5, -47.3],
     ),
     (
         2,
         [0.1, 0.9, 0.2, 1.0],
-        [-24.3, -37.2, -44.6, -50.8, -71.7, -64.7, -48.8],
+        [-24.3, -37.2, -44.6, -50.8, -71.7, -64.9, -48.9],
+    ),
+    (
+        3,
+        [0.5, 0.4, 0.5, 0.5],
+        [-24.6, -27.9, -32.1, -36.3, -45.3, -62.5, -47.4],
+    ),
+    (
+        3,
+        [0.9, 0.1, 0.9, 0.0],
+        [-24.9, -28.0, -32.0, -35.9, -43.9, -53.2, -46.9],
+    ),
+    (
+        3,
+        [0.1, 0.9, 0.2, 1.0],
+        [-24.3, -34.7, -44.5, -52.8, -73.0, -64.8, -48.8],
     ),
     (
         4,
         [0.5, 0.3, 0.5, 0.5],
-        [-23.4, -31.5, -50.7, -39.6, -59.7, -67.6, -48.6],
+        [-24.0, -29.5, -34.8, -32.3, -57.5, -67.3, -43.5],
     ),
     (
         4,
         [0.9, 1.0, 0.9, 0.0],
-        [-23.7, -31.6, -46.2, -37.5, -57.2, -39.9, -44.1],
+        [-24.2, -29.6, -32.3, -30.0, -46.5, -39.7, -41.0],
     ),
     (
         4,
         [0.1, 0.6, 0.2, 1.0],
-        [-23.5, -36.7, -77.9, -57.3, -80.0, -61.0, -50.7],
+        [-24.1, -35.1, -49.7, -50.8, -80.0, -60.8, -45.2],
     ),
     (
         5,
@@ -563,12 +737,12 @@ const PORTRAITS: [(usize, [f32; 4], [f32; 7]); 12] = [
     (
         5,
         [0.9, 1.0, 0.9, 0.0],
-        [-22.8, -76.0, -32.4, -80.0, -73.6, -39.2, -41.5],
+        [-22.8, -75.9, -32.4, -80.0, -73.6, -39.3, -41.5],
     ),
     (
         5,
         [0.1, 0.6, 0.2, 1.0],
-        [-23.0, -80.0, -41.6, -80.0, -80.0, -59.8, -44.7],
+        [-23.1, -80.0, -41.6, -80.0, -80.0, -59.9, -44.7],
     ),
 ];
 

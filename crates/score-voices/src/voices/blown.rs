@@ -32,10 +32,17 @@ const HARDEST: f32 = 0.87;
 const NARROW: f32 = 1.5;
 const WIDE: f32 = 6.0;
 /// How far the edge is from the middle of the jet, next to its width.
-const ASIDE: f32 = 0.6;
+const ASIDE: f32 = 0.4;
+/// Pitch in Hz up to which more of a wave gets out of a flute the higher it is, and how
+/// many times higher than the note that is at most, or a low one would be all breath.
+const OPEN: f32 = 1_500.0;
+const FURTHEST: f32 = 4.0;
 /// What is left of a wave after both ends.
 const REED_KEEPS: f32 = 0.95;
 const JET_KEEPS: f32 = 0.9;
+/// How much less that is in a flute that starts, and for how many waves. It gets to the same sound, but sooner.
+const EAGER: f32 = 0.5;
+const SETTLED: f32 = 6.0;
 /// Share of its level that a wave of 3 kHz loses in the pipe.
 const ROUNDED: f32 = 0.1;
 /// How much of the breath is heard by itself, next to the note.
@@ -88,7 +95,6 @@ impl BlownSettings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Blown {
     settings: BlownSettings,
-    breath: f32,
     /// Where the jet is: the sum of half a wave, around half a wave ago.
     jet: Sum,
     pub wave: Wave,
@@ -98,6 +104,13 @@ pub struct Blown {
 #[inline]
 fn jet(place: f32) -> f32 {
     place / (1.0 + place * place).sqrt()
+}
+
+/// How far the jet swings for a wave whose mean over half of it is 1.
+fn swing(breath: f32) -> f32 {
+    // That mean is less than the height of the wave.
+    let least = FRAC_PI_2 * (1.0 + ASIDE * ASIDE).powf(1.5);
+    NARROW * (WIDE / NARROW).powf(breath) * least
 }
 
 /// How much higher the pressure outside a reed is than inside, when the two together with the air it lets in make
@@ -123,8 +136,15 @@ impl Blown {
         let hz = note.frequency.unwrap_or(440.0);
         let mut wave = Wave::start(note, hz, settings.touch, settings.level);
         let steps = wave.steps;
-        // Already swinging a little, so that it is on the right pitch from the start.
-        wave.long = Ring::filled(|ago| 0.3 * lfo_sine((1.0 - ago / steps).rem_euclid(1.0)));
+        // Already swinging as it will, so that it is on the right pitch from the start.
+        let swing = swing(settings.breath) / FRAC_PI_2;
+        wave.long = Ring::filled(|ago| {
+            let sine = lfo_sine((1.0 - ago / steps).rem_euclid(1.0));
+            match settings.mouth {
+                Mouth::Jet => jet(ASIDE + swing * sine) - jet(ASIDE),
+                Mouth::Reed => 0.3 * sine,
+            }
+        });
         let steps = whole(f64::from(steps)) as usize;
         let mut jet = Sum::default();
         for ago in steps / 4 + 1..=steps * 3 / 4 {
@@ -132,7 +152,6 @@ impl Blown {
         }
         Self {
             settings,
-            breath: settings.breath,
             jet,
             wave,
         }
@@ -142,56 +161,51 @@ impl Blown {
     fn swing(&mut self, sample_rate: f32, motion: Motion) -> [f32; TOGETHER] {
         let settings = self.settings;
         let rate = self.wave.rate(sample_rate, motion);
-        let to_breath = (settings.breath * motion.drive).clamp(0.0, 1.0);
-        if self.wave.is_new() {
-            self.breath = to_breath;
-        }
-        let open = BRIGHTER * settings.brightness + 1.5 * (to_breath - 0.5);
-        self.wave.open(open, rate, motion);
+        let breath = (settings.breath * motion.drive).clamp(0.0, 1.0);
+        let open = BRIGHTER * settings.brightness + 1.5 * (breath - 0.5);
+        let corner = match settings.mouth {
+            Mouth::Jet => OPEN.min(FURTHEST * rate / self.wave.steps),
+            Mouth::Reed => 0.0,
+        };
+        self.wave.open(open, corner, sample_rate, motion);
         let rounding = Loss::rounding(ROUNDED, 3_000.0, rate);
         let air = settings.air * settings.air;
         let steps = whole(f64::from(self.wave.steps)) as usize;
         let half = self.wave.steps / 2.0;
-        let Self {
-            breath, jet: sum, ..
-        } = self;
+        let waves = self.wave.seconds(sample_rate) * rate / self.wave.steps;
+        let Self { jet: sum, .. } = self;
         let Wave {
             long: pipe,
             loss,
-            tone,
+            ear,
             hiss,
             reader,
             ..
         } = &mut self.wave;
-        let blow = |breath: &mut f32| {
-            *breath += 0.01 * (to_breath - *breath);
-            *breath
-        };
         match settings.mouth {
             Mouth::Reed => reader.read(rate / sample_rate, || {
-                let pressure = SOFTEST + (HARDEST - SOFTEST) * blow(breath);
+                let pressure = SOFTEST + (HARDEST - SOFTEST) * breath;
                 let pressure = pressure * (1.0 + 0.1 * air * hiss.step());
                 let comes = -REED_KEEPS * loss.step(pipe.ago(steps / 2 - 1), rounding);
                 let inside = pressure - reed(pressure - 2.0 * comes);
                 pipe.push(inside - comes);
-                CLARINET * tone.step(inside / pressure + HISS * air * hiss.step())
+                CLARINET * ear.step(inside / pressure, HISS * air * hiss.step())
             }),
             Mouth::Jet => {
                 let straight = jet(ASIDE);
-                // The mean of half a wave is that much less than its height.
-                let least = FRAC_PI_2 * (1.0 + ASIDE * ASIDE).powf(1.5);
+                let keeps = JET_KEEPS - EAGER * (-waves / SETTLED).exp();
+                let rough = air * (1.0 - JET_KEEPS) / (1.0 - keeps);
+                let swing = swing(breath);
+                let lift = 1.0 + SOFT * (1.0 - breath) * (1.0 - breath);
                 reader.read(rate / sample_rate, || {
-                    let breath = blow(breath);
-                    let swing = NARROW * (WIDE / NARROW).powf(breath) * least;
-                    let comes = JET_KEEPS * loss.step(pipe.ago(steps - 1), rounding);
+                    let comes = keeps * loss.step(pipe.ago(steps - 1), rounding);
                     let (new, old) = (pipe.ago(steps / 4), pipe.ago(steps * 3 / 4));
                     // Half of the first and the last, so that the middle is half a wave ago.
                     let mean = (sum.step(new, old) + (old - new) / 2.0) / half;
-                    let edge = ASIDE + air * hiss.step();
-                    let blown = (1.0 - JET_KEEPS) * (jet(edge - swing * mean) - straight);
+                    let edge = ASIDE + rough * hiss.step();
+                    let blown = (1.0 - keeps) * (jet(edge - swing * mean) - straight);
                     pipe.push(comes + blown);
-                    let lift = 1.0 + SOFT * (1.0 - breath) * (1.0 - breath);
-                    FLUTE * tone.step(lift * (comes + blown) + HISS * air * hiss.step())
+                    FLUTE * ear.step(lift * (comes + blown), HISS * air * hiss.step())
                 })
             }
         }

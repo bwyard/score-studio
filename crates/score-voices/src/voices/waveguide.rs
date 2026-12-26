@@ -2,8 +2,8 @@
 //!
 //! A loop of a note always takes the same whole number of steps. Its pitch is how fast the steps follow each other, not
 //! how many there are. So a note is exactly in tune at every pitch, sample rate and setting, all that a corner or a
-//! reed adds are true overtones, and the lowest note needs no more memory than any other. What is heard is read
-//! between the steps, at the rate of the output.
+//! reed adds in the loop are true overtones, and the lowest note needs no more memory than any other. What is heard is
+//! read between the steps, at the rate of the output, after a filter that takes away most of what is too high for it.
 //!
 //! The rest follows J. O. Smith, "Physical Audio Signal Processing" (2010), and V. Välimäki and T. I. Laakso,
 //! "Principles of fractional delay filters" (2000).
@@ -14,17 +14,24 @@ use super::{Note, has_ended, white_noise};
 use crate::convert::{approximate, narrow, whole};
 use crate::motion::Motion;
 use prime_osc::{AdsrParams, AdsrState, adsr_curve_step};
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 /// Samples of the output that are worked out at once.
 pub const TOGETHER: usize = EVERY as usize;
 /// Steps of the longest loop. A power of two, as [`Ring`] needs.
 pub const LONGEST: usize = 256;
 /// The highest pitch in Hz. Anything above plays this one.
-pub const HIGHEST: f32 = 8_000.0;
+const HIGHEST: f32 = 8_000.0;
+/// The most steps in a second. A note that is turned up further than its loop can go stays there.
+const FASTEST: f32 = 512_000.0;
+/// Where the filter against false tones starts, as a share of the sample rate, and how round its three parts are.
+const FENCE: f32 = 0.41;
+const ROUND: [f32; 3] = [1.932, 1.414, 0.518];
 /// Hz above which the sound is dark with `brightness` at 0, and how many octaves higher that is at 1.
 const DARKEST: f32 = 1_080.0;
 pub const BRIGHTER: f32 = 4.2;
+/// What is lower than this share of a pitch is not of the note.
+const LEAST: f32 = 0.05;
 /// Seconds that a quick tap counts as, so that it is heard.
 const TAP: f32 = 0.05;
 
@@ -39,9 +46,9 @@ fn steps(hz: f32) -> f32 {
     }
 }
 
-/// A pitch that can be played at this sample rate.
-fn playable(hz: f32, sample_rate: f32) -> f32 {
-    hz.clamp(1.0, HIGHEST.min(0.4 * sample_rate))
+/// A pitch that a loop of so many steps can play at this sample rate.
+fn playable(hz: f32, steps: f32, sample_rate: f32) -> f32 {
+    hz.clamp(1.0, HIGHEST.min(FASTEST / steps).min(0.4 * sample_rate))
 }
 
 /// The curve through four values in a row, `share` of the way from the second to the third.
@@ -111,7 +118,7 @@ pub struct Loss {
 impl Loss {
     /// How much each neighbour counts when `hz` has to lose `share` of its level, at so many steps in a second.
     pub fn rounding(share: f32, hz: f32, rate: f32) -> f32 {
-        let turn = (TAU * hz / rate).min(std::f32::consts::PI);
+        let turn = (TAU * hz / rate).min(PI);
         (share / (2.0 * (1.0 - turn.cos()))).min(0.25)
     }
 
@@ -125,7 +132,7 @@ impl Loss {
 
 /// How bright it is: a low-pass filter of 12 dB per octave that leaves the pitch of the note as loud as it was.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Tone {
+struct Tone {
     share: f32,
     lift: f32,
     once: f32,
@@ -134,17 +141,90 @@ pub struct Tone {
 
 impl Tone {
     /// Set it for the next steps. It is never lower than the note itself, or there would be nothing but noise.
-    pub fn open(&mut self, cutoff: f32, hz: f32, rate: f32) {
+    fn open(&mut self, cutoff: f32, hz: f32, rate: f32) {
         let cutoff = cutoff.clamp(hz, 20_000.0_f32.max(hz));
         self.share = 1.0 - (-TAU * cutoff / rate).exp();
         self.lift = 1.0 + (hz / cutoff) * (hz / cutoff);
     }
 
     #[inline]
-    pub fn step(&mut self, value: f32) -> f32 {
-        self.once += self.share * (value - self.once);
+    fn step(&mut self, value: f32) -> f32 {
+        // Not at the end, where a jump of the pitch would raise what is already in here.
+        self.once += self.share * (value * self.lift - self.once);
         self.twice += self.share * (self.once - self.twice);
-        self.twice * self.lift
+        self.twice
+    }
+}
+
+/// Takes away what is lower than a pitch, the constant part first of all, and leaves the note as loud as it was.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Rise {
+    share: f32,
+    lift: f32,
+    mean: f32,
+}
+
+impl Rise {
+    fn from(&mut self, corner: f32, hz: f32, rate: f32) {
+        self.share = 1.0 - (-TAU * corner / rate).exp();
+        self.lift = (1.0 + (corner / hz) * (corner / hz)).sqrt();
+    }
+
+    #[inline]
+    fn step(&mut self, value: f32) -> f32 {
+        self.mean += self.share * (value - self.mean);
+        (value - self.mean) * self.lift
+    }
+}
+
+/// A filter as A. Simper wrote it down in "Linear trapezoidal integrated state variable filter" (2013).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Filter {
+    shares: [f32; 3],
+    low: f32,
+    band: f32,
+}
+
+impl Filter {
+    /// Set it to a pitch, and to how wide its band is as a share of that.
+    pub fn tune(&mut self, hz: f32, width: f32, rate: f32) {
+        // One that is too high for this rate sits at the highest pitch there is.
+        let turn = (PI * hz / rate).min(1.5).tan();
+        let first = 1.0 / (1.0 + turn * (turn + width));
+        self.shares = [first, turn * first, turn * turn * first];
+    }
+
+    /// What is in its band and what is below, of the next value.
+    #[inline]
+    pub fn step(&mut self, value: f32) -> [f32; 2] {
+        let [first, second, third] = self.shares;
+        let change = value - self.low;
+        let band = first * self.band + second * change;
+        let low = self.low + second * self.band + third * change;
+        self.band = 2.0 * band - self.band;
+        self.low = 2.0 * low - self.low;
+        [band, low]
+    }
+}
+
+/// What is heard of a loop.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ear {
+    rise: Rise,
+    tone: Tone,
+    /// Takes away what is too high for the output, where it would come back as a false lower tone.
+    fence: [Filter; ROUND.len()],
+}
+
+impl Ear {
+    /// The next step of a loop, with some breath in it.
+    #[inline]
+    pub fn step(&mut self, value: f32, hiss: f32) -> f32 {
+        let toned = self.tone.step(self.rise.step(value) + hiss);
+        self.fence.iter_mut().fold(toned, |value, filter| {
+            let [_, low] = filter.step(value);
+            low
+        })
     }
 }
 
@@ -266,7 +346,7 @@ pub struct Wave {
     pub long: Ring<LONGEST>,
     pub short: Ring<{ LONGEST / 4 }>,
     pub loss: Loss,
-    pub tone: Tone,
+    pub ear: Ear,
     pub reader: Reader,
     pub hiss: Hiss,
     stroke: Stroke,
@@ -282,7 +362,7 @@ impl Wave {
             long: Ring::filled(|_| 0.0),
             short: Ring::filled(|_| 0.0),
             loss: Loss::default(),
-            tone: Tone::default(),
+            ear: Ear::default(),
             reader: Reader::default(),
             hiss: Hiss(note.seed),
             stroke: Stroke::start(times, note.gate),
@@ -291,13 +371,19 @@ impl Wave {
 
     /// Steps in a second that give the note its pitch.
     pub fn rate(&self, sample_rate: f32, motion: Motion) -> f32 {
-        playable(self.hz * motion.pitch, sample_rate) * self.steps
+        playable(self.hz * motion.pitch, self.steps, sample_rate) * self.steps
     }
 
-    /// Set how bright the next samples are, in octaves above the darkest.
-    pub fn open(&mut self, octaves: f32, rate: f32, motion: Motion) {
+    /// Set how bright the next samples are, in octaves above the darkest, and the pitch in Hz below which it gets quieter.
+    pub fn open(&mut self, octaves: f32, corner: f32, sample_rate: f32, motion: Motion) {
+        let rate = self.rate(sample_rate, motion);
+        let hz = rate / self.steps;
         let cutoff = DARKEST * octaves.exp2() * self.touch * motion.filter;
-        self.tone.open(cutoff, rate / self.steps, rate);
+        self.ear.tone.open(cutoff, hz, rate);
+        self.ear.rise.from(corner.max(LEAST * hz), hz, rate);
+        for (filter, round) in self.ear.fence.iter_mut().zip(ROUND) {
+            filter.tune(FENCE * sample_rate, round, rate);
+        }
     }
 
     /// Seconds since the note started.
@@ -365,13 +451,16 @@ mod tests {
     #[test]
     fn a_pitch_stays_where_it_can_be_played() {
         let all = [
-            (0.1, RATE),
-            (440.0, RATE),
-            (9_000.0, RATE),
-            (9_000.0, 10_000.0),
+            (0.1, 64.0, RATE),
+            (440.0, 64.0, RATE),
+            (9_000.0, 64.0, RATE),
+            (9_000.0, 64.0, 10_000.0),
+            // One that started low and is turned up.
+            (9_000.0, 128.0, RATE),
+            (9_000.0, 256.0, RATE),
         ];
-        let played = all.map(|(hz, rate)| playable(hz, rate));
-        assert_eq!(played, [1.0, 440.0, 8_000.0, 4_000.0]);
+        let played = all.map(|(hz, steps, rate)| playable(hz, steps, rate));
+        assert_eq!(played, [1.0, 440.0, 8_000.0, 4_000.0, 4_000.0, 2_000.0]);
     }
 
     #[test]
@@ -434,6 +523,93 @@ mod tests {
         // Never below the pitch.
         assert_near(through(880.0, 10.0), through(880.0, 440.0), 0.0);
         assert_near(through(9_000.0, 90_000.0), through(9_000.0, 20_000.0), 0.0);
+    }
+
+    /// How high a wave at `hz` is after a filter.
+    fn after(hz: f32, mut step: impl FnMut(f32) -> f32) -> f32 {
+        let heard: Vec<f32> = (0..24_000).map(|n| step(sine(hz, n))).collect();
+        height(&heard)
+    }
+
+    #[test]
+    fn what_is_lower_than_the_note_is_taken_away() {
+        for (corner, below) in [(22.0, 0.44), (440.0, 0.1)] {
+            let rise = || {
+                let mut rise = Rise::default();
+                rise.from(corner, 440.0, RATE);
+                rise
+            };
+            let through = |hz: f32| {
+                let mut rise = rise();
+                after(hz, |x| rise.step(x))
+            };
+            assert_near(through(440.0), 1.0, 0.03);
+            let lift = (1.0 + (corner / 440.0_f32).powi(2)).sqrt();
+            assert_near(
+                through(corner),
+                std::f32::consts::FRAC_1_SQRT_2 * lift,
+                0.03,
+            );
+            assert_near(through(corner / 10.0), 0.0995 * lift, 0.03);
+            assert!(through(10.0) < below);
+            let mut constant = rise();
+            assert!((0..24_000).fold(1.0, |_, _| constant.step(1.0)).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn a_filter_lets_its_band_through_and_what_is_below() {
+        let through = |hz: f32| {
+            [0, 1].map(|part| {
+                let mut filter = Filter::default();
+                filter.tune(500.0, 0.25, RATE);
+                after(hz, |x| filter.step(x)[part])
+            })
+        };
+        // As high as its band is narrow.
+        let [band, low] = through(500.0);
+        assert_near(band, 4.0, 0.05);
+        assert_near(low, 4.0, 0.05);
+        // Half of the power at both sides of a band that is a quarter of its pitch wide.
+        for side in [441.4, 566.4] {
+            assert_near(
+                through(side)[0],
+                4.0 * std::f32::consts::FRAC_1_SQRT_2,
+                0.05,
+            );
+        }
+        let [band, low] = through(50.0);
+        assert_near(band, 0.1, 0.01);
+        assert_near(low, 1.01, 0.01);
+        let [band, low] = through(5_000.0);
+        assert!(band < 0.11 && low < 0.011);
+    }
+
+    #[test]
+    fn a_filter_that_is_too_high_for_the_steps_does_no_harm() {
+        let mut filter = Filter::default();
+        filter.tune(2_500.0, 1.0, 1_000.0);
+        assert!((0..500).all(|_| filter.step(1.0).iter().all(|x| x.abs() < 1.5)));
+    }
+
+    #[test]
+    fn what_is_too_high_for_the_output_is_not_heard() {
+        // A loop of 64 steps that is four times as fast as the output.
+        let rate = 4.0 * RATE;
+        let through = |hz: f32| {
+            let mut wave = wave(rate / 64.0, 1.0, 1);
+            wave.open(9.0, 0.0, RATE, Motion::STILL);
+            let sound = (0..24_000_u16).map(|n| {
+                let value = (TAU * hz * f32::from(n) / rate).sin();
+                wave.ear.step(value, 0.0)
+            });
+            height(&sound.collect::<Vec<_>>())
+        };
+        let usual = through(6_000.0);
+        assert!(through(15_000.0) > 0.6 * usual, "{}", through(15_000.0));
+        for hz in [30_000.0, 40_000.0, 60_000.0] {
+            assert!(through(hz) < 0.12 * usual, "{hz}: {}", through(hz));
+        }
     }
 
     #[test]
@@ -500,7 +676,8 @@ mod tests {
             let mut wave = wave(110.0, velocity, 1);
             wave.open(
                 octaves,
-                256.0 * 110.0,
+                0.0,
+                RATE,
                 Motion {
                     filter,
                     ..Motion::STILL
@@ -509,9 +686,9 @@ mod tests {
             let mut wanted = Tone::default();
             let cutoff = DARKEST * octaves.exp2() * velocity.powf(1.5) * filter;
             wanted.open(cutoff, 110.0, 256.0 * 110.0);
-            assert_near(wave.tone.share, wanted.share, 1e-6);
-            assert_near(wave.tone.lift, wanted.lift, 1e-6);
-            wave.tone.share
+            assert_near(wave.ear.tone.share, wanted.share, 1e-6);
+            assert_near(wave.ear.tone.lift, wanted.lift, 1e-6);
+            wave.ear.tone.share
         };
         let usual = toned(1.0, 2.0, 1.0);
         assert!(toned(0.5, 2.0, 1.0) < usual && toned(1.0, 2.0, 0.5) < usual);

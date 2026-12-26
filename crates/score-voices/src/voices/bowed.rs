@@ -15,16 +15,15 @@
 //! - J. C. Schelleng, "The bowed string and the player" (1973), for how much pressure the string takes at each place
 
 use super::Note;
-use super::waveguide::{BRIGHTER, Loss, Ring, TOGETHER, Wave};
+use super::waveguide::{BRIGHTER, Filter, Loss, Ring, TOGETHER, Wave};
 use crate::motion::Motion;
 use crate::params::Params;
 use prime_osc::AdsrParams;
-use std::f32::consts::PI;
 
 /// Friction of rosin while it sticks and when it slips fast.
 const STICKS: f32 = 0.8;
 const SLIDES: f32 = 0.3;
-/// Speed at which it is halfway between them, next to that of the bow.
+/// Speed at which it is halfway between them, next to that of the bow. Our choice, not from the paper.
 const HALFWAY: f32 = 0.2;
 /// Where the bow is with `position` at 0 and 1, as a share of the string from the bridge.
 const NEAREST: f32 = 0.06;
@@ -83,55 +82,13 @@ impl BowedSettings {
     }
 }
 
-/// One place where the body rings.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Resonance {
-    first: f32,
-    second: f32,
-    third: f32,
-    narrow: f32,
-    level: f32,
-    low: f32,
-    band: f32,
-}
-
-impl Resonance {
-    /// A band-pass filter as A. Simper wrote it down in "Linear trapezoidal integrated state variable filter" (2013).
-    fn new((hz, narrow, level): (f32, f32, f32), sample_rate: f32) -> Self {
-        // One that is too high for this sample rate rings at the highest pitch there is, where nothing is left of it.
-        let turn = (PI * hz / sample_rate).min(1.5).tan();
-        let width = 1.0 / narrow;
-        let first = 1.0 / (1.0 + turn * (turn + width));
-        Self {
-            first,
-            second: turn * first,
-            third: turn * turn * first,
-            narrow: width,
-            level,
-            low: 0.0,
-            band: 0.0,
-        }
-    }
-
-    /// What it adds to a sample.
-    #[inline]
-    fn step(&mut self, sample: f32) -> f32 {
-        let change = sample - self.low;
-        let band = self.first * self.band + self.second * change;
-        let low = self.low + self.second * self.band + self.third * change;
-        self.band = 2.0 * band - self.band;
-        self.low = 2.0 * low - self.low;
-        self.level * self.narrow * band
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bowed {
     settings: BowedSettings,
     /// Share of the string between the bridge and the bow.
     place: f32,
     pull: f32,
-    body: [Resonance; 3],
+    body: [Filter; 3],
     /// The long loop runs from the bow to the nut and back, the short one to the bridge.
     pub wave: Wave,
 }
@@ -172,7 +129,7 @@ impl Bowed {
             settings,
             place,
             pull: pull(settings.pressure, place),
-            body: [Resonance::default(); 3],
+            body: [Filter::default(); 3],
             wave,
         }
     }
@@ -187,13 +144,13 @@ impl Bowed {
         let to_pull = pull(pressure, to_place);
         if self.wave.is_new() {
             (self.place, self.pull) = (to_place, to_pull);
-            self.body = BODY.map(|(hz, narrow, level)| {
-                Resonance::new((hz * settings.body, narrow, level), sample_rate)
-            });
+            for (filter, (hz, narrow, _)) in self.body.iter_mut().zip(BODY) {
+                filter.tune(hz * settings.body, 1.0 / narrow, sample_rate);
+            }
         }
         // A heavy bow makes the corner sharper, and so does one near the bridge.
         let open = BRIGHTER * settings.brightness + 1.5 * (pressure - position - 0.1);
-        self.wave.open(open, rate, motion);
+        self.wave.open(open, 0.0, sample_rate, motion);
         let scratch = (-self.wave.seconds(sample_rate) / SCRATCH_SECONDS).exp();
         let rough = ROUGH * (1.0 + SCRATCH * scratch);
         let rounding = Loss::rounding(ROUNDED, 4_000.0, rate);
@@ -203,7 +160,7 @@ impl Bowed {
             long: to_nut,
             short: to_bridge,
             loss,
-            tone,
+            ear,
             hiss,
             reader,
             ..
@@ -221,10 +178,16 @@ impl Bowed {
             let push = pushed(apart, pull, HALFWAY * *place);
             to_nut.push(from_bridge + push);
             to_bridge.push(from_nut + push);
-            tone.step(arrives)
+            ear.step(arrives, 0.0)
         });
         for sample in &mut sound {
-            let rings: f32 = self.body.iter_mut().map(|ring| ring.step(*sample)).sum();
+            let places = self.body.iter_mut().zip(BODY);
+            let rings: f32 = places
+                .map(|(filter, (_, narrow, level))| {
+                    let [band, _] = filter.step(*sample);
+                    level / narrow * band
+                })
+                .sum();
             *sample = LEVEL * (*sample + rings);
         }
         sound
@@ -247,7 +210,6 @@ impl Bowed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::f32::consts::TAU;
 
     fn assert_near(one: f32, other: f32, within: f32) {
         assert!((one - other).abs() <= within, "{one}, not {other}");
@@ -278,29 +240,5 @@ mod tests {
             assert_near(push, pull * friction, 1e-5);
             assert_near(pushed(-apart, pull, halfway), -push, 0.0);
         }
-    }
-
-    #[test]
-    fn the_body_rings_at_its_pitch_and_not_far_from_it() {
-        let rate = 48_000.0;
-        let through = |hz: f32| {
-            let mut ring = Resonance::new((500.0, 4.0, 0.7), rate);
-            (0..24_000_u16)
-                .map(|n| ring.step((TAU * hz * f32::from(n) / rate).sin()))
-                .skip(12_000)
-                .fold(0.0_f32, |most, x| most.max(x.abs()))
-        };
-        assert_near(through(500.0), 0.7, 0.01);
-        // Half of the power at both sides of a band that is a quarter of its pitch wide.
-        for side in [441.4, 566.4] {
-            assert_near(through(side), 0.7 * std::f32::consts::FRAC_1_SQRT_2, 0.01);
-        }
-        assert!(through(50.0) < 0.03 && through(5_000.0) < 0.03);
-    }
-
-    #[test]
-    fn a_body_that_is_too_high_for_the_sample_rate_does_no_harm() {
-        let mut ring = Resonance::new((2_500.0, 1.0, 0.7), 1_000.0);
-        assert!((0..500).all(|_| ring.step(1.0).abs() < 1.0));
     }
 }
