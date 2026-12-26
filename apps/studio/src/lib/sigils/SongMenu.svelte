@@ -21,7 +21,7 @@
 
 {#snippet entries(list: ReadonlyArray<readonly [Action, string]>)}
   {#each list as [action, label] (action)}
-    <MenuEntry {label} keys={keysOf(action, isMac)} onpick={() => { onact(action) }} />
+    <MenuEntry {label} keys={keysOf(action, isMac)[0]} onpick={() => { onact(action) }} />
   {/each}
 {/snippet}
 

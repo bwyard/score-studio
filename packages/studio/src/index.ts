@@ -9,7 +9,7 @@ export type { Desk, DeskEffect, DeskEvent, Destination, Notice, Panel } from './
 export { beatAt, GLOW, lightsAt } from './lights.js'
 export type { Lights, SoundingBar } from './lights.js'
 export { actionFor, keysOf, SHORTCUTS } from './shortcuts.js'
-export type { Action, Pressed, Shortcut } from './shortcuts.js'
+export type { Action, Combination, Pressed, Shortcut } from './shortcuts.js'
 export { newestOf, statusOf } from './status.js'
 export type { Status } from './status.js'
 export { withImport } from './imports.js'

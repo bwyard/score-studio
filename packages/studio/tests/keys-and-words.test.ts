@@ -3,7 +3,7 @@ import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpene
 import type { Pressed } from '../src/index.js'
 
 const press = (key: string, more: Partial<Pressed> = {}): Pressed =>
-  ({ key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...more })
+  ({ key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === '.' ? 'Period' : key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...more })
 
 describe('keys', () => {
   it('finds what each key does', () => {
@@ -14,13 +14,34 @@ describe('keys', () => {
   })
 
   it('goes by what is written on the key, on every keyboard', () => {
-    // An American, a German and a French one with Shift.
-    expect(['>', ':', '.'].map(key => actionFor(press(key, { shiftKey: true }), false))).toEqual(['panic', 'panic', 'panic'])
+    const at = (code: string, key: string, shiftKey = false) => actionFor(press(key, { code, shiftKey }), false)
+    // American, German and Canadian.
+    expect([at('Period', '.'), at('Period', '>', true), at('Period', ':', true), at('Period', '.', true)]).toEqual(['stop', 'panic', 'panic', 'panic'])
     // On a Dvorak keyboard, v is where the American one has its dot.
-    const onDvorak = (key: string, shiftKey = false) => actionFor({ ...press(key, { shiftKey }), code: 'Period' } as Pressed, false)
-    expect([onDvorak('v'), onDvorak('V', true), onDvorak('v', true)]).toEqual([undefined, undefined, undefined])
-    expect(actionFor({ ...press('.'), code: 'KeyE' } as Pressed, false)).toBe('stop')
-    expect(actionFor(press('>'), false)).toBeUndefined()
+    expect([at('Period', 'v'), at('Period', 'V', true), at('KeyE', '.'), at('KeyE', '>', true)]).toEqual([undefined, undefined, 'stop', 'panic'])
+    // A French one has its dot on another key, with Shift.
+    expect([at('Comma', '.', true), at('Period', '/', true)]).toEqual(['stop', undefined])
+  })
+
+  it('is not silent for the keys beside it', () => {
+    const at = (code: string, key: string) => actionFor(press(key, { code, shiftKey: true }), false)
+    // Shift and ; on American, British and Dvorak ones, and Shift and < on German, French and Swiss ones.
+    expect([at('Semicolon', ':'), at('KeyZ', ':'), at('IntlBackslash', '>'), at('Backquote', '>')]).toEqual([undefined, undefined, undefined, undefined])
+    expect(actionFor(press('>', { code: 'Period' }), false)).toBeUndefined()
+  })
+
+  it('can always stop the sound with a key that is the same everywhere', () => {
+    expect(actionFor(press('F8', { ctrlKey: false }), false)).toBe('stop')
+    expect(actionFor(press('F8', { ctrlKey: false, shiftKey: true }), true)).toBe('panic')
+    expect(actionFor(press('F8'), false)).toBeUndefined()
+  })
+
+  it('knows the letters of a keyboard with another script', () => {
+    const at = (code: string, key: string, shiftKey = false) => actionFor(press(key, { code, shiftKey }), false)
+    expect([at('KeyS', 'ы'), at('KeyS', 'Ы', true), at('KeyO', 'щ'), at('KeyN', 'т')]).toEqual(['save', 'saveAs', 'open', 'new'])
+    // The dot is on another key there, and where the American one has it is a letter.
+    expect([at('Slash', '.'), at('Period', 'ю'), at('Period', 'Ю', true)]).toEqual(['stop', 'stop', 'panic'])
+    expect([at('KeyZ', 'я'), at('KeyS', 'σ'), at('KeyN', '’'), at('KeyS', 'ş')]).toEqual([undefined, 'save', undefined, undefined])
   })
 
   it('leaves other keys to the editor', () => {
@@ -33,13 +54,15 @@ describe('keys', () => {
   it('has Cmd on a Mac', () => {
     expect(actionFor(press('s', { ctrlKey: false, metaKey: true }), true)).toBe('save')
     expect(actionFor(press('s'), true)).toBeUndefined()
-    expect(keysOf('saveAs', true)).toEqual(['Cmd', 'Shift', 'S'])
-    expect(keysOf('keys', true)).toEqual(['F1'])
-    expect(keysOf('run', false)).toEqual(['Ctrl', 'Enter'])
+    expect(keysOf('saveAs', true)).toEqual([['Cmd', 'Shift', 'S']])
+    expect(keysOf('keys', true)).toEqual([['F1']])
+    expect(keysOf('run', false)).toEqual([['Ctrl', 'Enter']])
+    expect(keysOf('panic', false)).toEqual([['Ctrl', 'Shift', '.'], ['Shift', 'F8']])
   })
 
   it('has no key twice', () => {
-    expect(new Set(SHORTCUTS.map(({ key, shift }) => `${key} ${String(shift)}`)).size).toBe(SHORTCUTS.length)
+    const all = SHORTCUTS.flatMap(({ keys }) => keys).map(({ key, shift }) => `${key} ${String(shift)}`)
+    expect(new Set(all).size).toBe(all.length)
   })
 })
 
