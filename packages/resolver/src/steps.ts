@@ -1,4 +1,4 @@
-import { isPhrase, shiftedPhrase, withSteps } from '@score/dsl'
+import { isPhrase, isRest, shiftedPhrase, withSteps } from '@score/dsl'
 import type { PartDescriptor, Phrase, Variation } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
@@ -55,10 +55,7 @@ type Transform = (pattern: Pattern) => Pattern
 
 const range = (length: number): ReadonlyArray<number> => Array.from({ length }, (_, i) => i)
 
-const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
-
-export const isHit = (value: StepValue | undefined): value is StepValue =>
-  typeof value === 'string' ? !RESTS.includes(value) : value !== undefined && value > 0
+export const isHit = (value: StepValue | undefined): value is StepValue => !isRest(value)
 
 /** The list that a function of a song gave back. */
 export const listFrom = <T>(word: string, given: ReadonlyArray<T>): ReadonlyArray<T> => {

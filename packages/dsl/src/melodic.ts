@@ -11,7 +11,7 @@ import { fromProps } from './fromProps.js'
 import { isOptions, problem } from './options.js'
 import type { Movable, Values } from './setting.js'
 import { patternFields } from './shape.js'
-import { isPitch, namesIn, readPhrase } from './notation.js'
+import { isPitch, isRest, namesIn, readPhrase } from './notation.js'
 import { readChord } from './theory.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
@@ -337,11 +337,12 @@ export const Bass303 = (pitch?: string | Bass303Props): Bass303Part =>
     }, makeBass303),
   )
 
-const namesOf = (text: string): string[] => {
-  const names = [...namesIn(readPhrase(text))]
-  if (names.length > 0) return names
-  const fix = "Write its notes first, then what it plays, e.g. arp('c4 e4 g4').play('x*8')."
-  throw ScoreError(`arp — there are no notes in "${text}". ${fix}`, { received: text, fix, docs: '' })
+const ARP_FIX = "Write its notes first, then what it plays, e.g. arp('c4 e4 g4').play('x*8')."
+
+/** A song in JavaScript can also leave them out. */
+const arpFields = (given: string | (string | number)[] | ArpDSLProps = []): Partial<PartDescriptor> => {
+  if (typeof given === 'string') return arpFields([...namesIn(readPhrase(given))])
+  return Array.isArray(given) ? { props: { notes: given }, _notes: given } : fromProps(given)
 }
 
 // ── Arp ───────────────────────────────────────────────────────────────────────
@@ -359,11 +360,10 @@ const namesOf = (text: string): string[] => {
  * ```
  */
 export const Arp = (notes: string | (string | number)[] | ArpDSLProps): ChainablePart => {
-  const chord = typeof notes === 'string' ? namesOf(notes) : notes
-  return createPart({
-    instrumentType: 'arp',
-    ...(Array.isArray(chord) ? { props: { notes: chord }, _notes: chord } : fromProps(chord)),
-  })
+  const fields = arpFields(notes)
+  if (fields._notes?.some(note => !isRest(note)) === true) return createPart({ instrumentType: 'arp', ...fields })
+  const problem = typeof notes === 'string' ? `there are no notes in "${notes}"` : 'it has no notes'
+  throw ScoreError(`arp — ${problem}. ${ARP_FIX}`, { received: notes, fix: ARP_FIX, docs: '' })
 }
 
 // ── Sample ────────────────────────────────────────────────────────────────────

@@ -38,6 +38,18 @@ describe('Arp', () => {
   })
 })
 
+describe('an arp without notes', () => {
+  it.each<[string, () => unknown]>([
+    ['an empty list',         () => Arp([])],
+    ['no options',            () => Arp({} as never)],
+    ['an empty list in them', () => Arp({ notes: [] })],
+    ['nothing',               () => Arp(undefined as never)],
+    ['only rests',            () => Arp(['-', '~', 0])],
+    ['only rests in text',    () => Arp('~ ~')],
+    ['only hits in text',     () => Arp('x x')],
+  ])('is explained with an example: %s', (_name, make) => { expect(make).toThrow(/^arp — .*no notes.*arp\('c4 e4 g4'\)/) })
+})
+
 describe('melodic factories return ChainablePart', () => {
   it('Synth returns synth descriptor', () => {
     const s = Synth()

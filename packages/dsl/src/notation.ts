@@ -318,6 +318,21 @@ export const readSetting = (text: string): Phrase => {
 export const isPhrase = (pattern: unknown): pattern is Phrase =>
   typeof pattern === 'object' && pattern !== null && 'events' in pattern
 
+const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
+
+/**
+ * Whether a step or a note in a list is a rest.
+ *
+ * @param value - A note, a hit, or one of `'~'`, `'-'`, `'.'`, `'r'`, `''` and `0`, which are rests.
+ * @returns `true` for a rest.
+ *
+ * @example
+ * ```ts
+ * ['a3', '-', 'e4', 0].filter(note => !isRest(note)) // → ['a3', 'e4']
+ * ```
+ */
+export const isRest = (value: unknown): boolean => typeof value === 'string' ? RESTS.includes(value) : !(Number(value) > 0)
+
 /** Whether text is just a pitch, such as `'a2'`. */
 export const isPitch = (text: string): boolean => noteName(text.trim()) !== undefined
 
