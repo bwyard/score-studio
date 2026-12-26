@@ -24,7 +24,7 @@ mod voices;
 
 pub use instrument::{Instrument, Setting, Unknown};
 pub use live::{Key, Knobs, LiveNote, LiveNotes};
-pub use params::Accepts;
+pub use params::{Accepts, Listed, Unit, Usual};
 pub use sound::{Frame, Sound};
 
 /// What only the engine needs, to start the same voices at times it knows ahead.

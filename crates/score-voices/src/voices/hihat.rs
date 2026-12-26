@@ -32,12 +32,18 @@ impl HihatSettings {
 /// How a hi-hat dies: a closed one in a curve, an open one almost in a straight line. Measured from
 /// recordings of a TR-808.
 pub fn fade(params: Params, always_open: bool) -> Strike {
-    let open = params.flag("open") || always_open;
+    // One that is always open takes the word from a song, but it is nothing to set.
+    let open = if always_open {
+        let _ = params.is_marked("open");
+        true
+    } else {
+        params.flag("open")
+    };
     let (length, bend) = if open { (0.3, 0.5) } else { (0.08, CURVED) };
     Strike {
         attack: 0.001,
         hold: 0.0,
-        length: params.seconds("decay").unwrap_or(length),
+        length: params.seconds_or("decay", length),
         bend,
     }
 }

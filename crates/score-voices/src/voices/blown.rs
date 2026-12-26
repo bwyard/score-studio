@@ -74,7 +74,7 @@ pub struct BlownSettings {
 
 impl BlownSettings {
     pub fn read(params: Params) -> Self {
-        let share = |name: &str, usual: f32| params.number(name, 0.0..=1.0).unwrap_or(usual);
+        let share = |name: &str, usual: f32| params.number_or(name, 0.0..=1.0, usual);
         let sounds = [("flute", Mouth::Jet), ("clarinet", Mouth::Reed)];
         Self {
             level: params.group("envelope").envelope(AdsrParams {
@@ -83,7 +83,7 @@ impl BlownSettings {
                 sustain: 0.9,
                 release: 0.1,
             }),
-            mouth: params.one_of("sound", &sounds).unwrap_or(Mouth::Jet),
+            mouth: params.one_of_or("sound", &sounds, Mouth::Jet),
             breath: share("breath", 0.5),
             air: share("air", 0.3),
             brightness: share("brightness", 0.5),

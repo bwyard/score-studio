@@ -31,10 +31,10 @@ impl SnareSettings {
             rattle: Strike {
                 attack: 0.001,
                 hold: 0.0,
-                length: params.seconds("decay").unwrap_or(0.12),
+                length: params.seconds_or("decay", 0.12),
                 bend: 1.0,
             },
-            tone: params.number("tone", 20.0..=20_000.0).unwrap_or(5_000.0),
+            tone: params.number_or("tone", 20.0..=20_000.0, 5_000.0),
         }
     }
 }

@@ -22,16 +22,16 @@ impl KickSettings {
     /// Songs give these settings either directly or inside `synth`.
     pub fn read(params: Params) -> Self {
         let synth = params.group("synth");
-        let hz = |params: Params| params.number("frequency", 1.0..=20_000.0);
-        let drop = |params: Params| params.seconds("pitchDrop");
-        let drop_seconds = drop(synth).or(drop(params)).unwrap_or(0.1);
+        let hz = params.number_also("frequency", 1.0..=20_000.0);
+        let drop = params.number_also("pitchDrop", 0.0..=60.0);
+        let drop_seconds = synth.seconds_or("pitchDrop", drop.unwrap_or(0.1));
         Self {
-            hz: hz(synth).or(hz(params)).unwrap_or(50.0),
+            hz: synth.number_or("frequency", 1.0..=20_000.0, hz.unwrap_or(50.0)),
             drop_seconds,
             level: Strike {
                 attack: 0.001,
                 hold: 0.15,
-                length: params.seconds("decay").unwrap_or(drop_seconds + TAIL),
+                length: params.seconds_or("decay", drop_seconds + TAIL),
                 bend: CURVED,
             },
         }
@@ -74,5 +74,37 @@ impl Kick {
             tone * level.level(age),
             (!level.is_over(age)).then_some(next),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn kick(settings: &Value) -> KickSettings {
+        KickSettings::read(Params::new(settings.as_object().expect("settings")))
+    }
+
+    #[test]
+    fn its_settings_can_be_given_with_or_without_synth() {
+        for (name, value) in [("frequency", 80.0), ("pitchDrop", 0.3)] {
+            let plain = kick(&json!({ name: value }));
+            assert_ne!(plain, kick(&json!({})), "{name}");
+            assert_eq!(plain, kick(&json!({ "synth": { name: value } })), "{name}");
+        }
+    }
+
+    #[test]
+    fn it_rings_on_after_its_fall_unless_a_song_says_how_long() {
+        let longer = kick(&json!({ "pitchDrop": 0.3 })).level.length
+            - kick(&json!({ "pitchDrop": 0.1 })).level.length;
+        assert!((longer - 0.2).abs() < 1.0e-6, "{longer}");
+        assert_eq!(
+            kick(&json!({ "pitchDrop": 0.3, "decay": 0.5 }))
+                .level
+                .length,
+            0.5
+        );
     }
 }

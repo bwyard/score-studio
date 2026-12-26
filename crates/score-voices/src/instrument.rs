@@ -1,4 +1,4 @@
-use crate::params::{Accepts, Asked, Params, Takes};
+use crate::params::{Accepts, Asked, Listed, Params, Takes};
 use crate::sound::Sound;
 use crate::voices::{self, Missing, NAMES};
 use serde_json::{Map, Value};
@@ -133,24 +133,28 @@ impl Instrument {
         &NAMES
     }
 
-    /// Every setting of an instrument, or of `sample`, and what it can be, in the order of the alphabet.
+    /// Every setting of an instrument, or of `sample`, in the order of the alphabet: what it can be, and what it is when
+    /// nobody sets it.
     ///
     /// `filter.Q` is in decibels, from -30 to 30. With the `filter.type` `bandpass` it is a ratio from 0.01 to 100.
     ///
     /// ```
-    /// use score_voices::{Accepts, Instrument};
+    /// use score_voices::{Accepts, Instrument, Usual};
     ///
     /// let settings = Instrument::settings("piano")?;
-    /// assert_eq!(settings[2], ("touch".into(), Accepts::Number(0.0..=1.0)));
+    /// let (name, touch) = &settings[2];
+    /// assert_eq!(name, "touch");
+    /// assert_eq!(touch.accepts, Accepts::Number(0.0..=1.0));
+    /// assert_eq!(touch.usual, Some(Usual::Number(0.5)));
     /// # Ok::<(), score_voices::Unknown>(())
     /// ```
-    pub fn settings(name: &str) -> Result<Vec<(String, Accepts)>, Unknown> {
+    pub fn settings(name: &str) -> Result<Vec<(String, Listed)>, Unknown> {
         if name != "sample" && !NAMES.contains(&name) {
             return Err(Unknown::Instrument(name.into()));
         }
         Ok(listed(name, Map::new())
             .into_iter()
-            .filter(|(_, accepts)| *accepts != Accepts::Group)
+            .filter(|(_, listed)| listed.accepts != Accepts::Group)
             .collect())
     }
 
@@ -206,20 +210,20 @@ impl Instrument {
         // A number in the place of a group is why the settings of the group are not used.
         let wrong = unused
             .iter()
-            .find(|path| takes.get(**path) == Some(&Accepts::Group))
+            .find(|path| takes.get(**path).map(|listed| &listed.accepts) == Some(&Accepts::Group))
             .unwrap_or(first);
         Err(match takes.get(*wrong) {
             Some(wanted) => Unknown::Value {
                 instrument: name.into(),
                 setting: (*wrong).into(),
-                wanted: wanted.clone(),
+                wanted: wanted.accepts.clone(),
             },
             None => Unknown::Setting {
                 instrument: name.into(),
                 setting: (*wrong).into(),
                 choices: takes
                     .into_iter()
-                    .filter(|(_, accepts)| *accepts != Accepts::Group)
+                    .filter(|(_, listed)| listed.accepts != Accepts::Group)
                     .map(|(path, _)| path)
                     .collect(),
             },
@@ -228,7 +232,7 @@ impl Instrument {
 }
 
 /// What every setting of an instrument can be, next to these.
-fn listed(name: &str, mut values: Map<String, Value>) -> BTreeMap<String, Accepts> {
+fn listed(name: &str, mut values: Map<String, Value>) -> BTreeMap<String, Listed> {
     // Some settings only count once there is a filter.
     let filter = values.entry("filter").or_insert(Value::Null);
     if !filter.is_object() {
@@ -280,6 +284,7 @@ fn put(values: &mut Map<String, Value>, path: &str, value: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Unit, Usual};
 
     fn message(name: &str, settings: &[(&str, Setting)]) -> String {
         Instrument::named(name, settings)
@@ -299,6 +304,129 @@ mod tests {
         for name in Instrument::names() {
             assert!(Instrument::named(name, &[]).is_ok(), "{name}");
         }
+    }
+
+    fn set(name: &str, settings: &[(&str, Setting)]) -> Instrument {
+        Instrument::named(name, settings).expect("an instrument")
+    }
+
+    /// Every setting of every instrument, as `("piano", "touch", …)`.
+    fn everything() -> impl Iterator<Item = (&'static str, String, Listed)> {
+        Instrument::names().iter().flat_map(|name| {
+            let settings = Instrument::settings(name).expect("settings");
+            settings
+                .into_iter()
+                .map(|(path, listed)| (*name, path, listed))
+        })
+    }
+
+    /// The list is what others draw their knobs from, so a knob nobody touched has to change nothing.
+    #[test]
+    fn a_setting_at_its_usual_value_changes_nothing() {
+        let changed = everything().filter_map(|(name, path, listed)| {
+            let usual: Setting = match listed.usual.as_ref()? {
+                Usual::Number(number) => (*number).into(),
+                Usual::Word(word) => word.as_str().into(),
+                Usual::Switch(is_on) => (*is_on).into(),
+            };
+            // These have no filter until a song asks for one.
+            let is_new = path.starts_with("filter.") && ["synth", "arp"].contains(&name);
+            let others = if is_new {
+                vec![("filter.type", "lowpass".into())]
+            } else {
+                vec![]
+            };
+            let all = [&others[..], &[(path.as_str(), usual)]].concat();
+            (set(name, &all) != set(name, &others)).then(|| format!("{name} {path} {usual:?}"))
+        });
+        assert_eq!(changed.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    /// An operator has no fixed pitch until it gets one. An electric piano has two lengths, one while the key is held and
+    /// one that is heard, and `decay` sets both.
+    fn has_none(name: &str, path: &str) -> bool {
+        path.rsplit('.').next() == Some("fixed")
+            || (["rhodes", "wurlitzer"].contains(&name) && path == "envelope.decay")
+    }
+
+    #[test]
+    fn a_usual_value_is_one_that_can_be_set() {
+        let wrong = everything().filter(|(name, path, listed)| !match (
+            &listed.accepts,
+            &listed.usual,
+        ) {
+            (Accepts::Number(_), None) => has_none(name, path),
+            (Accepts::Number(range), Some(Usual::Number(number))) => range.contains(number),
+            (Accepts::Whole(range), Some(Usual::Number(number))) => {
+                range.contains(number) && number.fract() == 0.0
+            }
+            (Accepts::Numbers(numbers), Some(Usual::Number(number))) => numbers.contains(number),
+            (Accepts::Words(words), Some(Usual::Word(word))) => words.contains(word),
+            (Accepts::Switch, Some(Usual::Switch(_))) => true,
+            _ => false,
+        });
+        let wrong = wrong.map(|(name, path, listed)| {
+            format!("{name} {path} {:?} {:?}", listed.accepts, listed.usual)
+        });
+        assert_eq!(wrong.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    /// A knob that does nothing would be worse than none.
+    #[test]
+    fn every_setting_changes_something() {
+        let silent = everything().filter_map(|(name, path, listed)| {
+            let values: Vec<Setting> = match &listed.accepts {
+                Accepts::Number(range) | Accepts::Whole(range) => {
+                    vec![(*range.start()).into(), (*range.end()).into()]
+                }
+                Accepts::Numbers(numbers) => numbers.iter().map(|&number| number.into()).collect(),
+                Accepts::Words(words) => words.iter().map(|word| Setting::Word(word)).collect(),
+                _ => vec![true.into(), false.into()],
+            };
+            let untouched = set(name, &[]);
+            let is_silent = values
+                .into_iter()
+                .all(|value| set(name, &[(path.as_str(), value)]) == untouched);
+            is_silent.then(|| format!("{name} {path}"))
+        });
+        assert_eq!(silent.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_setting_says_what_its_number_counts() {
+        let unit = |name: &str, setting: &str| {
+            let settings = Instrument::settings(name).expect("settings");
+            let found = settings.into_iter().find(|(path, _)| path == setting);
+            found.expect("a setting").1.unit
+        };
+        for (name, setting, wanted) in [
+            ("synth", "filter.frequency", Unit::Hertz),
+            ("theremin", "vibratoRate", Unit::Hertz),
+            ("synth", "envelope.attack", Unit::Seconds),
+            ("kick808", "pitchFall", Unit::Seconds),
+            ("pad", "detune", Unit::Cents),
+            ("theremin", "vibratoDepth", Unit::Cents),
+            ("tom", "pitchFrom", Unit::Semitones),
+            ("bass-303", "resonance", Unit::Decibels),
+            ("synth", "filter.Q", Unit::Decibels),
+            // The filter of a sax is a band, whose width is a ratio.
+            ("sax", "filter.Q", Unit::Plain),
+            ("piano", "touch", Unit::Share),
+            ("kick808", "drive", Unit::Plain),
+            ("fm6", "algorithm", Unit::Plain),
+            ("synth", "wave", Unit::Plain),
+        ] {
+            assert_eq!(unit(name, setting), wanted, "{name} {setting}");
+        }
+    }
+
+    /// It is open already, so the word is no mistake, and nothing to show either.
+    #[test]
+    fn a_hat_that_is_always_open_can_be_told_so() {
+        let open = Instrument::named("hihatopen808", &[("open", true.into())]);
+        assert_eq!(open, Instrument::named("hihatopen808", &[]));
+        let settings = Instrument::settings("hihatopen808").expect("settings");
+        assert!(settings.iter().all(|(path, _)| path != "open"));
     }
 
     #[test]
@@ -413,9 +541,12 @@ mod tests {
     #[test]
     fn every_setting_of_every_instrument_is_listed_and_can_be_set() {
         for name in Instrument::names() {
-            for (path, accepts) in Instrument::settings(name).expect(name) {
-                let values: Vec<Setting> = match &accepts {
-                    Accepts::Number(range) => {
+            for (path, listed) in Instrument::settings(name).expect(name) {
+                let values: Vec<Setting> = match &listed.accepts {
+                    Accepts::Numbers(numbers) => {
+                        numbers.iter().map(|&number| number.into()).collect()
+                    }
+                    Accepts::Number(range) | Accepts::Whole(range) => {
                         assert!(range.start() < range.end(), "{name} {path}");
                         vec![
                             Setting::Number(*range.start()),
@@ -436,8 +567,12 @@ mod tests {
         assert_eq!(of("hammond"), Ok(0));
         assert_eq!(of("banjo"), Err(Unknown::Instrument("banjo".into())));
         let sample = Instrument::settings("sample").expect("a sample");
-        assert!(sample.contains(&("loop".into(), Accepts::Switch)));
-        assert!(sample.contains(&("fit".into(), Accepts::Number(0.0625..=1_024.0))));
+        let accepts = |setting: &str| {
+            let found = sample.iter().find(|(path, _)| path == setting);
+            found.map(|(_, listed)| listed.accepts.clone())
+        };
+        assert_eq!(accepts("loop"), Some(Accepts::Switch));
+        assert_eq!(accepts("fit"), Some(Accepts::Number(0.0625..=1_024.0)));
     }
 
     #[test]

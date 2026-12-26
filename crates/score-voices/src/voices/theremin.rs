@@ -21,9 +21,9 @@ pub struct ThereminSettings {
 impl ThereminSettings {
     pub fn read(params: Params) -> Self {
         Self {
-            rate: params.number("vibratoRate", 0.0..=100.0).unwrap_or(5.0),
-            depth: params.number("vibratoDepth", 0.0..=2_000.0).unwrap_or(8.0),
-            glide_seconds: params.seconds("glide").unwrap_or(0.05),
+            rate: params.number_or("vibratoRate", 0.0..=100.0, 5.0),
+            depth: params.number_or("vibratoDepth", 0.0..=2_000.0, 8.0),
+            glide_seconds: params.seconds_or("glide", 0.05),
         }
     }
 }

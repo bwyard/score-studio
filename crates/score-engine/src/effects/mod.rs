@@ -8,7 +8,7 @@ mod space;
 mod swirl;
 
 use crate::convert::whole;
-use crate::params::Params;
+use crate::params::{Accepts, Listed, Params, Takes, Unit};
 use colour::{Crusher, Width};
 use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
@@ -18,8 +18,74 @@ use score_effects::{
     ReverbSettings,
 };
 use score_voices::Frame;
+use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 use swirl::AutoPan;
 pub use swirl::Time;
+
+/// Every effect of the song language, in the order of the alphabet.
+pub const EFFECTS: [&str; 15] = [
+    "autopan",
+    "bitcrusher",
+    "chorus",
+    "compressor",
+    "delay",
+    "distortion",
+    "eq",
+    "filter",
+    "flanger",
+    "gate",
+    "limiter",
+    "phaser",
+    "reverb",
+    "saturation",
+    "stereo-widener",
+];
+
+/// Every setting of an effect, in the order of the alphabet: what it can be, and what it is when nobody sets it. `None`
+/// for an effect there is none of.
+///
+/// Some only count with a certain word, such as the `gain` of a `filter` with the `type` `peaking`.
+///
+/// ```
+/// use score_engine::effect_settings;
+/// use score_voices::{Unit, Usual};
+///
+/// let delay = effect_settings("delay").expect("an effect");
+/// let (_, time) = delay.iter().find(|(name, _)| name == "time").expect("a setting");
+/// assert_eq!((&time.usual, time.unit), (&Some(Usual::Number(0.25)), Unit::Seconds));
+/// ```
+#[must_use]
+pub fn effect_settings(name: &str) -> Option<Vec<(String, Listed)>> {
+    let mut all = listed(name, &Map::new())?;
+    let words = all
+        .iter()
+        .filter_map(|(setting, listed)| match &listed.accepts {
+            Accepts::Words(words) => Some((setting.clone(), words.clone())),
+            _ => None,
+        });
+    let others = words.flat_map(|(setting, words)| {
+        words
+            .into_iter()
+            .map(move |word| Map::from_iter([(setting.clone(), Value::from(word))]))
+    });
+    for given in others.collect::<Vec<_>>() {
+        for (setting, one) in listed(name, &given)? {
+            all.entry(setting).or_insert(one);
+        }
+    }
+    Some(all.into_iter().collect())
+}
+
+fn listed(name: &str, given: &Map<String, Value>) -> Option<BTreeMap<String, Listed>> {
+    let takes = Takes::default();
+    Settings::read(name, Params::listing(given, &takes), 48_000.0)?;
+    let mut all = takes.into_inner();
+    if let Some(rate) = all.get_mut("rate") {
+        rate.unit = Unit::Hertz;
+    }
+    Some(all)
+}
 
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
@@ -76,10 +142,8 @@ fn reach(seconds: f32, sample_rate: f32) -> usize {
 impl Settings {
     pub fn read(name: &str, params: Params, sample_rate: f32) -> Option<Self> {
         let wet = |usual: f32| {
-            let share = params.number("mix", 0.0..=1.0);
-            share
-                .or_else(|| params.number("wet", 0.0..=1.0))
-                .unwrap_or(usual)
+            let share = params.number_like("mix", 0.0..=1.0, usual);
+            share.unwrap_or_else(|| params.number_also("wet", 0.0..=1.0).unwrap_or(usual))
         };
         Some(match name {
             "distortion" => Self::Distortion(distortion::distortion(params, wet(0.5))),
@@ -96,7 +160,7 @@ impl Settings {
                 Self::Filter {
                     band,
                     still: band.at(sample_rate),
-                    moves: params.flag("moves"),
+                    moves: params.is_marked("moves"),
                 }
             }
             "eq" => Self::Equaliser(Band::equaliser(params).map(|band| band.at(sample_rate))),
@@ -471,6 +535,31 @@ impl Chain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use score_voices::Usual;
+    use serde_json::json;
+
+    /// The list is what others draw their knobs from, so a knob nobody touched has to change nothing.
+    #[test]
+    fn a_setting_at_its_usual_value_changes_nothing() {
+        for name in EFFECTS {
+            let read =
+                |given: &Map<String, Value>| Settings::read(name, Params::new(given), 48_000.0);
+            let untouched = read(&Map::new());
+            assert!(untouched.is_some(), "{name}");
+            for (setting, listed) in effect_settings(name).expect("an effect") {
+                let usual = match listed.usual {
+                    // Without it there is no boost, which no number stands for.
+                    None if (name, setting.as_str()) == ("filter", "Q") => continue,
+                    Some(Usual::Number(number)) => json!(number),
+                    Some(Usual::Word(word)) => json!(word),
+                    Some(Usual::Switch(is_on)) => json!(is_on),
+                    other => panic!("{name} {setting}: {other:?}"),
+                };
+                let set = read(&Map::from_iter([(setting.clone(), usual)]));
+                assert_eq!(set, untouched, "{name} {setting}");
+            }
+        }
+    }
 
     fn assert_close(a: f64, b: f64, what: &str) {
         assert!((a - b).abs() < 1e-6, "{what}: {a} is not {b}");

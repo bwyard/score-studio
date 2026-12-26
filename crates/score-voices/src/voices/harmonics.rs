@@ -70,10 +70,10 @@ impl StringSettings {
         Some(Self {
             pluck,
             pickup: (name == "clavinet").then_some(0.2),
-            length: envelope.seconds("decay").unwrap_or(length).max(0.01),
+            length: envelope.seconds_or("decay", length).max(0.01),
             damping,
             // Any faster is a click.
-            release: envelope.seconds("release").unwrap_or(release).max(0.004),
+            release: envelope.seconds_or("release", release).max(0.004),
             volume,
         })
     }

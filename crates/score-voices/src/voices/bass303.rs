@@ -42,22 +42,13 @@ impl Bass303Settings {
                 .group("envelope")
                 .envelope(params.group("ampAdsr").envelope(AMP)),
             filter: params.group("filterAdsr").envelope(FILTER),
-            square: params
-                .one_of("wave", &[("square", true), ("sawtooth", false)])
-                .unwrap_or(false),
-            hz: params
-                .number("frequency", 1.0..=20_000.0)
-                .unwrap_or(DEFAULT_HZ),
-            cutoff: params.number("cutoff", 1.0..=20_000.0).unwrap_or(400.0),
-            q: resonance(params.number("resonance", 0.0..=30.0).unwrap_or(12.0)),
-            sweep: params
-                .number("envDepth", -20_000.0..=20_000.0)
-                .unwrap_or(3_000.0),
-            accent: params.number("accentAmount", 1.0..=2.0).unwrap_or(1.5),
-            slide_seconds: params
-                .seconds("slideTime")
-                .or(params.seconds("glide"))
-                .unwrap_or(0.06),
+            square: params.one_of_or("wave", &[("sawtooth", false), ("square", true)], false),
+            hz: params.number_or("frequency", 1.0..=20_000.0, DEFAULT_HZ),
+            cutoff: params.number_or("cutoff", 1.0..=20_000.0, 400.0),
+            q: resonance(params.number_or("resonance", 0.0..=30.0, 12.0)),
+            sweep: params.number_or("envDepth", -20_000.0..=20_000.0, 3_000.0),
+            accent: params.number_or("accentAmount", 1.0..=2.0, 1.5),
+            slide_seconds: params.seconds_or("slideTime", params.seconds_or("glide", 0.06)),
         }
     }
 
