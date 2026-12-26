@@ -31,12 +31,14 @@
 mod echo;
 mod glide;
 mod past;
+mod resonator;
 mod reverb;
 #[cfg(test)]
 mod test_support;
 
 pub use echo::{Echo, EchoSettings, beats};
 pub use past::Past;
+pub use resonator::{Resonator, ResonatorSettings};
 pub use reverb::{Reverb, ReverbSettings};
 
 /// Left and right.
