@@ -1,22 +1,5 @@
 //! The pitch of drums and sound files, slides between notes, and the fades of a sound file.
 
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::float_cmp,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, exact comparisons on purpose, and helpers that read like a plan"
-)]
-
 use crate::common::{self, at, bar, frames, plan, track};
 use score_engine::Engine;
 use serde_json::{Value, json};

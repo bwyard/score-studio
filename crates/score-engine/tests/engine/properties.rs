@@ -1,12 +1,4 @@
 //! What must hold for every plan, however strange its numbers are.
-#![allow(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::float_cmp,
-    clippy::unnecessary_box_returns,
-    reason = "a failure here is a failed test"
-)]
-
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::sample::select;

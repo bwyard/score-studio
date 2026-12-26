@@ -1,19 +1,5 @@
 //! What every instrument with a pitch has to do, whatever it sounds like.
 
-#![allow(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, and helpers that read like a plan"
-)]
-
 use crate::common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, track};
 use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};

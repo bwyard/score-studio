@@ -1,17 +1,3 @@
-#![allow(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, and helpers that read like a plan"
-)]
-
 //! The drums against numbers measured from recordings of the machines they are named after.
 
 use crate::common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use score_engine::{Bar, Engine, Frame, Sound, Sounds, prepare};
 use serde_json::{Value, json};
 use std::sync::LazyLock;

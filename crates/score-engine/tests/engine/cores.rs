@@ -1,18 +1,5 @@
 //! The sound does not depend on how the work is divided.
 
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::needless_pass_by_value,
-    clippy::indexing_slicing,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, exact comparisons on purpose, and a failure here is a failed test"
-)]
-
 use crate::common::{SAMPLE_RATE, bar, everything, play_bar};
 use score_engine::{Engine, Frame, player};
 

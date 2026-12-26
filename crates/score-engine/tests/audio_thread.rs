@@ -19,6 +19,7 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
+#[allow(dead_code, reason = "this program needs only a few of the helpers")]
 #[path = "engine/common.rs"]
 mod common;
 
