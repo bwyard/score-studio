@@ -490,3 +490,99 @@ fn every_setting_is_heard_as_it_is_described() {
         assert!((highs("touch", 1.0, 1.0) - highs("touch", 0.0, 1.0)).abs() < 0.01);
     }
 }
+
+/// Levels in dB of overtones 1, 2, 3, 4 and 8, and of what differs from one wave to the next: held, and at the start.
+fn portrait(sound: (&str, &str), settings: &[(&str, f32)]) -> [f32; 7] {
+    // A wave of 200 samples.
+    let hz = 240.0;
+    let mut note = press(&set(sound, settings), hz, 0.5, RATE);
+    let all = hear(&mut note, samples(0.5, RATE));
+    let held = &all[samples(0.3, RATE)..];
+    let uneven = |sound: &[f32]| {
+        let apart: Vec<f32> = sound[200..].iter().zip(sound).map(|(a, b)| a - b).collect();
+        loudness(&apart)
+    };
+    let tones = [1.0, 2.0, 3.0, 4.0, 8.0].map(|n| wave(held, 0, n * f64::from(hz), RATE).0 as f32);
+    let [first, second, third, fourth, eighth] = tones;
+    let rest = [uneven(held), uneven(&all[..samples(0.03, RATE)])];
+    [first, second, third, fourth, eighth, rest[0], rest[1]].map(|level| decibels(level).max(-80.0))
+}
+
+/// Numbers of our own, not of a real instrument. They only show that nobody changed the sound without meaning it.
+const PORTRAITS: [(usize, [f32; 4], [f32; 7]); 12] = [
+    (
+        0,
+        [0.5, 0.4, 0.5, 0.5],
+        [-24.3, -28.9, -35.0, -37.7, -42.1, -61.5, -46.9],
+    ),
+    (
+        0,
+        [0.9, 0.1, 0.9, 0.0],
+        [-24.6, -29.1, -34.9, -37.3, -40.7, -52.7, -46.0],
+    ),
+    (
+        0,
+        [0.1, 0.9, 0.2, 1.0],
+        [-24.0, -35.8, -47.4, -54.2, -69.8, -66.2, -48.5],
+    ),
+    (
+        2,
+        [0.5, 0.4, 0.5, 0.5],
+        [-24.6, -30.3, -32.2, -34.3, -44.0, -62.4, -47.0],
+    ),
+    (
+        2,
+        [0.9, 0.1, 0.9, 0.0],
+        [-24.9, -30.5, -32.1, -33.8, -42.6, -53.2, -46.4],
+    ),
+    (
+        2,
+        [0.1, 0.9, 0.2, 1.0],
+        [-24.3, -37.2, -44.6, -50.8, -71.7, -64.7, -48.8],
+    ),
+    (
+        4,
+        [0.5, 0.3, 0.5, 0.5],
+        [-23.4, -31.5, -50.7, -39.6, -59.7, -67.6, -48.6],
+    ),
+    (
+        4,
+        [0.9, 1.0, 0.9, 0.0],
+        [-23.7, -31.6, -46.2, -37.5, -57.2, -39.9, -44.1],
+    ),
+    (
+        4,
+        [0.1, 0.6, 0.2, 1.0],
+        [-23.5, -36.7, -77.9, -57.3, -80.0, -61.0, -50.7],
+    ),
+    (
+        5,
+        [0.5, 0.3, 0.5, 0.5],
+        [-22.7, -80.0, -32.8, -80.0, -80.0, -66.5, -43.8],
+    ),
+    (
+        5,
+        [0.9, 1.0, 0.9, 0.0],
+        [-22.8, -76.0, -32.4, -80.0, -73.6, -39.2, -41.5],
+    ),
+    (
+        5,
+        [0.1, 0.6, 0.2, 1.0],
+        [-23.0, -80.0, -41.6, -80.0, -80.0, -59.8, -44.7],
+    ),
+];
+
+/// Its place in [`SOUNDS`], and its settings in the order of [`shares`].
+#[test]
+fn they_sound_as_they_did() {
+    for (sound, settings, levels) in PORTRAITS {
+        let sound = SOUNDS[sound];
+        let named: Vec<_> = shares(sound.0).iter().copied().zip(settings).collect();
+        let now = portrait(sound, &named);
+        let apart = levels.iter().zip(now).map(|(a, b)| (a - b).abs());
+        assert!(
+            apart.fold(0.0, f32::max) < 0.3,
+            "{sound:?} {settings:?}: {now:?}, not {levels:?}"
+        );
+    }
+}
