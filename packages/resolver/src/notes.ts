@@ -40,7 +40,7 @@ const isEmptied = (part: PartDescriptor, notes: Notes): boolean =>
 
 const secondsFor = (part: PartDescriptor, envelope: EnvelopeTimes): number => {
   const { attack, decay, release } = { ...envelope, ...part._adsr }
-  return part._dur ?? attack + decay + release + RELEASE_MARGIN
+  return part._dur ?? Math.max(attack, 0) + Math.max(decay, 0) + Math.max(release, 0) + RELEASE_MARGIN
 }
 
 /** A string that nobody touches. Once the song says how it stops, it is held about as long as other instruments. */

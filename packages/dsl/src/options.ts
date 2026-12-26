@@ -29,6 +29,8 @@ const envelope = (name: string): Options =>
   ({ [`${name}.attack`]: SECONDS, [`${name}.decay`]: SECONDS, [`${name}.sustain`]: SHARE, [`${name}.release`]: SECONDS })
 
 const FALLING: Options = { startFreq: within(0, 20_000), endFreq: within(0, 20_000), pitchFall: SECONDS }
+/** Where a note starts, and how long it takes to get to its pitch. */
+const STARTING: Options = { pitchFrom: within(-48, 48), pitchFall: SECONDS }
 const DRIVEN: Options = { ...FALLING, drive: within(0, 50) }
 const FM: Options = { modRatio: within(0, 32), modIndex: within(0, 40), feedback: SHARE, touch: SHARE, ...envelope('modAdsr') }
 const operator = (name: string): Options => ({
@@ -56,7 +58,7 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'dx7-lead':      FM,
   'fm6':           {
     sound: oneOf('epiano', 'bell', 'bass', 'organ', 'brass', 'pluck'), algorithm: whole(1, 32), modIndex: within(0, 40), feedback: within(0, 7), touch: SHARE,
-    pitchFrom: within(-48, 48), pitchFall: SECONDS,
+    ...STARTING,
     ...operator('op1'), ...operator('op2'), ...operator('op3'), ...operator('op4'), ...operator('op5'), ...operator('op6'),
   },
   'bass-303':      {
@@ -67,6 +69,13 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'theremin':      { vibratoRate: within(0, 100), vibratoDepth: within(0, 2000) },
   'supersaw':      { detune: CENTS },
   'pad':           { detune: CENTS },
+  'reese':         { detune: CENTS, sub: SHARE },
+  'bass808':       { ...STARTING, drive: within(0, 50) },
+  'donk':          { modIndex: within(0, 40), feedback: within(0, 7), touch: SHARE, ...STARTING },
+  'noise':         FILTER,
+  'hoover':        { detune: CENTS, sub: SHARE, ...STARTING },
+  'synclead':      { detune: CENTS, sync: within(1, 16), ...envelope('syncAdsr'), ...STARTING },
+  'piano':         { touch: SHARE },
   'stab':          { detune: CENTS },
   'wobble':        { detune: CENTS },
   'wavetable':     { detune: CENTS },
@@ -93,7 +102,7 @@ const commandBehind = (path: string): string | undefined => LEVEL_ENVELOPE.exec(
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
 /** How the commands of a group start, where that is not its name. */
-const BEFORE: Readonly<Record<string, string>> = { 'filter.adsr': 'filter', 'filterAdsr': 'filter', 'modAdsr': 'mod' }
+const BEFORE: Readonly<Record<string, string>> = { 'filter.adsr': 'filter', 'filterAdsr': 'filter', 'modAdsr': 'mod', 'syncAdsr': 'sync' }
 
 /** The resonance has `.res()`. */
 const isResonance = (path: string): boolean => path === 'resonance' || path === 'filter.Q'
@@ -111,7 +120,7 @@ const isResonance = (path: string): boolean => path === 'resonance' || path === 
  */
 export const commandFor = (path: string): string => {
   if (isResonance(path)) return 'res'
-  const [, group, inside = ''] = /^(filter\.adsr|filterAdsr|modAdsr|op[1-6])\.(\w+)$/.exec(path) ?? []
+  const [, group, inside = ''] = /^(filter\.adsr|filterAdsr|modAdsr|syncAdsr|op[1-6])\.(\w+)$/.exec(path) ?? []
   if (group !== undefined) return `${own(BEFORE, group) ?? group}${capital(inside)}`
   if (path === 'filter.type') return 'filterType'
   if (path === 'modRatio') return 'ratio'

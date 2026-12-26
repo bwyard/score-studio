@@ -261,6 +261,26 @@ const PLUCK: Fm6Settings = Fm6Settings {
     ..PIANO
 };
 
+/// A hollow knock, like a pipe that is hit. Bending at twice the pitch leaves only the odd overtones.
+const DONK: Fm6Settings = Fm6Settings {
+    level: envelope(0.001, 0.55, 0.0, 0.05),
+    // The loop is on an operator that is heard.
+    layout: 7,
+    index: 9.0,
+    feedback: 0.0,
+    pitch_from: 12.0,
+    pitch_fall: 0.02,
+    operators: [
+        operator(1.0, 0.0, 1.0, envelope(0.0005, 0.1, 1.0, 0.1)),
+        operator(2.0, 0.0, 0.8, struck(0.5)),
+        operator(3.0, 0.0, 0.35, struck(0.4)),
+        operator(4.0, 0.0, 0.8, struck(0.35)),
+        operator(1.0, 0.0, 0.0, struck(0.1)),
+        operator(1.0, 0.0, 0.0, struck(0.1)),
+    ],
+    ..PIANO
+};
+
 const SOUNDS: [(&str, Fm6Settings); 6] = [
     ("epiano", PIANO),
     ("bell", BELL),
@@ -301,8 +321,15 @@ impl Operator {
 const FIXED: std::ops::RangeInclusive<f32> = 0.1..=20_000.0;
 
 impl Fm6Settings {
+    pub fn donk(params: Params) -> Self {
+        Self::read_or(params, DONK)
+    }
+
     pub fn read(params: Params) -> Self {
-        let usual = params.one_of("sound", &SOUNDS).unwrap_or(PIANO);
+        Self::read_or(params, params.one_of("sound", &SOUNDS).unwrap_or(PIANO))
+    }
+
+    fn read_or(params: Params, usual: Self) -> Self {
         let groups = [
             params.group("op1"),
             params.group("op2"),

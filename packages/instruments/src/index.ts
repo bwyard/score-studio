@@ -58,6 +58,13 @@ export const INSTRUMENTS = {
   'fmsynth':       { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'supersaw':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'wobble':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE, octave: 2, single: true },
+  'reese':         { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.01, decay: 0.2, release: 0.12 }, octave: 1, single: true },
+  'bass808':       { gain: 0.7, kind: 'pitched', pattern: SAX, envelope: { attack: 0.002, decay: 5, release: 0.06 }, octave: 1, single: true },
+  'donk':          { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.001, decay: 0.55, release: 0.05 } },
+  'noise':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: VOICE, single: true },
+  'hoover':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.006, decay: 0.2, release: 0.18 }, octave: 2 },
+  'synclead':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.12 } },
+  'piano':         { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0, decay: 3, release: 0.12 } },
   'pad':           { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.3, decay: 0.2, release: 1.2 } },
   'rhodes':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
   'bass-303':      { gain: 0.7, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 }, octave: 2, single: true },
@@ -85,7 +92,7 @@ export const INSTRUMENTS = {
 
 /** Instruments with a filter in every note. For the others it is an effect on all of their sound. */
 const WITH_FILTER: ReadonlySet<string> = new Set([
-  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable',
+  'synth', 'sax', 'bass-303', 'arp', 'subsynth', 'supersaw', 'pad', 'wobble', 'stab', 'wavetable', 'reese', 'noise', 'hoover', 'synclead',
 ])
 
 /**
@@ -103,7 +110,7 @@ const WITH_FILTER: ReadonlySet<string> = new Set([
 export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
 
 /** Instruments that sound brighter when they are played harder. */
-const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6'])
+const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano'])
 
 /**
  * Whether an instrument changes its sound with the velocity of a note. The others only change how loud it is.

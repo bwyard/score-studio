@@ -59,7 +59,7 @@ impl Kick808Settings {
 
 /// Pressed after the fade, so it stays loud for longer and cleans up at the end. Less than 1 is on the way to the plain
 /// sine.
-fn pressed(sine: f32, level: f32, drive: f32) -> f32 {
+pub fn pressed(sine: f32, level: f32, drive: f32) -> f32 {
     if drive >= 1.0 {
         (sine * level * drive).tanh() * level.sqrt()
     } else if drive > 0.0 {
