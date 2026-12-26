@@ -1,0 +1,39 @@
+/** What musicians call things, with the entries that do it, the best first. */
+export const MUSICIANS: ReadonlyMap<string, ReadonlyArray<string>> = new Map(Object.entries({
+  // Level
+  louder: ['.vol', '.volume', '.limiter', '.crunch'], quieter: ['.vol', '.volume', '.fadeOut'], loudness: ['.vol', '.compressor', '.limiter'],
+  level: ['.vol', '.volume'], gain: ['.vol', '.crunch'], velocity: ['.vel', '.touch'], dynamics: ['.vel', '.compressor', '.humanize'],
+  accent: ['bass.accent', '.vel', '.accentAmount'], balance: ['.pan', '.vol'], mix: ['.vol', '.pan', '.eq', '.send'],
+  'fade in': ['.fadeIn', '.swell'], 'fade out': ['.fadeOut'], fade: ['.fadeIn', '.fadeOut', '.swell'], crescendo: ['.swell', '.fadeIn'], silence: ['.mute', 'hush', 'text x ~ x ~'], stop: ['hush', '.mute', '.untilBar'],
+  panic: ['hush'], 'turn off': ['.mute', 'hush'], 'turn down': ['.vol'], 'turn up': ['.vol'],
+  // Space
+  space: ['.room', '.hall', '.reverb', '.echo'], ambience: ['.hall', '.reverb', 'pad'], reverberation: ['.reverb', '.hall', '.room'], church: ['.hall', '.reverb'], wet: ['.reverb', '.hall', '.echo'],
+  repeats: ['.echo', '.delay'], 'ping pong': ['.delay', '.echo'], 'dub delay': ['.echo', '.delay'], stereo: ['.wide', '.pan', '.autopan', '.widen'], wider: ['.wide', '.widen', '.chorus'], width: ['.wide', '.widen'],
+  left: ['.pan'], right: ['.pan'], panning: ['.pan', '.autopan'], aux: ['bus', '.send', '.to'], 'send effect': ['.send', 'bus'], group: ['bus', '.to', '.chokeGroup'],
+  // Colour
+  'filter sweep': ['.cut', 'ramp', 'lfo', '.wobble', '.swell'], sweep: ['.cut', 'ramp', 'lfo', '.wobble'], 'low pass': ['.cut', '.filter', '.filterType'], lowpass: ['.cut', '.filter', '.filterType'],
+  'high pass': ['.lowcut', '.filterType'], highpass: ['.lowcut', '.filterType'], 'low cut': ['.lowcut'], 'high cut': ['.cut'], 'band pass': ['.filterType'], bandpass: ['.filterType'], lpf: ['.cut', '.filter'], hpf: ['.lowcut'],
+  cutoff: ['.cut', 'bass.cutoff', '.filter'], resonance: ['.res', 'bass.resonance'], squelch: ['.res', 'bass', '.envDepth'], acid: ['bass', '.res', 'bass.slide', 'bass.accent'],
+  brighter: ['.bright', '.cut'], darker: ['.cut', '.warm'], dark: ['.cut', '.warm', 'reese'], muffled: ['.cut'], treble: ['.bright', '.eq'], highs: ['.bright', '.cut', '.eq'], mids: ['.eq'], lows: ['.lowcut', '.eq', '.warm'], equalizer: ['.eq', '.lowcut'], equaliser: ['.eq', '.lowcut'],
+  warmer: ['.warm', '.saturate'], fatter: ['.warm', '.saturate', 'sub', '.wide'], fat: ['.warm', '.saturate', 'sub'], thinner: ['.thin', '.lowcut'], thicker: ['.chorus', 'sub', '.layer'], dirty: ['.crunch', '.crush'], gritty: ['.crunch', '.crush'], harsh: ['.crunch', '.crush'],
+  overdrive: ['.crunch', '.distortion', '.saturate'], fuzz: ['.crunch', '.distortion'], distort: ['.crunch', '.distortion'], saturation: ['.saturate', '.crunch'], tape: ['.saturate', '.warm', '.drift'],
+  'lo fi': ['.crush', '.bit', '.drift'], lofi: ['.crush', '.bit', '.drift'], bitcrush: ['.crush', '.bit'], bitcrusher: ['.crush', '.bit'], '8 bit': ['.crush', 'square'], chiptune: ['square', '.crush'], comb: ['.flange'], jet: ['.flange'],
+  // Dynamics
+  sidechain: ['.duck', '.sidechain', '.pumpWith'], 'side chain': ['.duck', '.sidechain', '.pumpWith'], pump: ['.pumpWith', '.duck'], pumping: ['.pumpWith', '.duck'], ducking: ['.duck', '.duckWith'], compress: ['.compressor', '.punch', '.smooth'], compression: ['.compressor', '.punch', '.smooth'], glue: ['.compressor', '.smooth'],
+  transient: ['.punch', '.attack'], choke: ['.chokeGroup'], punchy: ['.punch'], 'noise gate': ['.gate'],
+  // Movement
+  automation: ['ramp', 'lfo', '.swell', '.modulate'], automate: ['ramp', 'lfo', '.modulate'], modulation: ['.modulate', 'lfo'], oscillate: ['lfo'], trill: ['.vibrato', '.stutter'], wobbly: ['.wobble', 'wub', '.drift'], dubstep: ['wub', '.wobble'],
+  riser: ['noise', '.swell', 'ramp', 'build'], rise: ['ramp', '.swell'], random: ['ou', '.degrade', '.sometimes', '.humanize', 'seed'], chance: ['.stepProb', 'text x*8?', '.degrade', '.sometimes'], probability: ['.stepProb', '.degrade', 'text x*8?'], chaos: ['lorenz', 'logistic'], generative: ['ou', 'lorenz', 'markov', '.sometimes'],
+  // Time
+  tempo: ['bpm'], faster: ['.fast', 'bpm', '.doubleTime'], slower: ['.slow', 'bpm', '.halfTime'], 'half time': ['.halfTime'], 'double time': ['.doubleTime'], triplet: ['.tripletTime', '.echo'], triplets: ['.tripletTime'], reverse: ['.rev'], backwards: ['.rev'], groove: ['.swing', '.humanize', '.lay', '.push'], shuffle: ['.swing'], timing: ['.humanize', '.push', '.lay'], 'laid back': ['.lay'], late: ['.lay', '.shift'], early: ['.push'], human: ['.humanize'], loose: ['.humanize', '.lay'],
+  offset: ['.shift', '.phase'], rotate: ['.shift'], roll: ['.stutter', 'text x*4'], ratchet: ['.stutter', 'text x*4'], 'drum fill': ['.fill'], variation: ['.every', '.sometimes', '.fill'], loop: ['.loop', '.fit', 'sample'], euclid: ['.euclidean', 'text x(3,8)'], polyrhythm: ['polyrhythm', '.stretch', 'text x(3,8)'], rest: ['text x ~ x ~'], pause: ['text x ~ x ~', '.mute'], rhythm: ['.pattern', '.hits', '.euclidean'], sequencer: ['.pattern', '.play'],
+  // Pitch
+  transpose: ['.pitch', '.oct', 'key'], tune: ['.pitch', '.note', '.detune'], higher: ['.oct', '.pitch'], lower: ['.oct', '.pitch', '.vol'], semitone: ['.pitch'], semitones: ['.pitch'], portamento: ['.glide', 'bass.slide'], legato: ['.glide', '.dur'], slide: ['bass.slide', '.glide'], bend: ['.glide', '.vibrato'], melody: ['.notes', '.play', 'text a2 c#3 eb3'], chords: ['chord', 'text am f c g', 'pad', 'stab'], harmony: ['chord', 'text am f c g', '.layer'], arpeggio: ['arp'], arpeggiator: ['arp'], mode: ['.scale', 'key', 'scale'], tonic: ['key'], detuned: ['.detune', 'sub', 'supersaw', '.chorus'], unison: ['sub.unison', 'supersaw'],
+  // The shape of a note
+  envelope: ['.attack', '.decay', '.sustain', '.release'], adsr: ['.attack', '.decay', '.sustain', '.release'], shorter: ['.decay', '.dur', '.release'], longer: ['.release', '.decay', '.dur'], length: ['.dur', '.decay', '.release'], tail: ['.release', '.decay', '.hall'], staccato: ['.dur', '.decay'], snappy: ['.attack', '.decay', '.punch'],
+  // Instruments
+  kick: ['kick', 'kick909', 'kick808', 'hardstyle'], 'bass drum': ['kick', 'kick909', 'kick808'], bassdrum: ['kick', 'kick909', 'kick808'], 'four on the floor': ['kick', 'text x*4'], drums: ['kick', 'snare', 'hat', 'clap', 'tom'], drum: ['kick', 'snare', 'hat', 'clap', 'tom'], percussion: ['shaker', 'conga', 'tamb', 'rim', 'cowbell'], hihat: ['hat', 'ohat', 'hat909'], 'hi hat': ['hat', 'ohat', 'hat909'], 'high hat': ['hat', 'ohat'], hats: ['hat', 'ohat', 'hat909'], 'open hat': ['ohat', 'ohat909', '.open'], cymbal: ['crash', 'ride', 'hat'], rimshot: ['rim'], tambourine: ['tamb'], bongo: ['conga'], bongos: ['conga'],
+  303: ['bass'], 808: ['kick808', 'bass808', 'hat808', 'cowbell'], 909: ['kick909', 'snare909', 'hat909', 'clap'], dx7: ['fm6', 'lead'], 'sub bass': ['bass808', 'sine', '.sub'], subbass: ['bass808', 'sine', '.sub'], bassline: ['bass', 'reese', 'bass808'], sawtooth: ['synth', 'supersaw'], saw: ['synth', 'supersaw'], triangle: ['tri'], wavetable: ['morph'], 'electric piano': ['keys', 'wurli', 'fm6'], rhodes: ['keys'], wurlitzer: ['wurli'], hammond: ['organ'], clavinet: ['clav'], keyboard: ['piano', 'keys', 'organ', 'clav'], strings: ['string', 'pad'], brass: ['trumpet', 'trombone', 'horn', 'flugel'], saxophone: ['sax'], bell: ['fm', 'fm6'], bells: ['fm', 'fm6'], trance: ['supersaw'], techno: ['kick909', 'stab', 'bass'], sampler: ['sample'], wav: ['sample'], 'white noise': ['noise'], jungle: ['reese', 'sample'],
+  // The song
+  verse: ['intro', 'breakdown'], chorus: ['.chorus', 'drop'], buildup: ['build'], bridge: ['breakdown'], ending: ['outro'], start: ['intro', '.fromBar'], arrangement: ['.fromBar', '.untilBar', 'intro', 'drop'], section: ['intro', 'build', 'drop', 'breakdown', 'outro'], colour: ['.color'],
+}))
