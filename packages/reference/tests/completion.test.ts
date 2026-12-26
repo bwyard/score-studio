@@ -146,6 +146,16 @@ describe('completions', () => {
     expect(order('bpm(120)\n|')).toBe(false)
   })
 
+  it.each([
+    ['without a range', 'bpm(|)', ['120', '128']],
+    ['with a small range', "kick('x').vol(|)", ['0.4', '0.5', '0.3', '0.9', '0.85', '0.8', '1', '1.5', '0', '2']],
+    ['with a wide range', "synth('a4').cut(|)", ['2000', '500', '9000', '400', '800', '20', '20000']],
+    ['of semitones', "synth('a4').pitch(|)", ['-3', '-5', '0', '12', '-12', '7', '5', '3', '4', '-48', '48']],
+    ['of steps', "kick('x').hits(|)", ['0', '4', '14', '8', '12', '2', '6', '10']],
+  ])('offers numbers %s', (_name, marked, numbers) => {
+    expect(labels(marked).filter(label => !Number.isNaN(Number(label)))).toEqual(numbers)
+  })
+
   it('names the line that a used word is on', () => { expect(labels('bpm(120)\nbp|')).toEqual(['bpm']) })
 
   it.each([-5, 1000, NaN, Infinity, 2.5])('reads position %s as the nearest one', position => {

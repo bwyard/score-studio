@@ -54,13 +54,14 @@ const commonFor = ({ unit, name }: Setting): ReadonlyArray<number> => {
   return unit === 'semitones' ? INTERVALS : []
 }
 
+/** A share is easy to cut in pieces. In a wider range the steps would mean nothing. */
+const betweenIn = ([least, most]: ReadonlyArray<number>): ReadonlyArray<number> =>
+  least === undefined || most === undefined || most - least > 2 ? [] : [0.25, 0.5, 0.75].map(part => least + part * (most - least))
+
 /** Numbers to choose from: the default first, then what the examples use, then some from the whole range. */
 export const numbersFor = (setting: Setting): ReadonlyArray<number> => {
   const { usual, seen = [], range = [], choices = [] } = setting
-  const [least = 0, most = 0] = range
-  // A share is easy to cut in pieces. In a wider range the steps would mean nothing.
-  const between = most - least <= 2 ? [0.25, 0.5, 0.75].map(part => least + part * (most - least)) : []
-  return [...new Set([usual, ...seen, ...choices, ...commonFor(setting), ...between, ...range])].filter(number => typeof number === 'number').filter(number => isWithin(setting, number) && (!setting.isWhole || Number.isInteger(number)))
+  return [...new Set([usual, ...seen, ...choices, ...commonFor(setting), ...betweenIn(range), ...range])].filter(number => typeof number === 'number').filter(number => isWithin(setting, number) && (!setting.isWhole || Number.isInteger(number)))
 }
 
 /** What a value is for, in one line. */
