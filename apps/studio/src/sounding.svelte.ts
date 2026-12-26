@@ -1,5 +1,5 @@
 import { beatAt, lightsAt } from '@score/studio'
-import type { Heard, Lights, Place, SoundingBar } from '@score/studio'
+import type { Heard, Lights, LitPlace, SoundingBar } from '@score/studio'
 import { prefersReducedMotion } from 'svelte/motion'
 import { SvelteMap } from 'svelte/reactivity'
 
@@ -14,7 +14,7 @@ export type Sounding = {
   readonly hear: (heard: Heard | undefined) => void
 }
 
-type Light = (version: number, places: ReadonlyArray<Place>) => void
+type Light = (version: number, places: ReadonlyArray<LitPlace>) => void
 
 const nameOf = ({ places, steps }: Lights): string =>
   `${places.map(({ from, to }) => `${String(from)}-${String(to)}`).join()} ${steps.map(({ track, beats }) => `${track}:${beats.join()}`).join(' ')}`

@@ -57,6 +57,10 @@ export type Score = {
 export type ScoreTrack = {
   readonly id: string
   readonly name: string
+/**
+ * What sort of sound it is.
+ */
+  readonly family: ("kick" | "snare" | "hat" | "bass" | "lead" | "keys" | "sample" | "other")
   readonly silent: boolean
   readonly nameAt?: Place
   readonly notes: ReadonlyArray<ScoreNote>
@@ -70,6 +74,14 @@ export type Place = {
 }
 export type ScoreNote = {
   readonly beat: number
+/**
+ * Beats until it is let go. Absent when it rings out by itself.
+ */
+  readonly length?: number
+/**
+ * How loud it is in its track. Absent means 1.
+ */
+  readonly level?: number
 /**
  * What was written to get this note.
  */
@@ -284,6 +296,7 @@ export const songRoomSchema: object = {
       "required": [
         "id",
         "name",
+        "family",
         "silent",
         "notes"
       ],
@@ -295,6 +308,20 @@ export const songRoomSchema: object = {
         "name": {
           "type": "string",
           "maxLength": 200
+        },
+        "family": {
+          "description": "What sort of sound it is.",
+          "type": "string",
+          "enum": [
+            "kick",
+            "snare",
+            "hat",
+            "bass",
+            "lead",
+            "keys",
+            "sample",
+            "other"
+          ]
         },
         "silent": {
           "type": "boolean"
@@ -322,6 +349,18 @@ export const songRoomSchema: object = {
           "type": "number",
           "minimum": 0,
           "maximum": 2048
+        },
+        "length": {
+          "description": "Beats until it is let go. Absent when it rings out by itself.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "level": {
+          "description": "How loud it is in its track. Absent means 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
         },
         "places": {
           "description": "What was written to get this note.",

@@ -35,8 +35,9 @@
   }
 </script>
 
-<li data-silent={track.silent} class="group flex items-center gap-3 py-1">
-  <span class="w-20 truncate text-sm group-data-[silent=true]:text-muted-foreground lg:w-28" title={track.name}>{track.name}</span>
+<li style:--sound="var(--color-sound-{track.family})" data-silent={track.silent} class="group flex items-center gap-3 py-1">
+  <span data-sound class="-mr-1 h-6 w-1 shrink-0 rounded-full bg-(--sound) group-data-[silent=true]:bg-muted-foreground/60" aria-hidden="true"></span>
+  <span data-name class="w-20 truncate text-sm group-data-[silent=true]:text-muted-foreground lg:w-28" title={track.name}>{track.name}</span>
   <span class="sr-only">{words}</span>
   <span class="relative h-6 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/50" aria-hidden="true">
     <svg class="absolute inset-0 size-full translate-x-0.5 overflow-visible" viewBox="0 0 {beats} 1" preserveAspectRatio="none">
@@ -44,7 +45,7 @@
       <path
         data-steps
         d={steps}
-        class="stroke-primary group-data-[silent=true]:stroke-muted-foreground/60 forced-colors:stroke-[CanvasText] forced-colors:group-data-[silent=true]:stroke-[GrayText]"
+        class="stroke-(--sound) group-data-[silent=true]:stroke-muted-foreground/60 forced-colors:stroke-[CanvasText] forced-colors:group-data-[silent=true]:stroke-[GrayText]"
         stroke-width="4"
         vector-effect="non-scaling-stroke"
       />

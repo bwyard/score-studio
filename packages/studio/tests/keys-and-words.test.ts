@@ -94,7 +94,7 @@ describe('what a song may not use', () => {
 
 describe('what a song says of itself', () => {
   type Change = (score: Record<string, unknown>, bar: Record<string, unknown>) => void
-  const track = { id: 'kick-1', name: 'kick', silent: false, notes: [{ beat: 0, places: [{ from: 1, to: 2 }] }] }
+  const track = { id: 'kick-1', name: 'kick', family: 'kick', silent: false, notes: [{ beat: 0, places: [{ from: 1, to: 2 }] }] }
   const answer = (change: Change = () => undefined, more: Record<string, unknown> = {}) => {
     const score = { bar: 0, bpm: 120, beats: 4, tracks: [track, { ...track, id: 'hat-1' }] }
     const bar = { plan: '{}', score }

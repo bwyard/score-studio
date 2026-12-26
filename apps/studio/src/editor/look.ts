@@ -1,6 +1,7 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { FAMILIES } from '@score/studio'
 import { tags } from '@lezer/highlight'
 
 const syntax = HighlightStyle.define([
@@ -24,9 +25,10 @@ const theme = EditorView.theme({
   '.cm-activeLineGutter': { color: 'var(--color-foreground)', backgroundColor: 'transparent' },
   '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--color-muted)', outline: '1px solid var(--color-input)' },
   '.cm-lit': {
-    color: 'var(--color-primary-foreground)', backgroundColor: 'var(--color-primary)', borderRadius: '2px', boxShadow: '0 0 0 1px var(--color-primary)',
+    color: 'var(--color-primary-foreground)', backgroundColor: 'var(--lit)', borderRadius: '2px', boxShadow: '0 0 0 1px var(--lit)',
   },
   '.cm-lit *': { color: 'inherit' },
+  ...Object.fromEntries(FAMILIES.map(family => [`.cm-lit-${family}`, { '--lit': `var(--color-sound-${family})` }])),
   '.cm-wrong': {
     backgroundColor: 'color-mix(in oklab, var(--color-destructive) 14%, transparent)',
     boxShadow: 'inset 3px 0 0 var(--color-destructive)',

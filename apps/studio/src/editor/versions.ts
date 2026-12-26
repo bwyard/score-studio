@@ -56,12 +56,12 @@ export const varied = (state: EditorState, variation: Variation, changes: Readon
  * @param places - The places.
  * @returns Where they are, from the start to the end. What was deleted since is not there.
  */
-export const placesNow = (state: EditorState, version: number, places: ReadonlyArray<Place>): ReadonlyArray<Place> => {
+export const placesNow = <P extends Place>(state: EditorState, version: number, places: ReadonlyArray<P>): ReadonlyArray<P> => {
   const known = find(state, version)
   if (known === undefined) return []
   return places
     .filter(({ from, to }) => from < to && to <= known.doc.length)
-    .map(({ from, to }) => ({ from: known.since.mapPos(from, 1), to: known.since.mapPos(to, -1) }))
+    .map(place => ({ ...place, from: known.since.mapPos(place.from, 1), to: known.since.mapPos(place.to, -1) }))
     .filter(({ from, to }) => from < to)
     .sort((a, b) => a.from - b.from || a.to - b.to)
 }

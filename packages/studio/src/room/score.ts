@@ -1,4 +1,5 @@
 import type { BarPlan, NotePlan, TrackPlan } from '@score/bar-plan'
+import { familyOf } from '@score/instruments'
 import { originOf } from '@score/resolver'
 import type { Place, Score, ScoreNote, ScoreTrack } from '../generated/song-room.js'
 import { MOST_NOTES, MOST_PLACES } from '../limits.js'
@@ -48,7 +49,7 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
   const parts = ids.map(id => {
     const layers = heard.filter(track => trackOf(track) === id)
     const loud = layers.filter(({ muted }) => !muted)
-    return { id, silent: loud.length === 0, notes: (loud.length === 0 ? layers : loud).flatMap(({ notes }) => notes).slice(0, most) }
+    return { id, family: familyOf(layers[0]?.instrument ?? ''), silent: loud.length === 0, notes: (loud.length === 0 ? layers : loud).flatMap(({ notes }) => notes).slice(0, most) }
   })
   const count = parts.reduce((sum, { silent, notes }) => sum + (silent ? 0 : notes.length), 0)
   const mostForNote = Math.min(MOST_FOR_NOTE, Math.floor(MOST_PLACES / Math.max(1, count)))
@@ -56,11 +57,12 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
     bar: plan.bar,
     bpm: plan.bpm,
     beats: Math.min(plan.beatsPerBar, MOST_BEATS),
-    tracks: parts.map(({ id, silent, notes }, index): ScoreTrack => {
+    tracks: parts.map(({ id, family, silent, notes }, index): ScoreTrack => {
       const nameAt = places.nameAt(id)
       return {
         id: shortId(id, index),
         name: nameOf(id).slice(0, LONGEST_NAME),
+        family,
         silent,
         ...(nameAt === undefined ? {} : { nameAt }),
         // What nobody hears does not light up.

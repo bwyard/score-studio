@@ -34,6 +34,14 @@ describe('what a bar shows', () => {
     expect(tracks[1]!.notes[0]!.places).toHaveLength(1)
   })
 
+  it('knows the sort of sound by the instrument, not by the name of the track', async () => {
+    const { tracks } = await scoreOf(`snare = kick('x')
+low = bass('a2')
+wide = supersaw('a3').layer(pad('a4'))
+out = bus('low')`)
+    expect(tracks.map(({ name, family }) => [name, family])).toEqual([['snare', 'kick'], ['low', 'bass'], ['wide', 'lead']])
+  })
+
   it('points at the words of a live song', async () => {
     expect(await lit("bass('a2 ~ [c3 e3]')")).toEqual([['a2'], ['c3'], ['e3']])
     expect(await lit("hat('x-x-')")).toEqual([['x'], ['x']])

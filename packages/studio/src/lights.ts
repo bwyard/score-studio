@@ -3,9 +3,12 @@ import type { Place, Score, ScoreNote, ScoreTrack } from './generated/song-room.
 /** A bar that is heard, and when it started, in milliseconds. */
 export type SoundingBar = { readonly score: Score; readonly version: number; readonly since: number }
 
+/** A place in the code that lights up, and the sort of sound it makes. */
+export type LitPlace = Place & { readonly family: ScoreTrack['family'] }
+
 /** What lights up, and in which version of the code. */
 export type Lights = {
-  readonly places: ReadonlyArray<Place>
+  readonly places: ReadonlyArray<LitPlace>
   /** The beats of the steps that are hit, for each track that hits one. */
   readonly steps: ReadonlyArray<{ readonly track: string; readonly beats: ReadonlyArray<number> }>
 }
@@ -37,11 +40,11 @@ const litTracks = ({ score }: SoundingBar, isLit: IsLit): ReadonlyArray<ScoreTra
   score.tracks.filter(({ silent }) => !silent).map(track => ({ ...track, notes: track.notes.filter(isLit) })).filter(({ notes }) => notes.length > 0)
 
 /** A note that was not written anywhere lights up the name of its track. */
-const placesIn = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<Place> =>
-  eachOnce(tracks.flatMap(({ nameAt, notes }) => notes.flatMap(({ places }) => places ?? (nameAt === undefined ? [] : [nameAt]))))
+const placesIn = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<LitPlace> =>
+  eachOnce(tracks.flatMap(({ nameAt, family, notes }) => notes.flatMap(({ places }) => (places ?? (nameAt === undefined ? [] : [nameAt])).map(({ from, to }) => ({ from, to, family })))))
 
 const samePlace = (a: Place) => (b: Place): boolean => a.from === b.from && a.to === b.to
-const eachOnce = (places: ReadonlyArray<Place>): ReadonlyArray<Place> => places.filter((place, i) => places.findIndex(samePlace(place)) === i)
+const eachOnce = (places: ReadonlyArray<LitPlace>): ReadonlyArray<LitPlace> => places.filter((place, i) => places.findIndex(samePlace(place)) === i)
 
 const beatsOf = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<number> => [...new Set(tracks.flatMap(({ notes }) => notes.map(({ beat }) => beat)))]
 

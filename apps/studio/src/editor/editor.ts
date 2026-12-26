@@ -6,7 +6,7 @@ import { search, searchKeymap } from '@codemirror/search'
 import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
-import type { Place, TextChange } from '@score/studio'
+import type { LitPlace, TextChange } from '@score/studio'
 import { explainHere, helpIn, writeInto } from './help.js'
 import type { Insertion, Range, SongHelp } from './help.js'
 import { look } from './look.js'
@@ -24,7 +24,7 @@ export type SongEditor = {
   readonly mark: (version: number) => string
   /** Change the text, and make the same change to a version that plays, if there is one. */
   readonly vary: (changes: ReadonlyArray<TextChange>, variation?: Variation) => void
-  readonly light: (version: number, places: ReadonlyArray<Place>) => void
+  readonly light: (version: number, places: ReadonlyArray<LitPlace>) => void
   /** Mark the line with a mistake, or no line. */
   readonly pointOut: (version: number, line: number | undefined) => void
   /** Scroll to a line of a version, and leave the cursor where it is. */

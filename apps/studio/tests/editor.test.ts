@@ -78,10 +78,10 @@ describe('the editor', () => {
   it('lights up places of the version that plays, and nothing after another song is opened', () => {
     const editor = show("kick('x ~')")
     editor.mark(1)
-    editor.light(1, [{ from: 6, to: 7 }])
+    editor.light(1, [{ from: 6, to: 7, family: 'kick' }])
     expect(lit()).toEqual(['x'])
     editor.open("kick('x ~')")
-    editor.light(1, [{ from: 6, to: 7 }])
+    editor.light(1, [{ from: 6, to: 7, family: 'kick' }])
     expect(lit()).toEqual([])
   })
 
@@ -90,7 +90,7 @@ describe('the editor', () => {
     const editor = show('a', { onedit })
     editor.open('b')
     editor.mark(1)
-    editor.light(1, [{ from: 0, to: 1 }])
+    editor.light(1, [{ from: 0, to: 1, family: 'kick' }])
     expect(onedit).not.toHaveBeenCalled()
     await userEvent.keyboard('c')
     expect(onedit).toHaveBeenCalledOnce()

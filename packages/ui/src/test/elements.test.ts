@@ -2,7 +2,7 @@ import { createRawSnippet } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
-import { Alert, Button, Input, Keys, LiveRegion, Toggle } from '../index.js'
+import { Alert, Button, Divider, Input, Keys, LiveRegion, Toggle } from '../index.js'
 import { expectAccessible } from './accessible.js'
 import MenuHarness from './MenuHarness.svelte'
 import PanelHarness from './PanelHarness.svelte'
@@ -144,5 +144,29 @@ describe('Panel', () => {
 
     await expect.poll(() => onclose.mock.calls.length).toBe(1)
     await expect.element(panel).not.toBeInTheDocument()
+  })
+})
+
+describe('Divider', () => {
+  const props = { label: 'Width of the code', value: 50, least: 30, most: 75, usual: 58 }
+
+  it('moves with the keyboard, no further than it can', async () => {
+    const [onmove, onrest] = [vi.fn(), vi.fn()]
+    await render(Divider, { ...props, value: 74, onmove, onrest })
+    await userEvent.tab()
+    await expect.element(page.getByRole('separator', { name: 'Width of the code' })).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowLeft}{ArrowRight}{Home}{End}{Enter}a')
+
+    expect(onmove.mock.calls.flat()).toEqual([72, 75, 30, 75, 58])
+    expect(onrest).toHaveBeenCalledTimes(5)
+    await expectAccessible()
+  })
+
+  it('goes back with two clicks', async () => {
+    const onmove = vi.fn()
+    await render(Divider, { ...props, onmove })
+    await page.getByRole('separator').dblClick()
+    expect(onmove).toHaveBeenLastCalledWith(58)
   })
 })

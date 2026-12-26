@@ -1,10 +1,11 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { beatAt, GLOW, lightsAt } from '../src/index.js'
-import type { Place, Score, ScoreTrack, SoundingBar } from '../src/index.js'
+import type { LitPlace, Place, Score, ScoreTrack, SoundingBar } from '../src/index.js'
 
+const sound = (from: number): LitPlace => ({ ...at(from), family: 'other' })
 const at = (from: number): Place => ({ from, to: from + 1 })
-const track = (id: string, notes: ScoreTrack['notes'], more: Partial<ScoreTrack> = {}): ScoreTrack => ({ id, name: id, silent: false, notes, ...more })
+const track = (id: string, notes: ScoreTrack['notes'], more: Partial<ScoreTrack> = {}): ScoreTrack => ({ id, name: id, family: 'other', silent: false, notes, ...more })
 const scoreWith = (...tracks: ReadonlyArray<ScoreTrack>): Score => ({ bar: 0, bpm: 120, beats: 4, tracks })
 const sounding = (score: Score, since = 0, version = 1): SoundingBar => ({ score, since, version })
 
@@ -22,17 +23,17 @@ describe('what is lit', () => {
   it('lights a step from when it is heard, for a moment', () => {
     const lit = (now: number) => lightsAt({ bar: sounding(FOUR) }, now, false)
     expect(lit(-1)).toEqual({ places: [], steps: [] })
-    expect(lit(0)).toEqual({ places: [at(0)], steps: [{ track: 'kick', beats: [0] }] })
-    expect(lit(GLOW - 1).places).toEqual([at(0)])
+    expect(lit(0)).toEqual({ places: [sound(0)], steps: [{ track: 'kick', beats: [0] }] })
+    expect(lit(GLOW - 1).places).toEqual([sound(0)])
     expect(lit(GLOW).places).toEqual([])
-    expect(lit(500).places).toEqual([at(1)])
+    expect(lit(500).places).toEqual([sound(1)])
   })
 
   it('keeps the last step of a bar lit over the bar line, but not that of another version', () => {
     const before = sounding(scoreWith(track('hat', [{ beat: 3.9, places: [at(9)] }])))
     const bar = sounding(scoreWith(track('kick', [{ beat: 0, places: [at(0)] }])), 2_000)
-    expect(lightsAt({ bar, before }, 2_010, false)).toEqual({ places: [at(0), at(9)], steps: [{ track: 'kick', beats: [0] }] })
-    expect(lightsAt({ bar, before: { ...before, version: 2 } }, 2_010, false).places).toEqual([at(0)])
+    expect(lightsAt({ bar, before }, 2_010, false)).toEqual({ places: [sound(0), sound(9)], steps: [{ track: 'kick', beats: [0] }] })
+    expect(lightsAt({ bar, before: { ...before, version: 2 } }, 2_010, false).places).toEqual([sound(0)])
   })
 
   it('keeps a step lit over the bar line only where the new bar has it as well', () => {
@@ -48,26 +49,26 @@ describe('what is lit', () => {
   })
 
   it('lights the name of a track whose notes are not written anywhere', () => {
-    expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }], { nameAt: at(5) }))) }, 0, false).places).toEqual([at(5)])
+    expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }], { nameAt: at(5) }))) }, 0, false).places).toEqual([sound(5)])
     expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }]))) }, 0, false)).toEqual({ places: [], steps: [{ track: 'kick', beats: [0] }] })
   })
 
   it('has each place once, also in a chord', () => {
     const chord = scoreWith(track('pad', [{ beat: 0, places: [at(1)] }, { beat: 0, places: [at(1)] }, { beat: 0, places: [at(2)] }]))
-    expect(lightsAt({ bar: sounding(chord) }, 0, false).places).toEqual([at(1), at(2)])
-    expect(lightsAt({ bar: sounding(chord) }, 0, true).places).toEqual([at(1), at(2)])
+    expect(lightsAt({ bar: sounding(chord) }, 0, false).places).toEqual([sound(1), sound(2)])
+    expect(lightsAt({ bar: sounding(chord) }, 0, true).places).toEqual([sound(1), sound(2)])
   })
 
   it('lights two places that start together, or end together', () => {
     const [short, long, late] = [{ from: 1, to: 2 }, { from: 1, to: 4 }, { from: 3, to: 4 }]
     const nested = scoreWith(track('pad', [{ beat: 0, places: [short, long, late] }]))
-    expect(lightsAt({ bar: sounding(nested) }, 0, false).places).toEqual([short, long, late])
+    expect(lightsAt({ bar: sounding(nested) }, 0, false).places).toEqual([short, long, late].map(place => ({ ...place, family: 'other' })))
   })
 
   it('changes once in a bar for somebody who wants less movement', () => {
     const places = [0, 100, 700, 1_999].map(now => lightsAt({ bar: sounding(FOUR) }, now, true))
     expect(new Set(places.map(one => JSON.stringify(one))).size).toBe(1)
-    expect(places[0]?.places).toEqual([0, 1, 2, 3].map(at))
+    expect(places[0]?.places).toEqual([0, 1, 2, 3].map(sound))
     expect(places[0]?.steps).toEqual([])
   })
 

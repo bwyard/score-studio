@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { expect, inWorld, test } from './window.ts'
 
 const litIn = (texts: ReadonlyArray<string>): string => texts.join(' ')
@@ -88,4 +89,15 @@ test('has no mute for a song with imports, which has no word for it', async ({ s
   await studio.nextBar()
   await expect(studio.tracks).toBeVisible()
   await expect(studio.tracks.getByRole('button')).toHaveCount(0)
+})
+
+test('a sound has one colour, in the code and in its row', async ({ studio }) => {
+  await studio.write("bpm(60)\nkick('x ~ ~ ~')\nlow = bass('a2 ~ ~ ~')\n")
+  await studio.play()
+  await studio.nextBar()
+  const coloursOf = (parts: Locator): Promise<string[]> => parts.evaluateAll(all => all.map(part => getComputedStyle(part).backgroundColor))
+  await expect(studio.code.locator('.cm-lit')).toHaveCount(2)
+  const lit = await coloursOf(studio.code.locator('.cm-lit'))
+  expect(lit).toEqual(await coloursOf(studio.tracks.locator('[data-sound]')))
+  expect(new Set(lit).size).toBe(2)
 })

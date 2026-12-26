@@ -116,7 +116,7 @@ describe('the app around the window', () => {
 })
 
 it('says so when the tracks cannot be shown, and shows them again', async () => {
-  const track = { id: 'kick-1', name: 'kick', silent: false, notes: [] }
+  const track = { id: 'kick-1', name: 'kick', family: 'kick' as const, silent: false, notes: [] }
   const bar = (...tracks: ReadonlyArray<typeof track>) => ({ score: { bar: 0, bpm: 120, beats: 4, tracks }, version: 1, since: 0 })
   const props = { lit: new Map<string, ReadonlyArray<number>>(), onflip: () => undefined }
   const screen = await render(Tracks, { ...props, bar: bar(track, track) })
@@ -127,12 +127,12 @@ it('says so when the tracks cannot be shown, and shows them again', async () => 
 })
 
 describe('the tracks', () => {
-  const track = (id: string, more: Partial<ScoreTrack> = {}): ScoreTrack => ({ id, name: id, silent: false, notes: [{ beat: 0 }, { beat: 2 }], ...more })
+  const track = (id: string, more: Partial<ScoreTrack> = {}): ScoreTrack => ({ id, name: id, family: 'other', silent: false, notes: [{ beat: 0 }, { beat: 2 }], ...more })
   const bar = { score: { bar: 0, bpm: 120, beats: 4, tracks: [track('kick'), track('hat', { silent: true })] }, version: 1, since: 0 }
   const looksOf = (name: string) => {
     const row = page.getByRole('listitem').filter({ hasText: name }).element()
     const steps = row.querySelector('[data-steps]')!
-    return { name: getComputedStyle(row.querySelector('span')!).color, steps: getComputedStyle(steps).stroke, lit: row.querySelector('[data-lit]')?.getAttribute('d') ?? '' }
+    return { name: getComputedStyle(row.querySelector('span[title]')!).color, steps: getComputedStyle(steps).stroke, lit: row.querySelector('[data-lit]')?.getAttribute('d') ?? '' }
   }
 
   it('stay as they are between their notes, and only the step that is hit lights up', async () => {

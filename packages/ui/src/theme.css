@@ -31,6 +31,18 @@
   --leading-code: 1.75;
 }
 
+/* The colour of each sort of sound. A test proves that people who see fewer colours can tell every two of them apart. */
+@theme static {
+  --color-sound-kick: oklch(0.726 0.156 61);
+  --color-sound-snare: oklch(0.656 0.2 6);
+  --color-sound-hat: oklch(0.817 0.17 150);
+  --color-sound-bass: oklch(0.705 0.2 307);
+  --color-sound-lead: oklch(0.622 0.102 235);
+  --color-sound-keys: oklch(0.93 0.087 200);
+  --color-sound-sample: oklch(0.93 0.18 105);
+  --color-sound-other: oklch(0.769 0.015 270);
+}
+
 @layer base {
   :root {
     color-scheme: dark;
