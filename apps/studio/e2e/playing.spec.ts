@@ -210,6 +210,12 @@ test('lets the versions go that nobody hears any more', async ({ studio }) => {
   await expect.poll(() => studio.page.workers().length).toBe(2)
 })
 
+test('says that a song cannot use the network', async ({ studio }) => {
+  await studio.write("kick('x*4')\nfetch('a')\n")
+  await studio.run()
+  await expect(studio.problem).toContainText('A song cannot use the network, so there is no fetch.')
+})
+
 test('lists what nobody will hear', async ({ studio }) => {
   await studio.play()
   await inWorld(studio.page, world => { world.say({ type: 'said', text: "kick: the engine has no 'wobble' yet" }) })

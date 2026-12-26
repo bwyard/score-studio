@@ -24,9 +24,17 @@ const nextFor = (from: Trouble['from'], isPlaying: boolean): string => {
 /** Browsers say it in two ways, and neither says what to do. */
 const UNKNOWN = /^(?:([^ ]+) is not defined|Can't find variable: ([^ ]+))$/
 
+/** Songs in the window do not have these, however they are spelled. */
+const NETWORK = new Set(['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'importScripts'])
+const PROGRAMS = new Set(['Worker', 'SharedWorker', 'BroadcastChannel'])
+
 const plainly = (message: string): string => {
   const found = UNKNOWN.exec(message)
-  return found === null ? message : `There is no ${found[1] ?? found[2] ?? ''}. Check how it is spelled.`
+  if (found === null) return message
+  const name = found[1] ?? found[2] ?? ''
+  if (NETWORK.has(name)) return `A song cannot use the network, so there is no ${name}.`
+  if (PROGRAMS.has(name)) return `A song runs on its own, so there is no ${name}.`
+  return `There is no ${name}. Check how it is spelled.`
 }
 
 /**
