@@ -400,7 +400,7 @@ impl Door {
 ///
 /// The price is that drums and noise that are sent through come out soft. With the default settings and an amount of 1, the
 /// loudest 50 ms of a snare are 15 dB softer than the snare alone, and of a kick 35 dB. There are two ways round: a boost,
-/// which makes held tones louder by as much, or a strike, for who knows when the hit comes.
+/// which makes held tones louder by as much, or a strike, if you know when the hit comes.
 ///
 /// While something that shapes the body is turned, it takes two to eight times the work, the more modes the more so.
 /// At 192,000 samples per second that is four times as much of a processor as at 48,000.
