@@ -32,6 +32,14 @@ fn apart(one: &[f32], other: &[f32]) -> f32 {
 
 #[test]
 fn half_of_a_setting_is_the_setting_halved() {
+    let share = |instrument, moving, name: &str| {
+        (
+            instrument,
+            moving,
+            json!({ name: 0.8 }),
+            json!({ name: 0.4 }),
+        )
+    };
     for (instrument, setting, whole, half) in [
         (
             "fmsynth",
@@ -63,18 +71,10 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "drive": 8 }),
             json!({ "drive": 4 }),
         ),
-        (
-            "bowed",
-            "drive",
-            json!({ "pressure": 0.8 }),
-            json!({ "pressure": 0.4 }),
-        ),
-        (
-            "blown",
-            "drive",
-            json!({ "breath": 0.8 }),
-            json!({ "breath": 0.4 }),
-        ),
+        share("bowed", "drive", "pressure"),
+        share("blown", "drive", "breath"),
+        share("rain", "drive", "density"),
+        share("rain", "detune", "spread"),
         (
             "bass-303",
             "resonance",

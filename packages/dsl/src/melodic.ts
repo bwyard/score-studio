@@ -17,7 +17,7 @@ import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
-  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
+  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, RainProps, ReeseProps, SyncLeadProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -708,6 +708,21 @@ export const Bowed = (pitch?: string | BowedProps): ChainablePart =>
  */
 export const Blown = (pitch?: string | BlownProps): ChainablePart =>
   createPart({ instrumentType: 'blown', ...pitched(pitch) })
+
+/**
+ * Rain: drops that fall by chance around a pitch, each a short tone or a click. A note is a shower, and the same song has the same drops every time.
+ *
+ * @param pitch - Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options. `'a5'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Rain('a5@16').density(0.8).spread(0.7).room(0.4)
+ * Rain('e6@8 b5@8').density(0.3).ring(0.8)
+ * ```
+ */
+export const Rain = (pitch?: string | RainProps): ChainablePart =>
+  createPart({ instrumentType: 'rain', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.

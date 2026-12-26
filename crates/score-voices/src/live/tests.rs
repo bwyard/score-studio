@@ -101,7 +101,7 @@ fn every_instrument_sounds_and_ends_after_its_key_is_let_go() {
 #[test]
 fn a_key_can_be_held_for_as_long_as_one_likes_and_then_let_go() {
     for name in [
-        "hammond", "supersaw", "trumpet", "sax", "noise", "theremin", "bowed", "blown",
+        "hammond", "supersaw", "trumpet", "sax", "noise", "theremin", "bowed", "blown", "rain",
     ] {
         let mut note = a3(&named(name, &[]));
         let held = heard(&mut note, 5 * 48_000);
@@ -301,6 +301,11 @@ fn a_turned_knob_is_heard_and_does_not_click() {
         ("blown", named("blown", &[]), air),
         ("blown", named("blown", &[]), filter(2.0)),
         ("blown", named("blown", &[]), pitch(-7.0)),
+        ("rain", named("rain", &[]), drive),
+        ("rain", named("rain", &[]), detune),
+        ("rain", named("rain", &[]), level(0.2)),
+        ("rain", named("rain", &[]), filter(-2.0)),
+        ("rain", named("rain", &[]), pitch(-7.0)),
         ("a fitted sound", fitted, pitch(7.0)),
     ] {
         let mut note = a3(&instrument);
@@ -912,7 +917,7 @@ fn a_fitted_sound_lasts_the_bars_that_were_asked_for() {
 #[test]
 fn the_longest_release_takes_a_minute_at_every_sample_rate() {
     for rate in [22_050.0, 192_000.0, 1e9] {
-        for name in ["synth", "bass-303", "pad", "bowed", "blown"] {
+        for name in ["synth", "bass-303", "pad", "bowed", "blown", "rain"] {
             let instrument = named(name, &[("envelope.release", 60.0.into())]);
             let mut note = LiveNote::start(&instrument, at(220.0), STILL, rate);
             let real = note.sample_rate;

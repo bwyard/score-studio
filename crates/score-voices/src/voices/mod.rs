@@ -21,6 +21,7 @@ mod line;
 mod noise;
 mod piano;
 mod pickup;
+mod rain;
 mod sample;
 mod skin;
 mod snare;
@@ -56,6 +57,7 @@ use piano::{Piano, PianoSettings};
 use pickup::{Pickup, PickupSettings};
 use prime_osc::{AdsrStage, AdsrState, pulse_step};
 use prime_random::prng_next;
+use rain::{Rain, RainSettings};
 use sample::{Sample, SampleSettings};
 use skin::{Skin, SkinSettings};
 use snare::{Snare, SnareSettings};
@@ -68,7 +70,7 @@ use theremin::{Theremin, ThereminSettings};
 pub const MOST_NOTES: u32 = 16;
 
 /// Every instrument that plays notes by itself.
-pub const NAMES: [&str; 57] = [
+pub const NAMES: [&str; 58] = [
     "acoustic-guitar",
     "arp",
     "bass-303",
@@ -105,6 +107,7 @@ pub const NAMES: [&str; 57] = [
     "pad",
     "piano",
     "pluck",
+    "rain",
     "reese",
     "rhodes",
     "ride",
@@ -196,6 +199,8 @@ pub enum Instrument {
     Bowed(BowedSettings),
     /// Flute and clarinet.
     Blown(BlownSettings),
+    /// Drops that fall by chance.
+    Rain(RainSettings),
     /// Electric pianos.
     Pickup(PickupSettings),
     /// Pads, supersaws, stabs: oscillators a little out of tune through one filter.
@@ -242,6 +247,7 @@ impl Instrument {
             "bass-303" => Ok(Self::Bass303(Bass303Settings::read(params))),
             "bowed" => Ok(Self::Bowed(BowedSettings::read(params))),
             "blown" => Ok(Self::Blown(BlownSettings::read(params))),
+            "rain" => Ok(Self::Rain(RainSettings::read(params))),
             "sax" => Ok(Self::Sax(SynthSettings::sax(params))),
             "theremin" => Ok(Self::Theremin(ThereminSettings::read(params))),
             "bus" => Ok(Self::Bus),
@@ -277,6 +283,7 @@ impl Instrument {
             | Self::Brass(_)
             | Self::Bowed(_)
             | Self::Blown(_)
+            | Self::Rain(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
             Self::Hihat808(_)
@@ -308,6 +315,7 @@ impl Instrument {
             Self::Brass(settings) => settings.level.attack + settings.level.decay,
             Self::Bowed(settings) => settings.level.attack + settings.level.decay,
             Self::Blown(settings) => settings.level.attack + settings.level.decay,
+            Self::Rain(settings) => settings.level.attack + settings.level.decay,
             Self::Pickup(settings) => settings.attack + settings.held,
             // A plucked string rings out, the lowest ones a few times longer.
             Self::Plucked(settings) => 4.0 * settings.length,
@@ -404,6 +412,7 @@ impl Instrument {
             | Self::Brass(_)
             | Self::Bowed(_)
             | Self::Blown(_)
+            | Self::Rain(_)
             | Self::Pickup(_)
             | Self::Organ => MOST_NOTES,
             _ => 4,
@@ -435,6 +444,7 @@ impl Instrument {
             Self::Brass(settings) => Voice::Brass(Brass::start(*settings, note)),
             Self::Bowed(settings) => Voice::Bowed(Bowed::start(*settings, note)),
             Self::Blown(settings) => Voice::Blown(Blown::start(*settings, note)),
+            Self::Rain(settings) => Voice::Rain(Rain::start(*settings, note)),
             Self::Pickup(settings) => Voice::Pickup(Pickup::start(*settings, note)),
             Self::Organ => Voice::Organ(Organ::start(note)),
             Self::Kick909(settings) => Voice::Kick909(Kick909::start(*settings, note.seed)),
@@ -475,6 +485,7 @@ pub enum Voice {
     Brass(Brass),
     Bowed(Bowed),
     Blown(Blown),
+    Rain(Rain),
     Pickup(Pickup),
     Snare(Snare),
     Hihat(Hihat),
@@ -523,6 +534,10 @@ impl Voice {
                 let sound = voice.step(sample_rate, motion);
                 ([sound.unwrap_or(0.0); 2], sound.is_some())
             }
+            Self::Rain(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                (sound.unwrap_or_default(), sound.is_some())
+            }
             Self::Pickup(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -549,6 +564,7 @@ impl Voice {
             Self::Fm6(voice) => voice.gate = 0,
             Self::Noise(voice) => voice.gate = 0,
             Self::Organ(voice) => voice.gate = 0,
+            Self::Rain(voice) => voice.gate = 0,
             Self::Stack(voice) => voice.gate = 0,
             Self::Synth(voice) => voice.gate = 0,
             Self::Theremin(voice) => voice.gate = 0,
@@ -594,6 +610,7 @@ impl Voice {
             Self::Fm(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Fm6(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Noise(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Rain(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Stack(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Sample(voice) if !voice.is_let_go() => {
                 voice.age = wound_back(voice.age, sample_rate);
@@ -855,6 +872,7 @@ mod tests {
             "flugelhorn",
             "bowed",
             "blown",
+            "rain",
             "fmsynth",
             "rhodes",
             "wurlitzer",
@@ -1049,6 +1067,7 @@ mod tests {
             "noise",
             "supersaw",
             "wavetable",
+            "rain",
         ] {
             let sustained =
                 json!({ "sound": "organ", "envelope": { "sustain": 1.0 }, "wave": "sine" });
@@ -1079,6 +1098,7 @@ mod tests {
                 Voice::Fm(voice) => (voice.age, voice.gate) = (OLD, 1),
                 Voice::Fm6(voice) => (voice.age, voice.gate) = (OLD, 1),
                 Voice::Noise(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Rain(voice) => (voice.age, voice.gate) = (OLD, 1),
                 Voice::Stack(voice) => (voice.age, voice.gate) = (OLD, 1),
                 _ => {}
             }
