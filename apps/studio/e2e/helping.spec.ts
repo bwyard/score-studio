@@ -4,7 +4,7 @@ import type { Studio } from './window.ts'
 
 const list = ({ page }: Studio): Locator => page.getByRole('listbox')
 const guide = ({ page }: Studio): Locator => page.getByRole('complementary', { name: 'Guide' })
-const guideButton = ({ page }: Studio): Locator => page.getByRole('button', { name: 'Guide', exact: true })
+const guideButton = ({ page }: Studio): Locator => page.getByRole('button', { name: 'Guide', exact: true }).or(page.getByRole('tab', { name: 'Guide' }))
 const lastLine = ({ code }: Studio): Locator => code.locator('.cm-line').last()
 
 test('Enter is a new line until somebody goes to a word of the list', async ({ studio }) => {

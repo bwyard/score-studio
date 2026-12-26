@@ -22,8 +22,8 @@ export type SongEditor = {
   readonly open: (text: string) => void
   /** Remember the text as a version, so that its places can be found while somebody types on. Gives that text. */
   readonly mark: (version: number) => string
-  /** Change the text, and make the same change to a version that plays. */
-  readonly vary: (changes: ReadonlyArray<TextChange>, variation: Variation) => void
+  /** Change the text, and make the same change to a version that plays, if there is one. */
+  readonly vary: (changes: ReadonlyArray<TextChange>, variation?: Variation) => void
   readonly light: (version: number, places: ReadonlyArray<Place>) => void
   /** Mark the line with a mistake, or no line. */
   readonly pointOut: (version: number, line: number | undefined) => void
@@ -99,7 +99,7 @@ export const createSongEditor = (options: SongEditorOptions): SongEditor => {
       return known.doc.toString()
     },
     vary: (changes, variation) => {
-      const known = varied(view.state, variation, changes)
+      const known = variation === undefined ? undefined : varied(view.state, variation, changes)
       view.dispatch({ changes: [...changes] })
       if (known !== undefined) view.dispatch({ effects: markVersion.of(known) })
     },

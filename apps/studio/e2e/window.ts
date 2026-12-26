@@ -52,7 +52,7 @@ const studioIn = (page: Page): Studio => {
     problem: page.getByRole('region', { name: 'Problem' }),
     tracks: page.getByRole('region', { name: 'Tracks' }),
     notSaved: page.getByText('Not saved', { exact: true }),
-    shows: (name, value) => expect(page.getByText(new RegExp(`^${name}\\s*${String(value)}$`))).toBeVisible(),
+    shows: (name, value) => name === 'BPM' ? expect(page.getByLabel('BPM')).toHaveValue(String(value)) : expect(page.getByText(new RegExp(`^${name}\\s*${String(value)}$`))).toBeVisible(),
     play: async () => {
       await page.getByRole('button', { name: 'Play' }).click()
       await expect(page.locator('p[data-status]')).toHaveText('Playing')

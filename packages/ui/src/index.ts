@@ -3,6 +3,7 @@ export { Check, ChevronDown, ChevronLeft, Play, Square, X } from './glyphs/icons
 export { default as Panel } from './glyphs/Panel.svelte'
 export { default as Button } from './sparks/Button.svelte'
 export { default as DialogFooter } from './sparks/DialogFooter.svelte'
+export { default as Divider } from './sparks/Divider.svelte'
 export { default as DropdownMenu } from './sparks/DropdownMenu.svelte'
 export { default as DropdownMenuContent } from './sparks/DropdownMenuContent.svelte'
 export { default as DropdownMenuItem } from './sparks/DropdownMenuItem.svelte'

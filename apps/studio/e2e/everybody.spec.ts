@@ -83,11 +83,11 @@ const states: Readonly<Record<string, (studio: Studio) => Promise<void>>> = {
   'the guide': async studio => {
     await studio.play()
     await studio.nextBar()
-    await studio.page.getByRole('button', { name: 'Guide', exact: true }).click()
+    await studio.page.getByRole('button', { name: 'Guide', exact: true }).or(studio.page.getByRole('tab', { name: 'Guide' })).click()
     await expect(studio.page.getByRole('searchbox')).toBeFocused()
   },
   'a word in the guide': async studio => {
-    await studio.page.getByRole('button', { name: 'Guide', exact: true }).click()
+    await studio.page.getByRole('button', { name: 'Guide', exact: true }).or(studio.page.getByRole('tab', { name: 'Guide' })).click()
     await studio.page.keyboard.type('filter')
     await studio.page.getByRole('complementary').getByRole('button', { name: /^\.cut / }).first().click()
     await studio.page.getByText('More about it').click()
@@ -120,6 +120,8 @@ test('everything can be reached with the keyboard, and Tab leaves the code', asy
   await studio.nextBar()
   await studio.code.focus()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('separator', { name: 'Width of the code' })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Mute kick' })).toBeFocused()
   await page.getByRole('button', { name: 'Run' }).focus()
   await page.keyboard.press('Tab')
@@ -137,6 +139,9 @@ export default Song({ bpm: 120, tracks: Array.from({ length: 24 }, () => Kick(4)
   await studio.play()
   await studio.nextBar()
   await studio.code.focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('tab', { name: 'Steps' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(studio.tracks).toBeFocused()
   await expect(async () => {

@@ -1,17 +1,17 @@
 <script lang="ts">
   import { actionFor, titleOf } from '@score/studio'
   import type { Action } from '@score/studio'
-  import { Button, LiveRegion, TooltipProvider } from '@score/ui'
+  import { Button, Divider, LiveRegion, TooltipProvider } from '@score/ui'
   import { EXAMPLES } from './examples.js'
+  import { createLayout, LEAST, MOST, USUAL } from './layout.svelte.js'
   import ChangedPanel from './lib/sigils/ChangedPanel.svelte'
   import ExamplesPanel from './lib/sigils/ExamplesPanel.svelte'
-  import GuidePanel from './lib/sigils/GuidePanel.svelte'
   import KeysPanel from './lib/sigils/KeysPanel.svelte'
   import LeavingPanel from './lib/sigils/LeavingPanel.svelte'
   import LeftOut from './lib/sigils/LeftOut.svelte'
+  import Music from './lib/sigils/Music.svelte'
   import Problem from './lib/sigils/Problem.svelte'
   import SongMenu from './lib/sigils/SongMenu.svelte'
-  import Tracks from './lib/sigils/Tracks.svelte'
   import Transport from './lib/sigils/Transport.svelte'
   import type { Studio } from './studio.svelte.js'
 
@@ -19,8 +19,11 @@
 
   const { studio, isMac }: Props = $props()
 
+  const layout = createLayout()
   const { editor, guide, sounding } = $derived(studio)
   const { panel, notice, song, isUnsaved } = $derived(studio.desk)
+
+  const hasMusic = $derived(layout.isSingle || layout.hasSteps || guide.isOpen)
 
   const close = (): void => { studio.tell({ type: 'closes' }) }
 
@@ -40,49 +43,57 @@
 <svelte:window {onkeydowncapture} onpagehide={studio.keep} />
 
 <TooltipProvider>
-<main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto sm:grid-cols-[minmax(0,1fr)_auto]">
+<main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto">
   <h1 class="sr-only">Score</h1>
-  <header class="flex min-w-0 flex-wrap items-center gap-x-4 px-1 py-2 sm:col-span-2">
+  <header class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-1 py-2">
     <SongMenu name={titleOf(song)} hasFile={song.folder !== undefined} {isUnsaved} {isMac} onact={studio.act} ontell={studio.tell} />
-    {#if notice !== undefined}
-      <p data-kind={notice.kind} class="order-last px-3 text-sm text-muted-foreground data-[kind=problem]:text-destructive">{notice.text}</p>
-    {/if}
-    <Button
-      variant="ghost"
-      class="mr-2 ml-auto"
-      aria-expanded={guide.isOpen}
-      aria-controls={guide.isOpen ? 'guide' : undefined}
-      onclick={() => { if (guide.isOpen) guide.close(); else guide.open() }}
-    >Guide</Button>
-  </header>
-
-  <div class="min-h-0 min-w-0" {@attach editor.mount}></div>
-
-  {#if sounding.bar !== undefined || guide.isOpen}
-    <div
-      data-guide={guide.isOpen}
-      class={['group/side flex max-h-[34dvh] min-h-0 flex-col border-t border-border data-[guide=true]:h-[55dvh] data-[guide=true]:max-h-none',
-        'sm:h-auto sm:max-h-none sm:w-80 sm:border-t-0 sm:border-l sm:data-[guide=true]:h-auto lg:w-[26rem]']}
-    >
-      {#if sounding.bar !== undefined}
-        <!-- On a small or a low screen there is no room for both. -->
-        <div class="grid min-h-0 flex-1 group-data-[guide=true]/side:max-h-[40%] group-data-[guide=true]/side:flex-none group-data-[guide=true]/side:border-b group-data-[guide=true]/side:border-border max-sm:group-data-[guide=true]/side:hidden [@media(max-height:32rem)]:group-data-[guide=true]/side:hidden">
-          <Tracks bar={sounding.bar} lit={sounding.lit} switches={studio.switches} onflip={studio.flip} />
-        </div>
-      {/if}
-      {#if guide.isOpen}<GuidePanel {guide} />{/if}
-    </div>
-  {/if}
-
-  <footer class="border-t border-border sm:col-span-2">
-    {#if studio.problem !== undefined || studio.leftOut.length > 0}
-      <div class="flex flex-col gap-3 px-4 pt-3">
-        {#if studio.problem !== undefined}<Problem problem={studio.problem} ongo={studio.goToProblem} />{/if}
-        {#if studio.leftOut.length > 0}<LeftOut lines={studio.leftOut} />{/if}
+    <Transport
+      status={studio.status}
+      hasEdits={studio.hasEdits}
+      bar={sounding.bar}
+      beat={sounding.beat}
+      tempo={studio.tempo}
+      canSetTempo={studio.canSetTempo}
+      onact={studio.act}
+      ontempo={studio.setTempo}
+    />
+    {#if !layout.isSingle}
+      <div class="mr-2 ml-auto flex gap-1">
+        <Button variant="ghost" class="aria-pressed:bg-muted" aria-pressed={layout.hasSteps} onclick={layout.flipSteps}>Steps</Button>
+        <Button
+          variant="ghost"
+          class="aria-expanded:bg-muted"
+          aria-expanded={guide.isOpen}
+          aria-controls={guide.isOpen ? 'guide' : undefined}
+          onclick={() => { if (guide.isOpen) guide.close(); else guide.open() }}
+        >Guide</Button>
       </div>
     {/if}
-    <Transport status={studio.status} hasEdits={studio.hasEdits} bar={sounding.bar} beat={sounding.beat} onact={studio.act} />
-  </footer>
+    {#if notice !== undefined}
+      <p data-kind={notice.kind} class="basis-full px-3 text-sm text-muted-foreground data-[kind=problem]:text-destructive">{notice.text}</p>
+    {/if}
+  </header>
+
+  <div
+    style:--code="{layout.split}fr"
+    style:--music="{100 - layout.split}fr"
+    class={['grid min-h-0', layout.isNarrow ? 'grid-rows-[minmax(0,1fr)_auto]' : hasMusic && 'grid-cols-[minmax(0,var(--code))_auto_minmax(0,var(--music))]']}
+  >
+    <div class="min-h-0 min-w-0" {@attach editor.mount}></div>
+    {#if hasMusic}
+      {#if !layout.isNarrow}
+        <Divider label="Width of the code" value={layout.split} least={LEAST} most={MOST} usual={USUAL} onmove={layout.divide} onrest={layout.keep} />
+      {/if}
+      <Music {studio} {layout} />
+    {/if}
+  </div>
+
+  {#if studio.problem !== undefined || studio.leftOut.length > 0}
+    <footer class="flex flex-col gap-3 border-t border-border px-4 py-3">
+      {#if studio.problem !== undefined}<Problem problem={studio.problem} ongo={studio.goToProblem} />{/if}
+      {#if studio.leftOut.length > 0}<LeftOut lines={studio.leftOut} />{/if}
+    </footer>
+  {/if}
 </main>
 </TooltipProvider>
 

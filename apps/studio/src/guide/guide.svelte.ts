@@ -19,6 +19,8 @@ export type Guide = {
   /** Open it at an entry, or at the word by the cursor. */
   readonly open: (id?: string) => void
   readonly close: () => void
+  /** Close it, and leave the keyboard where it is. */
+  readonly leave: () => void
   readonly look: (query: string) => void
   /** Read an entry, or with nothing go back to the list. */
   readonly read: (id?: string) => void
@@ -73,6 +75,7 @@ export const createGuide = (editor: Pick<SongEditor, 'text' | 'cursor' | 'insert
       turn += 1
     },
     close,
+    leave: () => { isOpen = false },
     look: text => { query = text },
     read: next => {
       id = next

@@ -1,8 +1,8 @@
 import {
-  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, withChanges,
+  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withTempo,
 } from '@score/studio'
 import type {
-  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, Status, Switch, Trouble, Version,
+  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, Status, Switch, TextChange, Trouble, Version,
 } from '@score/studio'
 import { tick } from 'svelte'
 import { createSongEditor } from './editor/editor.js'
@@ -30,11 +30,17 @@ export type Studio = {
   readonly hasEdits: boolean
   /** The tracks that each switch is on for, or `undefined` when the song on the screen has no such words or is not the one that plays. */
   readonly switches: Readonly<Record<Switch, ReadonlySet<string>>> | undefined
+  /** The tempo that is heard, or else the one in the text. */
+  readonly tempo: number | undefined
+  /** Whether the song says its tempo as a number, so that it can be changed. */
+  readonly canSetTempo: boolean
   /** For a screen reader, when something changed that somebody should know. */
   readonly news: string
   readonly act: (action: Action) => void
   readonly tell: (event: DeskEvent) => void
   readonly flip: (action: Switch, track: string) => void
+  /** Write another tempo in the song, and play it from the next bar. */
+  readonly setTempo: (bpm: number) => void
   /** Put the cursor where the problem is. */
   readonly goToProblem: () => void
   /** Keep unsaved work now, because the window may go. */
@@ -74,6 +80,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
   let news = $state(first.notice?.text ?? '')
   /** Which of the songs that were opened the newest version is from. */
   let ranFrom = $state(0)
+  let written = $state(tempoIn(first.song.text))
   const counted = { versions: 0 }
 
   // ── Playing ─────────────────────────────────────────────────────────────────
@@ -129,6 +136,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     const text = editor.text()
     tellDesk({ type: 'rests', text })
     hasEdits = text !== newestOf(show)?.code
+    written = tempoIn(text)
     outside.keepWork(desk.song.name, desk.isUnsaved ? text : undefined).catch((error: unknown) => { tellDesk({ type: 'failed', text: reasonOf(error) }) })
   })
 
@@ -187,6 +195,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     desk = next
     if (next.opened !== before.opened) {
       editor.open(next.song.text)
+      written = tempoIn(next.song.text)
       hasEdits = true
       editor.focus()
     }
@@ -200,15 +209,29 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
 
   const flipVersion = (newest: Version, action: Switch, track: string): void => {
     const isOn = !switched(newest.code, action).has(track)
-    const changes = switchTrack(newest.code, action, track, isOn)
+    writeInBoth(newest, code => switchTrack(code, action, track, isOn))
+  }
+
+  /** What somebody typed and did not run yet stays as it is, and is still not heard. */
+  const writeInBoth = (newest: Version, change: (code: string) => ReadonlyArray<TextChange>): void => {
+    const changes = change(newest.code)
     const [version, had] = [++counted.versions, hasEdits]
-    editor.vary(switchTrack(editor.text(), action, track, isOn), { from: newest.version, version, changes })
+    editor.vary(change(editor.text()), { from: newest.version, version, changes })
     hasEdits = had
     tellShow({ type: 'run', song: { ...newest, version, code: withChanges(newest.code, changes) } })
   }
 
   const newest = $derived(newestOf(show))
-  const switches = $derived(newest === undefined || ranFrom !== desk.opened || !hasSwitches(newest.code) ? undefined : {
+  const isSameSong = $derived(newest !== undefined && ranFrom === desk.opened)
+
+  const setTempo = (bpm: number): void => {
+    const change = (code: string): ReadonlyArray<TextChange> => withTempo(code, bpm)
+    if (newest !== undefined && isSameSong && change(newest.code).length > 0) writeInBoth(newest, change)
+    else editor.vary(change(editor.text()))
+    written = tempoIn(editor.text())
+  }
+
+  const switches = $derived(newest === undefined || !isSameSong || !hasSwitches(newest.code) ? undefined : {
     mute: switched(newest.code, 'mute'),
     solo: switched(newest.code, 'solo'),
   })
@@ -237,10 +260,13 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     get leftOut() { return leftOut(show) },
     get hasEdits() { return hasEdits },
     get switches() { return switches },
+    get tempo() { return sounding.bar?.score.bpm ?? written },
+    get canSetTempo() { return written !== undefined },
     get news() { return news },
     act: action => { actions[action]() },
     tell: tellDesk,
     flip: (action, track) => { if (newest !== undefined) flipVersion(newest, action, track) },
+    setTempo,
     goToProblem: () => { if (show.trouble?.line !== undefined) editor.goTo(show.trouble.version ?? 0, show.trouble.line) },
     keep: check.now,
   }
