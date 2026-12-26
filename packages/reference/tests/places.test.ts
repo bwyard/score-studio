@@ -22,7 +22,7 @@ describe('values', () => {
     ['a function with its brackets there', "synth('a4').cut(lf|o(2))", 'lfo', "synth('a4').cut(lfo|(2))"],
     ['a function that has none', "synth('a4').cut(lf|)", 'lfo', "synth('a4').cut(lfo(|))"],
     ['open without brackets', "hat('x').every(4, |)", 'open', "hat('x').every(4, open|)"],
-    ['a constant', "import { just } from '@score/math'\nconst one = |", 'just', "import { just } from '@score/math'\nconst one = just|"],
+    ['a constant', "import { just } from '@score/math'\nconst one = |", 'just', "import { just } from '@score/math'\nconst one = just()|"],
   ])('put in %s', (_name, marked, wanted, expected) => { expect(choose(marked, wanted)).toBe(expected) })
 
   it('are not mixed: numbers stay out of quotes, and text without a use stays out', () => {
@@ -112,6 +112,13 @@ describe('brackets', () => {
     expect(help("synth('a4').cut([1, 2|")?.id).toBe('.cut')
     expect(labels("synth('a4', { wave: 'sine' }).ec|")[0]).toBe('echo')
     expect(labels("synth('a4'}).ec|")[0]).toBe('echo')
+  })
+
+  it('that were forgotten end with the first bracket that fits', () => {
+    expect(help("synth('a4').every(4, p => p.set({ wave: [1, 2 }), |)")?.id).toBe('.every')
+    expect(help("synth('a4').echo([1, (2, 3), |)")?.id).toBe('.echo')
+    expect(help("synth('a4').echo({ a: [(1 }, |)")).toMatchObject({ id: '.echo', index: 1 })
+    expect(labels("fm6('a4').set({ a: [1, (2 }).algo|")).toEqual(['algorithm'])
   })
 
   it('count only their own commas', () => {

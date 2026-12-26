@@ -758,7 +758,7 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.6` |
-| `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. | `1150` |
+| `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same. | `1150` |
 
 ```js
 Clap909('- x - x').vol(0.8)
@@ -780,7 +780,7 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.55` |
-| `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. | `850` |
+| `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same. | `850` |
 | `q` | `.q()` | How much it sounds like one note. From 0.1 to 30. | `4.5` |
 
 ```js
@@ -1067,7 +1067,7 @@ Its options. Write them after the notes, or use the command.
 | `filter` |  | Takes some of the sound away. No filter without it. |  |
 | `filter.type` | `.filterType()` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
 | `filter.frequency` | `.cut()` | Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000. | `2000` |
-| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. | `1` |
+| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others. | `1` |
 
 ```js
 Synth('saw', 'a2 - a2 - g2 - e2 -').filter(700, 2)
@@ -1242,7 +1242,7 @@ Its options. Write them after the notes, or use the command.
 | `filter` |  | The filter each note goes through. |  |
 | `filter.type` | `.filterType()` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
 | `filter.frequency` | `.cut()` | Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000. | `800` |
-| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. | `1` |
+| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others. | `1` |
 | `filter.envDepth` | `.envDepth()` | How far it opens at the start of each note, in Hz. From 0 to 20000. | `800` |
 | `filter.adsr` |  | When it opens and closes. |  |
 | `filter.adsr.attack` | `.filterAttack()` | Seconds until it is at its highest. From 0 to 60. | `0.01` |
@@ -1448,7 +1448,7 @@ Its options. Write them after the notes, or use the command.
 | `filter` |  | The filter it goes through. |  |
 | `filter.type` | `.filterType()` | What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency. | `'lowpass'` |
 | `filter.frequency` | `.cut()` | Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000. | `8000` |
-| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. | `1` |
+| `filter.Q` | `.res()` | How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others. | `1` |
 | `envelope` |  | How each note swells and dies away. |  |
 | `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.01` |
 | `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.1` |

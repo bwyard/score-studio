@@ -1,19 +1,24 @@
 import { commandCandidates, RANK, textCandidate } from './candidates.js'
 import type { Candidate, CompletionKind } from './candidates.js'
 import { cursorAt } from './cursor.js'
+import { defined } from './defined.js'
 import type { Cursor, Frame } from './cursor.js'
 import { piecesOf } from './inside-text.js'
+import type { Piece, Text } from './inside-text.js'
 import { COMMANDS } from './lookup.js'
+import type { Fit } from './lookup.js'
+import { missingAfter } from './missing.js'
 import { isInFunction, keysIn, receiverBefore, slotIn } from './slots.js'
 import type { Place } from './slots.js'
-import { readSong } from './song.js'
+import { isPlayed, readSong } from './song.js'
 import type { Song } from './song.js'
 import { isInside, tokensOf } from './tokens.js'
 import type { Token } from './tokens.js'
 import { importsFrom, linesFor, optionsFor, PACKAGES, valuesFor } from './values.js'
 
-/** Something to type at the cursor. */
+/** Something to type at the cursor. Every completion of one answer has the same `from` and `to`. */
 export type Completion = {
+  /** What to show. It can be a piece of `insert`, as `*2` behind `x`. */
   readonly label: string
   /** What to put in the place of the code from `from` to `to`. */
   readonly insert: string
@@ -26,8 +31,10 @@ export type Completion = {
   readonly detail: string
   /** The entry of the reference it is explained in. Empty for a name of the song. */
   readonly id: string
-  /** `false` when it does nothing here, which `detail` then explains. */
-  readonly fits: boolean
+  /** `silent` when it does nothing here and `missing` when it stops the song, which `detail` then explains. */
+  readonly fit: Fit
+  /** The package that a song with imports has to import it from first. Absent when it has done so. */
+  readonly importFrom?: string
 }
 
 /** Candidates, and the piece of code they replace. */
@@ -146,7 +153,7 @@ const isNewStatement = (cursor: Cursor, previous: Token): boolean =>
 const membersFor = (place: Place): ReadonlyArray<Candidate> => {
   const { cursor } = place
   const receiver = receiverBefore(place, cursor.end - 2)
-  if (receiver.kind === 'other') return []
+  if (!isPlayed(receiver)) return []
   const isCalled = nextOf(cursor)?.text === '('
   const own = COMMANDS.filter(([, { on }]) => receiver.instrument !== undefined && on?.includes(receiver.instrument)).map(([name]) => name)
   const isReplaced = (name: string, on: ReadonlyArray<string> | undefined): boolean => own.includes(name) && !on?.includes(receiver.instrument ?? '')
@@ -155,9 +162,9 @@ const membersFor = (place: Place): ReadonlyArray<Candidate> => {
 
 const NUMBER_AFTER_MINUS = /^\d/
 
-/** After a minus, only the size of a number is missing. */
+/** After a minus, only the size of a number is missing, or a name that stands for one. */
 const afterMinus = (candidates: ReadonlyArray<Candidate>): ReadonlyArray<Candidate> => candidates.flatMap(candidate => {
-  if (candidate.kind !== 'value') return [candidate]
+  if (candidate.kind !== 'value') return candidate.kind === 'name' ? [candidate] : []
   const size = candidate.insert.slice(1)
   return candidate.insert.startsWith('-') && NUMBER_AFTER_MINUS.test(size) ? [{ ...candidate, label: size, insert: size, cursor: size.length }] : []
 })
@@ -183,7 +190,7 @@ const FINDERS: Readonly<Record<Where, (place: Place) => ReadonlyArray<Candidate>
     const slot = frame.parent === undefined ? {} : slotIn(place, frame.parent)
     return optionsFor(slot, keysIn(place, frame), nextOf(cursor)?.text === ':')
   },
-  import: place => importsFrom(packageAfter(place), new Set(place.song.names.filter(name => name !== place.cursor.tokens[place.cursor.end]?.text))),
+  import: place => importsFrom(packageAfter(place), new Set([...place.song.names].filter(name => name !== place.cursor.tokens[place.cursor.end]?.text))),
 }
 
 /** Words of JavaScript with brackets, which are no function to replace. */
@@ -198,17 +205,30 @@ const isBlocked = (cursor: Cursor): boolean => {
   return next.text === '(' && (cursor.from === cursor.to || STATEMENTS.has(cursor.tokens[cursor.end]?.text ?? ''))
 }
 
+const packages = ({ before, after }: Text): Piece => ({
+  back: before.length, ahead: after.length, candidates: PACKAGES.map(name => textCandidate(name, { id: '', rank: RANK.best, detail: 'A package of Score.' })),
+})
+
+const QUOTED = /^(['"`])((?:[^\\]|\\[\s\S]?)*?)(['"`]?)$/
+
 const inText = (place: Place, token: Token): ReadonlyArray<Found> => {
   const { cursor } = place
   const { position } = cursor
-  const inside = /^['"`]((?:[^\\]|\\[\s\S]?)*?)['"`]?$/.exec(token.text)?.[1] ?? token.text.slice(1)
+  const [, quote = '', inside = '', closing = ''] = QUOTED.exec(token.text) ?? []
   const place_ = position - token.from - 1
   if (inside.includes('${')) return []
   const text = { before: inside.slice(0, place_), after: inside.slice(place_) }
-  const pieces = previousOf(cursor)?.text === 'from'
-    ? [{ back: text.before.length, ahead: text.after.length, candidates: PACKAGES.map(name => textCandidate(name, { id: '', rank: RANK.best, detail: 'A package of Score.' })) }]
-    : piecesOf(place, slotIn(place, cursor.frame), text)
-  return pieces.map(({ back, ahead, candidates }) => ({ from: position - back, to: position + ahead, typed: text.before.slice(text.before.length - back), candidates }))
+  const slot = slotIn(place, cursor.frame)
+  const pieces = previousOf(cursor)?.text === 'from' ? [packages(text)] : piecesOf(place, slot, text)
+  const { after, back: fromEnd } = missingAfter(place, slot, quote)
+  return pieces.map(({ back, ahead, candidates }) => {
+    const found = { from: position - back, typed: text.before.slice(text.before.length - back) }
+    if (after === '' || ahead < text.after.length) return { ...found, to: position + ahead, candidates }
+    return { ...found, to: position + ahead + closing.length, candidates: candidates.map(candidate => {
+      const insert = `${candidate.insert}${quote}${after}`
+      return { ...candidate, insert, cursor: insert.length - fromEnd }
+    }) }
+  })
 }
 
 const inCode = (place: Place): ReadonlyArray<Found> => {
@@ -221,16 +241,23 @@ const inCode = (place: Place): ReadonlyArray<Found> => {
 
 type Ranked = { readonly candidate: Candidate; readonly completion: Completion; readonly isSame: boolean; readonly isStart: boolean }
 
-const ranked = ({ from, to, typed, candidates }: Found): ReadonlyArray<Ranked> => {
+/** A candidate that is there already. With the cursor behind it, choosing it would change nothing. */
+const isThere = (position: number, { from, to }: Found, { insert, kind }: Candidate, code: string): boolean => {
+  const there = code.slice(from, to)
+  return position === to && (insert === there || (kind !== 'name' && there !== '' && Number(insert) === Number(there)))
+}
+
+const ranked = ({ code, position }: Cursor) => (found: Found): ReadonlyArray<Ranked> => {
+  const { from, to, typed, candidates } = found
   // `.5` is `0.5`.
   const wanted = typed.toLowerCase().replace(/^(-?)\.(?=\d)/, '$10.')
-  return candidates.flatMap(candidate => {
-    const { label, insert, cursor = insert.length, kind, detail, id, fits } = candidate
+  return candidates.filter(candidate => !isThere(position, found, candidate, code)).flatMap(candidate => {
+    const { label, insert, cursor = insert.length, kind, detail, id, fit, importFrom } = candidate
     // Text can be found without its quote.
     const at = label.toLowerCase().replace(/^'(?!')/, wanted.startsWith("'") ? "'" : '').indexOf(wanted)
     // One letter in the middle of a word is no reason to offer it.
     if (at === -1 || (at > 0 && (wanted.length < 2 || kind === 'text' || kind === 'value'))) return []
-    return [{ candidate, isSame: at === 0 && label.length === wanted.length, isStart: at === 0, completion: { label, insert, from, to, cursor, kind, detail, id, fits } }]
+    return [{ candidate, isSame: at === 0 && label.length === wanted.length, isStart: at === 0, completion: { label, insert, from, to, cursor, kind, detail, id, fit, ...defined({ importFrom }) } }]
   })
 }
 
@@ -241,11 +268,21 @@ const byUse = (a: Ranked, b: Ranked): number =>
   || b.candidate.uses - a.candidate.uses
   || (a.completion.label < b.completion.label ? -1 : 1)
 
+/** Editors replace one piece of code for a whole list, so all get the widest one, with the code around their own written out. */
+const inOnePiece = (code: string, completions: ReadonlyArray<Completion>): ReadonlyArray<Completion> => {
+  const from = Math.min(...completions.map(completion => completion.from))
+  const to = Math.max(...completions.map(completion => completion.to))
+  return completions.map(completion => {
+    const before = code.slice(from, completion.from)
+    return { ...completion, from, to, insert: `${before}${completion.insert}${code.slice(completion.to, to)}`, cursor: before.length + completion.cursor }
+  })
+}
+
 /**
  * Offer what fits at the cursor.
  *
  * It reads any text, also half a line that does not parse yet, and never throws. What works here comes first, then what
- * the examples use most, then the alphabet. In a comment or ordinary text there is nothing to offer.
+ * the examples use most, then the alphabet. What is there already is left out. In a comment or ordinary text there is nothing to offer.
  *
  * @param code - The text of the song.
  * @param position - Where the cursor is, in characters from the start.
@@ -262,7 +299,7 @@ export const completionsAt = (code: string, position: number): ReadonlyArray<Com
   const place = placeAt(code, at)
   if (place === undefined) return []
   const text = textAround(place)
-  const found = (text === undefined ? inCode(place) : inText(place, text)).flatMap(ranked).sort(byUse)
+  const found = (text === undefined ? inCode(place) : inText(place, text)).flatMap(ranked(place.cursor)).sort(byUse)
   const labels = new Set<string>()
-  return found.filter(({ completion: { label } }) => labels.has(label) ? false : labels.add(label)).map(({ completion }) => completion)
+  return inOnePiece(code, found.filter(({ completion: { label } }) => labels.has(label) ? false : labels.add(label)).map(({ completion }) => completion))
 }

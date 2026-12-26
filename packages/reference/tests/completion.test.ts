@@ -10,7 +10,7 @@ describe('completions', () => {
     ['the start of a song', '|', ['kick', 'bass', 'hat']],
     ['a new line', "kick('x*4')\n|", ['kick', 'bass', 'hat']],
     ['a line below one that is not closed', "kick('x*4'\nsn|", ['snare', 'snare909']],
-    ['an empty line between brackets', "synth('a4', {\n|\n})", ['pattern', 'volume']],
+    ['an empty line between brackets', "synth('a4', {\n|\n})", ['vol', 'cut']],
     ['a line that has begun', 'sn|', ['snare', 'snare909']],
     ['a capital letter', 'Sna|', ['snare', 'snare909']],
     ['the middle of a word', "kick('x').cru|nch(.5)", ['crunch', 'crush']],
@@ -37,15 +37,15 @@ describe('completions', () => {
     ['a hit', "kick('|')", ['x']],
     ['the number after a mark', "kick('x*|')", ['4', '8', '2']],
     ['the rhythm in brackets', "kick('x(|')", ['3,8']],
-    ['a note', "synth('a4 c|')", ['c', 'c3', 'c4', 'c5']],
+    ['a note', "synth('a4 c|')", ['c4', 'c#4', 'c3', 'c5']],
     ['a scale after its root', "key('a |')", ['minor', 'major', 'dorian']],
     ['the root of a key', "key('|')", ['a']],
     ['a scale', "synth('a4').scale('dor|')", ['dorian']],
     ['a length', "synth('a4').echo('|')", ['8.', '8', '16']],
-    ['a value in text', "synth('a4').vol('.5|')", ['0.5']],
+    ['a value in text', "synth('a4').vol('.4 .3|')", ['*2']],
     ['a movement', "synth('a4').cut(lf|)", ['lfo']],
     ['a value of a movement', "synth('a4').cut(lfo(|))", ['1']],
-    ['a change', "kick('x').every(4, rev|)", ['rev']],
+    ['a change', "kick('x').every(4, re|)", ['rev']],
     ['another track', "kick('x*4')\nbass('a2').duck(|)", ["'kick'"]],
     ['another track in quotes', "drums = kick('x*4')\nbass('a2').duck('|')", ['drums']],
     ['a track with a name of its own', "kick('x').name('boom')\nbass('a2').duck('bo|')", ['boom']],
@@ -114,24 +114,24 @@ describe('completions', () => {
     ['a rhythm in brackets', "kick('x(|')", '3,8', "kick('x(3,8)|')"],
     ['a note over another', "bass('a|2 c3')", 'a3', "bass('a3| c3')"],
     ['a number after a minus', "kick('x').pan(-|)", '1', "kick('x').pan(-1|)"],
-    ['a constant', "import { just } from '@score/math'\nconst one = jus|", 'just', "import { just } from '@score/math'\nconst one = just|"],
+    ['a constant', "import { just } from '@score/math'\nconst one = jus|", 'just', "import { just } from '@score/math'\nconst one = just()|"],
   ])('puts in %s', (_name, marked, label, expected) => { expect(choose(marked, label)).toBe(expected) })
 
   it('puts what does nothing on the instrument last, and says so', () => {
     const offered = completions("bus('kick').|")
-    const firstWithout = offered.findIndex(({ fits }) => !fits)
+    const firstWithout = offered.findIndex(({ fit }) => fit !== 'works')
     expect(firstWithout).toBeGreaterThan(20)
-    expect(offered.slice(firstWithout).every(({ fits }) => !fits)).toBe(true)
-    expect(offered.find(({ label }) => label === 'pitch')).toMatchObject({ fits: false, detail: expect.stringMatching(/^Does nothing on bus\. /) as string })
+    expect(offered.slice(firstWithout).every(({ fit }) => fit !== 'works')).toBe(true)
+    expect(offered.find(({ label }) => label === 'pitch')).toMatchObject({ fit: 'silent', detail: expect.stringMatching(/^Does nothing on bus\. /) as string })
   })
 
   it('says which instruments have a command that this one does not', () => {
-    expect(completions("kick('x').algorithm|")).toEqual([expect.objectContaining({ label: 'algorithm', fits: false, detail: expect.stringMatching(/^Only on fm6\. /) as string })])
+    expect(completions("kick('x').algorithm|")).toEqual([expect.objectContaining({ label: 'algorithm', fit: 'missing', detail: expect.stringMatching(/^Only on fm6\. /) as string })])
   })
 
   it('offers commands of one instrument when it does not know which it is', () => {
-    expect(completions("kick('x').every(4, p => p.vo|)")[0]).toMatchObject({ label: 'volume', fits: true })
-    expect(completions('dark = cut(400).algo|')[0]).toMatchObject({ label: 'algorithm', fits: true })
+    expect(completions("kick('x').every(4, p => p.vo|)")[0]).toMatchObject({ label: 'vol', fit: 'works' })
+    expect(completions('dark = cut(400).algo|')[0]).toMatchObject({ label: 'algorithm', fit: 'works' })
   })
 
   it('says the range, the unit and the default', () => {
@@ -148,10 +148,10 @@ describe('completions', () => {
 
   it.each([
     ['without a range', 'seed(|)', ['482913']],
-    ['of beats', 'bpm(|)', ['120', '128', '10', '1000']],
+    ['of beats', 'bpm(|)', ['120', '128', '140', '174', '90', '100']],
     ['with a small range', "kick('x').vol(|)", ['0.4', '0.5', '0.3', '0.9', '0.85', '0.8', '1', '1.5', '0', '2']],
-    ['with a wide range', "synth('a4').cut(|)", ['2000', '500', '9000', '400', '800', '20', '20000']],
-    ['of semitones', "synth('a4').pitch(|)", ['-3', '-5', '0', '12', '-12', '7', '5', '3', '4', '-48', '48']],
+    ['with a wide range', "synth('a4').cut(|)", ['2000', '500', '9000', '400', '800', '100', '1000', '4000', '10000']],
+    ['of semitones', "synth('a4').pitch(|)", ['-3', '-5', '0', '12', '-12', '7', '5', '3', '4']],
     ['of steps', "kick('x').hits(|)", ['0', '4', '14', '8', '12', '2', '6', '10']],
   ])('offers numbers %s', (_name, marked, numbers) => {
     expect(labels(marked).filter(label => !Number.isNaN(Number(label)))).toEqual(numbers)

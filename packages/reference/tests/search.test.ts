@@ -43,10 +43,29 @@ describe('search', () => {
 
   it.each(['', '   ', '?!', 'xqzwvk'])('finds nothing for %j', text => { expect(search(text)).toEqual([]) })
 
-  it('puts what fits every word before what fits one', () => {
-    const ids = found('slow chords')
-    expect(ids[0]).toBe('pad')
-    expect(ids).toContain('.slow')
+  it('counts every word of a question', () => {
+    // Each of the two is the best for one of the words, and a pad is good for both.
+    expect(found('slow')[0]).not.toBe('pad')
+    expect(found('chords')[0]).not.toBe('pad')
+    expect(found('slow chords')[0]).toBe('pad')
+    expect(found('slow chords')).toEqual(expect.arrayContaining(['.slow', 'chord']))
+  })
+
+  it.each([
+    ['high pass filter', '.lowcut'], ['low pass filter', '.cut'], ['sidechain the bass to the kick', '.duck'], ['slowly open the filter', '.cut'], ['load a sound file', 'sample'], ['how do i change the tempo', 'bpm'], ['every 4 bars', '.every'], ['octave down', '.oct'], ['change key', 'key'],
+    ['filter sweep and reverb', '.cut'], ['make the kick louder', '.vol'], ['echo on the snare', '.echo'], ['mute the bass', '.mute'], ['snare roll', '.stutter'],
+  ])('answers %s with %s', (question, first) => { expect(found(question)[0]).toBe(first) })
+
+  it.each([
+    ['snair', 'snare'], ['arpegio', 'arp'], ['compresion', '.compressor'], ['distorsion', '.distortion'], ['tremelo', '.tremolo'], ['polyrythm', 'polyrhythm'], ['symbal', 'crash'], ['krash', 'crash'],
+  ])('reads %s as a mistake for %s', (word, first) => { expect(found(word)[0]).toBe(first) })
+
+  it.each([['glitch', '.pitch'], ['save', '.wave'], ['midi', '.eq'], ['choir', 'chord'], ['pass', 'bass'], ['laid', 'pad'], ['vocal', '.tone']])('does not read %s as a mistake', (word, wrong) => { expect(found(word)).not.toContain(wrong) })
+  it('finds nothing for what the language does not have', () => { expect([...found('save'), ...found('vocal')]).toEqual([]) })
+
+  it('takes a common word for what it is when there is no other', () => {
+    expect(found('open')[0]).toBe('.open')
+    expect(found('bars').length).toBeGreaterThan(0)
   })
 
   it('finds each entry once', () => {

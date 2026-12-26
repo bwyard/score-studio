@@ -10,6 +10,8 @@ export type Setting = {
   /** Options inside a group are written as `filter.type`. */
   readonly name: string
   readonly about: string
+  /** The same in one line, with its range or its unit. Absent when that is all there is. */
+  readonly line?: string
   readonly isOptional?: true
   /** Any number of them can follow each other. */
   readonly isRest?: true
@@ -22,11 +24,15 @@ export type Setting = {
   readonly usual?: unknown
   readonly range?: readonly [least: number, most: number]
   readonly isWhole?: true
+  /** More than this is accepted, and sounds the same. */
+  readonly most?: number
   readonly unit?: string
   /** The command that does the same, without its dot. */
   readonly command?: string
   /** The values that examples use, the most frequent first. */
   readonly seen?: ReadonlyArray<string | number>
+  /** What the list in its place is made of, when that is no pattern. */
+  readonly holds?: 'parts' | 'sections' | 'effects'
   /** What an object in its place can have. */
   readonly inside?: ReadonlyArray<Setting>
 }
@@ -79,6 +85,8 @@ export type Entry = {
   readonly isSilent?: true
   /** It is a value itself, so it has no brackets. */
   readonly isConstant?: true
+  /** It makes a section, for an `arrangement`. */
+  readonly isSection?: true
   /** What an instrument plays. */
   readonly plays?: 'hits' | 'notes'
   /** What a live song calls an instrument. */
@@ -87,4 +95,6 @@ export type Entry = {
   readonly related: ReadonlyArray<string>
   /** How often the examples use it. */
   readonly uses: number
+  /** How often they use it to change a part now and then, as in `.every(4, p => p.fast(2))`. */
+  readonly changes?: number
 }

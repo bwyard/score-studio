@@ -51,7 +51,7 @@ const WORDS_BY_NAME = byName(WORDS.map(entry => [entry.name, entry]))
 export const wordCalled = (name: string, song: SongKind): Entry | undefined =>
   WORDS_BY_NAME.get(name)?.find(({ songs }) => songs.includes(song))
 
-/** Whether a command does something on an instrument, does nothing there, or does not exist there. */
+/** Whether something works, does nothing, or stops the song because the instrument does not have it. */
 export type Fit = 'works' | 'silent' | 'missing'
 
 export const fitOf = (entry: Entry, instrument: string | undefined): Fit => {

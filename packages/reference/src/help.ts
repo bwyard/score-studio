@@ -1,9 +1,11 @@
 import { placeAt, textAround } from './complete.js'
+import { markAt } from './inside-text.js'
 import { defined } from './defined.js'
 import { commandOn, fitOf, wordCalled } from './lookup.js'
 import { receiverBefore, slotIn } from './slots.js'
+import type { Fit } from './lookup.js'
 import type { Place, Slot } from './slots.js'
-import { variableCalled } from './song.js'
+import { isPlayed, variableCalled } from './song.js'
 import type { Entry, Setting } from './types.js'
 
 /** What the cursor is on. */
@@ -15,8 +17,8 @@ export type Help = {
   readonly to: number
   /** What it plays on, by the name of a live song. */
   readonly instrument?: string
-  /** `false` when the word does nothing there. */
-  readonly fits: boolean
+  /** Whether it does something there, does nothing, or stops the song because the instrument does not have it. */
+  readonly fit: Fit
   /** Which value between the brackets the cursor is in, counted from 0. */
   readonly index?: number
   /** That value, or the option the cursor is in. */
@@ -24,7 +26,7 @@ export type Help = {
 }
 
 const helpFor = (entry: Entry, { from, to }: Pick<Help, 'from' | 'to'>, { instrument, index, setting }: Slot): Help =>
-  ({ id: entry.id, from, to, fits: fitOf(entry, instrument) === 'works', ...defined({ instrument, index, setting }) })
+  ({ id: entry.id, from, to, fit: fitOf(entry, instrument), ...defined({ instrument, index, setting }) })
 
 /** The entry of the word under the cursor. */
 const wordAt = (place: Place): Help | undefined => {
@@ -39,8 +41,9 @@ const wordAt = (place: Place): Help | undefined => {
 
 /** A command after a dot, also one that the instrument does not have. */
 const commandAt = (place: Place, name: string): Help | undefined => {
-  const { kind, instrument } = receiverBefore(place, place.cursor.end - 2)
-  const entry = kind === 'other' ? undefined : commandOn(name, instrument) ?? commandOn(name)
+  const receiver = receiverBefore(place, place.cursor.end - 2)
+  const { instrument } = receiver
+  const entry = !isPlayed(receiver) ? undefined : commandOn(name, instrument) ?? commandOn(name)
   return entry && helpFor(entry, place.cursor, defined({ instrument }))
 }
 
@@ -48,9 +51,19 @@ const commandAt = (place: Place, name: string): Help | undefined => {
 const entryCalled = ({ song, cursor: { tokens, end } }: Place, name: string): Entry | undefined => {
   const word = wordCalled(name, song.kind)
   if (word !== undefined && (!song.values.has(name) || tokens[end + 1]?.text === '(')) return word
-  if (!song.names.includes(name)) return song.kind === 'live' ? commandOn(name) : undefined
+  if (!song.names.has(name)) return song.kind === 'live' ? commandOn(name) : undefined
   const { instrument } = variableCalled(song, name, { before: end })
   return instrument === undefined ? undefined : wordCalled(instrument, 'live')
+}
+
+/** A mark between quotes, such as `*4`. */
+const markAround = (place: Place): Help | undefined => {
+  const { cursor } = place
+  const text = textAround(place)
+  if (text === undefined) return undefined
+  const { instrument, setting } = slotIn(place, cursor.frame)
+  const mark = setting?.text === 'notation' || setting?.text === 'values' ? markAt(text.text, cursor.position - text.from) : undefined
+  return mark && { id: mark.id, from: text.from + mark.from, to: text.from + mark.to, fit: 'works', ...defined({ instrument, setting }) }
 }
 
 /** The entry that the brackets around the cursor belong to. */
@@ -81,5 +94,5 @@ export const helpAt = (code: string, position: number): Help | undefined => {
   const at = Math.min(Math.max(Math.trunc(position) || 0, 0), code.length)
   const place = placeAt(code, at)
   if (place === undefined) return undefined
-  return wordAt(place) ?? callAround(place)
+  return wordAt(place) ?? markAround(place) ?? callAround(place)
 }

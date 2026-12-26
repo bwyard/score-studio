@@ -11,15 +11,18 @@ export type Token = {
 const COMMENT = String.raw`\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`
 // Text that was not closed yet ends with its line, so the lines below keep their meaning.
 const TEXT = String.raw`'(?:[^'\\\n]|\\[\s\S])*'?|"(?:[^"\\\n]|\\[\s\S])*"?|` + '`(?:[^`\\\\]|\\\\[\\s\\S])*`|`[^\\n]*'
-const WORD = String.raw`[A-Za-z_$ª-￿][\w$ª-￿]*`
+const WORD = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$]*`
 const NUMBER = String.raw`\d[\w.]*|\.\d\w*`
-const TOKEN = new RegExp(`\\s+|${COMMENT}|${TEXT}|${WORD}|${NUMBER}|=>|\\.\\.\\.|\\S`, 'g')
+const TOKEN = new RegExp(`\\s+|${COMMENT}|${TEXT}|${WORD}|${NUMBER}|=>|\\.\\.\\.|\\S`, 'gu')
 
 const STARTS: ReadonlyArray<readonly [kind: Token['kind'] | 'space', start: RegExp]> = [
-  ['word', /^[A-Za-z_$ª-￿]/], ['space', /^\s/], ['text', /^['"`]/], ['number', /^\.?\d/], ['comment', /^\/[/*]/],
+  ['word', /^[\p{ID_Start}$_]/u], ['space', /^\s/], ['text', /^['"`]/], ['number', /^\.?\d/], ['comment', /^\/[/*]/],
 ]
 
 const kindByPattern = (text: string): Token['kind'] | 'space' => STARTS.find(([, start]) => start.test(text))?.[0] ?? 'mark'
+
+/** Some editors put it before the first letter of a file. */
+const MARK_OF_ORDER = '\uFEFF'
 
 /** What most letters start. A slash and a dot can start two things. */
 const BY_LETTER: ReadonlyMap<string, Token['kind'] | 'space'> = new Map(
@@ -39,7 +42,7 @@ export const tokensOf = (code: string): ReadonlyArray<Token> => {
   code.match(TOKEN)?.reduce((from, text) => {
     const to = from + text.length
     const kind = kindOf(text)
-    if (kind !== 'space') tokens.push({ kind, from, to, text, isFirst: from === 0 || code[from - 1] === '\n' })
+    if (kind !== 'space') tokens.push({ kind, from, to, text, isFirst: from === 0 || code[from - 1] === '\n' || code[from - 1] === MARK_OF_ORDER })
     return to
   }, 0)
   return tokens

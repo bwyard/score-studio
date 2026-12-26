@@ -299,7 +299,7 @@ export type Clap909Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 1150
    */
@@ -441,7 +441,7 @@ export type Cowbell808Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 850
    */
@@ -497,7 +497,7 @@ export type SynthDSLProps = Melodic & {
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -634,7 +634,7 @@ export type SubSynthDSLProps = Melodic & {
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -1047,7 +1047,7 @@ export type NoiseProps = Melodic & {
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */

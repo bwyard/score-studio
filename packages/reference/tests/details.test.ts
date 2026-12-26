@@ -9,56 +9,56 @@ const offered = (marked: string, wanted: string): Completion | undefined => comp
 
 /** Which kind, entry and line of detail a completion has. */
 const about = (marked: string, wanted: string): string => {
-  const { kind, id, detail, fits } = offered(marked, wanted) ?? { kind: 'nothing', id: '', detail: '', fits: false }
-  return `${kind} ${id} ${String(fits)}: ${detail}`
+  const { kind, id, detail, fit } = offered(marked, wanted) ?? { kind: 'nothing', id: '', detail: '', fit: 'nothing' }
+  return `${kind} ${id} ${fit}: ${detail}`
 }
 
 describe('a completion', () => {
   it.each([
-    ['|', 'kick', 'instrument kick true: A short, round kick.'],
-    ['|', 'hush', 'line hush true: Silence everything.'],
-    ["kick('x').|", 'rev', 'command .rev true: Play the pattern backwards.'],
-    ["bass('a2').|", 'filter', 'command bass.filter true: Set cutoff and resonance together.'],
-    ["synth('a2').|", 'filter', 'command .filter true: Take away everything above a frequency.'],
-    ["kick('x').every(4, |)", 'p => p', 'value .every true: A change of your own. Go on with a dot.'],
-    ["lead = fm6('a4')\n|", 'lead', 'name fm6 true: A name this song made.'],
-    ['size = 5\n|', 'size', 'name  true: A name this song made.'],
-    ["kick('x').every(4, part => |)", 'part', 'name  true: What this function gets.'],
-    ["fm6('a4', { | })", 'algorithm', "option fm6.algorithm true: How the si"],
-    ["kick('x')\nbass('a2').duck('|')", 'kick', 'name kick true: A track of this song: A short, round kick.'],
-    ["kick('x').name('boom')\nbass('a2').duck('|')", 'boom', 'name  true: A track of this song.'],
-    ["bass('a2').send('|')", 'room', 'name .send true: A bus that is always there.'],
-    ["import { | } from '@score/dsl'", 'Kick', 'name Kick true: A short, round kick.'],
-    ["import { Kick } from '|'", '@score/dsl', 'text  true: A package of Score.'],
-    ["kick('|')", 'x', 'text text x ~ x ~ true: A hit.'],
-    ["kick('|')", 'x*4', 'text  true: As in the examples.'],
-    ["kick('|')", '< >', 'text text <a2 c3> true: One in each bar, in turn.'],
-    ["kick('x|')", '*4', 'text text x*4 true: Four in the time of one.'],
-    ["kick('x*|')", '8', 'text text x*4 true: 8 times in the time of one.'],
-    ["synth('a4 |')", 'a4', 'text text a2 c#3 eb3 true: A note this song has.'],
-    ["synth('a4 |')", 'c3', 'text text a2 c#3 eb3 true: The note c3.'],
-    ["synth('a4').vol('|')", '~', 'text  true: It stays as it was.'],
-    ["synth('a4').vol('|')", '1', 'text  true: From 0 to 2.'],
-    ["synth('a4').modulate('|')", 'pan', 'text  true: One of its choices.'],
-    ["synth('a4', { wave: '|' })", 'sine', "text  true: 'sawtooth' without it."],
-    ["key('a |')", 'dorian', 'text scale true: The dorian scale.'],
-    ["synth('a4').echo('|')", '8.', 'text .echo true: Three 16ths.'],
-    ['drop(|)', '16', 'value drop true: How long it is. In bars.'],
-    [`${MODULE}const one = Synth({ effects: [|] })`, 'Synth', 'instrument Synth true: A plain synth: one wave, and a filter if you add one.'],
-    [`${MODULE}const one = Synth({ effects: [|] })`, 'Delay', 'effect Delay true: Repeat the sound as an echo.'],
-    [`${MODULE}const one = Kick({ pattern: [|] })`, '1', 'value Kick true: A hit, or the first of the numbers.'],
-    [`${MODULE}const one = Kick({ pattern: [|] })`, '0', 'value Kick true: A rest, or the start.'],
-    [`${MODULE}const song = Song({ | })`, 'theme', 'option Song false: '],
+    ['|', 'kick', 'instrument kick works: A short, round kick.'],
+    ['|', 'hush', 'line hush works: Silence everything.'],
+    ["kick('x').|", 'rev', 'command .rev works: Play the pattern backwards.'],
+    ["bass('a2').|", 'filter', 'command bass.filter works: Set cutoff and resonance together.'],
+    ["synth('a2').|", 'filter', 'command .filter works: Take away everything above a frequency.'],
+    ["kick('x').every(4, |)", 'p => p', 'value .every works: A change of your own. Go on with a dot.'],
+    ["lead = fm6('a4')\n|", 'lead', 'name fm6 works: A name this song made.'],
+    ['size = 5\n|', 'size', 'name  works: A name this song made.'],
+    ["kick('x').every(4, part => |)", 'part', 'name  works: What this function gets.'],
+    ["fm6('a4', { | })", 'algorithm', "option fm6.algorithm works: How the si"],
+    ["kick('x')\nbass('a2').duck('|')", 'kick', 'name kick works: A track of this song: A short, round kick.'],
+    ["kick('x').name('boom')\nbass('a2').duck('|')", 'boom', 'name  works: A track of this song.'],
+    ["bass('a2').send('|')", 'room', 'name .send works: A bus that is always there.'],
+    ["import { | } from '@score/dsl'", 'Kick', 'name Kick works: A short, round kick.'],
+    ["import { Kick } from '|'", '@score/dsl', 'text  works: A package of Score.'],
+    ["kick('|')", 'x', 'text text x ~ x ~ works: A hit.'],
+    ["kick('|')", 'x*4', 'text  works: As in the examples.'],
+    ["kick('|')", '< >', 'text text <a2 c3> works: One in each bar, in turn.'],
+    ["kick('x|')", '*4', 'text text x*4 works: Four in the time of one.'],
+    ["kick('x*|')", '8', 'text text x*4 works: 8 times in the time of one.'],
+    ["synth('a4 |')", 'a4', 'text text a2 c#3 eb3 works: A note this song has.'],
+    ["synth('a4 |')", 'c3', 'text text a2 c#3 eb3 works: The note c3.'],
+    ["synth('a4').vol('|')", '~', 'text  works: It stays as it was.'],
+    ["synth('a4').vol('|')", '1', 'text  works: From 0 to 2.'],
+    ["synth('a4').modulate('|')", 'pan', 'text  works: One of its choices.'],
+    ["synth('a4', { wave: '|' })", 'sine', "text  works: 'sawtooth' without it."],
+    ["key('a |')", 'dorian', 'text scale works: The dorian scale.'],
+    ["synth('a4').echo('|')", '8.', 'text .echo works: Three 16ths.'],
+    ['drop(|)', '16', 'value drop works: How long it is. In bars.'],
+    [`${MODULE}const one = Synth({ effects: [|] })`, 'Synth', 'instrument Synth works: A plain synth: one wave, and a filter if you add one.'],
+    [`${MODULE}const one = Synth({ effects: [|] })`, 'Delay', 'effect Delay works: Repeat the sound as an echo.'],
+    [`${MODULE}const one = Kick({ pattern: [|] })`, '1', 'value Kick works: A hit, or the first of the numbers.'],
+    [`${MODULE}const one = Kick({ pattern: [|] })`, '0', 'value Kick works: A rest, or the start.'],
+    [`${MODULE}const song = Song({ | })`, 'theme', 'option Song silent: '],
   ])('at %s for %s says where to read on', (marked, wanted, expected) => { expect(about(marked, wanted)).toContain(expected) })
 
   it.each([
     ["kick('x').algorithm|", 'algorithm', 'Only on fm6. '],
     ["kick('x').envDepth|", 'envDepth', 'Only on bass and sub. '],
     ["kick('x').wave|", 'wave', ' and others. '],
-  ])('at %s says which instruments have %s', (marked, wanted, expected) => { expect(offered(marked, wanted)).toMatchObject({ fits: false, detail: expect.stringContaining(expected) as string }) })
+  ])('at %s says which instruments have %s', (marked, wanted, expected) => { expect(offered(marked, wanted)).toMatchObject({ fit: 'missing', detail: expect.stringContaining(expected) as string }) })
 
   it('says that a command has no effect yet', () => {
-    const silent = completions("kick('x').|").filter(({ fits, detail }) => !fits && detail.startsWith('Does nothing yet. '))
+    const silent = completions("kick('x').|").filter(({ fit, detail }) => fit === 'silent' && detail.startsWith('Does nothing yet. '))
     expect(silent.length).toBeGreaterThan(0)
   })
 
@@ -70,7 +70,7 @@ describe('a completion', () => {
 })
 
 describe('what plays', () => {
-  const has = (marked: string, wanted: string): boolean => offered(marked, wanted)?.fits === true
+  const has = (marked: string, wanted: string): boolean => offered(marked, wanted)?.fit === 'works'
 
   it.each([
     ['another name that comes later', 'b.|\nb = fm6()', 'algorithm'],
@@ -90,9 +90,9 @@ describe('what plays', () => {
   ])('is known for %s', (_name, marked, wanted) => { expect(has(marked, wanted)).toBe(true) })
 
   it('is not the instrument inside for a function around it', () => {
-    expect(offered("kick('x').every(4, p => p.|)", 'algorithm')?.fits).toBe(false)
-    expect(offered("fm6('a4').layer(kick('x').|)", 'algorithm')?.fits).toBe(false)
-    expect(offered("fm6('a4').every(4, fast(2)).layer(kick('x').every(2, rev().|))", 'algorithm')?.fits).toBe(false)
+    expect(offered("kick('x').every(4, p => p.|)", 'algorithm')?.fit).toBe('missing')
+    expect(offered("fm6('a4').layer(kick('x').|)", 'algorithm')?.fit).toBe('missing')
+    expect(offered("fm6('a4').every(4, fast(2)).layer(kick('x').every(2, rev().|))", 'algorithm')?.fit).toBe('missing')
   })
 
   it.each([
@@ -169,7 +169,7 @@ describe('text', () => {
   it('puts the number of a note before what changes it', () => {
     expect(labels("synth('c|')").indexOf('c3')).toBeLessThan(labels("synth('c|')").indexOf('*2'))
     expect(labels("synth('a4|')").indexOf('*2')).toBeGreaterThan(-1)
-    expect(labels("kick('x|')").slice(0, 3)).toEqual(['x', '*2', '*4'])
+    expect(labels("kick('x|')").slice(0, 2)).toEqual(['*2', '*4'])
   })
 
   it.each([
@@ -206,10 +206,11 @@ describe('options', () => {
     expect(labels('synth({ | })')).toContain('wave')
   })
 
-  it('are not lines', () => { expect(labels("const one = () => {\n  |\n}")).toContain('Kick'); expect(labels("return { | }")).toEqual([]) })
+  it('are not lines', () => { expect(labels("const one = () => {\n  |\n}")).toContain('kick'); expect(labels("return { | }")).toEqual([]) })
 
   it('are offered after a minus only as positive numbers', () => {
-    expect(labels("kick('x').pan(-|)")).toEqual(expect.arrayContaining(['1', '0.5', 'lfo']))
+    expect(labels("kick('x').pan(-|)")).toEqual(['0.5', '1'])
+    expect(labels("shift = 2\nkick('x').pan(-|)")).toEqual(['0.5', '1', 'shift'])
     expect(labels("kick('x').pan(-|)").filter(label => label.startsWith('-') || label.startsWith("'"))).toEqual([])
   })
 })

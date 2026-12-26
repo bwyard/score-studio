@@ -36,7 +36,7 @@ describe('help', () => {
   ])('knows nothing about %s', (_name, marked) => { expect(help(marked)).toBeUndefined() })
 
   it('says which value and which option it is', () => {
-    expect(help("synth('a4').echo('8', |)")).toMatchObject({ id: '.echo', index: 1, instrument: 'synth', fits: true })
+    expect(help("synth('a4').echo('8', |)")).toMatchObject({ id: '.echo', index: 1, instrument: 'synth', fit: 'works' })
     expect(help("synth('a4', { wave: 's|ine' })")?.setting?.name).toBe('wave')
     expect(help("synth('a4', { wa|ve: 'sine' })")?.setting?.name).toBe('wave')
     expect(help("synth('a4', { filter: { ty|pe: 'lowpass' } })")?.setting?.name).toBe('type')
@@ -44,7 +44,7 @@ describe('help', () => {
   })
 
   it('says when a command does nothing on an instrument', () => {
-    expect(help("bus('kick').pit|ch(2)")).toMatchObject({ id: '.pitch', instrument: 'bus', fits: false })
-    expect(help("kick('x').algo|rithm(2)")).toMatchObject({ id: 'fm6.algorithm', fits: false })
+    expect(help("bus('kick').pit|ch(2)")).toMatchObject({ id: '.pitch', instrument: 'bus', fit: 'silent' })
+    expect(help("kick('x').algo|rithm(2)")).toMatchObject({ id: 'fm6.algorithm', fit: 'missing' })
   })
 })

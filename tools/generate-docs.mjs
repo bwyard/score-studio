@@ -488,7 +488,13 @@ const NOT_AT_ONCE = {
   ],
 }
 
-const SAME_PAST = /(?:More|Less) than ([\d.]+) sounds the same/
+const SAME_PAST = /More than ([\d.]+) sounds the same/
+
+/** The number past which a larger one sounds the same, when an explanation gives one. */
+export const mostIn = about => {
+  const [, most] = SAME_PAST.exec(aboutOneValue(about)) ?? []
+  return most === undefined ? undefined : Number(most)
+}
 
 /** Every track of what an example makes, with names that are the same each time. */
 const tracksOf = made => {
@@ -520,7 +526,7 @@ const rangeTrials = ({ instrument, methods }) => methods.filter(item => item.isL
     try { return [[given(end), given(value)]] } catch { return [] }
   }
   const [least, most] = rangeIn(about)
-  const last = Number(SAME_PAST.exec(about)?.[1] ?? most)
+  const last = mostIn(about) ?? most
   const step = isWholeIn(about) ? 1 : INSIDE * (last - least)
   return [[key, {
     same: [...past(least - 1, least), ...past(most * 2 + 1, most), ...(last === most ? [] : [[given(last), given(most)]])],

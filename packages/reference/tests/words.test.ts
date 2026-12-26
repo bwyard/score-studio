@@ -55,7 +55,7 @@ describe('every word of the language', () => {
     const lines = completionsAt('', 0).map(({ label }) => label)
     expect(live.filter(name => !lines.includes(name))).toEqual([])
     const members = live.map(name => [name, completionsAt(`${name}().`, name.length + 3)] as const)
-    expect(members.flatMap(([name, offered]) => commands.filter(entry => fitOf(entry, name) === 'works' && !offered.some(({ label, fits }) => label === entry.name && fits)).map(entry => `${name}.${entry.name}`))).toEqual([])
+    expect(members.flatMap(([name, offered]) => commands.filter(entry => fitOf(entry, name) === 'works' && !offered.some(({ label, fit }) => label === entry.name && fit === 'works')).map(entry => `${name}.${entry.name}`))).toEqual([])
   })
 })
 

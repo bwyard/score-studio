@@ -58,7 +58,7 @@ const ofFunction = (entry: Entry): ReadonlyArray<Case> => [
     name: entry.name, key: entry.id, write: value => (entry.kind === 'line' ? live : made)(`${entry.name}(${given(entry, place, value)})`),
   }, setting)),
   ...(entry.options ?? []).map(setting => ({
-    name: `${entry.name}({ ${setting.name} })`, key: `${entry.name}.${setting.name}`, setting,
+    name: `${entry.name}({ ${setting.name} })`, key: `${entry.from === undefined ? entry.others?.[0] ?? '' : entry.name}.${setting.name}`, setting,
     make: (value: number) => entry.kind === 'instrument' && entry.from === undefined
       ? live(`${entry.name}('a2', ${nested(setting.name, value)})`)
       : made(entry.name === 'Song' ? `Song({ bpm: 120, tracks: [Kick()], seed: 1, ${setting.name}: ${String(value)} })` : `${entry.name}(${nested(setting.name, value)})`),

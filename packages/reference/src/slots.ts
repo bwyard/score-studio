@@ -1,7 +1,7 @@
 import type { Cursor, Frame } from './cursor.js'
 import { defined } from './defined.js'
 import { commandOn, wordCalled } from './lookup.js'
-import { PART_MAKERS, receiverFrom, variableCalled } from './song.js'
+import { isPlayed, PART_MAKERS, receiverFrom, variableCalled } from './song.js'
 import type { Receiver, Song } from './song.js'
 import type { Token } from './tokens.js'
 import type { Entry, Setting } from './types.js'
@@ -77,12 +77,18 @@ const arrowIn = ({ cursor: { tokens, opened } }: Place, from: number, to: number
   return arrow === -1 ? -1 : from + arrow
 }
 
+/** The end of the names in `function (p) {`, when that is what comes before a token. */
+const endOfNames = ({ cursor: { tokens, opened } }: Place, to: number): number => {
+  const open = tokens[to]?.text === '{' ? opened.get(to - 1) : undefined
+  return open !== undefined && [tokens[open - 1], tokens[open - 2]].some(token => token?.text === 'function') ? to - 1 : -1
+}
+
 /** The names a function takes, as `p` in `p => p.fast(2)`, for the last function that starts between two tokens. */
 const parametersIn = (place: Place, from: number, to: number): ReadonlyArray<string> => {
   const { tokens, opened } = place.cursor
   const arrow = arrowIn(place, from, to)
-  if (arrow === -1) return []
-  const last = arrow - 1
+  const last = arrow === -1 ? endOfNames(place, to) : arrow - 1
+  if (last < from) return []
   return tokens.slice(opened.get(last) ?? last, last + 1).filter(isName).map(({ text }) => text)
 }
 
@@ -140,7 +146,7 @@ export const callAt = (place: Place, { open, parent }: Frame): { readonly owner?
   if (word?.kind !== 'word') return {}
   if (!isMark(place, open - 2, '.')) return wordOf(place, word.text)
   const receiver = receiverBefore(place, open - 3, { frame: parent, to: open })
-  const owner = receiver.kind === 'other' ? undefined : commandOn(word.text, receiver.instrument)
+  const owner = !isPlayed(receiver) ? undefined : commandOn(word.text, receiver.instrument)
   return { ...defined({ owner }), ...instrumentOf(receiver) }
 }
 
@@ -148,7 +154,7 @@ export const callAt = (place: Place, { open, parent }: Frame): { readonly owner?
 const wordOf = ({ song }: Place, name: string): { readonly owner?: Entry; readonly instrument?: string } => {
   const owner = wordCalled(name, song.kind)
   if (owner !== undefined) return { owner, ...defined({ instrument: owner.live }) }
-  return defined({ owner: song.kind === 'live' && !song.names.includes(name) ? commandOn(name) : undefined })
+  return defined({ owner: song.kind === 'live' && !song.names.has(name) ? commandOn(name) : undefined })
 }
 
 /** Options that every instrument has in `.set()`. */

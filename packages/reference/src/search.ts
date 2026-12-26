@@ -27,7 +27,7 @@ const PAGES: ReadonlyArray<Page> = REFERENCE.map(entry => ({
 // ── Typing mistakes ──────────────────────────────────────────────────────────
 
 /** In the order in which they are tried for a word with a mistake. */
-const KNOWN: ReadonlyArray<string> = [...new Set([...PAGES.flatMap(({ names }) => names), ...MUSICIANS.keys(), ...PAGES.flatMap(({ what }) => what)])]
+const KNOWN: ReadonlyArray<string> = [...new Set([...PAGES.flatMap(({ names }) => names), ...[...MUSICIANS.keys()].flatMap(wordsIn), ...PAGES.flatMap(({ what }) => what)])]
 
 /** How many letters to add, drop, change or swap to get from one word to another. */
 const distance = (from: string, to: string): number => {
@@ -49,19 +49,33 @@ const distance = (from: string, to: string): number => {
 
 const mistakesIn = ({ length }: string): number => length < 3 ? 0 : length < 6 ? 1 : 2
 
+/** `snair` sounds like `snare`, because only vowels differ. */
+const soundOf = (word: string): string => word.slice(0, 1) + word.slice(1).replace(/[aeiouy]/g, '')
+
+/** Whether a word can be a mistake for another. People get the first letter right, unless little else is wrong, as in `krash`. */
+const isNear = (word: string, known: string, far: number): boolean => {
+  if (word[0] !== known[0]) return far === 1 && word.length > 4
+  return far <= mistakesIn(word) || (far === 2 && word.length > 4 && soundOf(word) === soundOf(known))
+}
+
+/** Words of music programs that the language has nothing for. They are no mistakes. */
+const NOT_HERE = new Set(['midi', 'save', 'choir', 'vocal', 'vocals', 'plugin', 'vst', 'undo', 'record', 'export'])
+
 /** The word that was meant. */
 const corrected = (word: string): string => {
-  const most = mistakesIn(word)
-  if (most === 0 || KNOWN.some(known => known.startsWith(word))) return word
-  const near = KNOWN.filter(({ length }) => Math.abs(length - word.length) <= most)
+  if (word.length < 3 || NOT_HERE.has(word) || KNOWN.some(known => known.startsWith(word))) return word
+  const near = KNOWN.filter(({ length }) => Math.abs(length - word.length) <= 2)
     .map(known => ({ known, far: distance(word, known) }))
-    .filter(({ far }) => far <= most)
+    .filter(({ known, far }) => isNear(word, known, far))
   return near.sort((a, b) => a.far - b.far)[0]?.known ?? word
 }
 
 // ── What was asked ───────────────────────────────────────────────────────────
 
 const SMALL_WORDS = new Set('a an and as at be by can do for from get how i in is it its make makes making more my of on or some sound sounds that the this to want what with'.split(' '))
+
+/** Words that say little about what is looked for when there are others. */
+const COMMON_WORDS = new Set('all bar bars beat beats change down give go great have need note notes one open part play please put section set slowly song step steps the track tracks turn up use'.split(' '))
 
 const LONGEST = 4
 
@@ -84,15 +98,27 @@ const scoreIn = (words: ReadonlyArray<string>, term: string, [same, start]: read
 }
 
 const scoreOf = ({ entry, names, others, what, more }: Page, term: string): number => {
-  const place = MUSICIANS.get(term)?.indexOf(entry.id) ?? -1
+  const known = MUSICIANS.get(term)
+  const place = known?.indexOf(entry.id) ?? -1
+  // What musicians mean most by a word comes before what is called that.
+  if (place !== -1) return 95 - 5 * place
   return Math.max(
-    names[0] === term ? 100 : scoreIn(names, term, [70, 60]),
-    place === -1 ? 0 : 95 - place,
+    names[0] === term ? (known === undefined ? 100 : 94) : scoreIn(names, term, [70, 60]),
     scoreIn(others, term, [65, 50]),
     scoreIn(what, term, [30, 20]),
     scoreIn(more, term, [8, 4]),
   )
 }
+
+/** What a question is about: more what musicians say as one, less a common word, and less an instrument that something is done to. */
+const weightOf = (term: string, terms: ReadonlyArray<string>): number => {
+  if (terms.length === 1) return 1
+  if (term.includes(' ')) return 2
+  if (COMMON_WORDS.has(term) || (/^\d+$/.test(term) && !MUSICIANS.has(term))) return 0.2
+  return INSTRUMENTS.has(term) && terms.some(other => !INSTRUMENTS.has(other) && !COMMON_WORDS.has(other)) ? 0.5 : 1
+}
+
+const INSTRUMENTS = new Set(REFERENCE.filter(({ kind }) => kind === 'instrument').map(({ name }) => name.toLowerCase()))
 
 /** Songs without imports come first, because every word is there. */
 const inOrder = (a: Entry, b: Entry): number =>
@@ -104,7 +130,7 @@ const inOrder = (a: Entry, b: Entry): number =>
  * Small typing mistakes do not matter.
  *
  * @param text - What somebody looks for, in one word or more.
- * @returns The entries, the best first. Those that fit all words come before those that fit some. None without a word.
+ * @returns The entries, the best first. Common words such as `change` count less than others. None without a word.
  *
  * @example
  * ```ts
@@ -120,12 +146,13 @@ export const search = (text: string): ReadonlyArray<Entry> => {
   const isKnown = MUSICIANS.has(words.join(' ')) || large.length === 0
   // `duck with` is `duckWith`.
   const terms = NAMES.has(joined) && !isKnown ? [joined] : termsIn(isKnown ? words : large.map(corrected))
+  const weights = terms.map(term => weightOf(term, terms))
   return PAGES
     .map(page => {
-      const scores = terms.map(term => scoreOf(page, term)).filter(score => score > 0)
-      return { entry: page.entry, found: scores.length, score: scores.reduce((sum, score) => sum + score, 0) }
+      const scores = terms.map((term, index) => (weights[index] ?? 1) * scoreOf(page, term)).filter(score => score > 0)
+      return { entry: page.entry, score: scores.reduce((sum, score) => sum + score, 0) }
     })
-    .filter(({ found }) => found > 0)
-    .sort((a, b) => b.found - a.found || b.score - a.score || inOrder(a.entry, b.entry))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || inOrder(a.entry, b.entry))
     .map(({ entry }) => entry)
 }
