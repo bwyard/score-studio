@@ -333,6 +333,25 @@ mod tests {
     }
 
     #[test]
+    fn only_a_release_has_a_shortest_time() {
+        let with = |path: &str, seconds: f32| {
+            Instrument::named("synth", &[(path, seconds.into())]).expect("a synth")
+        };
+        assert_eq!(
+            with("envelope.release", 0.0),
+            with("envelope.release", 0.004)
+        );
+        assert_ne!(
+            with("envelope.release", 0.005),
+            with("envelope.release", 0.004)
+        );
+        assert_ne!(
+            with("envelope.sustain", 0.0),
+            with("envelope.sustain", 0.004)
+        );
+    }
+
+    #[test]
     fn a_group_in_a_group_can_be_set() {
         let usual = Instrument::named("subsynth", &[]).expect("a synth");
         let slow = Instrument::named("subsynth", &[("filter.adsr.attack", 0.5.into())]);

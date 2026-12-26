@@ -121,35 +121,20 @@ impl Tape {
     /// How many hits have started once it is at `wanted`, when `before` of them had already.
     fn started(self, before: u64, wanted: f64) -> u64 {
         let is_due = |number: u64| self.hit(number).is_some_and(|hit| hit <= wanted);
-        let mut number = before;
-        // One or two as a rule. A sound that goes by very fast can have thousands.
-        for _ in 0..4 {
-            if !is_due(number) {
-                return number;
+        // One or none as a rule, but a sound that goes by very fast can have thousands. So twice as far every time, and then
+        // back by halves.
+        let (mut number, mut step) = (before, 1);
+        while is_due(number + step - 1) {
+            number += step;
+            step *= 2;
+        }
+        while step > 1 {
+            step /= 2;
+            if is_due(number + step - 1) {
+                number += step;
             }
-            number += 1;
         }
-        let hits = self.sound.hits();
-        let (round, place) = if self.looped {
-            let round = (wanted / self.length()).floor();
-            (round, wanted - round * self.length())
-        } else {
-            (0.0, wanted)
-        };
-        let within = hits.partition_point(|hit| f64::from(*hit) <= place) as u64;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a whole number of rounds, 0 or more"
-        )]
-        let mut found = (round as u64 * hits.len() as u64 + within).max(number);
-        while found > number && !is_due(found - 1) {
-            found -= 1;
-        }
-        while is_due(found) {
-            found += 1;
-        }
-        found
+        number
     }
 }
 
@@ -580,6 +565,25 @@ mod tests {
             }
             assert!((1..=40).contains(&searches), "{searches} at {tempo}");
             assert!((now.at - now.wanted).abs() < 48_000.0 + 2.0 * tempo);
+        }
+    }
+
+    #[test]
+    fn a_sound_without_hits_waits_too_before_it_goes_on_from_another_place() {
+        for (rest, jumps) in [(0, true), (1, false), (100, false)] {
+            let start = Stretch {
+                at: 20_000.0,
+                wanted: 25_000.0,
+                rest,
+                pause: 240,
+                ..Stretch::START
+            };
+            let pace = Pace {
+                tempo: 1.0,
+                pitch: 1.0,
+            };
+            let (_, next) = start.step(tape(tone(), true), pace, RATE);
+            assert_eq!(next.fade_left > 0, jumps, "after a rest of {rest}");
         }
     }
 

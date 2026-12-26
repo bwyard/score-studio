@@ -35,7 +35,7 @@ pub struct Theremin {
     pitch: Glide,
     phase: f32,
     vibrato: f32,
-    pub level: AdsrState,
+    level: AdsrState,
     pub gate: u32,
     slide: bool,
 }

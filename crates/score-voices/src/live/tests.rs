@@ -481,6 +481,63 @@ fn a_filter_that_resonates_as_much_as_it_can_is_not_much_louder() {
 }
 
 #[test]
+fn resonance_stops_at_30_decibels_and_takes_back_what_is_above_12() {
+    for (times, own, wanted, decibels) in [
+        (1.0, None, 1.0, 0.0),
+        (4.0, None, 4.0, 0.0),
+        (0.0, Some(12.0), 0.0, 0.0),
+        (1.0, Some(12.0), 1.0, 0.0),
+        (2.0, Some(12.0), 2.0, -12.0),
+        (4.0, Some(12.0), 2.5, -18.0),
+        (0.5, Some(30.0), 0.5, -3.0),
+        (4.0, Some(-20.0), 1.5, 0.0),
+        (3.0, Some(0.0), 3.0, 0.0),
+    ] {
+        let (found, level) = reined(times, own);
+        assert!(
+            (found - wanted).abs() < 1e-5,
+            "{found} for {times} of {own:?}"
+        );
+        let level = 20.0 * level.log10();
+        assert!(
+            (level - decibels).abs() < 1e-3,
+            "{level} dB for {times} of {own:?}"
+        );
+    }
+    let mut note = a3(&named("bass-303", &[]));
+    note.turn(Knobs {
+        resonance: 4.0,
+        ..STILL
+    });
+    assert!((note.wanted.resonance - 2.5).abs() < 1e-5);
+}
+
+#[test]
+fn a_level_bends_from_where_it_starts_to_be_too_high() {
+    let room = MOST - FULL;
+    for (peak, wanted) in [
+        (FULL, FULL),
+        (FULL + 0.01, FULL + 0.009_86),
+        (FULL + room, MOST - 0.367_88 * room),
+        (100.0, MOST),
+    ] {
+        assert!(
+            (bent(peak) - wanted).abs() < 1e-4,
+            "{} at {peak}",
+            bent(peak)
+        );
+    }
+}
+
+#[test]
+fn a_step_covers_a_share_of_the_way_and_the_last_one_all_of_it() {
+    assert!((closer(1.0, 3.0, 0.25) - 1.5).abs() < 1e-6);
+    assert_eq!(closer(1e-3, 1e-3 + 5e-7, 0.5), 1e-3 + 5e-7);
+    assert!((faster(1e-5, 3e-5, 0.25) - 1.5e-5).abs() < 1e-12);
+    assert_eq!(faster(1e-5, 1e-5 + 1e-12, 0.5), 1e-5 + 1e-12);
+}
+
+#[test]
 fn a_note_as_usual_is_not_held_back() {
     for (name, instrument) in all() {
         for octave in 0..8_u8 {

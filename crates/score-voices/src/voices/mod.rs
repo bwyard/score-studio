@@ -563,7 +563,6 @@ impl Voice {
         let dt = 1.0 / sample_rate;
         match self {
             Self::Synth(voice) => caught_up(&mut voice.level, dt, samples),
-            Self::Theremin(voice) => caught_up(&mut voice.level, dt, samples),
             Self::Bass303(voice) => {
                 caught_up(&mut voice.filter_level, dt, samples);
                 caught_up(&mut voice.amp_level, dt, samples);
@@ -1025,6 +1024,7 @@ mod tests {
                 _ => {}
             }
             voice.hold(RATE);
+            play(&mut voice, 48_000);
             assert!(play(&mut voice, 24_000) > 0.05, "{name} while held");
             voice.release();
             play(&mut voice, 24_000);
@@ -1060,6 +1060,43 @@ mod tests {
         voice.release();
         voice.hold(48_000.0);
         assert!(!(0..1_000).all(|_| voice.advance(48_000.0, Motion::STILL).1));
+    }
+
+    /// Only a sound that goes by far too fast is searched less than in a song.
+    #[test]
+    fn a_sound_played_by_hand_is_the_same_as_in_a_song_at_a_usual_tempo() {
+        let knocks = Sound::new(
+            (0..48_000_u32)
+                .map(|n| {
+                    let since = approximate(n % 6_000);
+                    [(since * 0.13).cos() * (-since / 400.0).exp(); 2]
+                })
+                .collect(),
+        );
+        for (rate, is_same) in [(0.7, true), (1.3, true), (300.0, false)] {
+            let params = json!({ "loop": true, "keyLock": true, "rate": rate });
+            let params = Params::new(params.as_object().expect("settings"));
+            let instrument = Instrument::read("sample", params, |_| Ok(knocks)).expect("a sample");
+            let note = Note {
+                frequency: None,
+                bend: 1.0,
+                gate: u32::MAX,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut song = instrument.start(note).expect("a voice");
+            let mut hand = song;
+            hand.play_by_hand(48_000.0);
+            let same = (0..96_000).all(|_| {
+                let frame =
+                    |voice: &mut Voice| voice.advance(48_000.0, Motion::STILL).0.map(f32::to_bits);
+                frame(&mut song) == frame(&mut hand)
+            });
+            assert_eq!(same, is_same, "at {rate}");
+        }
     }
 
     #[test]
