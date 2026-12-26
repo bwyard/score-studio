@@ -29,6 +29,8 @@ Every instrument of the song language has a voice. Settings follow the original.
 | How it is made | Instruments |
 |---|---|
 | Fitted to recordings of the machine | `kick808`, `kick909`, `snare909`, `clap909`, `cowbell808`, `hihat808`, `hihatopen808` |
+| Noise through three bands and a few tones that share no key, fitted to recordings | `hihat909`, `hihatopen909`, `crash`, `ride`, `shaker`, `tambourine` |
+| Up to three sines that fall to their pitch, and the noise of the stick, fitted to recordings | `tom`, `conga`, `rimshot` |
 | The same sine as the 808 kick, pressed into a distortion | `kickHardstyle`, `kickHardcore` |
 | Curves of our own | `kick`, `snare`, `hihat` |
 | One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
@@ -75,7 +77,7 @@ The finished sounds were then compared with 22 recorded notes that no number was
 
 One of the 22 got worse, the G below middle C on the Rhodes: on the recorded piano that bar sits differently from its neighbours. This compares held notes and how they fade, not the first milliseconds.
 
-`tests/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
+`tests/engine/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
 
 What differs from the original:
 
@@ -95,7 +97,7 @@ What differs from the original:
 
 ## Where the drum sounds come from
 
-The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of their sound was below 200 Hz, where small speakers play nothing. The numbers here are measured from [recordings of the machines](https://github.com/ritchse/tidal-drum-machines), and `tests/real_drums.rs` holds the engine to them. No recording is part of Score.
+The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of their sound was below 200 Hz, where small speakers play nothing. The numbers here are measured from [recordings of the machines](https://github.com/ritchse/tidal-drum-machines), and `tests/engine/real_drums.rs` holds the engine to them. No recording is part of Score.
 
 | Sound | Pitch | Level |
 |---|---|---|
@@ -106,8 +108,18 @@ The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of
 | `clap909` | noise around 1.1 kHz | four bursts, 10.7 ms apart, and a room that loses two thirds every 120 ms |
 | `cowbell808` | square waves at 540 and 800 Hz through one filter | drops in 30 ms, then loses two thirds every 110 ms |
 | `snare` | two steady tones at 182 and 330 Hz | gone in 0.1 s, under noise that lasts for `decay` |
+| `hihat909` | noise around 0.7, 3.9 and 7 kHz, and four tones from 4.8 to 7.7 kHz | closed: gone in 0.12 s. Open, with other bands: 0.6 s |
+| `crash` | noise around 0.6, 3.7 and 7 kHz, four tones from 3.4 to 7.6 kHz, and three from 455 to 783 Hz in the hit | 1.2 s. The three tones of the hit lose two thirds in 25 ms |
+| `ride` | noise around 0.6, 5 and 7 kHz, and four tones from 2.8 to 7.2 kHz | 1.3 s. The tones last longer than the noise |
+| `tom` | falls 5 semitones to 110 Hz in 0.2 s, with two overtones | 0.5 s. The overtones are gone after 0.1 s |
+| `conga` | falls 4 semitones to 281 Hz in 12 ms, a plain sine | 0.21 s |
+| `rimshot` | steady tones at 231, 478 and 998 Hz | 0.1 s, the higher ones much shorter |
+| `shaker` | noise around 7, 10 and 11 kHz | rises for 22 ms, then gone in 80 ms |
+| `tambourine` | noise around 6.4, 6.6 and 10.5 kHz | gone in 0.17 s |
 
 `kick` and `hihat` have no machine to follow. They use the same kinds of curve.
+
+The hats, crash, ride, tom and rimshot follow a TR-909, and the conga a TR-808. The shaker and tambourine follow the middle of several machines. The hats and cymbals of a TR-909 are recordings themselves, so noise and a few tones come close to their balance and length, and not to every detail.
 
 **Fades are curves.** A decay or release falls fast at first and then levels out, as in analogue synths, and ends exactly when the song says. The 303's filter moves by equal intervals instead of equal numbers of Hz, because that is how pitch is heard.
 
@@ -176,7 +188,8 @@ All of these work in the order the song lists them. A track's volume comes after
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
-- **Edits do not click.** The step an edit would cause is spread over 5 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delays and reverbs glide to new settings instead: levels go two thirds of the way in 20 ms, and a new delay time or room size fades in over 50 ms, so no pitch bends. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it. Settings changed in silence are there at once for the next note.
+- **Delay and reverb are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 

@@ -101,7 +101,7 @@ The tests in `crates/score-engine/tests` check allocation and 3 to 5 for whateve
 | Oscillators, envelopes, filters, seeded noise | `prime` | Ours | In use |
 | Reading WAV, MP3, OGG and FLAC | `symphonia` | MPL 2.0, fine when unmodified | In use |
 | Changing sample rate | `rubato` | MIT or Apache 2.0 | In use |
-| Reverb, chorus, phaser, limiter | None. Short functions of our own in `score-engine` | Ours | In use |
+| Reverb, chorus, phaser, limiter | None. Short functions of our own in `score-effects` and `score-engine` | Ours | In use |
 | Strings, FM, chords, 808-style drums | `mi-plaits-dsp`, a port of Mutable Instruments Plaits | MIT | 6, trial |
 | Writing WAV | `hound` | Apache 2.0 | In use |
 | MIDI | `midir` | MIT | 7 |

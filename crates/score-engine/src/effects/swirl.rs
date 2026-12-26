@@ -1,11 +1,11 @@
 //! Effects that move by themselves. Where they are is a function of the time alone, so nothing can drift.
 
-use super::past::Past;
 use crate::bar::pan;
 use crate::convert::{exact, narrow, whole};
 use crate::params::Params;
 use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
+use score_effects::Past;
 
 const FASTEST: f32 = 50.0;
 /// Seconds a chorus voice is late, and how far that moves at full depth.
@@ -65,7 +65,7 @@ impl Chorus {
     pub const REACH: f32 = CHORUS.0 + CHORUS.1;
 
     /// The voices are at other places on the left than on the right, which makes them wide.
-    pub fn at(&self, past: &Past, time: Time) -> Frame {
+    pub fn at(&self, past: &Past<Frame>, time: Time) -> Frame {
         let now = time.phase(self.rate);
         let late = |turn: f32| {
             (CHORUS.0 + CHORUS.1 * self.depth * lfo_sine(turn.fract())) * time.sample_rate
@@ -104,7 +104,7 @@ impl Flanger {
     /// The longest it looks back, in seconds.
     pub const REACH: f32 = FLANGER.0 + FLANGER.1;
 
-    pub fn at(&self, past: &Past, time: Time) -> Frame {
+    pub fn at(&self, past: &Past<Frame>, time: Time) -> Frame {
         let height = height(lfo_triangle(time.phase(self.rate)));
         let late = (FLANGER.0 + FLANGER.1 * self.depth * height) * time.sample_rate;
         past.between(late.max(1.0))
@@ -213,7 +213,7 @@ mod tests {
     }
 
     /// A past in which every value says how many samples ago it was.
-    fn ages() -> Past {
+    fn ages() -> Past<Frame> {
         const LENGTH: u16 = 1_000;
         (0..LENGTH).fold(Past::silent(usize::from(LENGTH)), |mut past, n| {
             past.append([f32::from(LENGTH - n); 2]);

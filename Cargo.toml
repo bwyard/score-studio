@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 rayon = "1.10"
+score-effects = { path = "crates/score-effects" }
 score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
 score-samples = { path = "crates/score-samples" }

@@ -4,8 +4,7 @@ mod colour;
 mod distortion;
 mod dynamics;
 mod filter;
-mod past;
-mod reverb;
+mod space;
 mod swirl;
 
 use crate::convert::{narrow, whole};
@@ -15,13 +14,10 @@ use colour::{Crusher, Width};
 use distortion::Curve;
 use dynamics::{Compressor, Gate, Limiter, Opening};
 use filter::{Band, Charge, Filter};
-use past::Past;
-use reverb::{Reverb, Room};
+use score_effects::{Echo, EchoSettings, Past, Reverb, ReverbSettings};
 pub use swirl::Time;
 use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
 
-const LONGEST_DELAY: f32 = 5.0;
-const MOST_FEEDBACK: f32 = 0.95;
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
 /// Seconds to smooth over the step an edit would cause.
@@ -34,9 +30,8 @@ pub enum Settings {
         wet: f32,
     },
     Delay {
+        echo: EchoSettings,
         samples: usize,
-        feedback: f32,
-        wet: f32,
     },
     Filter {
         band: Band,
@@ -73,9 +68,8 @@ pub enum Settings {
     },
     AutoPan(AutoPan),
     Reverb {
-        reverb: Reverb,
+        room: ReverbSettings,
         gap: usize,
-        wet: f32,
     },
 }
 
@@ -102,12 +96,10 @@ impl Settings {
                 wet: wet(0.5),
             },
             "delay" => {
-                let seconds = params.number("time", 0.0..=LONGEST_DELAY).unwrap_or(0.25);
-                let feedback = params.number("feedback", 0.0..=MOST_FEEDBACK);
+                let echo = space::echo(params, wet(0.5));
                 Self::Delay {
-                    samples: (whole(f64::from(seconds * sample_rate).round()) as usize).max(1),
-                    feedback: feedback.unwrap_or(0.3),
-                    wet: wet(0.5),
+                    echo,
+                    samples: reach(echo.time, sample_rate),
                 }
             }
             "filter" => {
@@ -146,11 +138,10 @@ impl Settings {
             },
             "autopan" => Self::AutoPan(AutoPan::read(params)),
             "reverb" => {
-                let reverb = Reverb::read(params);
+                let room = space::room(params, wet(0.3));
                 Self::Reverb {
-                    reverb,
-                    gap: reverb.longest_gap(sample_rate),
-                    wet: wet(0.3),
+                    room,
+                    gap: room.longest_silence(sample_rate),
                 }
             }
             _ => return None,
@@ -182,14 +173,15 @@ enum Memory {
     Distortion {
         before: [f64; 2],
     },
-    Past(Past),
+    Past(Past<Frame>),
+    Echo(Echo),
     Filter(Charge),
     Equaliser([Charge; 3]),
     /// Decibels a compressor is taking away, or the share a limiter is.
     Taken(f32),
     Gate(Opening),
     Phaser(Box<Stages>),
-    Room(Box<Room>),
+    Room(Box<Reverb>),
 }
 
 /// When a sample is, and where movement has taken the filter of the track: 1 is where the song put it.
@@ -212,8 +204,8 @@ impl Effect {
     fn new(settings: Settings, sample_rate: f32) -> Self {
         let memory = match settings {
             Settings::Distortion { .. } => Memory::Distortion { before: [0.0; 2] },
-            Settings::Delay { samples, .. }
-            | Settings::Width { samples, .. }
+            Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
+            Settings::Width { samples, .. }
             | Settings::Chorus { samples, .. }
             | Settings::Flanger { samples, .. } => Memory::Past(Past::silent(samples)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
@@ -221,9 +213,7 @@ impl Effect {
             Settings::Compressor(_) | Settings::Limiter(_) => Memory::Taken(0.0),
             Settings::Gate(_) => Memory::Gate(Opening::default()),
             Settings::Phaser { .. } => Memory::Phaser(Box::default()),
-            Settings::Reverb { reverb, .. } => {
-                Memory::Room(Box::new(Room::new(reverb, sample_rate)))
-            }
+            Settings::Reverb { room, .. } => Memory::Room(Box::new(Reverb::new(room, sample_rate))),
             Settings::Crusher { .. } | Settings::AutoPan(_) => Memory::Nothing,
         };
         Self { settings, memory }
@@ -233,9 +223,23 @@ impl Effect {
     fn can_become(&self, settings: &Settings) -> bool {
         std::mem::discriminant(&self.settings) == std::mem::discriminant(settings)
             && match (&self.memory, settings) {
-                (Memory::Past(past), Settings::Delay { samples, .. }) => past.reaches(*samples),
+                (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.reaches(echo.time),
                 _ => true,
             }
+    }
+
+    /// True when it goes to these settings without a click by itself.
+    fn glides_to(&self, settings: &Settings) -> bool {
+        matches!(self.memory, Memory::Echo(_) | Memory::Room(_)) && self.can_become(settings)
+    }
+
+    /// Take its settings at once. Only for when nothing is heard.
+    fn jump(&mut self) {
+        match (&mut self.memory, &self.settings) {
+            (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
+            (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
+            _ => {}
+        }
     }
 
     /// The next frame. Works in place: an effect is too large to be moved for every sample.
@@ -249,18 +253,9 @@ impl Effect {
 }
 
 /// Effects that mix the sound with its own past.
-fn look_back(settings: &Settings, past: &mut Past, input: Frame, time: Time) -> Frame {
+fn look_back(settings: &Settings, past: &mut Past<Frame>, input: Frame, time: Time) -> Frame {
     let fed_back = |echo, feedback| both(input, echo, |x, echo| x + echo * feedback);
     let (output, next) = match settings {
-        Settings::Delay {
-            samples,
-            feedback,
-            wet,
-        } => {
-            // y(t) = x(t) + feedback * y(t - d)
-            let echo = past.ago(*samples);
-            (mix(input, echo, *wet), fed_back(echo, *feedback))
-        }
         Settings::Flanger { flanger, wet, .. } => {
             let echo = flanger.at(past, time);
             (mix(input, echo, *wet), fed_back(echo, flanger.feedback))
@@ -323,9 +318,8 @@ fn pass_through(
             **stages = next;
             mix(input, output, *wet)
         }
-        (Settings::Reverb { reverb, wet, .. }, Memory::Room(room)) => {
-            mix(input, room.step(*reverb, input, time.sample_rate), *wet)
-        }
+        (Settings::Delay { echo, .. }, Memory::Echo(memory)) => memory.step(input, *echo),
+        (Settings::Reverb { room, .. }, Memory::Room(memory)) => memory.step(input, *room),
         (Settings::Crusher { crusher, wet }, _) => mix(input, crusher.at(input), *wet),
         (Settings::AutoPan(pan), _) => pan.at(input, time),
         _ => input,
@@ -383,13 +377,17 @@ impl Chain {
             settings,
             mut spare,
         } = wanted;
-        let is_same = self.effects.len() == settings.len()
-            && self
-                .effects
-                .iter()
-                .zip(&settings)
-                .all(|(effect, settings)| effect.settings == *settings);
-        if same_track && is_same {
+        let all = |fits: fn(&Effect, &Settings) -> bool| {
+            self.effects.len() == settings.len()
+                && self
+                    .effects
+                    .iter()
+                    .zip(&settings)
+                    .all(|(effect, settings)| fits(effect, settings))
+        };
+        let is_smooth =
+            all(|effect, settings| effect.settings == *settings || effect.glides_to(settings));
+        if same_track && all(|effect, settings| effect.settings == *settings) {
             return (self, Wanted { settings, spare });
         }
         let mut before = self.effects;
@@ -401,6 +399,9 @@ impl Chain {
                 if let Some((n, known)) = left.find(|(_, effect)| effect.can_become(settings)) {
                     std::mem::swap(place, known);
                     place.settings = *settings;
+                    if self.waiting == 0 {
+                        place.jump();
+                    }
                     used = n + 1;
                 }
             }
@@ -410,7 +411,7 @@ impl Chain {
             patience: settings.iter().map(Settings::longest_gap).sum(),
             ..if same_track {
                 Self {
-                    changed: true,
+                    changed: !is_smooth,
                     effects: Box::default(),
                     ..self
                 }
@@ -451,17 +452,22 @@ impl Chain {
         };
         let output = both(bent, step_left, |bent, left| bent + left);
         let is_heard = |frame: Frame| frame.iter().any(|x| x.abs() > SILENCE);
+        let waiting = if is_heard(input) || is_heard(output) {
+            self.patience + 1
+        } else {
+            self.waiting.saturating_sub(1)
+        };
+        if waiting == 0 {
+            // From here on nothing moves until the next sound, which begins with the settings as they are.
+            effects.iter_mut().for_each(Effect::jump);
+        }
         let next = Self {
             effects,
             last: output,
             step_left: step_left.map(|left| left * (1.0 - 1.0 / (SMOOTHING * sample_rate))),
             changed: false,
             patience: self.patience,
-            waiting: if is_heard(input) || is_heard(output) {
-                self.patience + 1
-            } else {
-                self.waiting.saturating_sub(1)
-            },
+            waiting,
         };
         (output, next)
     }
@@ -486,11 +492,15 @@ mod tests {
         resonance: 1.0,
     };
 
-    fn delay(samples: usize) -> Settings {
+    fn delay(samples: u16) -> Settings {
+        let echo = EchoSettings {
+            amount: 1.0,
+            time: f32::from(samples) / RATE,
+            repeats: 0.5,
+        };
         Settings::Delay {
-            samples,
-            feedback: 0.5,
-            wet: 1.0,
+            echo,
+            samples: usize::from(samples),
         }
     }
 
@@ -531,10 +541,46 @@ mod tests {
     }
 
     #[test]
-    fn echoes_already_on_their_way_survive_a_change_of_time() {
+    fn echoes_already_on_their_way_fade_to_a_new_time() {
         let (_, played) = listen(chain(&[delay(6)]), &[1.0, 0.0]);
         let (heard, _) = listen(edit(played, &[delay(5)]), &[0.0; 5]);
-        assert_eq!(heard, [0.0, 0.0, 0.0, 1.0, 0.0]);
+        // The fade takes 50 samples. The new time is 4 samples into it, and the old one 5.
+        for (heard, expected) in heard.iter().zip([0.0, 0.0, 0.0, 0.08, 0.9]) {
+            assert_close(f64::from(*heard), expected, "the echo");
+        }
+    }
+
+    /// Full level only comes from an echo that is there at once, with nothing left of the sound itself.
+    #[test]
+    fn a_setting_turned_in_silence_is_there_for_the_next_sound() {
+        let soft = |samples| match delay(samples) {
+            Settings::Delay { echo, samples } => Settings::Delay {
+                echo: EchoSettings {
+                    amount: 0.1,
+                    ..echo
+                },
+                samples,
+            },
+            other => other,
+        };
+        let silent = |chain, frames: usize| listen(chain, &vec![0.0; frames]).1;
+        let struck = || listen(chain(&[soft(6)]), &[1.0]).1;
+        // In the first the edit comes when all is quiet, and in the second it is quiet before the glide has ended.
+        let quiet = silent(struck(), 300);
+        assert!(!quiet.is_ringing());
+        let late = edit(quiet, &[delay(5)]);
+        let early = silent(edit(listen(chain(&[soft(6)]), &[1e-4]).1, &[delay(5)]), 40);
+        assert!(!early.is_ringing());
+        for chain in [late, early] {
+            let (heard, _) = listen(chain, &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            for (heard, expected) in heard.iter().zip([0.0, 0.0, 0.0, 0.0, 0.0, 1.0]) {
+                // The first click may still be there, far too soft to hear.
+                assert!(
+                    (f64::from(*heard) - expected).abs() < 1e-3,
+                    "{heard} is not {expected}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -544,8 +590,10 @@ mod tests {
             &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         );
         // The click has left the first and is on its way through the second, which now takes 6.
-        let (heard, _) = listen(edit(played, &[delay(5), delay(6)]), &[0.0; 6]);
-        assert_eq!(heard, [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+        let (heard, _) = listen(edit(played, &[delay(5), delay(6)]), &[0.0; 7]);
+        for (heard, expected) in heard.iter().zip([0.0, 0.0, 0.0, 0.0, 0.0, 0.12, 0.86]) {
+            assert_close(f64::from(*heard), expected, "the echo");
+        }
     }
 
     #[test]

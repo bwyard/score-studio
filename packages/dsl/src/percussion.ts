@@ -11,6 +11,7 @@ import { patternFields }      from './shape.js'
 import type {
   KickProps, SnareProps, HiHatProps,
   Kick808DSLProps, Kick909DSLProps, Hihat808DSLProps, HihatOpen808DSLProps, Snare909DSLProps,
+  Hihat909Props, HihatOpen909Props, CrashProps, RideProps, TomProps, CongaProps, RimshotProps, ShakerProps, TambourineProps,
   Clap909Props, Cowbell808Props, KickHardstyleProps, KickHardcoreProps,
 } from './types.js'
 
@@ -172,6 +173,152 @@ export const Clap909 = (hits?: number | string | Clap909Props): ChainablePart =>
  */
 export const Cowbell808 = (hits?: number | string | Cowbell808Props): ChainablePart =>
   drum('cowbell808', hits)
+
+// ── Hihat909 ───────────────────────────────────────────────────────────────────
+
+/**
+ * A closed hi-hat like a TR-909.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Hihat909(8).vol(0.5).chokeGroup('hats')
+ * ```
+ */
+export const Hihat909 = (hits?: number | string | Hihat909Props): ChainablePart => HiHat(hits).model('909')
+
+// ── HihatOpen909 ───────────────────────────────────────────────────────────────
+
+/**
+ * An open hi-hat like a TR-909.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * HihatOpen909('--x- --x- --x- --x-').vol(0.4)
+ * ```
+ */
+export const HihatOpen909 = (hits?: number | string | HihatOpen909Props): ChainablePart => HiHat(hits).model('909').open()
+
+// ── Crash ──────────────────────────────────────────────────────────────────────
+
+/**
+ * A crash cymbal like a TR-909, for the first beat of a part.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Crash('x').vol(0.5)
+ * Crash({ decay: 2 })
+ * ```
+ */
+export const Crash = (hits?: number | string | CrashProps): ChainablePart =>
+  drum('crash', hits)
+
+// ── Ride ───────────────────────────────────────────────────────────────────────
+
+/**
+ * A ride cymbal like a TR-909.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Ride('--x- --x- --x- --x-').vol(0.4)
+ * Ride({ bell: 0.8 })
+ * ```
+ */
+export const Ride = (hits?: number | string | RideProps): ChainablePart =>
+  drum('ride', hits)
+
+// ── Tom ────────────────────────────────────────────────────────────────────────
+
+/**
+ * A tom like a TR-909. It plays notes too, for low, middle and high ones.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Tom('---- ---- --x- x-x-')
+ * Tom('c3 a2 f2')
+ * ```
+ */
+export const Tom = (hits?: number | string | TomProps): ChainablePart =>
+  drum('tom', hits)
+
+// ── Conga ──────────────────────────────────────────────────────────────────────
+
+/**
+ * A conga like a TR-808. It plays notes too, for low, middle and high ones.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Conga('x--x --x-')
+ * Conga('g3 c4 g#4')
+ * ```
+ */
+export const Conga = (hits?: number | string | CongaProps): ChainablePart =>
+  drum('conga', hits)
+
+// ── Rimshot ────────────────────────────────────────────────────────────────────
+
+/**
+ * The edge of a snare hit by a stick, like a TR-909.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Rimshot('---x --x- ---x --x-')
+ * ```
+ */
+export const Rimshot = (hits?: number | string | RimshotProps): ChainablePart =>
+  drum('rimshot', hits)
+
+// ── Shaker ─────────────────────────────────────────────────────────────────────
+
+/**
+ * A shaker: soft at first, and over in no time.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Shaker(16).vol(0.4)
+ * ```
+ */
+export const Shaker = (hits?: number | string | ShakerProps): ChainablePart =>
+  drum('shaker', hits)
+
+// ── Tambourine ─────────────────────────────────────────────────────────────────
+
+/**
+ * A tambourine.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Tambourine('---- x--- ---- x---')
+ * ```
+ */
+export const Tambourine = (hits?: number | string | TambourineProps): ChainablePart =>
+  drum('tambourine', hits)
 
 // ── KickHardstyle ─────────────────────────────────────────────────────────────
 

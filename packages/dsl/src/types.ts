@@ -306,6 +306,132 @@ export type Clap909Props = Drum & {
   readonly tone?: number
 }
 
+/** Options of {@link Hihat909}. */
+export type Hihat909Props = Drum & {
+  /**
+   * `true` lets it ring.
+   *
+   * @defaultValue false
+   */
+  readonly open?: boolean
+  /**
+   * Seconds it lasts. From 0 to 60. An open one has 0.6 without it.
+   *
+   * @defaultValue 0.12
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link HihatOpen909}. */
+export type HihatOpen909Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.6
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Crash}. */
+export type CrashProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 1.2
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Ride}. */
+export type RideProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 1.3
+   */
+  readonly decay?: number
+  /**
+   * How much of its tones to hear next to the hiss. 1 is only the tones. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
+  readonly bell?: number
+}
+
+/** Options of {@link Tom}. */
+export type TomProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.5
+   */
+  readonly decay?: number
+  /**
+   * How many semitones above its pitch it starts. From -48 to 48.
+   *
+   * @defaultValue 5
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.2
+   */
+  readonly pitchFall?: number
+}
+
+/** Options of {@link Conga}. */
+export type CongaProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.21
+   */
+  readonly decay?: number
+  /**
+   * How many semitones above its pitch it starts. From -48 to 48.
+   *
+   * @defaultValue 4
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.012
+   */
+  readonly pitchFall?: number
+}
+
+/** Options of {@link Rimshot}. */
+export type RimshotProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.1
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Shaker}. */
+export type ShakerProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.08
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Tambourine}. */
+export type TambourineProps = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.17
+   */
+  readonly decay?: number
+}
+
 /** Options of {@link Cowbell808}. */
 export type Cowbell808Props = Drum & {
   /**
@@ -1093,6 +1219,7 @@ export type InstrumentDescriptor = {
     | Kick808DSLProps | Kick909DSLProps
     | Hihat808DSLProps | HihatOpen808DSLProps
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
+    | Hihat909Props | HihatOpen909Props | CrashProps | RideProps | TomProps | CongaProps | RimshotProps | ShakerProps | TambourineProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
     | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps
   // Minimal AudioComponent shape so Track() accepts it

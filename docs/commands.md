@@ -29,6 +29,15 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `hat` | a closed hi-hat | [`HiHat`](#hihathits) |
 | `hat808` | a closed hi-hat like a TR-808 | [`Hihat808`](#hihat808hits) |
 | `ohat` | an open hi-hat like a TR-808 | [`HihatOpen808`](#hihatopen808hits) |
+| `hat909` | a closed hi-hat like a TR-909 | [`Hihat909`](#hihat909hits) |
+| `ohat909` | an open hi-hat like a TR-909 | [`HihatOpen909`](#hihatopen909hits) |
+| `crash` | a crash cymbal, for the first beat of a part | [`Crash`](#crashhits) |
+| `ride` | a ride cymbal | [`Ride`](#ridehits) |
+| `tom` | a tom, which plays notes too | [`Tom`](#tomhits) |
+| `conga` | a conga like a TR-808, which plays notes too | [`Conga`](#congahits) |
+| `rim` | the edge of a snare, hit by a stick | [`Rimshot`](#rimshothits) |
+| `shaker` | a shaker | [`Shaker`](#shakerhits) |
+| `tamb` | a tambourine | [`Tambourine`](#tambourinehits) |
 | `cowbell` | a cowbell like a TR-808 | [`Cowbell808`](#cowbell808hits) |
 | `sample` | a sound file: its path, then what it plays | [`Sample`](#samplepath) |
 | `bass` | an acid bass like a TB-303 | [`Bass303`](#bass303pitch) |
@@ -776,6 +785,205 @@ Its options. Write them after the notes, or use the command.
 
 ```js
 Cowbell808('x-x- -x-x').decay(0.4)
+```
+
+### `Hihat909(hits?)`
+
+A closed hi-hat like a TR-909.
+
+In a live song it is `hat909`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `open` | `.open()` | `true` lets it ring. | `false` |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. An open one has 0.6 without it. | `0.12` |
+
+```js
+Hihat909(8).vol(0.5).chokeGroup('hats')
+```
+
+### `HihatOpen909(hits?)`
+
+An open hi-hat like a TR-909.
+
+In a live song it is `ohat909`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.6` |
+
+```js
+HihatOpen909('--x- --x- --x- --x-').vol(0.4)
+```
+
+### `Crash(hits?)`
+
+A crash cymbal like a TR-909, for the first beat of a part.
+
+In a live song it is `crash`. Its usual pattern is `'x--- ---- ---- ----'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `1.2` |
+
+```js
+Crash('x').vol(0.5)
+Crash({ decay: 2 })
+```
+
+### `Ride(hits?)`
+
+A ride cymbal like a TR-909.
+
+In a live song it is `ride`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `1.3` |
+| `bell` | `.bell()` | How much of its tones to hear next to the hiss. 1 is only the tones. From 0 to 1. | `0.5` |
+
+```js
+Ride('--x- --x- --x- --x-').vol(0.4)
+Ride({ bell: 0.8 })
+```
+
+### `Tom(hits?)`
+
+A tom like a TR-909. It plays notes too, for low, middle and high ones.
+
+In a live song it is `tom`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.5` |
+| `pitchFrom` | `.pitchFrom()` | How many semitones above its pitch it starts. From -48 to 48. | `5` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to fall there. From 0 to 60. | `0.2` |
+
+```js
+Tom('---- ---- --x- x-x-')
+Tom('c3 a2 f2')
+```
+
+### `Conga(hits?)`
+
+A conga like a TR-808. It plays notes too, for low, middle and high ones.
+
+In a live song it is `conga`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.21` |
+| `pitchFrom` | `.pitchFrom()` | How many semitones above its pitch it starts. From -48 to 48. | `4` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to fall there. From 0 to 60. | `0.012` |
+
+```js
+Conga('x--x --x-')
+Conga('g3 c4 g#4')
+```
+
+### `Rimshot(hits?)`
+
+The edge of a snare hit by a stick, like a TR-909.
+
+In a live song it is `rim`. Its usual pattern is `'---- x--- ---- x---'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.1` |
+
+```js
+Rimshot('---x --x- ---x --x-')
+```
+
+### `Shaker(hits?)`
+
+A shaker: soft at first, and over in no time.
+
+In a live song it is `shaker`. Its usual pattern is `'xxxx xxxx xxxx xxxx'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.08` |
+
+```js
+Shaker(16).vol(0.4)
+```
+
+### `Tambourine(hits?)`
+
+A tambourine.
+
+In a live song it is `tamb`. Its usual pattern is `'x-x- x-x- x-x- x-x-'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.17` |
+
+```js
+Tambourine('---- x--- ---- x---')
 ```
 
 ### `KickHardstyle(hits?)`
