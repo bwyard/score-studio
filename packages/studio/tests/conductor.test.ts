@@ -252,8 +252,8 @@ describe('whatever happens', () => {
     return [...runs, { show, effects: [...before.effects, ...effects] }]
   }, [])
 
-  it('never forgets a room that runs, and never asks one that is gone', () => {
-    fc.assert(fc.property(scenario, steps => {
+  it('never forgets a room that runs, and never asks one that is gone', async () => {
+    await fc.assert(fc.property(scenario, steps => {
       follow(steps).forEach(({ show: { stage }, effects }) => {
         const gone = dismissed({ show: SILENT, effects })
         const used = new Set(asks({ show: SILENT, effects }).map(([room]) => room))
@@ -268,8 +268,8 @@ describe('whatever happens', () => {
     }), { numRuns: 300 })
   })
 
-  it('counts every line that goes to the engine', () => {
-    fc.assert(fc.property(scenario, steps => {
+  it('counts every line that goes to the engine', async () => {
+    await fc.assert(fc.property(scenario, steps => {
       follow(steps).forEach(({ show: { stage }, effects }) => {
         if (stage.is !== 'playing') return
         const lines = effects.flatMap(effect => (effect.type === 'play' || effect.type === 'send') && effect.take === stage.take ? effect.lines : [])

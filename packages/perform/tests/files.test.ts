@@ -40,19 +40,19 @@ describe('pathFrom', () => {
   const name = fc.constantFrom('songs', 'a b', '..', '.', 'clap.wav', 'ü')
   const names = fc.array(name, { minLength: 1, maxLength: 6 })
 
-  it('finds what Node finds on Windows', () => {
+  it('finds what Node finds on Windows', async () => {
     const between = fc.constantFrom('/', '\\', '\\\\')
     const root = fc.constantFrom('C:\\', 'd:/', '\\\\server\\share\\')
     const start = fc.constantFrom('', '\\', '/', './', 'E:\\', '\\\\other\\share\\')
-    fc.assert(fc.property(root, names, start, names, between, (drive, folder, from, path, separator) => {
+    await fc.assert(fc.property(root, names, start, names, between, (drive, folder, from, path, separator) => {
       const [here, there] = [drive + folder.join(separator), from + path.join(separator)]
       // Node keeps a separator at the end of a shared folder that is nothing else.
       expect(pathFrom(here, there).replace(/\\$/, '')).toBe(win32.resolve(here, there).replace(/\\$/, ''))
     }), { numRuns: 1000 })
   })
 
-  it('finds what Node finds elsewhere', () => {
-    fc.assert(fc.property(names, fc.constantFrom('', '/', './', '//'), names, (folder, from, path) => {
+  it('finds what Node finds elsewhere', async () => {
+    await fc.assert(fc.property(names, fc.constantFrom('', '/', './', '//'), names, (folder, from, path) => {
       const [here, there] = [`/${folder.join('/')}`, from + path.join('/')]
       expect(pathFrom(here, there)).toBe(posix.resolve(here, there))
     }), { numRuns: 1000 })

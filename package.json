@@ -13,7 +13,7 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json && pnpm -r typecheck",
-    "lint": "eslint packages apps --max-warnings 0",
+    "lint": "eslint packages apps --max-warnings 0 && eslint -c eslint.tests.config.js packages apps --max-warnings 0",
     "test": "tsc -b && vitest run",
     "test:coverage": "tsc -b && vitest run --coverage",
     "test:speed": "tsc -b && vitest run --config vitest.speed.config.ts",

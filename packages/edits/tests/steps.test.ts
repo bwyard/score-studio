@@ -42,9 +42,9 @@ describe('switching a step', () => {
 
   it.each([-1, STEPS])('has no step %i', step => { expect(switchStep("kick('x*4')", { from: 0, to: 1 }, step, FOUR)).toEqual([]) })
 
-  it('hits what was hit before, and the one step', () => {
+  it('hits what was hit before, and the one step', async () => {
     const rhythm = fc.constantFrom(1, 2, 4, 8, 16).chain(length => fc.array(fc.constantFrom('x', '~'), { minLength: length, maxLength: length }))
-    fc.assert(fc.property(rhythm, fc.nat(STEPS - 1), (marks, step) => {
+    await fc.assert(fc.property(rhythm, fc.nat(STEPS - 1), (marks, step) => {
       const hitsOf = (code: string): ReadonlyArray<number> => readPhrase(code.slice(6, -2)).events.map(({ at }) => at)
       const code = `kick('${marks.join(' ')}')`
       const [before, after] = [hitsOf(code), hitsOf(click(code, step, hitsOf(code)))]

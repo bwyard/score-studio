@@ -143,28 +143,28 @@ describe('turning', () => {
     expect(valueAt(WHOLE, 0.51)).toBe(1)
   })
 
-  it('reaches both ends, and stays there', () => {
-    fc.assert(fc.property(spans, fc.double({ min: 0, max: 5, noNaN: true }), (span, over) => {
+  it('reaches both ends, and stays there', async () => {
+    await fc.assert(fc.property(spans, fc.double({ min: 0, max: 5, noNaN: true }), (span, over) => {
       expect(valueAt(span, -over)).toBe(span.least)
       expect(valueAt(span, 1 + over)).toBe(span.most)
     }))
   })
 
-  it('never goes down when it is turned up', () => {
-    fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (span, a, b) => {
+  it('never goes down when it is turned up', async () => {
+    await fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (span, a, b) => {
       expect(valueAt(span, Math.min(a, b))).toBeLessThanOrEqual(valueAt(span, Math.max(a, b)))
     }))
   })
 
-  it('finds its place again', () => {
-    fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), (span, share) => {
+  it('finds its place again', async () => {
+    await fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), (span, share) => {
       const value = valueAt(span, share)
       expect(valueAt(span, shareOf(span, value))).toBe(value)
     }))
   })
 
-  it('moves with every press of an arrow key until the end', () => {
-    fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom(-10, -1, 1, 10), (span, share, by) => {
+  it('moves with every press of an arrow key until the end', async () => {
+    await fc.assert(fc.property(spans, fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom(-10, -1, 1, 10), (span, share, by) => {
       const value = valueAt(span, share)
       const next = stepFrom(span, value, by)
       if (value === (by > 0 ? span.most : span.least)) expect(next).toBe(value)

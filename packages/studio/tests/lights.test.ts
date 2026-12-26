@@ -76,9 +76,9 @@ describe('what is lit', () => {
     expect(lightsAt({}, 0, false)).toEqual({ places: [], steps: [] })
   })
 
-  it('never turns a place on more than three times in a second, however fast the notes are', () => {
+  it('never turns a place on more than three times in a second, however fast the notes are', async () => {
     const beats = fc.array(fc.double({ min: 0, max: 3.99, noNaN: true }), { maxLength: 64 })
-    fc.assert(fc.property(beats, beats, fc.integer({ min: 60, max: 1_000 }), (first, second, bpm) => {
+    await fc.assert(fc.property(beats, beats, fc.integer({ min: 60, max: 1_000 }), (first, second, bpm) => {
       const scoreOf = (notes: ReadonlyArray<number>): Score => ({ ...scoreWith(track('hat', notes.map(beat => ({ beat, places: [at(0)] })))), bpm })
       const length = 4 * 60_000 / bpm
       const isLit = (now: number): boolean => {
