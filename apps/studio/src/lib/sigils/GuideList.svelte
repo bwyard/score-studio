@@ -20,7 +20,7 @@
   const focused = (element: HTMLInputElement): void => { element.select() }
 </script>
 
-<div class="flex flex-col gap-3 text-sm">
+<div class="flex flex-col gap-3 text-sm [@media(max-height:32rem)]:gap-1">
   <Input
     type="search"
     aria-label="Search the guide"
@@ -30,14 +30,15 @@
     bind:value={() => guide.query, (text: string) => { guide.look(text) }}
     {@attach focused}
   />
-  <p role="status" class="text-muted-foreground">{isSearch ? result : 'Used the most:'}</p>
+  <!-- In a low window there is more use in one more word. -->
+  <p role="status" class={['text-muted-foreground', shown.length > 0 && '[@media(max-height:32rem)]:sr-only']}>{isSearch ? result : 'Used the most:'}</p>
   <ul class="-mx-2 flex flex-col">
     {#each shown as entry (entry.id)}
       <li>
         <button
           type="button"
           onclick={() => { guide.read(entry.id) }}
-          class="flex w-full flex-col rounded-md px-2 py-1.5 text-left outline-2 -outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring"
+          class="flex w-full flex-col rounded-md px-2 py-1.5 text-left [@media(max-height:32rem)]:py-1 outline-2 -outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring"
         >
           <span class="text-code-call">{titleOf(entry)}</span>
           <span class="text-xs text-muted-foreground">{entry.what.replaceAll('`', '')}</span>
