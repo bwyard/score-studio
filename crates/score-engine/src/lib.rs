@@ -10,19 +10,15 @@
 #![forbid(unsafe_code)]
 
 mod bar;
-mod convert;
 mod duck;
 mod effects;
 mod engine;
-mod hits;
 mod motion;
-mod params;
 mod player;
-mod sound;
-mod stretch;
-mod voices;
 
 pub use bar::{Bar, MAX_TRACKS, PrepareError, Prepared, Skipped, prepare, sound_paths};
 pub use engine::Engine;
 pub use player::{Feed, Played, Player, QUEUED_BARS, player, write_frame};
-pub use sound::{Frame, Sound, Sounds};
+pub use score_voices::engine::Sounds;
+pub use score_voices::{Frame, Sound};
+use score_voices::{convert, params};

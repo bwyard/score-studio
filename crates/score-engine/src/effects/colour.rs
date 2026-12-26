@@ -1,7 +1,7 @@
 //! Effects that need little or no past.
 
 use crate::params::Params;
-use crate::sound::Frame;
+use score_voices::Frame;
 
 /// Rounds the sound to the levels that fit in a number of bits.
 #[derive(Clone, Copy, Debug, PartialEq)]

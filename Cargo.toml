@@ -16,6 +16,7 @@ score-effects = { path = "crates/score-effects" }
 score-engine = { path = "crates/score-engine" }
 score-plan = { path = "crates/score-plan" }
 score-samples = { path = "crates/score-samples" }
+score-voices = { path = "crates/score-voices" }
 anyhow = "1.0"
 # The version that cpal uses. Two versions define the same C functions, which does not link.
 audio_thread_priority = { version = "0.35.1", default-features = false }

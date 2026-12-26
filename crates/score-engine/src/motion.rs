@@ -3,6 +3,7 @@
 use crate::convert::{exact, narrow, whole};
 use prime_osc::{lfo_sawtooth, lfo_sine, lfo_square, lfo_triangle};
 use score_plan::{MovementPlan, MovementSetting, MovementSource, WaveShape};
+pub use score_voices::engine::Motion;
 
 /// The furthest a pitch or filter moves, in octaves.
 const MOST_OCTAVES: f32 = 20.0;
@@ -38,81 +39,45 @@ impl Moment {
     }
 }
 
-/// Where the moving settings of a track are at one moment.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Motion {
-    /// Multiplies the level.
-    pub level: f32,
-    /// Added to the place between left and right.
-    pub pan: f32,
-    /// Multiplies the frequency of notes.
-    pub pitch: f32,
-    /// Multiplies the frequency of the filter.
-    pub filter: f32,
-    /// Multiplies the resonance of the filter, in decibels.
-    pub resonance: f32,
-    /// Multiplies how far one sine bends another.
-    pub index: f32,
-    /// Multiplies how far oscillators are out of tune.
-    pub detune: f32,
-    /// Multiplies how hard a drum is pressed.
-    pub drive: f32,
-    /// How much of a bar one sample is, for a sound that follows the tempo.
-    pub tempo: f64,
-}
-
-impl Motion {
-    pub const STILL: Self = Self {
-        level: 1.0,
-        pan: 0.0,
-        pitch: 1.0,
-        filter: 1.0,
-        resonance: 1.0,
-        index: 1.0,
-        detune: 1.0,
-        drive: 1.0,
-        tempo: 0.0,
-    };
-
-    pub fn at(movements: &[Movement], moment: Moment) -> Self {
-        movements.iter().fold(Self::STILL, |motion, movement| {
-            let value = movement.at(moment);
-            match movement.setting {
-                MovementSetting::Level => Self {
-                    level: motion.level * value,
-                    ..motion
-                },
-                MovementSetting::Pan => Self {
-                    pan: motion.pan + value,
-                    ..motion
-                },
-                MovementSetting::Pitch => Self {
-                    pitch: within(motion.pitch * ratio(value / 12.0)),
-                    ..motion
-                },
-                MovementSetting::Filter => Self {
-                    filter: within(motion.filter * ratio(value)),
-                    ..motion
-                },
-                MovementSetting::Resonance => Self {
-                    resonance: motion.resonance * value,
-                    ..motion
-                },
-                MovementSetting::Index => Self {
-                    index: motion.index * value,
-                    ..motion
-                },
-                MovementSetting::Detune => Self {
-                    detune: motion.detune * value,
-                    ..motion
-                },
-                MovementSetting::Drive => Self {
-                    drive: motion.drive * value,
-                    ..motion
-                },
-            }
-        })
-    }
+/// Where all movements of a track together are at a moment.
+fn motion_at(movements: &[Movement], moment: Moment) -> Motion {
+    movements.iter().fold(Motion::STILL, |motion, movement| {
+        let value = movement.at(moment);
+        match movement.setting {
+            MovementSetting::Level => Motion {
+                level: motion.level * value,
+                ..motion
+            },
+            MovementSetting::Pan => Motion {
+                pan: motion.pan + value,
+                ..motion
+            },
+            MovementSetting::Pitch => Motion {
+                pitch: within(motion.pitch * ratio(value / 12.0)),
+                ..motion
+            },
+            MovementSetting::Filter => Motion {
+                filter: within(motion.filter * ratio(value)),
+                ..motion
+            },
+            MovementSetting::Resonance => Motion {
+                resonance: motion.resonance * value,
+                ..motion
+            },
+            MovementSetting::Index => Motion {
+                index: motion.index * value,
+                ..motion
+            },
+            MovementSetting::Detune => Motion {
+                detune: motion.detune * value,
+                ..motion
+            },
+            MovementSetting::Drive => Motion {
+                drive: motion.drive * value,
+                ..motion
+            },
+        }
+    })
 }
 
 /// The movement of a track, worked out now and then.
@@ -151,8 +116,8 @@ impl Moving {
                 ..Self::STILL
             };
         }
-        let now = Motion::at(movements, moment);
-        let next = Motion::at(movements, moment.after(STRIDE));
+        let now = motion_at(movements, moment);
+        let next = motion_at(movements, moment.after(STRIDE));
         let part = |now: f32, next: f32| (next - now) / f32::from(STRIDE);
         Self {
             now,
@@ -393,7 +358,7 @@ mod tests {
         let start = Moving::starting(&movements, moment(0));
         (1..BAR - u16::from(STRIDE)).fold(start, |moving, sample| {
             let moving = moving.step(&movements, moment(sample), 1.0);
-            assert_near(moving.now, Motion::at(&movements, moment(sample)));
+            assert_near(moving.now, motion_at(&movements, moment(sample)));
             moving
         });
     }
@@ -402,7 +367,7 @@ mod tests {
     fn a_new_bar_is_followed_from_its_first_sample() {
         let old = Moving::starting(&rising(0.0, 1.0), moment(0));
         let next = rising(0.5, 0.7);
-        let there = Motion::at(&next, moment(0));
+        let there = motion_at(&next, moment(0));
         let moving = old.renewed().step(&next, moment(0), 1.0);
         let kept = |motion: Motion| Motion {
             resonance: 0.0,
@@ -436,7 +401,7 @@ mod tests {
         };
         let (down, fastest) = went(start, &low);
         assert!((fastest - most).abs() < 1e-5, "{fastest}");
-        assert_near(down.now, Motion::at(&low, moment(299)));
+        assert_near(down.now, motion_at(&low, moment(299)));
         let (up, fastest) = went(down.renewed(), &[]);
         assert!((fastest - most).abs() < 1e-5, "{fastest}");
         assert_near(up.now, Motion::STILL);
