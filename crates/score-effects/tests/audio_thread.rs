@@ -1,6 +1,6 @@
 //! No effect allocates or frees memory after its start.
 
-use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings};
+use score_effects::{Echo, EchoSettings, Grains, GrainsSettings, Reverb, ReverbSettings};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -34,6 +34,7 @@ static ALLOCATOR: Counting = Counting;
 fn turning_every_setting_never_allocates_or_frees() {
     let mut reverb = Reverb::new(ReverbSettings::default(), 48_000.0);
     let mut echo = Echo::new(EchoSettings::default(), 4.0, 48_000.0);
+    let mut grains = Grains::new(GrainsSettings::default(), 4.0, 1, 48_000.0);
     let before = CALLS.with(Cell::get);
     assert!(before > 0, "nothing is counted");
     for n in 0..20_000_u16 {
@@ -50,10 +51,21 @@ fn turning_every_setting_never_allocates_or_frees() {
             time: 9.0 * x,
             repeats: x,
         };
-        reverb.step(echo.step([x; 2], echoes), room);
+        let pieces = GrainsSettings {
+            amount: x,
+            time: 9.0 * x,
+            size: 0.5 * x,
+            density: 16.0 * x,
+            pitch: 48.0 * x - 24.0,
+            scatter: x,
+            spread: x,
+            freeze: n % 3_000 > 2_000,
+        };
+        reverb.step(echo.step(grains.step([x; 2], pieces), echoes), room);
         if n % 1_000 == 0 {
             reverb.jump_to(room);
             echo.jump_to(echoes);
+            grains.jump_to(pieces);
         }
     }
     assert_eq!(CALLS.with(Cell::get), before);

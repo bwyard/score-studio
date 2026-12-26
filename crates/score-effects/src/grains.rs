@@ -61,6 +61,21 @@ impl Default for GrainsSettings {
     }
 }
 
+impl GrainsSettings {
+    fn within_reach(self, longest: f32) -> Self {
+        Self {
+            amount: within(self.amount, 0.0, 1.0),
+            time: within(self.time, 0.0, longest),
+            size: within(self.size, 0.005, LONGEST_GRAIN),
+            density: within(self.density, 0.0, MOST_DENSITY),
+            pitch: within(self.pitch, -MOST_SEMITONES, MOST_SEMITONES),
+            scatter: within(self.scatter, 0.0, 1.0),
+            spread: within(self.spread, 0.0, 1.0),
+            freeze: self.freeze,
+        }
+    }
+}
+
 /// What the settings come down to.
 #[derive(Clone, Copy, Debug)]
 struct Shape {
@@ -77,21 +92,27 @@ struct Shape {
 }
 
 impl Shape {
-    fn of(settings: GrainsSettings, longest: f32, sample_rate: f32) -> Self {
-        let size = within(settings.size, 0.005, LONGEST_GRAIN);
-        let density = within(settings.density, 0.0, MOST_DENSITY);
-        let scatter = within(settings.scatter, 0.0, 1.0);
-        let pitch = within(settings.pitch, -MOST_SEMITONES, MOST_SEMITONES);
+    fn of(settings: GrainsSettings, sample_rate: f32) -> Self {
+        let GrainsSettings {
+            amount,
+            time,
+            size,
+            density,
+            pitch,
+            scatter,
+            spread,
+            ..
+        } = settings;
         let speed = (pitch / 12.0).exp2();
         let length = samples(size, sample_rate).max(2);
         Self {
-            amount: within(settings.amount, 0.0, 1.0),
-            time: within(settings.time, 0.0, longest) * sample_rate,
+            amount,
+            time: time * sample_rate,
             length,
             hurry: f64::from(density) / f64::from(counted(length)),
             speed,
             scatter,
-            spread: within(settings.spread, 0.0, 1.0),
+            spread,
             gain: gain(density, scatter * SCATTERED + (speed - 1.0).abs() * size),
         }
     }
@@ -116,8 +137,12 @@ fn counted(count: usize) -> f32 {
 
 /// From 0 up to 1 in the middle and back. Two that are half a length apart add up to 1.
 fn window(part: f32) -> f32 {
-    let rise = 1.0 - (2.0 * part - 1.0).abs();
-    rise * rise * (3.0 - 2.0 * rise)
+    smooth(1.0 - (2.0 * part - 1.0).abs())
+}
+
+/// From 0 to 1 without a corner at either end, where a corner would click.
+fn smooth(part: f32) -> f32 {
+    part * part * (3.0 - 2.0 * part)
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -184,21 +209,23 @@ pub struct Grains {
     distance: f64,
     walked: f64,
     seed: u32,
-    /// How much of the sound is recorded.
+    /// How far recording has faded in.
     recording: f32,
 }
 
 impl Grains {
     /// Silence, with memory for grains that begin up to `longest` seconds back, a minute at most.
     ///
-    /// The same `seed`, sound and settings always give the same grains.
+    /// The same `seed`, sound and settings always give the same grains. The sample rate can be 1,000 to 768,000. One
+    /// outside counts as the nearest of those.
     #[must_use]
     pub fn new(settings: GrainsSettings, longest: f32, seed: u32, sample_rate: f32) -> Self {
         let sample_rate = playable(sample_rate);
         let longest = within(longest, 0.0, 60.0);
         // The highest grain begins this far back, and a low one falls behind by less than its length.
         let furthest = longest.max(FASTEST * LONGEST_GRAIN + EDGE) + SCATTERED + LONGEST_GRAIN;
-        let wanted = Shape::of(settings, longest, sample_rate);
+        let settings = settings.within_reach(longest);
+        let wanted = Shape::of(settings, sample_rate);
         Self {
             past: Past::silent(samples(furthest, sample_rate) + 8),
             sample_rate,
@@ -216,12 +243,34 @@ impl Grains {
         }
     }
 
-    /// The next frame.
-    pub fn step(&mut self, input: Frame, settings: GrainsSettings) -> Frame {
+    /// Take these settings at once, without gliding. While something is heard, that clicks.
+    ///
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
+    /// the next sound begins with the old settings. Grains that still play are cut off, and a new one begins.
+    pub fn jump_to(&mut self, settings: GrainsSettings) {
+        self.want(settings);
+        self.amount = self.wanted.amount;
+        self.recording = if settings.freeze { 0.0 } else { 1.0 };
+        self.playing = 0;
+        self.distance = 0.0;
+        self.walked = 0.0;
+    }
+
+    /// Note where these settings lead.
+    fn want(&mut self, settings: GrainsSettings) {
+        if self.settings == settings {
+            return;
+        }
+        let settings = settings.within_reach(self.longest);
         if self.settings != settings {
             self.settings = settings;
-            self.wanted = Shape::of(settings, self.longest, self.sample_rate);
+            self.wanted = Shape::of(settings, self.sample_rate);
         }
+    }
+
+    /// The next frame.
+    pub fn step(&mut self, input: Frame, settings: GrainsSettings) -> Frame {
+        self.want(settings);
         self.amount = self.pace.toward(self.amount, self.wanted.amount);
         let input = clean(input);
         let is_recorded = self.record(input);
@@ -250,7 +299,8 @@ impl Grains {
         };
         let is_recorded = self.recording > 0.0;
         if is_recorded {
-            self.past.append(input.map(|x| x * self.recording));
+            let loud = smooth(self.recording);
+            self.past.append(input.map(|x| x * loud));
         }
         is_recorded
     }
@@ -663,6 +713,101 @@ mod tests {
             }
             assert!((1..50_000).all(|n| past.ago(n) == grains.past.ago(n)));
         }
+    }
+
+    #[test]
+    fn it_jumps_to_settings_without_a_glide() {
+        let turned = GrainsSettings {
+            amount: 0.7,
+            time: 0.1,
+            pitch: 5.0,
+            scatter: 0.4,
+            spread: 0.8,
+            ..PLAIN
+        };
+        let mut grains = cloud(PLAIN);
+        grains.jump_to(turned);
+        assert!(
+            play(&mut grains, turned, 1.0, noise) == play(&mut cloud(turned), turned, 1.0, noise)
+        );
+        grains.jump_to(PLAIN);
+        assert_eq!(
+            (grains.playing, grains.amount, grains.recording),
+            (0, 1.0, 1.0)
+        );
+        grains.jump_to(GrainsSettings {
+            freeze: true,
+            ..PLAIN
+        });
+        let past = grains.past.ago(1);
+        grains.step([9.0; 2], grains.settings);
+        assert_eq!(grains.past.ago(1), past);
+    }
+
+    #[test]
+    fn turned_on_every_sample_it_does_not_click() {
+        let turned = |n: usize| {
+            let x = counted(n % 97) / 97.0;
+            GrainsSettings {
+                amount: 0.5,
+                time: 0.1 + 0.3 * x,
+                size: 0.1 + 0.2 * x,
+                density: 2.0 + 8.0 * x,
+                pitch: 3.0 * x,
+                scatter: x,
+                spread: x,
+                freeze: (n / 5_003) % 2 == 1,
+            }
+        };
+        for rate in [8_000.0, RATE, 192_000.0] {
+            let mut grains = Grains::new(turned(0), 1.0, 7, rate);
+            let mut n = 0;
+            let bend = sharpest_bend(|input, is_turned| {
+                n += usize::from(is_turned);
+                grains.step(input, turned(n))
+            });
+            assert!(bend < 4.0, "{bend} at {rate}");
+        }
+    }
+
+    #[test]
+    fn no_sound_is_too_loud_to_recover_from() {
+        let settings = GrainsSettings {
+            density: 16.0,
+            pitch: 7.0,
+            ..GrainsSettings::default()
+        };
+        let mut grains = cloud(settings);
+        for _ in 0..20_000 {
+            let frame = grains.step([f32::MAX; 2], settings);
+            assert!(frame.iter().all(|x| x.is_finite()));
+        }
+        let after = play(&mut grains, settings, 3.0, |_| 0.0);
+        assert!(after.iter().flatten().all(|x| x.is_finite()));
+        assert_eq!(after.last(), Some(&[0.0; 2]));
+    }
+
+    /// They would be worked out again on every sample if they were compared as they came.
+    #[test]
+    fn settings_that_are_no_numbers_are_kept_as_numbers() {
+        let wild = GrainsSettings {
+            amount: f32::NAN,
+            time: f32::NAN,
+            size: f32::NAN,
+            density: f32::NAN,
+            pitch: f32::NAN,
+            scatter: f32::NAN,
+            spread: f32::NAN,
+            freeze: false,
+        };
+        let made = Grains::new(wild, 1.0, 7, RATE).settings;
+        let mut grains = cloud(PLAIN);
+        grains.step([0.0; 2], wild);
+        assert_eq!(
+            (made, grains.settings),
+            (wild.within_reach(1.0), wild.within_reach(1.0))
+        );
+        assert_eq!(made, made);
     }
 
     #[test]

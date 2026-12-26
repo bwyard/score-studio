@@ -4,6 +4,8 @@
 //! run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
 //! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
+//! [`Grains`] plays short overlapping pieces of the recent sound. Its settings take effect with the next piece.
+//!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
 //!
