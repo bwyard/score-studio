@@ -2,10 +2,11 @@ import { isPhrase, onlyHits, soundOf, wholeOf } from '@score/dsl'
 import type { PartDescriptor, Phrase } from '@score/dsl'
 import { findInstrument, hasOwnFilter } from '@score/instruments'
 import { barsOf, fittedBars, isHit, NO_BEND, partInBar, piecesOf, variantsOf, withEveryChange } from './steps.js'
-import type { Moment, Piece } from './steps.js'
+import type { Lead, Moment, Piece } from './steps.js'
 import { STEPS_PER_BAR } from './time.js'
 import { DRONE_PITCH } from './pitch.js'
 import { panOf, partAtFirst, pitchAt, textAt, volumeOf } from './values.js'
+import { notesOf } from './written.js'
 
 /** How a part plays: in any bar, in the pieces of a bar, and in whatever a song asks of it. */
 export type Behaviour = {
@@ -114,20 +115,31 @@ const usualPattern = ({ instrumentType }: PartDescriptor): ReadonlyArray<number>
 
 /** Whether a part without a pattern plays one of its notes on every step. */
 const playsNotesInTurn = (part: PartDescriptor): boolean =>
-  part._pattern === undefined && (part._notes ?? []).length > 0 && !['arpeggio', 'drone'].includes(kindOf(part) ?? '')
+  part._pattern === undefined && (part._notes ?? []).length > 0 && !['arpeggio', 'drone', 'drum'].includes(kindOf(part) ?? '')
 
-/** A chord is one hit. */
-const oncePerChord = ({ bars, events }: Phrase): Phrase =>
-  ({ bars, events: events.filter(({ at }, i) => events.findIndex(other => other.at === at) === i) })
+/** A chord is one hit, which is there as often as the most likely of its notes. */
+const oncePerChord = ({ bars, events }: Phrase): Phrase => ({
+  bars,
+  events: events.filter(({ at }, i) => events.findIndex(other => other.at === at) === i).map(({ at, length, value }) => {
+    const chance = Math.max(...events.filter(other => other.at === at).map(other => other.chance ?? 1))
+    return { at, length, value, ...(chance === 1 ? {} : { chance }) }
+  }),
+})
+
+type Pattern = NonNullable<PartDescriptor['_pattern']>
+
+/** The pattern a part plays. A held note has no hits: it starts once in every bar. */
+const patternOf = ({ part, takesTurns }: Lead): Pattern =>
+  kindOf(part) === 'drone' && !takesTurns && !isPhrase(part._pattern) ? [...ONCE] : part._pattern ?? [...usualPattern(part)]
 
 /** When a part plays, without its notes. */
-const rhythmOf = (part: PartDescriptor): NonNullable<PartDescriptor['_pattern']> => {
-  if (isPhrase(part._pattern)) return oncePerChord(onlyHits(part._pattern))
-  if (playsNotesInTurn(part)) return (part._notes ?? []).map(note => isHit(note) ? 1 : 0)
-  return part._pattern ?? [...usualPattern(part)]
+const rhythmOf = (lead: Lead): Pattern => {
+  const pattern = patternOf(lead)
+  if (isPhrase(pattern)) return oncePerChord(onlyHits(pattern))
+  return playsNotesInTurn(lead.part) ? lead.notes.map(note => isHit(note) ? 1 : 0) : pattern
 }
 
-const notesOf = (part: PartDescriptor): NonNullable<PartDescriptor['_notes']> => {
+const sharedNotes = (part: PartDescriptor): NonNullable<PartDescriptor['_notes']> => {
   const { _notes: notes = [], props } = part
   const usual = props['note'] as string | number | undefined ?? (kindOf(part) === 'drone' ? DRONE_PITCH : undefined)
   return notes.length === 0 && usual !== undefined ? [usual] : notes
@@ -144,14 +156,17 @@ export const isFollowing = (part: PartDescriptor): boolean =>
 const hasNotes = ({ _notes: notes = [] }: PartDescriptor): boolean => notes.length > 0
 
 /** Whether a layer plays the notes of the whole, and not just its rhythm. */
-const sharesNotes = (layer: PartDescriptor): boolean => isFollowing(layer) && !hasNotes(layer) && kindOf(layer) !== 'drum'
+export const sharesNotes = (layer: PartDescriptor): boolean => isFollowing(layer) && !hasNotes(layer) && kindOf(layer) !== 'drum'
 
-const melodyOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => ({
-  ...firstOf(MELODY, layer, whole),
-  ...(playsNotesInTurn(whole) ? {} : { _pattern: whole._pattern ?? [...usualPattern(whole)] }),
-  _notes: notesOf(whole),
-  props: { ...layer.props, ...Object.fromEntries(Object.entries(whole.props).filter(([name]) => NOTE_PROPS.includes(name))) },
-})
+const melodyOf = (layer: PartDescriptor, lead: Lead): Partial<PartDescriptor> => {
+  const { part: whole } = lead
+  return {
+    ...firstOf(MELODY, layer, whole),
+    ...(playsNotesInTurn(whole) ? {} : { _pattern: patternOf(lead) }),
+    _notes: sharedNotes(whole),
+    props: { ...layer.props, ...Object.fromEntries(Object.entries(whole.props).filter(([name]) => NOTE_PROPS.includes(name))) },
+  }
+}
 
 type Written = NonNullable<PartDescriptor['_modulations']>[number]
 
@@ -197,7 +212,8 @@ const textFrom = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDes
 }
 
 /** A layer with something of its own to play stays as it is. Any other plays along with the whole. */
-const joined = (layer: PartDescriptor, whole: PartDescriptor): PartDescriptor => {
+const joined = (layer: PartDescriptor, lead: Lead): PartDescriptor => {
+  const { part: whole } = lead
   if (!isFollowing(layer)) return layer
   const fields: Partial<PartDescriptor> = {
     ...rhythmPropsOf(layer, whole),
@@ -205,7 +221,7 @@ const joined = (layer: PartDescriptor, whole: PartDescriptor): PartDescriptor =>
     _nudge: (whole._nudge ?? 0) + (layer._nudge ?? 0),
     ...soundsLike(layer, whole),
     ...textFrom(layer, whole),
-    ...(sharesNotes(layer) ? melodyOf(layer, whole) : { _pattern: rhythmOf(whole) }),
+    ...(sharesNotes(layer) ? melodyOf(layer, lead) : { _pattern: rhythmOf(lead) }),
   }
   return layer._as?.(fields) ?? { ...layer, ...fields }
 }
@@ -215,17 +231,26 @@ const SEMITONES = 12
 /** The octave and pitch of a layer count from those of the whole. */
 const bendOf = (whole: PartDescriptor, place: number): number => pitchAt(whole, place) + SEMITONES * (whole._octave ?? 0)
 
-type Layer = { readonly key: string; readonly layer: PartDescriptor; readonly momentAt: (bar: number) => Moment }
+type Layer = {
+  readonly key: string
+  readonly layer: PartDescriptor
+  readonly momentAt: (bar: number) => Moment
+  /** When and where the part around it plays, and whether that takes its notes in turn. */
+  readonly around: { readonly moment: Moment; readonly takesTurns: boolean }
+}
 
 /** One layer of a part, as a part of its own. */
-export const layerOf = (whole: Behaviour, { key, layer: fallback, momentAt }: Layer): Behaviour => {
+export const layerOf = (whole: Behaviour, { key, layer: fallback, momentAt, around: { moment, takesTurns } }: Layer): Behaviour => {
   const inside = (part: PartDescriptor): PartDescriptor => layerIn(part, key) ?? fallback
-  const within = (part: PartDescriptor): PartDescriptor => joined(inside(part), part)
+  const leadIn = (part: PartDescriptor, bar: number): Lead => ({ part, notes: notesOf(part, { ...moment, bar }), takesTurns })
+  const within = (part: PartDescriptor): PartDescriptor => joined(inside(part), { part, notes: part._notes ?? [], takesTurns })
 
   const piecesIn = (outer: Piece, bar: number): ReadonlyArray<Piece> => {
     const layer = inside(outer.part)
+    const lead = leadIn(outer.part, bar)
+    const leads = isFollowing(layer) ? [...outer.leads, lead] : []
     const bend = sharesNotes(layer) ? (place: number): number => outer.bend(place) + bendOf(outer.part, place) : NO_BEND
-    return piecesOf(partInBar(joined(layer, outer.part), momentAt(bar)), momentAt(bar)).map(inner => ({
+    return piecesOf(partInBar(joined(layer, lead), momentAt(bar)), momentAt(bar)).map(inner => ({
       ...inner,
       from: Math.max(inner.from, outer.from),
       to: Math.min(inner.to, outer.to),
@@ -239,17 +264,21 @@ export const layerOf = (whole: Behaviour, { key, layer: fallback, momentAt }: La
         }
       },
       bend,
+      leads,
     })).filter(({ from, to }) => from < to)
   }
 
   const written = within(whole.written)
   return {
     written,
-    at: bar => partInBar(within(whole.at(bar)), momentAt(bar)),
+    at: bar => {
+      const part = whole.at(bar)
+      return partInBar(joined(inside(part), leadIn(part, bar)), momentAt(bar))
+    },
     pieces: bar => whole.pieces(bar).flatMap(piece => piecesIn(piece, bar)),
     variants: () => whole.variants().flatMap(part => layerIn(part, key) === undefined ? [] : variantsOf(within(part))),
     everything: () => withEveryChange(within(whole.everything())),
-    isSteady: whole.isSteady && written._every === undefined,
+    isSteady: whole.isSteady && written._every === undefined && !(playsNotesInTurn(whole.written) && whole.written._mapNotesFn !== undefined),
   }
 }
 
@@ -258,13 +287,6 @@ export const isThere = (whole: Behaviour, key: string, bar: number): boolean => 
 
 /** Whether a part takes the notes of a chord one after another. */
 export const isArpeggio = (part: PartDescriptor): boolean => kindOf(part) === 'arpeggio'
-
-/**
- * How a layer goes along with a part that takes its notes in turn: with its notes, or with only its rhythm. Which hits
- * are rests then depends on notes that the layer does not have.
- */
-export const goesAlong = (layer: PartDescriptor): 'notes' | 'rhythm' | undefined =>
-  sharesNotes(layer) ? 'notes' : isFollowing(layer) ? 'rhythm' : undefined
 
 /** Whether a layer leaves out the same notes as the whole: when it plays along, and when it is a copy. */
 export const sharesChances = (layer: PartDescriptor): boolean => isFollowing(layer) || layer._isCopy === true

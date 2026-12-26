@@ -422,6 +422,18 @@ isPhrase(readPhrase('x*4')) // → true
 isPhrase([1, 0, 0, 0])      // → false
 ```
 
+### `isRest(value)`
+
+Whether a step or a note in a list is a rest.
+
+- `value`: A note, a hit, or one of `'~'`, `'-'`, `'.'`, `'r'`, `''` and `0`, which are rests.
+
+Returns: `true` for a rest.
+
+```js
+['a3', '-', 'e4', 0].filter(note => !isRest(note)) // → ['a3', 'e4']
+```
+
 ### `onlyHits(phrase)`
 
 The same rhythm as plain hits, for notes that come from somewhere else.
