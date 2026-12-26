@@ -1,4 +1,4 @@
-import { Bass303, Kick, lfo, logistic, lorenz, ou, ramp, sine, Song, Synth } from '@score/dsl'
+import { Bass303, Kick, lfo, logistic, lorenz, ou, ramp, sine, Song, Synth, WobbleBass } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
@@ -41,6 +41,15 @@ describe('the commands', () => {
   it('work in every()', () => {
     const part = bass.every(2, own => own.wobble(8))
     expect([0, 1, 2].map(bar => movements(part, bar).length)).toEqual([1, 0, 1])
+  })
+
+  it('a wobble bass wobbles twice a beat until its filter moves in another way', () => {
+    const wobble = WobbleBass('a1')
+    const itself = { setting: 'filter', low: -2, high: 2, source: { shape: 'sine', turns: 8 } }
+    expect(movements(wobble)).toMatchObject([itself])
+    expect(movements(wobble.tremolo(4))).toMatchObject([{ setting: 'level' }, itself])
+    expect(movements(wobble.wobble(2))).toMatchObject([{ setting: 'filter', source: { turns: 2 } }])
+    expect(movements(wobble.tremolo(4).wobble(2)).map(({ setting }) => setting)).toEqual(['level', 'filter'])
   })
 
   it('leave a track without movement alone', () => {
