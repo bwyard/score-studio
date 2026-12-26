@@ -116,6 +116,15 @@ const inList = ({ word, insert = word, cursor, importFrom, short, details, sort,
 const BESIDE = 200
 /** And above or below it. With less, the list alone is more use, and F2 tells the rest. */
 const BEYOND = 64
+/** A line of the details, and what is around all of them, in pixels. The same as in the look of the editor. */
+const [LINE, AROUND] = [20, 18]
+
+/**
+ * Above or below the list there are as many whole lines as fit. The keyboard stays in the code, so nobody could scroll
+ * to the others with it.
+ */
+const inBrief = (side: string, room: number): { style: string; class: string } =>
+  ({ style: `${side}: 100%; left: 0; max-width: 100%; --lines: ${String(Math.floor((room - AROUND) / LINE))}`, class: 'cm-brief' })
 
 /** Where the details go: beside the list when there is room, and else above or below it. They never cover it. */
 const placeDetails = (...[, list, , , space]: [EditorView, Rect, Rect, Rect, Rect]): { style: string; class: string } => {
@@ -126,9 +135,7 @@ const placeDetails = (...[, list, , , space]: [EditorView, Rect, Rect, Rect, Rec
   if (right >= BESIDE) return { style: `top: 0; left: 100%; max-width: ${String(right)}px`, class: '' }
   if (list.left - space.left >= BESIDE) return { style: `top: 0; right: 100%; max-width: ${String(list.left - space.left)}px`, class: '' }
   if (beyond < BEYOND) return { style: 'display: none', class: '' }
-  return above > below
-    ? { style: `bottom: 100%; left: 0; max-width: 100%; max-height: ${String(above)}px`, class: '' }
-    : { style: `top: 100%; left: 0; max-width: 100%; max-height: ${String(below)}px`, class: '' }
+  return inBrief(above > below ? 'bottom' : 'top', beyond)
 }
 
 /** Lists and help stay over the code and its sides, so that Run and Stop are always in reach. */

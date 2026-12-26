@@ -61,6 +61,7 @@ const theme = EditorView.theme({
   '.cm-about': { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.375rem', maxWidth: 'min(26rem, 100vw - 1rem)', padding: '0.5rem 0.75rem', fontFamily: 'var(--font-sans)', fontSize: '0.8125rem', lineHeight: '1.25rem' },
   '.cm-about :is(p, pre)': { margin: '0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   '.cm-about :is(strong, pre)': { fontWeight: '400', color: 'var(--color-code-call)' },
+  '.cm-brief .cm-about': { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': 'var(--lines)', overflow: 'hidden', padding: '0', margin: '0.5rem 0.75rem' },
   '.cm-about code': { fontFamily: 'inherit', color: 'var(--color-code-pattern)' },
   '.cm-about .cm-warning': { color: 'var(--color-destructive)' },
   '.cm-about button': { minHeight: '1.5rem', padding: '0', color: 'inherit', backgroundColor: 'transparent', border: 'none', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', cursor: 'pointer' },

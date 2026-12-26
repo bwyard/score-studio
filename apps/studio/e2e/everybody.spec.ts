@@ -114,6 +114,31 @@ for (const [width, height] of [[390, 844], [720, 390], [1440, 900]] as const) {
   })
 }
 
+// How much fits depends on the fonts of the computer, so only the ends are certain.
+for (const [height, isThere] of [[600, false], [740, undefined], [780, undefined], [844, undefined], [900, true]] as const) {
+  test(`what a word does is in whole lines or not there, in a window ${String(height)} high`, async ({ studio }) => {
+    const { page } = studio
+    await page.setViewportSize({ width: 390, height })
+    await studio.play()
+    await studio.nextBar()
+    await studio.add("bass('a2')")
+    // The top of the window gets another height with it.
+    await expect(studio.notSaved).toBeVisible()
+    await page.keyboard.type('.c')
+    await expect(page.locator('.cm-tooltip').getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    const box = page.locator('.cm-completionInfo')
+    await expect(box).toHaveAttribute('style', /display: none|--lines/)
+    if (isThere !== undefined) await expect(box).toBeVisible({ visible: isThere })
+    await studio.expectAccessible()
+    if (!await box.isVisible()) return
+    const lines = await box.locator('.cm-about').evaluate(element => element.clientHeight / 20)
+    expect(lines).toBeGreaterThan(0)
+    expect(Number.isInteger(lines)).toBe(true)
+    await expect(box).toBeInViewport({ ratio: 1 })
+  })
+}
+
 test('everything can be reached with the keyboard, and Tab leaves the code', async ({ studio }) => {
   const { page } = studio
   await studio.play()
