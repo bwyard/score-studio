@@ -586,3 +586,54 @@ fn they_sound_as_they_did() {
         );
     }
 }
+
+/// Half a second of a held note, once its knobs have arrived.
+fn turned(sound: (&str, &str), setting: (&str, f32), from: Knobs, to: Knobs) -> Vec<f32> {
+    let key = Key {
+        hz: Some(240.0),
+        seed: 7,
+        ..Key::default()
+    };
+    let mut note = LiveNote::start(&set(sound, &[setting]), key, from, RATE);
+    hear(&mut note, samples(0.2, RATE));
+    note.turn(to);
+    hear(&mut note, samples(0.5, RATE));
+    hear(&mut note, samples(0.5, RATE))
+}
+
+#[test]
+fn a_knob_that_is_turned_gets_to_the_same_sound_as_the_setting() {
+    let usual = Knobs::default();
+    let half = Knobs {
+        drive: 0.5,
+        ..usual
+    };
+    let away = Knobs {
+        position: 0.5,
+        ..usual
+    };
+    for (sound, name, first, last, knobs) in [
+        (SOUNDS[0], "pressure", 0.8, 0.4, half),
+        (SOUNDS[0], "position", 0.2, 0.7, away),
+        (SOUNDS[4], "breath", 0.8, 0.4, half),
+        (SOUNDS[5], "breath", 0.8, 0.4, half),
+    ] {
+        let highs = |sound: &[f32]| above(sound, 1_500.0);
+        let wanted = highs(&turned(sound, (name, last), usual, usual));
+        let before = highs(&turned(sound, (name, first), usual, usual));
+        assert!((before - wanted).abs() > 0.8, "{sound:?} {name}");
+        let [now, late] =
+            [knobs, usual].map(|from| highs(&turned(sound, (name, first), from, knobs)));
+        assert!(
+            (now - wanted).abs() < 0.2,
+            "{sound:?} {name}: {now}, not {wanted}"
+        );
+        // A string keeps some of the ripples it had, so it stays a little brighter or darker.
+        let most = if sound.0 == "bowed" { 0.7 } else { 0.1 };
+        let left = (late - wanted) / (before - wanted);
+        assert!(
+            left.abs() < most,
+            "{sound:?} {name}: {left} of the way is left"
+        );
+    }
+}

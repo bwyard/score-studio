@@ -548,6 +548,17 @@ mod tests {
     }
 
     #[test]
+    fn even_the_fastest_attack_takes_a_moment() {
+        let mut wave = wave(440.0, 1.0, 9_600);
+        for _ in 0..3 {
+            wave.fill([1.0; TOGETHER], RATE);
+        }
+        // One of 4 ms, after 1 ms.
+        let level = wave.stroke.ready[0];
+        assert!((0.1..0.9).contains(&level), "{level}");
+    }
+
+    #[test]
     fn a_note_that_is_held_for_a_day_goes_on() {
         let mut wave = wave(440.0, 1.0, u32::MAX);
         assert!(wave.is_new());
