@@ -77,7 +77,7 @@ The finished sounds were then compared with 22 recorded notes that no number was
 
 One of the 22 got worse, the G below middle C on the Rhodes: on the recorded piano that bar sits differently from its neighbours. This compares held notes and how they fade, not the first milliseconds.
 
-`tests/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
+`tests/engine/instruments.rs` holds every instrument with a pitch to the same rules: it plays in tune, ends, brings no false low tones on high notes, and is about as loud as the others.
 
 What differs from the original:
 
@@ -97,7 +97,7 @@ What differs from the original:
 
 ## Where the drum sounds come from
 
-The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of their sound was below 200 Hz, where small speakers play nothing. The numbers here are measured from [recordings of the machines](https://github.com/ritchse/tidal-drum-machines), and `tests/real_drums.rs` holds the engine to them. No recording is part of Score.
+The original's kicks fell in a straight line from 65 or 80 Hz, and almost all of their sound was below 200 Hz, where small speakers play nothing. The numbers here are measured from [recordings of the machines](https://github.com/ritchse/tidal-drum-machines), and `tests/engine/real_drums.rs` holds the engine to them. No recording is part of Score.
 
 | Sound | Pitch | Level |
 |---|---|---|
