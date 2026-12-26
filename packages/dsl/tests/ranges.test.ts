@@ -43,13 +43,13 @@ it.each([Number.NaN, Infinity, '120', undefined, null])('refuses %s as a tempo a
 
 describe('an error', () => {
   it.each(['delay', 'echo'] as const)('of .%s() has the name and an example of what was written', command => {
-    expect(() => HiHat(2)[command]('8x')).toThrow(new Error(`${command} time cannot be '8x'. Use a number from 0 to 10 seconds, or a note length: 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted, e.g. .${command}('8.'). More than 5 sounds the same.`))
-    expect(() => HiHat(2)[command](1, 2)).toThrow(new Error(`${command} feedback cannot be 2. Use a number from 0 to 0.99, e.g. .${command}('8.', 0.4). More than 0.95 sounds the same.`))
+    expect(() => HiHat(2)[command]('8x')).toThrow(expect.objectContaining({ message: `${command} time cannot be '8x'. Use a number from 0 to 10 seconds, or a note length: 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted, e.g. .${command}('8.'). More than 5 sounds the same.` }))
+    expect(() => HiHat(2)[command](1, 2)).toThrow(expect.objectContaining({ message: `${command} feedback cannot be 2. Use a number from 0 to 0.99, e.g. .${command}('8.', 0.4). More than 0.95 sounds the same.` }))
   })
 
   it.each([
     ['a function', () => 128, 'a function'],
-    ['a list', [128], 'a list or an object'],
+    ['a list', [128], 'a list'],
     ['a text of 40', 'x'.repeat(40), `'${'x'.repeat(40)}'`],
     ['a longer text', 'x'.repeat(41), `'${'x'.repeat(40)}…'`],
   ])('is short for %s', (_name, value, shown) => {

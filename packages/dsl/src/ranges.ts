@@ -1,6 +1,7 @@
 // The range of a setting, in one place for every way to write it.
 
 import { ScoreError } from '@score/core'
+import { shown } from './checks.js'
 
 /** The numbers that a setting takes. */
 export type Range = {
@@ -21,16 +22,6 @@ export const RANGES = {
   echoTime: { least: 0, most: 10, unit: 'seconds', heard: [0, 5] },
   feedback: { least: 0, most: 0.99, heard: [0, 0.95] },
 } as const satisfies Readonly<Record<string, Range>>
-
-/** Longer values are cut off, so that the error stays readable. */
-const LONGEST = 40
-
-const shown = (value: unknown): string => {
-  if (typeof value === 'function') return 'a function'
-  if (typeof value === 'object' && value !== null) return 'a list or an object'
-  if (typeof value !== 'string') return String(value)
-  return `'${value.length > LONGEST ? `${value.slice(0, LONGEST)}…` : value}'`
-}
 
 const pastTheEnd = ({ most, heard }: Range): string =>
   heard === undefined || heard[1] === most ? '' : ` More than ${String(heard[1])} sounds the same.`
