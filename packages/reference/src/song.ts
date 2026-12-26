@@ -32,8 +32,9 @@ const importedIn = (tokens: ReadonlyArray<Token>): ReadonlyArray<string> =>
     return inside.slice(0, end === -1 ? 0 : end).filter(one => isWord(one) && !NOT_NAMES.has(one.text)).map(({ text }) => text)
   })
 
+/** A dot on the line above is one that waits for its command. */
 const isAssigned = (tokens: ReadonlyArray<Token>, index: number): boolean =>
-  isWord(tokens[index]) && isMark(tokens[index + 1], '=') && !isMark(tokens[index + 2], '=') && !isMark(tokens[index - 1], '.')
+  isWord(tokens[index]) && isMark(tokens[index + 1], '=') && !isMark(tokens[index + 2], '=') && (tokens[index].isFirst || !isMark(tokens[index - 1], '.'))
 
 /**
  * Read which names a song has.

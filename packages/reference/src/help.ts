@@ -57,22 +57,11 @@ const entryCalled = ({ song, cursor: { tokens, end } }: Place, name: string): En
 const callAround = (place: Place): Help | undefined => {
   const { cursor } = place
   const token = cursor.tokens[cursor.end]
-  const { owner, ...slot } = slotAround(place)
+  const { owner, ...slot } = slotIn(place, cursor.frame)
   const text = textAround(place)
   const isOnToken = cursor.from < cursor.to && token !== undefined
   const at = text ?? (isOnToken ? token : { from: cursor.position, to: cursor.position })
   return owner && helpFor(owner, at, slot)
-}
-
-/** On the name of an option, that option. */
-const slotAround = (place: Place): Slot => {
-  const { cursor } = place
-  const { tokens, end, frame } = cursor
-  const slot = slotIn(place, frame)
-  if (tokens[end + 1]?.text !== ':' || frame.parent === undefined) return slot
-  const { options = [], ...parent } = slotIn(place, frame.parent)
-  const setting = options.find(({ name }) => name === tokens[end]?.text)
-  return setting === undefined ? slot : { ...parent, setting }
 }
 
 /**

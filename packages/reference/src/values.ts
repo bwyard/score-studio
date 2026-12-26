@@ -2,7 +2,7 @@ import { inCode, lineAbout, nameCandidate, numbersFor, quoted, RANK, wordCandida
 import type { Candidate } from './candidates.js'
 import { defined } from './defined.js'
 import { tracksFor } from './inside-text.js'
-import { commandOn, COMMANDS, WORDS } from './lookup.js'
+import { commandOn, COMMANDS, wordCalled, WORDS } from './lookup.js'
 import { parametersAround } from './slots.js'
 import type { Place, Slot } from './slots.js'
 import { variableCalled } from './song.js'
@@ -79,7 +79,9 @@ export const namesOf = (place: Place, rank: number): ReadonlyArray<Candidate> =>
     ...around.map(name => ({ ...nameCandidate(name, { rank: RANK.best, detail: 'What this function gets.' }), uses: 1000 })),
     ...variables.map(name => {
       const { instrument } = variableCalled(song, name, { before: cursor.end })
-      return nameCandidate(name, { rank, detail: 'A name this song made.', ...defined({ id: instrument }) })
+      // A variable called `lead` is meant more often than the instrument.
+      const uses = song.values.has(name) && wordCalled(name, song.kind) !== undefined ? 1000 : 0
+      return { ...nameCandidate(name, { rank, detail: 'A name this song made.', ...defined({ id: instrument }) }), uses }
     }),
   ]
 }
