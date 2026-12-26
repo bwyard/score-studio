@@ -9,13 +9,15 @@
     track: ScoreTrack
     /** Absent when the track is made in a way that a knob cannot write. */
     controls?: ReadonlyArray<Control>
+    /** Whether its code was taken out, and it is only still heard. */
+    isGone: boolean
     onturn: (command: string, value: number) => void
     onrest: (keep: boolean) => void
     /** Go to where the code sets it. */
     ongo: (place: Place) => void
   }
 
-  const { track, controls, onturn, onrest, ongo }: Props = $props()
+  const { track, controls, isGone, onturn, onrest, ongo }: Props = $props()
 
   /** One that goes both ways lights up from its middle. */
   const originOf = ({ least }: Control): number => least < 0 ? 0.5 : 0
@@ -30,7 +32,9 @@
     <span class="size-2.5 rounded-full bg-(--sound)" aria-hidden="true"></span>
     {track.name}
   </h2>
-  {#if controls === undefined}
+  {#if isGone}
+    <p class="px-1 text-sm text-muted-foreground">This track is not in the code any more.</p>
+  {:else if controls === undefined}
     <p class="px-1 text-sm text-muted-foreground">This track is made in a way that knobs cannot change. Change it in the code.</p>
   {:else}
     <div class="flex flex-wrap gap-x-1">

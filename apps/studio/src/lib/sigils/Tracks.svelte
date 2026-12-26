@@ -107,6 +107,6 @@
 </svelte:boundary>
 </section>
 {#if hasKnobs && shown !== undefined}
-  <Knobs track={shown} controls={knobs} onturn={(command: string, value: number) => { hands.turn(shown, command, value) }} onrest={hands.rest} {ongo} />
+  <Knobs track={shown} controls={knobs} isGone={hands.isGone(shown)} onturn={(command: string, value: number) => { hands.turn(shown, command, value) }} onrest={hands.rest} {ongo} />
 {/if}
 </div>

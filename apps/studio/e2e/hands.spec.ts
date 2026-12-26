@@ -135,6 +135,17 @@ test('a knob never writes over what the code works out', async ({ studio }) => {
   await expect.poll(() => textIn(studio)).toContain('.cut(lfo(1))')
 })
 
+test('a track that was taken out of the code says so while it is still heard', async ({ studio }) => {
+  await studio.play()
+  await studio.nextBar()
+  await studio.write("hat('x ~ x ~')\n")
+  await expect(studio.page.getByText('This track is not in the code any more.')).toBeVisible()
+  await studio.run()
+  await studio.expectWaiting()
+  await studio.nextBar()
+  await expect(slider(studio, 'decay of hat')).toBeVisible()
+})
+
 test('a track is added with one click, and its steps with the next', async ({ studio }) => {
   const { page } = studio
   await page.getByRole('button', { name: 'Add a track' }).click()

@@ -10,6 +10,8 @@ export type Hands = {
   /** The volume of a track, or `undefined` when a control cannot write it. */
   readonly volume: (track: ScoreTrack) => Control | undefined
   readonly controls: (track: ScoreTrack) => ReadonlyArray<Control> | undefined
+  /** Whether the code of a track was taken out since the bar on the screen was made. */
+  readonly isGone: (track: ScoreTrack) => boolean
   /** Write a number while a control is held. */
   readonly turn: (track: ScoreTrack, command: string, value: number) => void
   /** The control is let go. All of it is one step to undo, or without `keep` nothing happened. */
@@ -129,6 +131,7 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
       const at = placeOf(track)
       return at === undefined ? undefined : controlsOf(text(), at)
     },
+    isGone: track => track.nameAt !== undefined && placeOf(track) === undefined,
     turn,
     rest: keep => {
       const { before } = held
