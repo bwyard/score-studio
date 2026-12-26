@@ -31,6 +31,7 @@ export type Studio = {
   readonly choose: (file: OpenedSong | undefined) => Promise<void>
   /** The edit that was run is ready for the next bar. */
   readonly expectWaiting: () => Promise<void>
+  /** Nothing moves any more after it. */
   readonly expectAccessible: () => Promise<void>
 }
 
@@ -81,6 +82,12 @@ const studioIn = (page: Page): Studio => {
     choose: file => page.evaluate(chosen => { window.world.choose(chosen) }, file),
     expectWaiting: () => expect(page.locator('p[data-status]')).toContainText('The edit plays from bar'),
     expectAccessible: async () => {
+      // The lights stay as they are, because the check fails when a step it looks at goes away.
+      await page.evaluate(() => new Promise<void>(done => {
+        const next = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = () => 0
+        next(() => { done() })
+      }))
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
       expect(violations.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`))).toEqual([])
     },
