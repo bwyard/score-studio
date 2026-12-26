@@ -77,9 +77,10 @@
   <div
     style:--code="{layout.split}fr"
     style:--music="{100 - layout.split}fr"
-    class={['grid min-h-0', layout.isNarrow ? 'grid-rows-[minmax(0,1fr)_auto]' : hasMusic && 'grid-cols-[minmax(0,var(--code))_auto_minmax(0,var(--music))]']}
+    class={['grid min-h-0', layout.isNarrow ? 'grid-rows-[minmax(0,1fr)_auto]' : 'grid-rows-[minmax(0,1fr)]', !layout.isNarrow && hasMusic && 'grid-cols-[minmax(0,var(--code))_auto_minmax(0,var(--music))]']}
   >
-    <div class="min-h-0 min-w-0" {@attach editor.mount}></div>
+    <!-- What is typed changes the size of nothing around it. -->
+    <div class="min-h-0 min-w-0 contain-strict" {@attach editor.mount}></div>
     {#if hasMusic}
       {#if !layout.isNarrow}
         <Divider label="Width of the code" value={layout.split} least={LEAST} most={MOST} usual={USUAL} onmove={layout.divide} onrest={layout.keep} />

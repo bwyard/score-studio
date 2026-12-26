@@ -26,7 +26,15 @@
         {#if sounding.bar === undefined}
           <p class="px-4 py-3 text-sm text-muted-foreground">Press Play, and every track shows here what it plays.</p>
         {:else}
-          <Tracks bar={sounding.bar} lit={sounding.lit} switches={studio.switches} onflip={studio.flip} />
+          <Tracks
+            bar={sounding.bar}
+            beat={sounding.beat}
+            lit={sounding.lit}
+            held={sounding.held}
+            switches={studio.switches}
+            onflip={studio.flip}
+            onpick={studio.pick}
+          />
         {/if}
       </div>
     {/if}

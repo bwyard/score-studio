@@ -17,6 +17,8 @@ const MOST_BEATS = 1024
 const LAST_BEAT = 2048
 const MOST_TRACKS = 128
 const LONGEST_NAME = 200
+const LONGEST_NOTE = 100_000
+const LOUDEST = 1000
 
 /** A long id, cut. Its number among the tracks keeps it apart from others that start the same. */
 const shortId = (id: string, index: number): string =>
@@ -30,9 +32,21 @@ const placesOf = (note: NotePlan, track: string, places: CodePlaces): ReadonlyAr
     : places.stepAt(origin.list, origin.step, track)
 }
 
-const noteIn = (places: CodePlaces, track: string, most: number) => (note: NotePlan): ScoreNote => {
+/** An accent has no number of its own, because each instrument does it in its own way. */
+const ACCENT = 1.25
+
+const lookOf = ({ beat, seconds, level = 1, accent = false }: NotePlan, bpm: number): ScoreNote => {
+  const loud = Math.min(accent ? level * ACCENT : level, LOUDEST)
+  return {
+    beat: Math.min(beat, LAST_BEAT),
+    ...(seconds === undefined ? {} : { length: Math.min(seconds * bpm / 60, LONGEST_NOTE) }),
+    ...(loud === 1 ? {} : { level: loud }),
+  }
+}
+
+const noteIn = (places: CodePlaces, bpm: number, most: number) => (track: string) => (note: NotePlan): ScoreNote => {
   const written = placesOf(note, track, places)
-  return { beat: Math.min(note.beat, LAST_BEAT), ...(written.length === 0 || written.length > most ? {} : { places: written }) }
+  return { ...lookOf(note, bpm), ...(written.length === 0 || written.length > most ? {} : { places: written }) }
 }
 
 /**
@@ -51,8 +65,9 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
     const loud = layers.filter(({ muted }) => !muted)
     return { id, family: familyOf(layers[0]?.instrument ?? ''), silent: loud.length === 0, notes: (loud.length === 0 ? layers : loud).flatMap(({ notes }) => notes).slice(0, most) }
   })
-  const count = parts.reduce((sum, { silent, notes }) => sum + (silent ? 0 : notes.length), 0)
+  const count = parts.reduce((sum, { notes }) => sum + notes.length, 0)
   const mostForNote = Math.min(MOST_FOR_NOTE, Math.floor(MOST_PLACES / Math.max(1, count)))
+  const show = noteIn(places, plan.bpm, mostForNote)
   return {
     bar: plan.bar,
     bpm: plan.bpm,
@@ -65,8 +80,7 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
         family,
         silent,
         ...(nameAt === undefined ? {} : { nameAt }),
-        // What nobody hears does not light up.
-        notes: notes.map(silent ? ({ beat }) => ({ beat: Math.min(beat, LAST_BEAT) }) : noteIn(places, id, mostForNote)),
+        notes: notes.map(show(id)),
       }
     }),
   }

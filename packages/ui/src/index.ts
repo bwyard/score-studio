@@ -1,3 +1,5 @@
+export { drawing } from './drawing.svelte.js'
+export type { Box, Pen } from './drawing.svelte.js'
 export { default as Alert } from './glyphs/Alert.svelte'
 export { Check, ChevronDown, ChevronLeft, Play, Square, X } from './glyphs/icons.js'
 export { default as Panel } from './glyphs/Panel.svelte'

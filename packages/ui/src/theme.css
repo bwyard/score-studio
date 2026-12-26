@@ -41,6 +41,31 @@
   --color-sound-keys: oklch(0.93 0.087 200);
   --color-sound-sample: oklch(0.93 0.18 105);
   --color-sound-other: oklch(0.769 0.015 270);
+
+  /* The step grid: a step that is heard, one that nobody hears, the row of a track, and the start of a beat. */
+  --color-lit: var(--color-foreground);
+  --color-hushed: oklch(0.5 0.01 270);
+  --color-lane: oklch(0.205 0.01 270);
+  --color-beat: oklch(0.34 0.012 270);
+}
+
+/* A canvas does not get the colours of the system by itself. */
+@media (forced-colors: active) {
+  :root {
+    --color-sound-kick: CanvasText;
+    --color-sound-snare: CanvasText;
+    --color-sound-hat: CanvasText;
+    --color-sound-bass: CanvasText;
+    --color-sound-lead: CanvasText;
+    --color-sound-keys: CanvasText;
+    --color-sound-sample: CanvasText;
+    --color-sound-other: CanvasText;
+    --color-lit: Highlight;
+    --color-hushed: GrayText;
+    --color-lane: Canvas;
+    --color-beat: GrayText;
+    --color-input: GrayText;
+  }
 }
 
 @layer base {

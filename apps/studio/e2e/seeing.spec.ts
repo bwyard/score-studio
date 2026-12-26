@@ -23,8 +23,8 @@ test('lights up the step in the row of its track, and nothing else in it', async
   await studio.play()
   await studio.nextBar()
   const lit = studio.tracks.locator('[data-lit]')
-  await expect(lit).toHaveAttribute('d', 'M0.0000 0V1')
-  await expect(lit).toHaveCount(0)
+  await expect(lit).toHaveAttribute('data-lit', 'kick-1')
+  await expect(lit).toHaveAttribute('data-lit', '')
   await expect(studio.tracks.getByRole('listitem')).toHaveAttribute('data-silent', 'false')
 })
 
@@ -42,7 +42,7 @@ test.describe('for somebody who wants less motion', () => {
     await studio.nextBar()
     await expect(studio.code.locator('.cm-lit')).toHaveCount(2)
     expect(await studio.page.evaluate(() => document.getAnimations().length)).toBe(0)
-    await expect(studio.tracks.locator('[data-lit]')).toHaveCount(0)
+    await expect(studio.tracks.locator('[data-lit]')).toHaveAttribute('data-lit', '')
   })
 })
 
@@ -89,6 +89,28 @@ test('has no mute for a song with imports, which has no word for it', async ({ s
   await studio.nextBar()
   await expect(studio.tracks).toBeVisible()
   await expect(studio.tracks.getByRole('button')).toHaveCount(0)
+})
+
+test('a click on a step puts the cursor on its note, also after somebody typed', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("bpm(60)\nkick('x ~ x ~')\nhat('x' + ' ~')\n")
+  await studio.play()
+  await studio.nextBar()
+  await studio.code.focus()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.insertText('// new\n')
+  const lane = page.getByRole('listbox', { name: 'Notes of kick' })
+  const { width } = (await lane.boundingBox())!
+  await lane.click({ position: { x: width / 2 + 4, y: 8 } })
+  await expect(studio.code).toBeFocused()
+  await page.keyboard.insertText('?')
+  await expect(studio.code).toContainText("kick('x ~ ?x ~')")
+
+  // A function made this one, so there is only its track.
+  await page.getByRole('listbox', { name: 'Notes of hat' }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('?')
+  await expect(studio.code).toContainText("?hat('x' + ' ~')")
 })
 
 test('a sound has one colour, in the code and in its row', async ({ studio }) => {

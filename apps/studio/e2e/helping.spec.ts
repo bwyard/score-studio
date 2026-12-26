@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test'
 import { expect, test } from './window.ts'
 import type { Studio } from './window.ts'
 
-const list = ({ page }: Studio): Locator => page.getByRole('listbox')
+const list = ({ page }: Studio): Locator => page.locator('.cm-tooltip').getByRole('listbox')
 const guide = ({ page }: Studio): Locator => page.getByRole('complementary', { name: 'Guide' })
 const guideButton = ({ page }: Studio): Locator => page.getByRole('button', { name: 'Guide', exact: true }).or(page.getByRole('tab', { name: 'Guide' }))
 const lastLine = ({ code }: Studio): Locator => code.locator('.cm-line').last()
@@ -79,9 +79,9 @@ test('the list never covers Run and Stop', async ({ studio }) => {
     await studio.page.keyboard.type("bass('a2').c")
     await expect(list(studio)).toBeVisible()
     await studio.page.keyboard.press('ArrowDown')
-    const box = await list(studio).boundingBox()
     const run = await studio.page.getByRole('button', { name: 'Run' }).boundingBox()
-    expect(box!.y).toBeGreaterThanOrEqual(run!.y + run!.height)
+    // The editor keeps the list far away until it has scrolled to the cursor.
+    await expect.poll(async () => (await list(studio).boundingBox())!.y).toBeGreaterThanOrEqual(run!.y + run!.height)
     await studio.page.keyboard.press('Escape')
   }
 })

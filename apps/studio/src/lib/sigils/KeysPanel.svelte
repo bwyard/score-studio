@@ -15,11 +15,12 @@
     { about: 'Put // in front of a line, or take it away', ways: [[main, '/']] },
     { about: 'Find', ways: [[main, 'F']] },
     { about: 'Undo', ways: [[main, 'Z']] },
+    { about: 'Go from a step to its note in the code', ways: [['Enter']] },
   ])
   const all = $derived([...SHORTCUTS.map(({ action, about }) => ({ about, ways: keysOf(action, isMac) })), ...inEditor])
 </script>
 
-<Panel title="Keys" description="Those down to F1 work everywhere in the window, the others in the code." {onclose}>
+<Panel title="Keys" description="Those down to F1 work everywhere in the window, the others in the code, and the last one in the steps." {onclose}>
   <p class="text-sm text-muted-foreground">If a key with a dot does something else on your keyboard, use the one below it.</p>
   {#if isMac}
     <p class="text-sm text-muted-foreground">Leave out Fn if your F keys work without it. If Ctrl+Space changes the language of the keyboard, use the one below it.</p>

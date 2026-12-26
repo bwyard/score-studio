@@ -6,12 +6,12 @@ import { search, searchKeymap } from '@codemirror/search'
 import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
-import type { LitPlace, TextChange } from '@score/studio'
+import type { LitPlace, Place, TextChange } from '@score/studio'
 import { explainHere, helpIn, writeInto } from './help.js'
 import type { Insertion, Range, SongHelp } from './help.js'
 import { look } from './look.js'
 import { light, marks, pointOut } from './marks.js'
-import { asVersion, lineNow, markVersion, varied, versions } from './versions.js'
+import { asVersion, lineNow, markVersion, placesNow, varied, versions } from './versions.js'
 import type { Variation } from './versions.js'
 
 export type SongEditor = {
@@ -31,6 +31,8 @@ export type SongEditor = {
   readonly reveal: (version: number, line: number) => void
   /** Put the cursor on a line of a version. */
   readonly goTo: (version: number, line: number) => void
+  /** Put the cursor in front of a place of a version. When it is gone, the cursor stays where it is. */
+  readonly goToPlace: (version: number, place: Place) => void
   readonly focus: () => void
   /** Take away the list of words. */
   readonly closeList: () => void
@@ -112,6 +114,11 @@ export const createSongEditor = (options: SongEditorOptions): SongEditor => {
     goTo: (version, line) => {
       const at = lineNow(view.state, version, line)
       if (at !== undefined) view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
+      view.focus()
+    },
+    goToPlace: (version, place) => {
+      const [now] = placesNow(view.state, version, [place])
+      if (now !== undefined) view.dispatch({ selection: { anchor: now.from }, effects: EditorView.scrollIntoView(now.from, { y: 'nearest', yMargin: 40 }) })
       view.focus()
     },
     focus: () => { view.focus() },

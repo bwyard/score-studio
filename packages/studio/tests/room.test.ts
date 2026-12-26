@@ -27,11 +27,10 @@ describe('what a bar shows', () => {
     expect(score.tracks[2]!.notes).toHaveLength(2)
   })
 
-  it.each(["kick('x*4').mute()\nhat('x*8')", "kick('x*4')\nhat('x*8').solo()"])('shows a track that is not heard as silent, with its pattern and nothing to light up: %s', async code => {
+  it.each(["kick('x*4').mute()\nhat('x*8')", "kick('x*4')\nhat('x*8').solo()"])('shows a track that is not heard as silent, with its pattern: %s', async code => {
     const { tracks } = await scoreOf(code)
     expect(tracks.map(({ silent, notes }) => [silent, notes.length])).toEqual([[true, 4], [false, 8]])
-    expect(tracks[0]!.notes.filter(({ places }) => places !== undefined)).toEqual([])
-    expect(tracks[1]!.notes[0]!.places).toHaveLength(1)
+    expect(tracks.map(({ notes }) => notes[0]!.places?.length)).toEqual([1, 1])
   })
 
   it('knows the sort of sound by the instrument, not by the name of the track', async () => {

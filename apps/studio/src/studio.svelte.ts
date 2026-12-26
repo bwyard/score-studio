@@ -1,8 +1,8 @@
 import {
-  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withEdits, withTempo,
+  atDesk, conduct, explain, hasSwitches, intentOf, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withEdits, withTempo,
 } from '@score/studio'
 import type {
-  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, SoundingBar, Status, Switch, TextChange, Trouble, Version,
+  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, SoundingBar, Spot, Status, Switch, TextChange, Trouble, Version,
 } from '@score/studio'
 import { tick } from 'svelte'
 import { createSongEditor } from './editor/editor.js'
@@ -39,6 +39,8 @@ export type Studio = {
   readonly act: (action: Action) => void
   readonly tell: (event: DeskEvent) => void
   readonly flip: (action: Switch, track: string) => void
+  /** Do what a click in the step grid is for. */
+  readonly pick: (spot: Spot) => void
   /** Write another tempo in the song, and play it from the next bar. */
   readonly setTempo: (bpm: number) => void
   /** Put the cursor where the problem is. */
@@ -272,6 +274,10 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     tell: tellDesk,
     flip: (action, track) => { if (newest !== undefined) flipVersion(newest, action, track) },
     setTempo,
+    pick: spot => {
+      const intent = intentOf(spot)
+      if (intent.is === 'go') editor.goToPlace(sounding.bar?.version ?? 0, intent.to)
+    },
     goToProblem: () => { if (show.trouble?.line !== undefined) editor.goTo(show.trouble.version ?? 0, show.trouble.line) },
     keep: check.now,
   }

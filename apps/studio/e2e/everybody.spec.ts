@@ -70,7 +70,7 @@ const states: Readonly<Record<string, (studio: Studio) => Promise<void>>> = {
     await studio.nextBar()
     await studio.add('bass(\'a2\')')
     await studio.page.keyboard.type('.c')
-    await expect(studio.page.getByRole('listbox')).toBeVisible()
+    await expect(studio.page.locator('.cm-tooltip').getByRole('listbox')).toBeVisible()
     await studio.page.keyboard.press('ArrowDown')
     await expect(studio.page.getByText('Low is dark, high is open.')).toBeVisible()
   },
@@ -122,6 +122,8 @@ test('everything can be reached with the keyboard, and Tab leaves the code', asy
   await page.keyboard.press('Tab')
   await expect(page.getByRole('separator', { name: 'Width of the code' })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('listbox', { name: 'Notes of kick' })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Mute kick' })).toBeFocused()
   await page.getByRole('button', { name: 'Run' }).focus()
   await page.keyboard.press('Tab')
@@ -143,7 +145,7 @@ export default Song({ bpm: 120, tracks: Array.from({ length: 24 }, () => Kick(4)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('tab', { name: 'Steps' })).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(studio.tracks).toBeFocused()
+  await expect(studio.tracks.getByRole('listbox').first()).toBeFocused()
   await expect(async () => {
     await page.keyboard.press('PageDown')
     await expect(studio.tracks.getByRole('listitem').last()).toBeInViewport({ timeout: 100 })
@@ -189,5 +191,18 @@ test.describe('with the colours of the system', () => {
     const [lit, plain] = await studio.code.locator('.cm-lit').evaluate(element =>
       [element, element.parentElement!].map(one => getComputedStyle(one).backgroundColor))
     expect(lit).not.toBe(plain)
+  })
+
+  // An outline without a colour gets one here, so then everything would look as if it has the focus.
+  test('only what has the focus has a line around it', async ({ studio }) => {
+    await studio.write("bpm(30)\nkick('x ~ x ~')\nhat('x*4')\n")
+    await studio.play()
+    await studio.nextBar()
+    const lane = studio.page.getByRole('listbox', { name: 'Notes of kick' })
+    await lane.focus()
+    await studio.page.keyboard.press('ArrowRight')
+    const outlined = await studio.page.locator('main *').evaluateAll(all =>
+      all.filter(one => getComputedStyle(one).outlineStyle !== 'none').map(one => one.getAttribute('aria-label') ?? one.getAttribute('role')))
+    expect(outlined).toEqual(['Notes of kick', 'option'])
   })
 })

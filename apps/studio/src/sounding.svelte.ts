@@ -1,4 +1,4 @@
-import { beatAt, lightsAt } from '@score/studio'
+import { beatAt, heldOver, lightsAt } from '@score/studio'
 import type { Heard, Lights, LitPlace, SoundingBar } from '@score/studio'
 import { prefersReducedMotion } from 'svelte/motion'
 import { SvelteMap } from 'svelte/reactivity'
@@ -11,6 +11,8 @@ export type Sounding = {
   readonly beat: number
   /** The beats that each track hits now, by its id. */
   readonly lit: ReadonlyMap<string, ReadonlyArray<number>>
+  /** The beats that notes of the bar before go on in this one, by the id of their track. */
+  readonly held: ReadonlyMap<string, number> | undefined
   readonly hear: (heard: Heard | undefined) => void
 }
 
@@ -33,6 +35,7 @@ const DARK = nameOf(NOTHING)
 export const followSound = (light: Light): Sounding => {
   let bar = $state.raw<SoundingBar>()
   let beat = $state(0)
+  let held = $state.raw<ReadonlyMap<string, number>>()
   const lit = new SvelteMap<string, ReadonlyArray<number>>()
   const drawn: { before?: SoundingBar; name: string; frame?: number } = { name: DARK }
 
@@ -58,8 +61,10 @@ export const followSound = (light: Light): Sounding => {
     get bar() { return bar },
     get beat() { return beat },
     lit,
+    get held() { return held },
     hear: heard => {
       if (drawn.frame !== undefined) cancelAnimationFrame(drawn.frame)
+      held = heard === undefined || bar === undefined ? undefined : heldOver(bar.score, held)
       drawn.before = heard === undefined ? undefined : bar
       bar = heard === undefined ? undefined : { score: { ...heard.score, bar: heard.bar }, version: heard.version, since: performance.now() }
       if (heard === undefined) draw(0, NOTHING)
