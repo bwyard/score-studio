@@ -58,6 +58,7 @@ fn turning_every_setting_never_allocates_or_frees() {
             brightness: x,
             length: 30.0 * x,
             position: x,
+            boost: 48.0 * x,
         };
         reverb.step(echo.step([x; 2], echoes), room);
         body.step([x; 2], string);

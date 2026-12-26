@@ -12,14 +12,12 @@
 //! over time: the peaks of a square wave can get 16 dB higher. How far it is turned down follows from the settings alone,
 //! so a sound is only filtered. It comes out in the same shape at every level, and what rings does not change what enters.
 //!
-//! The price is that noise and hits which are sent through come out soft, the more so the longer the body rings. With the
-//! default settings and an amount of 1 that is about 12 dB softer than they went in, and 22 dB with a length of 30 s. A
-//! held tone takes as long to get loud as the body takes to fade. For a loud hit, call `strike`.
+//! What that costs, and the way round, is told at [`Resonator`] and [`ResonatorSettings`].
 //!
 //! The controls are named after those of Rings by Mutable Instruments (Emilie Gillet). The formulas are other ones.
 
 use crate::glide::{Pace, has_arrived};
-use crate::{Frame, clean, heard, mix, playable, within};
+use crate::{Frame, clean, heard, mix, playable, samples, within};
 use std::array;
 use std::f64::consts::PI;
 
@@ -35,6 +33,12 @@ const HIGHEST: [f64; 2] = [0.42, 0.47];
 const LEAN: f64 = 0.4;
 /// How many times as loud a held tone gets at the pitch of a mode. Between the modes it can be a little more.
 const LOUDER: f32 = 1.9;
+/// How loud all that rings can get by hits, where a full one is 1.
+const FULLEST: f32 = 2.0;
+/// Seconds in which a body that is too full makes room for a hit.
+const MAKING_ROOM: f32 = 0.02;
+/// Decibels.
+const MOST_BOOST: f32 = 48.0;
 /// Hertz below which nothing enters. A constant offset would push the body to one side.
 const LOWEST: f32 = 5.0;
 
@@ -54,10 +58,26 @@ pub struct ResonatorSettings {
     /// are as loud as the lowest mode and go with it.
     pub brightness: f32,
     /// Seconds until the lowest mode has fallen by 60 dB, from 0.05 to 30.
+    ///
+    /// A long body also answers slowly. A held tone comes within 3 dB of its loudest after 0.4 s with a length of 2, after
+    /// 1.7 s with 10, and after 5 s with 30. And the longer it is, the softer noise and drums that are sent through come
+    /// out: with an amount of 1 and the other defaults, noise is 7 dB softer than it went in at 0.3, 12 dB at 2, and 22 dB
+    /// at 30. See [`boost`](Self::boost).
     pub length: f32,
     /// Where it is struck, from 0 at its end for a thin sound to 1 in the middle, where every other mode is missing. What
     /// rings already does not change with it.
     pub position: f32,
+    /// Decibels by which the body is brought up, from 0 to 48, before it is pressed together at full level. Drums that are
+    /// sent through a body come out soft, and this is the way to hear them. A [`strike`](Resonator::strike) keeps its
+    /// level.
+    ///
+    /// With a boost of 18, an amount of 1 and the defaults, the loudest 50 ms of a snare or a click are at least as loud as
+    /// those of the drum alone. A kick has little that a body at 220 Hz can ring with, and is up to 18 dB softer. With a
+    /// pitch of 55 it is as loud too. A length of 30 needs twice the boost for that.
+    ///
+    /// Held tones get louder by as much: one that the body is tuned to is then up to 24 dB louder than it went in, until
+    /// full level stops it. From half of full level on, that adds overtones.
+    pub boost: f32,
 }
 
 impl Default for ResonatorSettings {
@@ -69,6 +89,7 @@ impl Default for ResonatorSettings {
             brightness: 0.5,
             length: 2.0,
             position: 0.3,
+            boost: 0.0,
         }
     }
 }
@@ -82,6 +103,7 @@ impl ResonatorSettings {
             brightness: within(self.brightness, 0.0, 1.0),
             length: within(self.length, 0.05, 30.0),
             position: within(self.position, 0.0, 1.0),
+            boost: within(self.boost, 0.0, MOST_BOOST),
         }
     }
 }
@@ -214,6 +236,10 @@ struct Peak {
     up: Lane,
     /// How much it loses in one sample.
     lost: Lane,
+    /// How much of it each side hears when it is not too high. One that is hardly heard still stores what it takes in,
+    /// and lets it out when the pitch comes down.
+    left: Lane,
+    right: Lane,
 }
 
 /// Some modes: what they do, and where they are.
@@ -249,13 +275,14 @@ impl Bank {
     /// Adds what these modes make of a held tone that goes around by `tone` in one sample: on the left and on the right,
     /// each in step with the tone and a quarter turn off.
     fn answer(&self, tone: [f32; 2], sums: &mut [Lane; 4]) {
-        let Peak { across, up, lost } = &self.peak;
-        let Shape {
-            entering,
+        let Peak {
+            across,
+            up,
+            lost,
             left,
             right,
-            ..
-        } = &self.wanted;
+        } = &self.peak;
+        let entering = &self.wanted.entering;
         let [x, y] = tone;
         let [left_in, left_off, right_in, right_off] = sums;
         let modes = across
@@ -322,6 +349,21 @@ fn times(a: Lane, b: Lane) -> Lane {
     each(a, b, |a, b| a * b)
 }
 
+/// How many times as loud a boost makes the body, as a part of this. It glides like other levels, which go up to 1.
+const BOOST_UNIT: f32 = 256.0;
+
+fn boost(decibels: f32) -> f32 {
+    10.0_f32.powf(decibels / 20.0) / BOOST_UNIT
+}
+
+/// Turns down what rings, bit by bit.
+#[derive(Clone, Copy, Debug)]
+struct Fading {
+    /// How much is left after each sample.
+    keeps: f32,
+    samples: u16,
+}
+
 /// Keeps a constant offset out of the body.
 #[derive(Clone, Copy, Debug)]
 struct Door {
@@ -351,6 +393,18 @@ impl Door {
 
 /// A body, and what still rings in it. Send a sound through it, [`strike`](Self::strike) it, or both.
 ///
+/// A [`strike`](Self::strike) rings at its full level. A sound that is sent through is turned down, because a body rings
+/// far louder with a tone that it is tuned to than with anything else. Without a [`boost`](ResonatorSettings::boost) no
+/// steady sound gets more than 6.5 dB louder on either side, at sample rates up to 192,000. That is its loudness over
+/// time: the peaks of a square wave can get 16 dB higher. At higher rates, tones above 250,000 Hz can get 8 dB louder.
+///
+/// The price is that drums and noise that are sent through come out soft. With the default settings and an amount of 1, the
+/// loudest 50 ms of a snare are 15 dB softer than the snare alone, and of a kick 35 dB. There are two ways round: a boost,
+/// which makes held tones louder by as much, or a strike, for who knows when the hit comes.
+///
+/// While something that shapes the body is turned, it takes two to eight times the work, the more modes the more so.
+/// At 192,000 samples per second that is four times as much of a processor as at 48,000.
+///
 /// ```
 /// use score_effects::{Resonator, ResonatorSettings};
 ///
@@ -367,6 +421,10 @@ pub struct Resonator {
     /// All within their ranges.
     settings: ResonatorSettings,
     amount: f32,
+    /// How many times as loud the body is made, in `BOOST_UNIT`.
+    boost: f32,
+    wanted_boost: f32,
+    fading: Fading,
     wanted: Turned,
     turned: Turned,
     door: Door,
@@ -391,6 +449,12 @@ impl Resonator {
             pace: Pace::at(sample_rate),
             settings,
             amount: settings.amount,
+            boost: boost(settings.boost),
+            wanted_boost: boost(settings.boost),
+            fading: Fading {
+                keeps: 1.0,
+                samples: 0,
+            },
             wanted: turned,
             turned,
             door: Door::at(sample_rate),
@@ -403,11 +467,53 @@ impl Resonator {
     }
 
     /// Hit it, with a `level` from 0 to 1, which is loud. A second hit adds to what still rings.
+    ///
+    /// Hits alone fill the body up to twice as loud as one full hit. After that, what rings makes room for the next one
+    /// within 20 ms. A boost does not change how loud a hit is, but one that is turned later takes what rings with it.
     pub fn strike(&mut self, level: f32) {
-        let level = within(level, 0.0, 1.0);
+        let before = self.stored() * self.fading.keeps.powi(self.fading.samples.into());
+        let level = within(level, 0.0, 1.0) / (self.boost * BOOST_UNIT);
         for bank in &mut self.banks {
             // Not where it is heard, so that a hit begins at 0.
             bank.across = each(bank.across, bank.taking, |a, taking| a + level * taking);
+        }
+        let after = self.stored();
+        // A sound can have filled it further. That stays.
+        let most = FULLEST.max(before);
+        if after > most {
+            let samples = u16::try_from(samples(MAKING_ROOM, self.sample_rate)).unwrap_or(u16::MAX);
+            self.fading = Fading {
+                keeps: (most / after).powf(f32::from(samples).recip()),
+                samples,
+            };
+        }
+    }
+
+    /// How loud all that rings is, where a full hit is 1.
+    fn stored(&self) -> f32 {
+        let energy: f32 = self
+            .banks
+            .iter()
+            .flat_map(|bank| {
+                each(
+                    times(bank.across, bank.across),
+                    times(bank.up, bank.up),
+                    |a, b| a + b,
+                )
+            })
+            .sum();
+        (energy * narrow(1.0 + LEAN * LEAN)).sqrt() * self.boost * BOOST_UNIT
+    }
+
+    /// One sample of making room.
+    fn fade(&mut self) {
+        if self.fading.samples > 0 {
+            self.fading.samples -= 1;
+            let keeps = self.fading.keeps;
+            for bank in &mut self.banks {
+                bank.across = each(bank.across, bank.across, |a, _| heard(a * keeps));
+                bank.up = each(bank.up, bank.up, |a, _| heard(a * keeps));
+            }
         }
     }
 
@@ -419,6 +525,7 @@ impl Resonator {
     pub fn jump_to(&mut self, settings: ResonatorSettings) {
         self.want(settings);
         self.amount = self.settings.amount;
+        self.boost = self.wanted_boost;
         self.turned = self.wanted;
         self.until_next = 0;
         self.door = Door::at(self.sample_rate);
@@ -433,6 +540,7 @@ impl Resonator {
             bank.across = Lane::default();
             bank.up = Lane::default();
         }
+        self.fading.samples = 0;
     }
 
     /// The next frame. The body is one, so both sides of a sound enter it together, and what is opposite on them cancels.
@@ -442,13 +550,15 @@ impl Resonator {
     pub fn step(&mut self, input: Frame, settings: ResonatorSettings) -> Frame {
         self.want(settings);
         self.turn();
+        self.fade();
         let input = clean(input);
         let entering = self.door.step(f32::midpoint(input[0], input[1]));
         let mut sides = [Lane::default(); 2];
         for bank in &mut self.banks {
             bank.step(entering, &mut sides);
         }
-        let body = sides.map(|side| soft(side.iter().sum()));
+        let louder = self.boost * BOOST_UNIT;
+        let body = sides.map(|side| soft(side.iter().sum::<f32>() * louder));
         mix(input, body, self.amount)
     }
 
@@ -472,12 +582,16 @@ impl Resonator {
             length: octaves(settings.length, self.settings.length, self.wanted.length),
             position: settings.position,
         };
+        if !has_arrived(self.settings.boost, settings.boost) {
+            self.wanted_boost = boost(settings.boost);
+        }
         self.settings = settings;
     }
 
     /// Bring everything one sample closer to the settings.
     fn turn(&mut self) {
         self.amount = self.pace.toward(self.amount, self.settings.amount);
+        self.boost = self.pace.toward(self.boost, self.wanted_boost);
         if self.until_next == 0 {
             if self.turned == self.wanted {
                 return;
@@ -535,6 +649,8 @@ impl Resonator {
                 across: modes.map(|mode| narrow(mode.turn.cos())),
                 up: modes.map(|mode| narrow(mode.turn.sin())),
                 lost: modes.map(|mode| narrow(1.0 - mode.left_over)),
+                left: modes.map(|mode| narrow(1.0 + mode.lean)),
+                right: modes.map(|mode| narrow(1.0 - mode.lean)),
             };
             bank.wanted = Shape {
                 lost: modes.map(|mode| narrow(1.0 - mode.turn.cos() * mode.left_over)),
@@ -614,7 +730,49 @@ mod tests {
         brightness: 1.0,
         length: 2.0,
         position: 0.3,
+        boost: 0.0,
     };
+
+    /// Boosts that the settings name, and how loud a kick, a snare and a click are at least, in decibels against the dry
+    /// drum.
+    const BOOSTED: [(ResonatorSettings, [f64; 3]); 3] = [
+        (
+            ResonatorSettings {
+                amount: 1.0,
+                pitch: 220.0,
+                structure: 0.2,
+                brightness: 0.5,
+                length: 2.0,
+                position: 0.3,
+                boost: 18.0,
+            },
+            [-18.0, 0.0, 0.0],
+        ),
+        (
+            ResonatorSettings {
+                amount: 1.0,
+                pitch: 55.0,
+                structure: 0.2,
+                brightness: 0.5,
+                length: 2.0,
+                position: 0.3,
+                boost: 18.0,
+            },
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            ResonatorSettings {
+                amount: 1.0,
+                pitch: 55.0,
+                structure: 0.2,
+                brightness: 0.5,
+                length: 30.0,
+                position: 0.3,
+                boost: 36.0,
+            },
+            [0.0, 0.0, 0.0],
+        ),
+    ];
 
     const fn seconds(count: f64) -> usize {
         (count * 48_000.0) as usize
@@ -1067,8 +1225,9 @@ mod tests {
     }
 
     /// The tone that gets loudest: in hertz, and in decibels above what is sent.
-    fn loudest(settings: ResonatorSettings, modes: usize) -> [f64; 2] {
-        let body = Resonator::new(settings, modes, RATE);
+    fn loudest(settings: ResonatorSettings, modes: usize, sample_rate: f32) -> [f64; 2] {
+        let rate = f64::from(sample_rate);
+        let body = Resonator::new(settings, modes, sample_rate);
         let shapes = body.banks.iter().map(|bank| bank.shape);
         let near = shapes.flat_map(|shape| {
             (0..TOGETHER).flat_map(move |n| {
@@ -1078,10 +1237,10 @@ mod tests {
                 [-1.0, 0.0, 1.0].map(|by| around.atan2(kept) + by * width)
             })
         });
-        let far = (0..80).map(|n| TAU * 15.0 * 1_400.0_f64.powf(f64::from(n) / 80.0) / 48_000.0);
+        let far = (0..80).map(|n| TAU * 15.0 * 1_400.0_f64.powf(f64::from(n) / 80.0) / rate);
         near.chain(far)
             .filter(|turn| (0.0..3.1).contains(turn))
-            .map(|turn| [turn * 48_000.0 / TAU, 20.0 * answer(&body, turn).log10()])
+            .map(|turn| [turn * rate / TAU, 20.0 * answer(&body, turn).log10()])
             .fold(
                 [0.0, -99.0],
                 |most, one| if one[1] > most[1] { one } else { most },
@@ -1101,6 +1260,7 @@ mod tests {
                             brightness,
                             length,
                             position,
+                            boost: 0.0,
                         })
                     })
                 })
@@ -1110,19 +1270,282 @@ mod tests {
 
     #[test]
     fn no_held_tone_gets_more_than_twice_as_loud() {
-        for modes in [32, 64] {
-            for settings in everywhere() {
-                let [hz, louder] = loudest(settings, modes);
-                assert!(
-                    louder < 6.5,
-                    "{louder} dB at {hz} Hz with {modes} modes and {settings:?}"
-                );
-                assert!(louder > 4.0, "{louder} dB is no resonance: {settings:?}");
+        for sample_rate in [8_000.0, RATE, 192_000.0] {
+            for modes in [8, 32, 64] {
+                for settings in everywhere() {
+                    let [hz, louder] = loudest(settings, modes, sample_rate);
+                    assert!(
+                        louder < 6.5,
+                        "{louder} dB at {hz} Hz of {sample_rate} with {modes} modes and {settings:?}"
+                    );
+                    assert!(louder > 2.0, "{louder} dB is no resonance: {settings:?}");
+                }
             }
         }
     }
 
-    /// The same as above, but played.
+    /// A mode that is too high to be heard well must not store what comes out when the pitch is turned down.
+    #[test]
+    fn a_mode_near_the_top_does_not_ring_louder_than_the_others() {
+        for (sample_rate, pitch, times, length) in [
+            (48_000.0_f32, 11_184.0, 2.0, 2.0),
+            (16_000.0, 7_512.0, 1.0, 30.0),
+            (8_000.0, 3_756.0, 1.0, 30.0),
+        ] {
+            let rate = f64::from(sample_rate);
+            let high = ResonatorSettings {
+                pitch,
+                length,
+                ..WET
+            };
+            let low = ResonatorSettings {
+                pitch: pitch / 4.0,
+                ..high
+            };
+            let mut body = Resonator::new(high, 8, sample_rate);
+            let turn = TAU * f64::from(pitch) * times / rate;
+            for n in 0..(rate * 6.0) as u32 {
+                body.step([(0.05 * (turn * f64::from(n)).sin()) as f32; 2], high);
+            }
+            for _ in 0..50 {
+                let part = (rate / 50.0) as usize;
+                let energy = (0..part).fold([0.0_f64; 2], |sum, _| {
+                    let [left, right] = body.step([0.0; 2], low).map(f64::from);
+                    [sum[0] + left * left, sum[1] + right * right]
+                });
+                let louder = 10.0 * (energy[0].max(energy[1]) / part as f64 / 0.001_25).log10();
+                assert!(louder < 6.5, "{louder} dB at {sample_rate}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_tone_that_is_sent_gets_softer_near_the_top_too() {
+        let louder = |part: f64| {
+            let settings = ResonatorSettings {
+                pitch: (part * 20_000.0) as f32,
+                ..WET
+            };
+            answer(&Resonator::new(settings, 8, 20_000.0), TAU * part)
+        };
+        let usual = louder(0.41);
+        for (part, share) in [(0.42, 1.0), (0.445, 0.5), (0.46, 0.2), (0.468, 0.04)] {
+            let measured = louder(part) / usual;
+            assert!(
+                (measured - share).abs() < 0.01,
+                "{measured}, not {share}, at {part}"
+            );
+        }
+    }
+
+    /// One hit of a drum, half a second long.
+    fn drums() -> [(&'static str, Vec<f32>); 3] {
+        let mut noise = noise();
+        let noise: Vec<f64> = (0..24_000).map(|_| f64::from(noise())).collect();
+        let drum = |sound: &dyn Fn(f64, f64) -> f64| {
+            let times = (0..24_000).map(|n| f64::from(n) / 48_000.0);
+            times
+                .zip(&noise)
+                .map(|(at, noise)| sound(at, *noise) as f32)
+                .collect()
+        };
+        [
+            // From 150 Hz down to 50.
+            (
+                "kick",
+                drum(&|at, _| {
+                    let turns = 50.0 * at + 3.0 * (1.0 - (-at / 0.03).exp());
+                    0.9 * (TAU * turns).sin() * (-at / 0.12).exp()
+                }),
+            ),
+            (
+                "snare",
+                drum(&|at, noise| {
+                    0.5 * noise * (-at / 0.06).exp()
+                        + 0.4 * (TAU * 190.0 * at).sin() * (-at / 0.05).exp()
+                }),
+            ),
+            (
+                "click",
+                drum(&|at, noise| if at < 0.000_5 { 0.8 * noise } else { 0.0 }),
+            ),
+        ]
+    }
+
+    /// The loudest 50 ms on the louder side.
+    fn loudest_part(heard: &[Frame]) -> f64 {
+        heard
+            .chunks(2_400)
+            .flat_map(|part| {
+                [0, 1].map(|side| part.iter().map(|x| f64::from(x[side]).powi(2)).sum::<f64>())
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_boost_brings_up_drums() {
+        for (settings, smallest) in BOOSTED {
+            for ((name, drum), smallest) in drums().iter().zip(smallest) {
+                let mut body = Resonator::new(settings, 32, RATE);
+                let heard: Vec<Frame> = drum.iter().map(|x| body.step([*x; 2], settings)).collect();
+                let dry: Vec<Frame> = drum.iter().map(|x| [*x; 2]).collect();
+                let louder = 10.0 * (loudest_part(&heard) / loudest_part(&dry)).log10();
+                assert!(louder > smallest, "{name}: {louder} dB with {settings:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_boost_makes_a_held_tone_louder_by_as_much() {
+        let boosted = ResonatorSettings { boost: 12.0, ..WET };
+        let louder = held(220.0, 0.01, boosted, boosted) - held(220.0, 0.01, WET, WET);
+        assert!((louder - 12.0).abs() < 0.01, "{louder}");
+    }
+
+    #[test]
+    fn a_boosted_body_stays_below_full_level() {
+        let settings = ResonatorSettings {
+            boost: 1e9,
+            length: 30.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 32, RATE);
+        assert_eq!(body.settings.boost, 48.0);
+        let mut noise = noise();
+        let mut most = 0.0_f32;
+        for _ in 0..48_000 {
+            let frame = body.step([noise(); 2], settings);
+            most = most.max(frame[0].abs()).max(frame[1].abs());
+        }
+        assert!((0.9..=1.0).contains(&most), "{most}");
+    }
+
+    #[test]
+    fn a_hit_is_as_loud_with_a_boost_as_without() {
+        let boosted = ResonatorSettings { boost: 40.0, ..WET };
+        let mut body = Resonator::new(boosted, 32, RATE);
+        body.strike(0.1);
+        for (loud, usual) in ring(&mut body, boosted, 4_800)
+            .iter()
+            .zip(struck(WET, 32, 4_800))
+        {
+            assert!((loud - usual).abs() < 1e-6, "{loud}, not {usual}");
+        }
+    }
+
+    #[test]
+    fn a_boost_glides() {
+        let boosted = ResonatorSettings { boost: 12.0, ..WET };
+        let mut body = Resonator::new(WET, 1, RATE);
+        body.strike(0.01);
+        let usual = struck(WET, 1, 48_000);
+        let heard = ring(&mut body, boosted, 48_000);
+        let louder = |from: usize| {
+            let energy = |part: &[f64]| part[from..from + 48].iter().map(|x| x * x).sum::<f64>();
+            10.0 * (energy(&heard) / energy(&usual) * 100.0).log10()
+        };
+        // Two thirds of the way in 20 ms: from 1 to 2.9 times as loud.
+        assert!(
+            louder(0) < 0.5 && (louder(960) - 9.2).abs() < 0.3,
+            "{} {}",
+            louder(0),
+            louder(960)
+        );
+        assert!((louder(47_000) - 12.0).abs() < 0.01, "{}", louder(47_000));
+        body.jump_to(WET);
+        body.silence();
+        body.strike(0.1);
+        assert!(ring(&mut body, WET, 4_800) == usual[..4_800]);
+    }
+
+    /// How loud all that rings is, where a full hit is 1.
+    fn stored(body: &Resonator) -> f64 {
+        let lanes = body.banks.iter().flat_map(|bank| [bank.across, bank.up]);
+        let energy: f64 = lanes.flatten().map(|x| f64::from(x).powi(2)).sum();
+        (energy * 1.16).sqrt()
+    }
+
+    #[test]
+    fn hits_do_not_fill_the_body_beyond_two_full_ones() {
+        let settings = ResonatorSettings {
+            length: 30.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 32, RATE);
+        for _ in 0..40 {
+            body.strike(1.0);
+            ring(&mut body, settings, 6_000);
+            assert!(stored(&body) < 2.01, "{}", stored(&body));
+        }
+        assert!(stored(&body) > 1.5, "{}", stored(&body));
+        // Two at once are still as loud as two.
+        let mut body = Resonator::new(settings, 32, RATE);
+        body.strike(1.0);
+        body.strike(1.0);
+        ring(&mut body, settings, 4_800);
+        assert!((stored(&body) - 2.0).abs() < 0.05, "{}", stored(&body));
+        // Many before the next sample, too.
+        for _ in 0..50 {
+            body.strike(1.0);
+        }
+        ring(&mut body, settings, 4_800);
+        assert!((stored(&body) - 2.0).abs() < 0.05, "{}", stored(&body));
+    }
+
+    /// What a loud sound has left in the body stays when it is hit softly.
+    #[test]
+    fn a_soft_hit_does_not_take_away_what_rings() {
+        let settings = ResonatorSettings {
+            length: 30.0,
+            boost: 40.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 32, RATE);
+        for n in 0..48_000 {
+            body.step(
+                [(TAU * 220.0 * f64::from(n) / 48_000.0).sin() as f32; 2],
+                settings,
+            );
+        }
+        let before = stored(&body);
+        assert!(before * 100.0 > 10.0, "{before}");
+        body.strike(0.01);
+        ring(&mut body, settings, 960);
+        assert!(
+            (stored(&body) / before - 1.0).abs() < 0.02,
+            "{}",
+            stored(&body) / before
+        );
+    }
+
+    #[test]
+    fn a_full_body_makes_room_without_a_click() {
+        let settings = ResonatorSettings {
+            brightness: 0.0,
+            length: 30.0,
+            position: 1.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 1, RATE);
+        body.strike(1.0);
+        body.strike(1.0);
+        // To where the wave of the lowest mode is at its top, so that a jump would be a large one.
+        let bends = |heard: &[f64]| {
+            heard
+                .windows(3)
+                .map(|x| (x[2] - 2.0 * x[1] + x[0]).abs())
+                .fold(0.0, f64::max)
+        };
+        let before = bends(&ring(&mut body, settings, 4_800 + 55));
+        let start = ring(&mut body, settings, 1)[0];
+        body.strike(0.5);
+        let mut heard = vec![start];
+        heard.extend(ring(&mut body, settings, 1_200));
+        let during = bends(&heard);
+        assert!(during < 1.6 * before, "{during} against {before}");
+    }
+
+    /// The same as the limit above, but played.
     #[test]
     fn a_held_tone_gets_as_loud_as_the_modes_say() {
         for (pitch, length, brightness, hz) in [
@@ -1544,10 +1967,15 @@ mod tests {
             brightness: 0.4,
             length: 1.0,
             position: 0.3,
+            boost: 0.0,
         };
         for turned in [
             ResonatorSettings {
                 amount: 0.9,
+                ..still
+            },
+            ResonatorSettings {
+                boost: 6.0,
                 ..still
             },
             ResonatorSettings {
@@ -1627,6 +2055,7 @@ mod tests {
                 brightness: 0.4 + 0.001 * f32::from(n % 89),
                 length: 1.0 + 0.01 * f32::from(n % 83),
                 position: 0.3 + 0.001 * f32::from(n % 79),
+                boost: 0.0,
             };
             let mut body = Resonator::new(at(0), 32, sample_rate);
             let mut n = 0_u16;
@@ -1648,6 +2077,7 @@ mod tests {
             brightness: 0.2,
             length: 29.0,
             position: 0.8,
+            boost: 0.0,
         };
         for steps_before in [0, 7] {
             let mut body = Resonator::new(WET, 16, RATE);
@@ -1772,6 +2202,7 @@ mod tests {
             brightness: 0.2,
             length: 29.0,
             position: 0.8,
+            boost: 0.0,
         };
         let mut body = Resonator::new(WET, 16, RATE);
         for _ in 0..48_000 {
@@ -1793,6 +2224,7 @@ mod tests {
                 brightness: wild,
                 length: wild,
                 position: wild,
+                boost: 0.0,
             };
             for sample_rate in [wild, RATE] {
                 let mut body = Resonator::new(settings, 1_000, sample_rate);

@@ -6,6 +6,10 @@
 //! thirds of the way in 20 ms, and so does all that shapes a resonator. The length of an echo or a room fades in over
 //! 50 ms.
 //!
+//! A sound that is sent through a [`Resonator`] is only filtered, and never gets more than 6.5 dB louder if it is steady.
+//! Drums come out soft for that, unless they get a [`boost`](ResonatorSettings::boost), which goes for held tones too, or
+//! are played by [`Resonator::strike`].
+//!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
 //!
