@@ -36,6 +36,12 @@ describe('the rhythm of a layer', () => {
     expect(notesIn(SuperSaw().layer(SubSynth()), 'subsynth-1').every(({ frequency }) => frequency === undefined)).toBe(true)
   })
 
+  it('has no pitch from .mapNotes() either when the part has no notes to change', () => {
+    const part = SuperSaw().mapNotes(() => ['a3']).layer(SubSynth())
+    expect(planOf(part)[0]?.notes[0]).not.toHaveProperty('frequency')
+    expect(notesIn(part, 'subsynth-1')[0]).not.toHaveProperty('frequency')
+  })
+
   it('has one hit on a drum for notes that sound together', () => {
     expect(beats(notesIn(lead('[a3,c4,e4] g3').layer(Clap909()), 'clap909-1'))).toEqual([0, 2])
   })
