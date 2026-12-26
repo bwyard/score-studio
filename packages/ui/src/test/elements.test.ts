@@ -2,7 +2,7 @@ import { createRawSnippet } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
-import { Alert, Button, Keys, LiveRegion, Toggle } from '../index.js'
+import { Alert, Button, Input, Keys, LiveRegion, Toggle } from '../index.js'
 import { expectAccessible } from './accessible.js'
 import MenuHarness from './MenuHarness.svelte'
 import PanelHarness from './PanelHarness.svelte'
@@ -36,6 +36,24 @@ describe('Button', () => {
   it('does not send a form it happens to be in', async () => {
     await render(Button, { children: words('Play') })
     await expect.element(page.getByRole('button')).toHaveAttribute('type', 'button')
+  })
+})
+
+describe('Input', () => {
+  it('takes text, and shows where the keyboard is', async () => {
+    const oninput = vi.fn()
+    await render(Input, { 'aria-label': 'Search', type: 'search', oninput })
+    const field = page.getByRole('searchbox', { name: 'Search' })
+    const outline = (): string => getComputedStyle(field.element()).outlineColor
+    const before = outline()
+
+    await userEvent.tab()
+    await userEvent.keyboard('kick')
+
+    await expect.element(field).toHaveValue('kick')
+    expect(oninput).toHaveBeenCalledTimes(4)
+    expect(outline()).not.toBe(before)
+    await expectAccessible()
   })
 })
 
