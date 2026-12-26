@@ -1,7 +1,8 @@
-//! Reverb and echo, one stereo frame at a time.
+//! Effects, one stereo frame at a time: [`Reverb`], [`Echo`], [`Chorus`], [`Flanger`], [`Phaser`], [`Distortion`] and
+//! [`Limiter`].
 //!
-//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`] and [`Echo::step`] can
-//! run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
+//! An effect takes all of its memory in `new`. After that nothing allocates, so `step` can run on an audio thread. The
+//! settings are given with every frame, and a changed one glides to its new value instead of
 //! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
 //! ```
@@ -16,6 +17,23 @@
 //! let sound = 0.5;
 //! let [left, right] = reverb.step(echo.step([sound; 2], echoes), room);
 //! # assert!(left > 0.0 && right > 0.0);
+//! ```
+//!
+//! At an `amount` of 0 an effect is off. To play one like a key, leave it in its place and turn the amount.
+//!
+//! Chorus, flanger and phaser move with the time, which can come from any clock that runs on evenly. Without a song,
+//! count the samples:
+//!
+//! ```
+//! use score_effects::{Chorus, ChorusSettings};
+//!
+//! let mut chorus = Chorus::new(ChorusSettings::default(), 48_000.0);
+//! for n in 0..480_u32 {
+//!     let is_held = n > 100;
+//!     let settings = ChorusSettings { amount: if is_held { 0.5 } else { 0.0 }, ..ChorusSettings::default() };
+//!     let frame = chorus.step([0.2; 2], settings, f64::from(n) / 48_000.0);
+//!     # assert!(frame[0] > 0.0);
+//! }
 //! ```
 
 #![forbid(unsafe_code)]

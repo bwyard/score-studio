@@ -1,6 +1,6 @@
 [package]
 name = "score-effects"
-description = "Reverb and echo that can be turned while they play"
+description = "Reverb, echo, chorus, flanger, phaser, distortion and a limiter that can be turned while they play"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
