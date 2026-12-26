@@ -185,7 +185,6 @@ const PIANO: Fm6Settings = Fm6Settings {
 
 const BELL: Fm6Settings = Fm6Settings {
     level: envelope(0.001, 0.1, 1.0, 1.5),
-    index: 5.0,
     operators: [
         operator(1.0, 0.0, 1.0, struck(4.0)),
         operator(3.5, 0.0, 0.5, struck(3.0)),
@@ -797,6 +796,9 @@ mod tests {
             ..pairs
         };
         assert!((widest(&looped) - 440.0 * (1.0 + 4.0 * 5.0)).abs() < 0.1);
+        // With half of the bending, the loop bends half as far too: 1 / (1 - 0.4) as wide.
+        let half = looped.reach(0.5, TOP).of_all;
+        assert!((half - 440.0 * (1.0 + 2.5 / 0.6)).abs() < 0.1, "{half}");
     }
 
     #[test]
@@ -851,6 +853,34 @@ mod tests {
         assert!((of(&waves) - 5_600.0).abs() < 0.1);
         assert_eq!(shape(2_160.0, TOP), 1.0);
         assert!((shape(4_320.0, TOP) - 0.25).abs() < 1e-3);
+    }
+
+    #[test]
+    fn overtones_of_a_loop_have_room_until_the_sixteenth_is_too_high() {
+        assert_eq!(overtones(0.0, TOP), 1.0);
+        assert_eq!(overtones(1_350.0, TOP), 1.0);
+        assert!((overtones(2_700.0, TOP) - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_note_starts_where_it_falls_from() {
+        let note = Note {
+            frequency: Some(220.0),
+            bend: 1.0,
+            gate: 4_800,
+            velocity: 1.0,
+            accent: false,
+            slide: false,
+            seed: 1,
+            time: 0.0,
+        };
+        for (pitch_from, times) in [(12.0, 2.0), (-12.0, 0.5), (0.0, 1.0)] {
+            let settings = Fm6Settings {
+                pitch_from,
+                ..PIANO
+            };
+            assert_eq!(Fm6::start(settings, note).pitch.now(), times);
+        }
     }
 
     #[test]
