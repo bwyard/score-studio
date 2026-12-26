@@ -3,9 +3,9 @@
 use crate::bar::pan;
 use crate::convert::{exact, narrow};
 use crate::params::Params;
-use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
 use score_effects::{ChorusSettings, FlangerSettings, PhaserSettings};
+use score_voices::Frame;
 
 const FASTEST: f32 = 50.0;
 /// A moment of the song.

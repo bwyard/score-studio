@@ -10,15 +10,15 @@ publish.workspace = true
 [dependencies]
 rayon.workspace = true
 prime-osc.workspace = true
-prime-random.workspace = true
-prime-signal.workspace = true
 rtrb.workspace = true
 score-effects.workspace = true
 score-plan.workspace = true
+score-voices.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+prime-signal.workspace = true
 proptest.workspace = true
 serde.workspace = true
 

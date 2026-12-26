@@ -4,8 +4,8 @@
 //! "Digital dynamic range compressor design", 2012).
 
 use crate::params::Params;
-use crate::sound::Frame;
 use score_effects::LimiterSettings;
+use score_voices::Frame;
 
 /// Quieter than anyone can hear, in decibels.
 const FLOOR: f32 = -120.0;

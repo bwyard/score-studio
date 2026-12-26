@@ -107,7 +107,7 @@ describe('documentation', () => {
   })
 
   it('explains every setting that an instrument of the engine reads', () => {
-    const folder = new URL('../../../crates/score-engine/src/voices/', import.meta.url)
+    const folder = new URL('../../../crates/score-voices/src/voices/', import.meta.url)
     const read = readdirSync(folder).flatMap(file => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\.(?:number|seconds|flag|choice|text|one_of|group)\(\s*"(\w+)"/g)].map(([, name = '']) => name))
     const explained = new Set(comments.functions.flatMap(({ options }) => options.flatMap(({ name }) => name.split('.'))))
     // `.glide()` sets this one.

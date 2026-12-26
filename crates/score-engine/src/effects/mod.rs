@@ -9,7 +9,6 @@ mod swirl;
 
 use crate::convert::whole;
 use crate::params::Params;
-use crate::sound::Frame;
 use colour::{Crusher, Width};
 use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
@@ -18,6 +17,7 @@ use score_effects::{
     FlangerSettings, Limiter, LimiterSettings, Past, Phaser, PhaserSettings, Reverb,
     ReverbSettings,
 };
+use score_voices::Frame;
 use swirl::AutoPan;
 pub use swirl::Time;
 

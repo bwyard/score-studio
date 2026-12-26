@@ -1,7 +1,7 @@
 use crate::bar::Bar;
 use crate::engine::{BLOCK, Engine};
-use crate::sound::Frame;
 use rtrb::{Consumer, Producer, RingBuffer};
+use score_voices::Frame;
 
 /// Bars that can wait for the player, including ones an edit has replaced.
 pub const QUEUED_BARS: usize = 64;
