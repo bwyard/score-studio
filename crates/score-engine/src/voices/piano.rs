@@ -280,7 +280,9 @@ mod tests {
             let mut piano = Piano::start(settings, NOTE);
             piano.hit(48_000.0, let_go)
         });
-        assert!(held > 0.1);
+        // Four octaves above the middle the hammer is four times as hard.
+        let faded = (-TO_SILENCE * approximate(EVERY) / 48_000.0 / KNOCK_SECONDS).exp();
+        assert!((held - 4.0 * KNOCK * faded).abs() < 1e-3, "{held}");
         assert!((half / held - 0.5).abs() < 1e-6, "{half} of {held}");
     }
 

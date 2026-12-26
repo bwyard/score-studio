@@ -123,31 +123,51 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    const NOTE: Note = Note {
+        frequency: Some(2.0 * PITCH),
+        bend: 1.0,
+        gate: 48_000,
+        velocity: 1.0,
+        accent: false,
+        slide: false,
+        seed: 1,
+        time: 0.0,
+    };
+
     #[test]
     fn the_filter_starts_where_the_note_and_the_moving_settings_have_it() {
         let settings = json!({ "filter": { "frequency": 1_000.0 } });
         let settings = NoiseSettings::read(Params::new(settings.as_object().expect("settings")));
         assert!((settings.filter.hz - 1_000.0).abs() < 1e-3);
-        let note = Note {
-            frequency: Some(2.0 * PITCH),
-            bend: 1.0,
-            gate: 48_000,
-            velocity: 1.0,
-            accent: false,
-            slide: false,
-            seed: 1,
-            time: 0.0,
-        };
         let motion = Motion {
             filter: 3.0,
             pitch: 0.25,
             ..Motion::STILL
         };
-        let opening = Noise::start(settings, note)
+        let opening = Noise::start(settings, NOTE)
             .look_ahead(48_000.0, motion)
             .opening
             .now();
         let wanted = Filter::opening(1_500.0, 48_000.0);
         assert!((opening - wanted).abs() < 1e-6, "{opening}, not {wanted}");
+    }
+
+    #[test]
+    fn the_filter_follows_a_sweep_in_16_samples() {
+        let settings = NoiseSettings::read(Params::new(&serde_json::Map::new()));
+        let play = |noise: Noise, motion| {
+            (0..EVERY).fold(noise, |noise, _| {
+                noise.step(48_000.0, motion).1.expect("it is held")
+            })
+        };
+        let still = play(Noise::start(settings, NOTE), Motion::STILL);
+        let half = Motion {
+            filter: 0.5,
+            ..Motion::STILL
+        };
+        let swept = play(still, half);
+        let wanted = Filter::opening(settings.filter.hz, 48_000.0);
+        assert!((swept.opening.now() - wanted).abs() < 1e-3);
+        assert!((still.opening.now() - wanted).abs() > 0.1);
     }
 }

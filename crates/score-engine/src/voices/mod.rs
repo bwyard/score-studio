@@ -692,11 +692,13 @@ mod tests {
     }
 
     #[test]
-    fn a_string_without_a_length_rings_out() {
+    fn a_string_without_a_length_rings_out_and_an_organ_does_not() {
         for name in ["guitar", "piano"] {
             let string = instrument(name, &json!({ "envelope": { "decay": 0.5 } }));
             assert_eq!(string.default_seconds(), 2.0, "{name}");
         }
+        let organ = instrument("hammond", &json!({}));
+        assert_eq!(organ.default_seconds(), 0.25, "an organ has no fade");
     }
 
     #[test]
