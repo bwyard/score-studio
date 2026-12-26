@@ -1,8 +1,8 @@
 //! Reverb, echo and grains, one stereo frame at a time.
 //!
-//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`],
-//! [`Echo::step`] and [`Grains::step`] can run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
-//! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`], [`Echo::step`] and
+//! [`Grains::step`] can run on an audio thread. The settings are given with every frame, and a changed one glides to its
+//! new value instead of clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
 //! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled when
 //! it begins.

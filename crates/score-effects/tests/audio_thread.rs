@@ -65,6 +65,7 @@ fn turning_every_setting_never_allocates_or_frees() {
         if n % 1_000 == 0 {
             reverb.jump_to(room);
             echo.jump_to(echoes);
+            grains.silence();
             grains.jump_to(pieces);
         }
     }
