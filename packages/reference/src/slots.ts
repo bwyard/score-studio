@@ -65,12 +65,24 @@ const around = (place: Place, frame: Frame | undefined): Receiver => {
 
 const isName = ({ kind }: Token): boolean => kind === 'word'
 
+/** The last `=>` between two tokens, or -1. One in brackets that are closed again belongs to a function that is over. */
+const arrowIn = ({ cursor: { tokens, opened } }: Place, from: number, to: number): number => {
+  const within = tokens.slice(from, to)
+  if (!within.some(({ text }) => text === '=>')) return -1
+  const closed = within.flatMap((_, offset) => {
+    const open = opened.get(from + offset) ?? -1
+    return open < from ? [] : [{ open: open - from, close: offset }]
+  })
+  const arrow = within.findLastIndex(({ text }, index) => text === '=>' && !closed.some(({ open, close }) => open < index && index < close))
+  return arrow === -1 ? -1 : from + arrow
+}
+
 /** The names a function takes, as `p` in `p => p.fast(2)`, for the last function that starts between two tokens. */
 const parametersIn = (place: Place, from: number, to: number): ReadonlyArray<string> => {
   const { tokens, opened } = place.cursor
-  const arrow = tokens.slice(from, to).findLastIndex(({ text }) => text === '=>')
+  const arrow = arrowIn(place, from, to)
   if (arrow === -1) return []
-  const last = from + arrow - 1
+  const last = arrow - 1
   return tokens.slice(opened.get(last) ?? last, last + 1).filter(isName).map(({ text }) => text)
 }
 
@@ -90,7 +102,7 @@ const parameterCalled = (place: Place, name: string, { frame, to }: Scope): Rece
 
 /** Whether the cursor is in a function that starts in this piece, as in `p => |`. */
 export const isInFunction = (place: Place): boolean =>
-  place.cursor.tokens.slice(place.cursor.frame.segment, place.cursor.end).some(({ text }) => text === '=>')
+  arrowIn(place, place.cursor.frame.segment, place.cursor.end) !== -1
 
 // ── What brackets are for ─────────────────────────────────────────────────────
 
