@@ -72,7 +72,7 @@ use theremin::{Theremin, ThereminSettings};
 pub const MOST_NOTES: u32 = 16;
 
 /// Every instrument that plays notes by itself.
-pub const NAMES: [&str; 58] = [
+pub const NAMES: [&str; 59] = [
     "acoustic-guitar",
     "arp",
     "bass-303",
@@ -391,7 +391,8 @@ impl Instrument {
         }
     }
 
-    /// True when it has a filter that can move.
+    /// True when it has a filter that a song can move. The others may follow a filter too, but only one that is turned by
+    /// hand.
     #[must_use]
     pub fn has_filter(&self) -> bool {
         match self {
@@ -612,7 +613,6 @@ impl Voice {
                 voice.look_less(whole(f64::from(LOOKING * sample_rate)), part_of(seed));
             }
             Self::Piano(voice) => voice.comes_back = true,
-            Self::Rain(voice) => voice.by_hand = true,
             _ => {}
         }
     }

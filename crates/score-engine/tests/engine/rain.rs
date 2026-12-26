@@ -1,6 +1,6 @@
 //! Rain falls by chance, and still the same way in every render of a song.
 
-use crate::common::{SAMPLE_RATE, bar, peak, plan, play_bar, sounds, track};
+use crate::common::{SAMPLE_RATE, bar, plan, play_bar, sounds, track};
 use rayon::ThreadPoolBuilder;
 use score_engine::{Engine, Frame, prepare};
 use serde_json::{Value, json};
@@ -111,47 +111,6 @@ fn it_is_the_same_after_a_stop_in_the_middle_of_a_shower() {
         let after = play(saved, 96_000 - stop).1;
         assert_same(&[before, after].concat(), &whole, &format!("at {stop}"));
     }
-}
-
-/// A song that moves the filter means the one behind the rain. The rain itself stays as bright as it was set.
-#[test]
-fn a_moving_filter_does_not_change_the_drops_too() {
-    let filter = json!([{ "effect": "filter", "params": { "frequency": 1_000, "moves": true } }]);
-    let sweep = json!([moving("filter", -2.0, 2.0)]);
-    let notes =
-        |filter: Value| json!([{ "beat": 0, "frequency": 880, "seconds": 1.5, "filter": filter }]);
-    let play = |tracks: Vec<Value>| -> Vec<f32> {
-        let engine = Engine::new(bar(&plan(0, tracks)), SAMPLE_RATE);
-        let mut block = vec![[0.0; 2]; 90_000];
-        let _ = engine.render(&mut block);
-        block.iter().map(|frame| frame[0]).collect()
-    };
-    let apart =
-        |a: &[f32], b: &[f32]| peak(&a.iter().zip(b).map(|(a, b)| a - b).collect::<Vec<_>>());
-
-    // The same filter on the bus that dry rain goes through.
-    let mut own = track("rain", "rain", json!({}), notes(json!(0)));
-    let mut dry = own.clone();
-    own["effects"] = filter.clone();
-    own["movement"] = sweep.clone();
-    dry["out"] = json!("behind");
-    let mut behind = track("behind", "bus", json!({}), json!([]));
-    behind["effects"] = filter.clone();
-    behind["movement"] = sweep;
-    let (own, wanted) = (play(vec![own]), play(vec![dry, behind]));
-    assert!(peak(&wanted) > 0.1);
-    let most = apart(&own, &wanted) / peak(&wanted);
-    assert!(most < 1e-3, "{most} apart in a sweep");
-
-    // A note with a filter of its own, two octaves up.
-    let mut own = track("rain", "rain", json!({}), notes(json!(2)));
-    own["effects"] = filter;
-    let mut fixed = track("rain", "rain", json!({}), notes(json!(0)));
-    fixed["effects"] =
-        json!([{ "effect": "filter", "params": { "frequency": 4_000, "moves": true } }]);
-    let (own, wanted) = (play(vec![own]), play(vec![fixed]));
-    let most = apart(&own, &wanted) / peak(&wanted);
-    assert!(most < 1e-3, "{most} apart in a note");
 }
 
 #[test]
