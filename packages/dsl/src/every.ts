@@ -79,6 +79,41 @@ const attempt = (run: () => unknown): Attempt => {
   }
 }
 
+const TRIES = 16
+const GOLDEN = 0.618034
+
+/**
+ * Run a function of the song with numbers of its own for `Math.random()`, spread evenly from a first one.
+ *
+ * BOUNDARY — replaces a global for as long as `run` takes. The song's own numbers go on as if it had never run.
+ */
+const withNumbersFrom = <T>(first: number, run: () => T): T => {
+  const original = Math.random
+  const next = { value: first }
+  Math.random = () => {
+    const { value } = next
+    next.value = (value + GOLDEN) % 1
+    return value
+  }
+  try {
+    return run()
+  } finally {
+    Math.random = original
+  }
+}
+
+const isSame = (steps: ReadonlyArray<Step>, value: unknown): boolean =>
+  Array.isArray(value) && value.length === steps.length && steps.every((step, i) => step === value[i])
+
+/** Whether a function that left the steps alone changes the part with other luck, like `p => Math.random() < 0.5 ? p.fast(2) : p`. */
+const changesPart = (run: (input: unknown) => unknown, part: ChainablePart): boolean =>
+  Array.from({ length: TRIES }, (_, i) => i / TRIES).some(first => {
+    // A change of the steps in place must not reach the part.
+    const given = Object.freeze({ ...part })
+    const { value } = attempt(() => withNumbersFrom(first, () => run(given)))
+    return isPart(value) && value !== given
+  })
+
 const BROKEN = 'its function does not work'
 
 type Asked = { readonly rebuild: Rebuild; readonly method: string }
@@ -88,7 +123,8 @@ type Asked = { readonly rebuild: Rebuild; readonly method: string }
  *
  * It may work on steps, like `rev` and `steps => [...steps].reverse()`, or on the part, like
  * `p => p.fast(2)`. Trying it now tells the two apart, and finds a mistake while the song is being
- * read instead of bars later.
+ * read instead of bars later. One that gives the steps back unchanged may only have been unlucky, so it is
+ * tried on the part with other luck.
  *
  * @param change  - The function from the song.
  * @param part    - The part it is used on.
@@ -105,7 +141,8 @@ export const variation = (change: unknown, part: ChainablePart, { rebuild, metho
   }
   const run = change as (input: unknown) => unknown
   const steps = resolvePattern(patternOf(part), STEPS_PER_BAR)
-  if (isPattern(attempt(() => run([...steps])).value)) return onSteps(run as ChangeSteps, rebuild)
+  const { value: after } = attempt(() => run([...steps]))
+  if (isPattern(after)) return isSame(steps, after) && changesPart(run, part) ? onPart(method, run) : onSteps(run as ChangeSteps, rebuild)
 
   const { value, error } = attempt(() => run(part))
   if (isPart(value)) return onPart(method, run)
