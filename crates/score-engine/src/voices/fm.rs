@@ -10,7 +10,7 @@ use prime_osc::{AdsrParams, AdsrState, adsr_curve_step, lfo_sine};
 use std::f32::consts::TAU;
 
 /// Nothing above this share of the sample rate, where sounds would come back as false lower ones.
-const HIGHEST: f32 = 0.45;
+pub const HIGHEST: f32 = 0.45;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pair {
@@ -29,6 +29,8 @@ pub struct FmSettings {
     hz: f32,
     /// How much the bending sine bends itself.
     feedback: f32,
+    /// How much brighter a hard note is.
+    touch: f32,
     pairs: [Pair; 2],
 }
 
@@ -51,6 +53,7 @@ const PLAIN: FmSettings = FmSettings {
     level: envelope(0.01, 0.1, 0.8, 0.3),
     hz: 220.0,
     feedback: 0.0,
+    touch: 0.5,
     pairs: [
         Pair {
             ratio: 1.273,
@@ -93,6 +96,7 @@ impl FmSettings {
             feedback: params
                 .number("feedback", 0.0..=1.0)
                 .unwrap_or(usual.feedback),
+            touch: params.number("touch", 0.0..=1.0).unwrap_or(usual.touch),
             pairs: [
                 Pair {
                     ratio: params.number("modRatio", 0.0..=32.0).unwrap_or(first.ratio),
@@ -121,6 +125,8 @@ struct Bending {
 pub struct Fm {
     settings: FmSettings,
     hz: f32,
+    /// How much of the bending is left at the velocity of the note.
+    touched: f32,
     phase: f32,
     bending: [Bending; 2],
     level: AdsrState,
@@ -141,6 +147,7 @@ impl Fm {
         Self {
             settings,
             hz: note.frequency.unwrap_or(settings.hz),
+            touched: note.velocity.powf(settings.touch),
             phase: 0.0,
             bending: [rest; 2],
             level: AdsrState::IDLE,
@@ -179,7 +186,7 @@ impl Fm {
             if self.age > 0 && has_ended(&self.level) {
                 return (0.0, None);
             }
-            self.look_ahead(sample_rate, hz, motion.index)
+            self.look_ahead(sample_rate, hz, motion.index * self.touched)
         } else {
             self
         };
@@ -217,7 +224,7 @@ impl Fm {
 }
 
 /// A phase brought back between 0 and 1.
-fn turned(phase: f32) -> f32 {
+pub fn turned(phase: f32) -> f32 {
     phase - phase.floor()
 }
 

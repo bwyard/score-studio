@@ -37,6 +37,7 @@ const PITCHED: &[&str] = &[
     "rhodes",
     "wurlitzer",
     "dx7-lead",
+    "fm6",
     "pluck",
     "karplus",
     "guitar",

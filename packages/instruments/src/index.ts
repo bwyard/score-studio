@@ -72,6 +72,7 @@ export const INSTRUMENTS = {
   'wurlitzer':     { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.2, release: 0.15 } },
   'hammond':       { gain: 0.22, kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'dx7-lead':      { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.004, decay: 0.2, release: 0.15 } },
+  'fm6':           { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 0.5, release: 0.3 } },
   'wavetable':     { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
   'trumpet':       { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.025), single: true },
   'trombone':      { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: brass(0.045), single: true },
@@ -100,6 +101,23 @@ const WITH_FILTER: ReadonlySet<string> = new Set([
  * ```
  */
 export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
+
+/** Instruments that sound brighter when they are played harder. */
+const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6'])
+
+/**
+ * Whether an instrument changes its sound with the velocity of a note. The others only change how loud it is.
+ *
+ * @param name - Instrument name, e.g. `'fm6'`.
+ * @returns `true` when the engine wants to know the velocity.
+ *
+ * @example
+ * ```ts
+ * hasTouch('fm6')   // → true
+ * hasTouch('synth') // → false
+ * ```
+ */
+export const hasTouch = (name: string): boolean => WITH_TOUCH.has(name)
 
 /** Name of an instrument the engine plays. */
 export type InstrumentType = keyof typeof INSTRUMENTS

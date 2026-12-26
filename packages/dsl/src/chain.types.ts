@@ -221,7 +221,8 @@ export type ShortMethods<T> = {
    */
   readonly vol:         (level: Movable) => T
   /**
-   * Set how hard notes are played, on top of the volume.
+   * Set how hard notes are played, on top of the volume. On `fm`, `fm6` and `lead` a soft note is also less bright, unless
+   * they have `.touch(0)`.
    *
    * @param level - A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
    * @example `hat('x*8').vol(0.5).vel('[1 .6]*4')`

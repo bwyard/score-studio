@@ -172,6 +172,7 @@ mod tests {
             frequency: Some(frequency),
             bend: 1.0,
             gate,
+            velocity: 1.0,
             accent: false,
             slide,
             seed: 0,

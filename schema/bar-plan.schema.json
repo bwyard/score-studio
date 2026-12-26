@@ -123,6 +123,7 @@
         "pitch": { "description": "Semitones above the pitch the instrument has by itself, for a drum or a sound file. Absent means 0.", "type": "number" },
         "seconds": { "description": "Time until release. Absent when the sound rings out by itself.", "type": "number", "minimum": 0 },
         "accent": { "description": "Play this note harder.", "type": "boolean" },
+        "velocity": { "description": "How hard this note is played, for instruments that change their sound with it. `level` has how loud that is. Absent means 1.", "type": "number", "minimum": 0 },
         "level": { "description": "Loudness of this note, on top of the level of the track. Absent means 1.", "type": "number", "minimum": 0 },
         "pan": { "description": "Where this note is, on top of the place of the track. -1 is left, 1 is right. Absent means centre.", "type": "number", "minimum": -1, "maximum": 1 },
         "filter": { "description": "How many octaves the filter is above where the track has it, for this note. Absent means 0.", "type": "number" },

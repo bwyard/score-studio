@@ -188,6 +188,10 @@ export type NotePlan = {
  */
   readonly accent?: boolean
 /**
+ * How hard this note is played, for instruments that change their sound with it. `level` has how loud that is. Absent means 1.
+ */
+  readonly velocity?: number
+/**
  * Loudness of this note, on top of the level of the track. Absent means 1.
  */
   readonly level?: number
@@ -580,6 +584,11 @@ export const barPlanSchema: object = {
         "accent": {
           "description": "Play this note harder.",
           "type": "boolean"
+        },
+        "velocity": {
+          "description": "How hard this note is played, for instruments that change their sound with it. `level` has how loud that is. Absent means 1.",
+          "type": "number",
+          "minimum": 0
         },
         "level": {
           "description": "Loudness of this note, on top of the level of the track. Absent means 1.",
