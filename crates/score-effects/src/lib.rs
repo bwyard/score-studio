@@ -30,12 +30,14 @@
 
 mod echo;
 mod glide;
+mod grains;
 mod past;
 mod reverb;
 #[cfg(test)]
 mod test_support;
 
 pub use echo::{Echo, EchoSettings, beats};
+pub use grains::{Grains, GrainsSettings};
 pub use past::Past;
 pub use reverb::{Reverb, ReverbSettings};
 
