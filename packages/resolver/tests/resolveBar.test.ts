@@ -1,4 +1,4 @@
-import { Arp, Bass303, createPart, Drop, Intro, Kick, Kick909, Pluck, Sample, Song, SubSynth, Synth, Theremin, Track, noteHz } from '@score/dsl'
+import { Arp, Bass303, createPart, Drop, Intro, Kick, Kick909, Pluck, Reese, Sample, Song, SubSynth, Synth, Theremin, Track, noteHz } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
@@ -126,6 +126,11 @@ describe('note length', () => {
   it('follows .dur(), then the envelope', () => {
     expect(seconds(SubSynth('C3').hits(0).dur(0.4))).toBe(0.4)
     expect(seconds(SubSynth('C3').hits(0).attack(0.1).decay(0.2).release(0.3))).toBeCloseTo(0.62)
+  })
+
+  it('takes a time below 0 in the options as none', () => {
+    const envelope = { attack: 0.1, decay: -5, release: 0.3 }
+    expect(seconds(Reese({ envelope }).hits(0))).toBeCloseTo(0.42)
   })
 
   it('is absent for sounds that ring out', () => {
