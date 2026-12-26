@@ -18,6 +18,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/dsl`, `pattern`, `math`, `musical`, `effects` | What songs import. Moved from the original repository |
 | `packages/instruments` | The list of instruments and how each one plays |
 | `packages/live` | Decides which bars to send when a song or its seed changes |
+| `packages/perform` | Reads songs and plays them through edits. The commands and the app share it. It needs no files and no Node |
 | `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |

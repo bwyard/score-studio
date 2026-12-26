@@ -32,6 +32,9 @@
       "path": "packages/live"
     },
     {
+      "path": "packages/perform"
+    },
+    {
       "path": "packages/play"
     }
   ]

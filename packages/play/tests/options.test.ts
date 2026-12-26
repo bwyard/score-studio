@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readOptions, readSeed } from '../src/options.js'
+import { readOptions } from '../src/options.js'
 
 describe('readOptions', () => {
   it.each([
@@ -18,9 +18,4 @@ describe('readOptions', () => {
   ])('refuses %j', args => {
     expect(readOptions(args)).toBeUndefined()
   })
-})
-
-it('reads only seeds that can be played', () => {
-  expect(['0', '7', 'new', '-1', '1.5', '', '99999999999999999999'].map(readSeed))
-    .toEqual([0, 7, 'new', undefined, undefined, undefined, undefined])
 })

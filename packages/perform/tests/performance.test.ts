@@ -3,7 +3,9 @@ import { Kick, Kick909, Song } from '@score/dsl'
 import type { ChainablePart, SongDefinition, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { createLoader } from '../src/load.js'
-import { perform } from '../src/performance.js'
+import { inWords } from '../src/news.js'
+import { perform, resume } from '../src/performance.js'
+import type { Stage } from '../src/performance.js'
 
 type Read = () => unknown
 
@@ -22,7 +24,7 @@ const setup = async (read: Read, { bars = Infinity, seed }: { bars?: number; see
     load: createLoader(() => Promise.resolve().then(() => file.read())),
     send: plan => { plans.push(plan) },
     finish: () => { ends.push(plans.length) },
-    say: message => { said.push(message) },
+    tell: news => { said.push(...inWords(news)) },
     bars,
   }, seed)
   /** Run something, and return the bars and messages it led to. */
@@ -31,7 +33,7 @@ const setup = async (read: Read, { bars = Infinity, seed }: { bars?: number; see
     await act()
     return { bars: plans.slice(sent), said: said.slice(spoken) }
   }
-  const save = (next: Read) => after(() => { file.read = next; return performance.saved() })
+  const save = (next: Read) => after(() => { file.read = next; return performance.edited() })
   return { performance, plans, said, ends, after, save }
 }
 
@@ -101,7 +103,7 @@ describe('saving', () => {
 
   it('plays only the last of several quick saves', async () => {
     const { performance, said, save } = await setup(() => songOf([Kick(4)]))
-    const older = performance.saved()
+    const older = performance.edited()
     const { said: spoken } = await save(() => songOf([Kick(8)]))
     await older
     expect(spoken).toEqual(['Edit plays from bar 2.'])
@@ -156,17 +158,54 @@ describe('the seed', () => {
   it.each([['a song that picks while it is read', picked], ['any other song', () => songOf([Kick(8).degrade(0.5)])]])(
     'can be typed while playing, for %s', async (_name, read) => {
       const { performance, plans, after } = await setup(read, { seed: 5 })
-      const changed = await after(() => performance.typed(' 6 '))
+      const changed = await after(() => performance.reseeded(6))
       expect(changed.said).toEqual(['Seed 6 plays from bar 2.'])
       expect(notes(changed.bars)).toEqual(notes((await setup(read, { seed: 6 })).plans.slice(1, 3)))
-      expect(notes((await after(() => performance.typed('5'))).bars)).toEqual(notes(plans.slice(1, 3)))
-      expect((await after(() => performance.typed('new'))).said[0]).toMatch(/^Seed \d+ plays from bar 2\.$/)
+      expect(notes((await after(() => performance.reseeded(5))).bars)).toEqual(notes(plans.slice(1, 3)))
+      expect((await after(() => performance.reseeded('new'))).said[0]).toMatch(/^Seed \d+ plays from bar 2\.$/)
     })
 
-  it('explains what can be typed', async () => {
-    const { performance, after } = await setup(picked)
-    expect((await after(() => performance.typed('hello'))).said).toEqual(['Type new for another seed, or a whole number to go back to one.'])
-    expect((await after(() => performance.typed(''))).said).toEqual([])
+})
+
+describe('going on somewhere else', () => {
+  const swelling: Read = () => songOf([Kick(8).degrade(0.5)])
+  const louder: Read = () => songOf([Kick(8).degrade(0.5).swell(8)])
+
+  /** Play some bars and edits in one performance, and in one that moves after each of them. */
+  const played = async (read: Read, moves: boolean) => {
+    const file = { read }
+    const plans: BarPlan[] = []
+    const stage: Stage = {
+      load: createLoader(() => Promise.resolve().then(() => file.read())), send: plan => { plans.push(plan) },
+      finish: () => undefined, tell: () => undefined, bars: Infinity,
+    }
+    const at = { performance: await perform(stage, 5) }
+    const move = async () => { if (moves) at.performance = await resume(stage, JSON.parse(JSON.stringify(at.performance.now())) as ReturnType<typeof at.performance.now>) }
+    await move()
+    at.performance.bar(1)
+    await move()
+    file.read = louder
+    await at.performance.edited()
+    await move()
+    at.performance.bar(2)
+    file.read = picked
+    await at.performance.edited()
+    await move()
+    await at.performance.reseeded(9)
+    await move()
+    at.performance.bar(3)
+    return plans
+  }
+
+  it('sends exactly what it would have sent if it had never moved', async () => {
+    expect(await played(swelling, true)).toEqual(await played(swelling, false))
+  })
+
+  it('sends nothing by itself', async () => {
+    const plans: BarPlan[] = []
+    const stage: Stage = { load: () => Promise.resolve({ song: songOf([Kick(4)]), usedChance: false }), send: plan => { plans.push(plan) }, finish: () => undefined, tell: () => undefined, bars: Infinity }
+    await resume(stage, { seed: 1, starts: {}, bar: 4, nextUnsent: 7, usedChance: false })
+    expect(plans).toEqual([])
   })
 })
 

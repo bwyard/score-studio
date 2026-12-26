@@ -2,11 +2,8 @@ import { existsSync, watch } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
-import { withFilesFrom } from './files.js'
-import { createLoader } from './load.js'
+import { createLoader, inWords, perform, readSeed, reason, withFilesFrom } from '@score/perform'
 import { readOptions, USAGE } from './options.js'
-import { perform } from './performance.js'
-import { reason } from './reason.js'
 import { readSongFile } from './song-file.js'
 
 export { render } from './render.js'
@@ -14,6 +11,7 @@ export type { RenderSurroundings } from './render.js'
 export { readLiveSong, readSongFile } from './song-file.js'
 
 const SAVE_SETTLE_MS = 50
+const SEED_HELP = 'Type new for another seed, or a whole number to go back to one.'
 
 /** The program that turns bars into sound: bars go in, bar lines come out. */
 export type EngineProcess = {
@@ -63,7 +61,7 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
     load: createLoader(version => readSongFile(path, () => importSong(path, version))),
     send: plan => { engine().stdin.write(`${JSON.stringify(withFiles(plan))}\n`) },
     finish: () => { engine().stdin.end() },
-    say,
+    tell: news => { inWords(news).forEach(say) },
     bars: options.bars,
   }, options.seed).catch((error: unknown) => {
     say(`Cannot play this song: ${reason(error)}`)
@@ -76,14 +74,19 @@ export const play = async (args: ReadonlyArray<string>, surroundings: Surroundin
   createInterface({ input: engine().stdout }).on('line', line => {
     performance.bar((JSON.parse(line) as { readonly bar: number }).bar)
   })
-  const keyboard = createInterface({ input }).on('line', line => { void performance.typed(line) })
+  const keyboard = createInterface({ input }).on('line', line => {
+    const text = line.trim()
+    const seed = readSeed(text)
+    if (seed !== undefined) void performance.reseeded(seed)
+    else if (text !== '') say(SEED_HELP)
+  })
 
   // Editors may replace the file or write it in several steps, so watch the folder and let it settle.
   const saves: { timer?: ReturnType<typeof setTimeout> } = {}
   const watcher = watch(dirname(path), (_event, name) => {
     if (name !== basename(path)) return
     clearTimeout(saves.timer)
-    saves.timer = setTimeout(() => { void performance.saved() }, SAVE_SETTLE_MS)
+    saves.timer = setTimeout(() => { void performance.edited() }, SAVE_SETTLE_MS)
   })
 
   return new Promise(done => {

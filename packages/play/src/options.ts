@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { readSeed } from '@score/perform'
 
 /** How the play command is used. */
 export const USAGE = 'Usage: pnpm play <song.js> [bars] [--seed <number or new>] [--ahead <20 to 1000 ms>]'
@@ -15,17 +16,6 @@ export type PlayOptions = {
   readonly seed?: number | 'new'
   /** Milliseconds the sound is worked out before it is heard. Absent leaves it to the engine. */
   readonly ahead?: number
-}
-
-/**
- * Read a seed the way people type it.
- *
- * @param text - A whole number, or `new`.
- * @returns The seed, or `undefined` when the text is neither.
- */
-export const readSeed = (text: string): number | 'new' | undefined => {
-  if (text === 'new') return 'new'
-  return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : undefined
 }
 
 const parse = (args: ReadonlyArray<string>) => {
