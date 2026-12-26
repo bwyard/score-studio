@@ -260,6 +260,28 @@ fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
 }
 
 #[test]
+fn stages_of_a_phaser_that_come_back_bring_no_old_sound() {
+    let phaser = |stages: u8| {
+        let params = json!({ "stages": stages, "rate": 0, "depth": 1, "feedback": 0, "mix": 1 });
+        json!([{ "effect": "phaser", "params": params }])
+    };
+    let held = |notes: Value, stages: u8| {
+        let params = json!({ "wave": "sine", "envelope": { "attack": 0.01, "sustain": 1, "release": 0.01 } });
+        vec![with_effects("a", params, notes, phaser(stages))]
+    };
+    let note = |level: f32, seconds: f32| json!([{ "beat": 0, "frequency": 220, "seconds": seconds, "level": level }]);
+    // The second bar still has some of the first note, so that it uses two stages for a while.
+    let heard = song(vec![
+        held(note(1.0, 2.5), 12),
+        held(json!([]), 2),
+        held(note(0.01, 1.0), 12),
+    ]);
+    let loudest = |part: &[f32]| part.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    let [first, last] = [at(1.0)..at(2.0), at(4.0)..at(5.0)].map(|part| loudest(&heard[part]));
+    assert!(last < first * 0.05, "{last} after {first}");
+}
+
+#[test]
 fn a_repeated_bar_keeps_its_effects() {
     let effects = json!([delay(0.3, 0.5, 0.5)]);
     let first = bar(&plan(0, vec![blip(json!([]))]));

@@ -143,8 +143,13 @@ impl Phaser {
             input[1] + self.last[1] * self.feedback,
         ];
         let mut after = [[0.0; 2]; MOST_STAGES];
-        let used = self.charges.iter_mut().zip(&mut after);
-        for (charge, after) in used.take(self.stages.most()) {
+        let used = self.stages.most();
+        // Whatever a stage at rest remembers would be heard when it comes back.
+        self.charges
+            .iter_mut()
+            .skip(used)
+            .for_each(|charge| *charge = [0.0; 2]);
+        for (charge, after) in self.charges.iter_mut().zip(&mut after).take(used) {
             let out = [bend * frame[0] + charge[0], bend * frame[1] + charge[1]];
             *charge = [
                 heard(frame[0] - bend * out[0]),
@@ -362,5 +367,41 @@ mod tests {
             let after = (0..200_000).map(|_| phaser.step([0.0; 2], ON, 0.75));
             assert_eq!(after.last(), Some([0.0; 2]));
         }
+    }
+
+    /// How loud the silence is when stages that rested for a while come back.
+    fn after_a_rest(turn: impl Fn(&mut Phaser, PhaserSettings)) -> f32 {
+        let twelve = PhaserSettings {
+            stages: 12.0,
+            rate: 0.0,
+            feedback: 0.0,
+            amount: 1.0,
+            ..ON
+        };
+        let two = PhaserSettings {
+            stages: 2.0,
+            ..twelve
+        };
+        let mut phaser = Phaser::new(twelve, RATE);
+        for (_, input) in sound(48_000) {
+            phaser.step(input, twelve, 0.0);
+        }
+        turn(&mut phaser, two);
+        for (_, input) in sound(24_000) {
+            phaser.step(input, two, 0.0);
+        }
+        for _ in 0..48_000 {
+            phaser.step([0.0; 2], two, 0.0);
+        }
+        turn(&mut phaser, twelve);
+        (0..48_000)
+            .flat_map(|_| phaser.step([0.0; 2], twelve, 0.0))
+            .fold(0.0, |most, x| most.max(x.abs()))
+    }
+
+    #[test]
+    fn stages_that_come_back_bring_no_old_sound() {
+        let loudest = [after_a_rest(|_, _| {}), after_a_rest(Phaser::jump_to)];
+        assert_eq!(loudest, [0.0; 2]);
     }
 }
