@@ -33,6 +33,9 @@ pub struct ReverbSettings {
     /// How much is heard of the room, from 0 to 1. At 1 the sound itself is gone.
     pub amount: f32,
     /// Seconds until the sound has fallen by 60 dB, from 0.05 to 30.
+    ///
+    /// A long room adds up what is held. At 30 seconds and full brightness and amount, a chord can get 6 times as loud,
+    /// and a single tone that fits the room 60 times (36 dB). Put a [`Limiter`](crate::Limiter) behind it.
     pub length: f32,
     /// How long the highs stay, from 0, where they go first, to 1, where they go with the rest.
     pub brightness: f32,
@@ -175,8 +178,8 @@ pub struct Reverb {
 }
 
 impl Reverb {
-    /// An empty room. It has memory for every setting, about a quarter of a megabyte at 48 kHz, so that a change while it
-    /// plays needs none.
+    /// An empty room. It has memory for every setting, about a quarter of a megabyte at 48 kHz, so that a change while
+    /// it plays needs none.
     ///
     /// The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
@@ -216,8 +219,9 @@ impl Reverb {
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
-    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. The sound in it stays. Call [`Reverb::silence`] too if it should not.
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead,
+    /// or the next sound begins with the old settings. The sound in it stays. Call [`Reverb::silence`] too if it should
+    /// not.
     pub fn jump_to(&mut self, settings: ReverbSettings) {
         self.want(settings);
         self.is_moving = false;

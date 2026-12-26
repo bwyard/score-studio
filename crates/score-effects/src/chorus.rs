@@ -1,7 +1,7 @@
 //! Chorus.
 
 use crate::glide::{Fade, Pace, has_arrived};
-use crate::sweep::{FASTEST, turn};
+use crate::sweep::{Clock, FASTEST, turn};
 use crate::{Frame, Past, clean, mix, playable, samples, within};
 use prime_osc::lfo_sine;
 
@@ -13,11 +13,12 @@ const MOST_VOICES: u8 = 4;
 /// How the chorus sounds. A value out of its range counts as the nearest one within it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChorusSettings {
-    /// How much is heard of the copies, from 0 for none to 1 for nothing else.
+    /// How much is heard of the copies, from 0 for none to 1 for nothing else. At 1, where the copies fall together, a
+    /// tone gets up to 3 dB louder with two voices and 6 with four.
     pub amount: f32,
     /// How often the pitch goes up and down in a second, from 0 to 50.
     pub rate: f32,
-    /// How far it goes, from 0 to 1.
+    /// How far it goes, from 0 to 1. While it is turned, the pitch bends for a moment.
     pub depth: f32,
     /// How many copies there are, from 2 to 4. Rounded to a whole number.
     pub voices: f32,
@@ -39,6 +40,14 @@ impl Default for ChorusSettings {
 struct Voices {
     count: f32,
     rate: f32,
+}
+
+/// The copies at one moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Copies {
+    count: f32,
+    /// How far into its turn the first one is.
+    turn: f32,
 }
 
 /// What the settings come down to.
@@ -67,6 +76,7 @@ impl Shape {
 #[derive(Clone, Debug)]
 pub struct Chorus {
     past: Past<Frame>,
+    clock: Clock,
     sample_rate: f32,
     pace: Pace,
     settings: ChorusSettings,
@@ -91,6 +101,7 @@ impl Chorus {
         Self {
             // One for the value on the other side of a place between two samples, and one for rounding.
             past: Past::silent(samples(Self::REACH, sample_rate) + 2),
+            clock: Clock::at(wanted.voices.rate),
             sample_rate,
             pace: Pace::at(sample_rate),
             settings,
@@ -103,17 +114,21 @@ impl Chorus {
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
-    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. The sound in it stays. Call [`Chorus::silence`] too if it should not.
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead,
+    /// or the next sound begins with the old settings. The sound in it stays. Call [`Chorus::silence`] too if it should
+    /// not.
     pub fn jump_to(&mut self, settings: ChorusSettings) {
         self.want(settings);
+        self.clock.rate = self.wanted.voices.rate;
         self.amount = self.wanted.amount;
         self.depth = self.wanted.depth;
         self.voices = Fade::still(self.wanted.voices);
     }
 
-    /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks. The clock of
+    /// [`Chorus::step`] starts over.
     pub fn silence(&mut self) {
+        self.clock.place = 0.0;
         self.past.silence();
     }
 
@@ -125,29 +140,52 @@ impl Chorus {
         }
     }
 
-    /// The next frame. `seconds` is the time on any clock that runs on evenly, such as the samples so far divided by the
-    /// sample rate. The same time gives the same place in the movement, and a jump in time clicks.
-    pub fn step(&mut self, input: Frame, settings: ChorusSettings, seconds: f64) -> Frame {
+    /// The next frame. It moves by a clock of its own, so `rate` can be turned at any time.
+    pub fn step(&mut self, input: Frame, settings: ChorusSettings) -> Frame {
         self.want(settings);
+        self.voices.toward(self.wanted.voices, self.pace);
+        let rate = self.wanted.voices.rate;
+        let turn = self.clock.tick(rate, self.pace, self.sample_rate);
+        self.play(
+            input,
+            self.voices
+                .map(|Voices { count, .. }| Copies { count, turn }),
+        )
+    }
+
+    /// The next frame at a moment of a song: the same time gives the same place in the movement.
+    ///
+    /// `seconds` has to be exact and new for every frame, not for every block. Work it out from the number of samples
+    /// so far, in `f64`. A jump in time clicks. A new `rate` changes the place, and more so the later it is, which
+    /// fades over 50 ms. To turn `rate` by hand, use [`Chorus::step`].
+    pub fn step_at(&mut self, input: Frame, settings: ChorusSettings, seconds: f64) -> Frame {
+        self.want(settings);
+        self.voices.toward(self.wanted.voices, self.pace);
+        let copies = self.voices.map(|Voices { count, rate }| Copies {
+            count,
+            turn: turn(seconds, rate),
+        });
+        self.play(input, copies)
+    }
+
+    fn play(&mut self, input: Frame, copies: Fade<Copies>) -> Frame {
         self.amount = self.pace.toward(self.amount, self.wanted.amount);
         self.depth = self.pace.toward(self.depth, self.wanted.depth);
-        self.voices.toward(self.wanted.voices, self.pace);
         let input = clean(input);
         let output = if has_arrived(self.amount, 0.0) {
             input
         } else {
-            let copies = self
-                .voices
-                .hear_frame(|voices| self.copies(*voices, seconds));
-            mix(input, copies, self.amount)
+            mix(
+                input,
+                copies.hear_frame(|copies| self.sum(*copies)),
+                self.amount,
+            )
         };
         self.past.append(input);
         output
     }
 
-    /// The sum of these voices.
-    fn copies(&self, Voices { count, rate }: Voices, seconds: f64) -> Frame {
-        let now = turn(seconds, rate);
+    fn sum(&self, Copies { count, turn: now }: Copies) -> Frame {
         let late =
             |turn: f32| (LATE.0 + LATE.1 * self.depth * lfo_sine(turn.fract())) * self.sample_rate;
         let sum = (0..MOST_VOICES)
@@ -167,7 +205,7 @@ impl Chorus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{RATE, sharpest_sweep, sound};
+    use crate::test_support::{RATE, sharpest_sweep, sharpest_turn, sound};
 
     const WET: ChorusSettings = ChorusSettings {
         amount: 1.0,
@@ -183,7 +221,7 @@ mod tests {
         (0..1_000)
             .map(|n| {
                 let click = if n == 0 { 1.0 } else { 0.0 };
-                (n, chorus.step([click; 2], settings, seconds)[side])
+                (n, chorus.step_at([click; 2], settings, seconds)[side])
             })
             .filter(|(_, x)| *x > 0.01)
             .collect()
@@ -223,7 +261,7 @@ mod tests {
     fn the_amount_goes_from_the_sound_to_its_copies() {
         for (amount, dry) in [(0.0, 1.0), (0.25, 0.75), (1.0, 0.0)] {
             let settings = ChorusSettings { amount, ..WET };
-            let heard = Chorus::new(settings, RATE).step([1.0, -1.0], settings, 0.0);
+            let heard = Chorus::new(settings, RATE).step_at([1.0, -1.0], settings, 0.0);
             assert_eq!(heard, [dry, -dry]);
         }
         let quarter = ChorusSettings {
@@ -246,8 +284,8 @@ mod tests {
         for (n, input) in sound(60_000) {
             let seconds = f64::from(n) / f64::from(RATE);
             let asked = if n < 10_000 { other } else { WET };
-            let heard = turned.step(input, asked, seconds);
-            let expected = still.step(input, WET, seconds);
+            let heard = turned.step_at(input, asked, seconds);
+            let expected = still.step_at(input, WET, seconds);
             assert!(n < 40_000 || heard == expected, "{n}");
         }
     }
@@ -264,7 +302,7 @@ mod tests {
             ] {
                 let mut chorus = Chorus::new(still, rate);
                 let bend = sharpest_sweep(rate, |input, is_turned, _, seconds| {
-                    chorus.step(input, if is_turned { turned } else { still }, seconds)
+                    chorus.step_at(input, if is_turned { turned } else { still }, seconds)
                 });
                 assert!(bend < 2.0, "{still:?} to {turned:?} at {rate}: {bend}");
             }
@@ -281,7 +319,7 @@ mod tests {
                 depth: f32::from(n % 3) / 2.0,
                 voices: f32::from(2 + n % 3),
             };
-            chorus.step(input, if is_turned { turned } else { WET }, seconds)
+            chorus.step_at(input, if is_turned { turned } else { WET }, seconds)
         });
         assert!(bend < 3.0, "{bend}");
     }
@@ -298,7 +336,10 @@ mod tests {
         chorus.jump_to(WET);
         let mut other = Chorus::new(WET, RATE);
         for (_, input) in sound(2_000) {
-            assert_eq!(chorus.step(input, WET, 0.3), other.step(input, WET, 0.3));
+            assert_eq!(
+                chorus.step_at(input, WET, 0.3),
+                other.step_at(input, WET, 0.3)
+            );
         }
     }
 
@@ -313,13 +354,13 @@ mod tests {
             };
             let mut chorus = Chorus::new(WET, RATE);
             for x in [f32::NAN, f32::MAX, f32::NEG_INFINITY, 1.0].repeat(5_000) {
-                let frame = chorus.step([x; 2], settings, f64::from(wild));
+                let frame = chorus.step_at([x; 2], settings, f64::from(wild));
                 assert!(frame.iter().all(|x| x.abs() < 3e6), "{wild}: {frame:?}");
             }
             for _ in 0..800 {
-                chorus.step([0.0; 2], WET, 0.0);
+                chorus.step_at([0.0; 2], WET, 0.0);
             }
-            assert_eq!(chorus.step([0.0; 2], WET, 0.0), [0.0; 2]);
+            assert_eq!(chorus.step_at([0.0; 2], WET, 0.0), [0.0; 2]);
         }
     }
 
@@ -328,13 +369,38 @@ mod tests {
         let settings = WET;
         let mut used = Chorus::new(settings, RATE);
         for (_, input) in sound(30_000) {
-            used.step(input, settings, 0.3);
+            used.step(input, settings);
         }
         used.silence();
         let mut new = Chorus::new(settings, RATE);
         for (n, input) in sound(20_000) {
-            let heard = used.step(input, settings, 0.3);
-            assert_eq!(heard, new.step(input, settings, 0.3), "{n}");
+            let heard = used.step(input, settings);
+            assert_eq!(heard, new.step(input, settings), "{n}");
+        }
+    }
+
+    #[test]
+    fn its_own_clock_goes_like_one_from_outside() {
+        let (mut own, mut told) = (Chorus::new(WET, RATE), Chorus::new(WET, RATE));
+        for (n, input) in sound(96_000) {
+            let [heard, _] = own.step(input, WET);
+            let [expected, _] = told.step_at(input, WET, f64::from(n) / f64::from(RATE));
+            assert!(
+                (heard - expected).abs() < 1e-4,
+                "{heard} is not {expected} at {n}"
+            );
+        }
+    }
+
+    #[test]
+    fn nothing_clicks_by_its_own_clock_either() {
+        let faster = ChorusSettings { rate: 7.0, ..WET };
+        for (still, turned) in [(OFF, WET), (WET, OFF), (WET, faster), (faster, WET)] {
+            let mut effect = Chorus::new(still, RATE);
+            let bend = sharpest_turn(RATE, |input, is_turned, _| {
+                effect.step(input, if is_turned { turned } else { still })
+            });
+            assert!(bend < 2.0, "{still:?} to {turned:?}: {bend}");
         }
     }
 }

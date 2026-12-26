@@ -14,8 +14,8 @@ pub fn sound(samples: u32) -> impl Iterator<Item = (u32, Frame)> {
     })
 }
 
-/// How much sharper the wave of a steady tone bends in the second after a setting is turned than before it and later on.
-/// A click is a sharp bend. Unlike [`sharpest_bend`], it allows for effects that bend the tone themselves.
+/// How much sharper the wave of a steady tone bends in the second after a setting is turned than before it and later
+/// on. A click is a sharp bend. Unlike [`sharpest_bend`], it allows for effects that bend the tone themselves.
 ///
 /// The step gets the sound, whether the setting is turned, and a number that counts the samples.
 pub fn sharpest_turn(rate: f32, mut step: impl FnMut(Frame, bool, u16) -> Frame) -> f32 {

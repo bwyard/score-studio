@@ -23,7 +23,8 @@ pub struct EchoSettings {
     pub amount: f32,
     /// Seconds between two echoes. [`beats`] gives them for a tempo.
     pub time: f32,
-    /// How loud each echo is next to the one before, from 0 for a single echo to 0.95.
+    /// How loud each echo is next to the one before, from 0 for a single echo to 0.95. The
+    /// echoes of a held tone can add up: to twice its level at 0.5, and to 20 times (26 dB) at 0.95.
     pub repeats: f32,
 }
 
@@ -71,8 +72,8 @@ pub struct Echo {
 }
 
 impl Echo {
-    /// Silence, with memory for echoes up to `longest` seconds apart, a minute at most. Four seconds take two megabytes at
-    /// 48 kHz.
+    /// Silence, with memory for echoes up to `longest` seconds apart, a minute at most. Four seconds take two megabytes
+    /// at 48 kHz.
     ///
     /// The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
@@ -102,8 +103,9 @@ impl Echo {
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
-    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. The sound in it stays. Call [`Echo::silence`] too if it should not.
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead,
+    /// or the next sound begins with the old settings. The sound in it stays. Call [`Echo::silence`] too if it should
+    /// not.
     pub fn jump_to(&mut self, settings: EchoSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;

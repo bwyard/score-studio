@@ -74,6 +74,15 @@ impl<T: Copy + PartialEq> Fade<T> {
         }
     }
 
+    /// The same fade between other values.
+    pub fn map<U>(self, change: impl Fn(T) -> U) -> Fade<U> {
+        Fade {
+            from: change(self.from),
+            to: change(self.to),
+            share: self.share,
+        }
+    }
+
     /// True when it has nothing left to do.
     pub fn is_at(&self, wanted: T) -> bool {
         self.share >= 1.0 && self.to == wanted

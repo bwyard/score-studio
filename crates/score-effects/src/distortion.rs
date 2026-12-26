@@ -3,14 +3,13 @@
 use crate::glide::{Fade, Pace, has_arrived};
 use crate::{Frame, clean, mix, narrow, playable, within};
 
-/// A drive below this leaves the sound as it is.
+/// A drive below this bends nothing.
 const LEAST_DRIVE: f32 = 1e-4;
 
 /// How a distortion bends the wave.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Curve {
     /// Quiet sounds get louder and loud ones are rounded off.
-    #[default]
     Soft,
     /// Cut off at a level, then brought back up.
     Hard,
@@ -26,6 +25,13 @@ pub struct DistortionSettings {
     /// How much is heard of the bent sound, from 0 for none of it to 1 for nothing else.
     pub amount: f32,
     /// How far the wave is bent, from 0 to 1.
+    ///
+    /// This makes quiet sounds louder, and noise with them. At an `amount` of 1, `Soft` lifts them by 21 dB at a drive
+    /// of 0.1, by 34 at 0.5 and by 40 at 1. `Hard` lifts by 5 dB at 0.5 and by 20 at 1, `Warm` by 2 dB at 0 and by 14
+    /// at 1, and `Fold` by none. The default settings lift by 4 dB.
+    ///
+    /// Without drive the highest tones still get softer, by 12 dB at 20 kHz when played at 48 kHz. Only an `amount` of
+    /// 0 leaves the sound as it is.
     pub drive: f32,
     /// The way it is bent.
     pub curve: Curve,
@@ -35,8 +41,8 @@ impl Default for DistortionSettings {
     fn default() -> Self {
         Self {
             amount: 0.5,
-            drive: 0.5,
-            curve: Curve::Soft,
+            drive: 0.3,
+            curve: Curve::Warm,
         }
     }
 }
@@ -94,8 +100,9 @@ impl Distortion {
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
-    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. The sound in it stays. Call [`Distortion::silence`] too if it should not.
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead,
+    /// or the next sound begins with the old settings. The sound in it stays. Call [`Distortion::silence`] too if it
+    /// should not.
     pub fn jump_to(&mut self, settings: DistortionSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
@@ -499,6 +506,28 @@ mod tests {
         for (n, input) in sound(20_000) {
             let heard = used.step(input, settings);
             assert_eq!(heard, new.step(input, settings), "{n}");
+        }
+    }
+
+    /// How loud a high tone is that goes through without drive.
+    #[test]
+    fn without_drive_the_highest_tones_get_softer_unless_it_is_off() {
+        for (amount, expected) in [(1.0, 0.259), (0.0, 1.0)] {
+            let settings = DistortionSettings {
+                amount,
+                drive: 0.0,
+                curve: Curve::Soft,
+            };
+            let mut distortion = Distortion::new(settings, RATE);
+            let square: f32 = (0_u16..4_800)
+                .map(|n| {
+                    let tone =
+                        (std::f32::consts::TAU * (20_000.0 * f32::from(n) / RATE).fract()).sin();
+                    distortion.step([tone; 2], settings)[0].powi(2)
+                })
+                .sum();
+            let level = (square / 2_400.0).sqrt();
+            assert!((level - expected).abs() < 0.01, "{level} at {amount}");
         }
     }
 }

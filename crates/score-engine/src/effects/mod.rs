@@ -194,7 +194,7 @@ impl Effect {
             Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
             Settings::Width { samples, .. } => Memory::Width(Past::silent(samples)),
             Settings::Flanger { flanger, .. } => {
-                Memory::Flanger(Flanger::new(flanger, sample_rate))
+                Memory::Flanger(Flanger::new(flanger, sample_rate).at_full_level())
             }
             Settings::Chorus { chorus, .. } => Memory::Chorus(Chorus::new(chorus, sample_rate)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
@@ -203,7 +203,7 @@ impl Effect {
             Settings::Limiter(settings) => Memory::Limiter(Limiter::new(settings, sample_rate)),
             Settings::Gate(_) => Memory::Gate(Opening::default()),
             Settings::Phaser(settings) => {
-                Memory::Phaser(Box::new(Phaser::new(settings, sample_rate)))
+                Memory::Phaser(Box::new(Phaser::new(settings, sample_rate).at_full_level()))
             }
             Settings::Reverb { room, .. } => Memory::Room(Box::new(Reverb::new(room, sample_rate))),
             Settings::Crusher { .. } | Settings::AutoPan(_) => Memory::Nothing,
@@ -300,13 +300,13 @@ fn play(
         (Settings::Limiter(settings), Memory::Limiter(memory)) => memory.step(input, *settings),
         (Settings::Gate(gate), Memory::Gate(opening)) => keep(opening, gate.step(*opening, input)),
         (Settings::Phaser(settings), Memory::Phaser(memory)) => {
-            memory.step(input, *settings, time.seconds())
+            memory.step_at(input, *settings, time.seconds())
         }
         (Settings::Chorus { chorus, .. }, Memory::Chorus(memory)) => {
-            memory.step(input, *chorus, time.seconds())
+            memory.step_at(input, *chorus, time.seconds())
         }
         (Settings::Flanger { flanger, .. }, Memory::Flanger(memory)) => {
-            memory.step(input, *flanger, time.seconds())
+            memory.step_at(input, *flanger, time.seconds())
         }
         (Settings::Width { width, samples }, Memory::Width(past)) => {
             let output = width.at(input, past.ago(samples - 1));

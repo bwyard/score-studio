@@ -90,9 +90,12 @@ fn turning_every_setting_never_allocates_or_frees() {
         reverb.step(echo.step([x; 2], echoes), room);
         distortion.step([x; 2], bent);
         limiter.step([x; 2], limits);
-        phaser.step([x; 2], phaser_settings, f64::from(x));
-        flanger.step([x; 2], flanger_settings, f64::from(x));
-        chorus.step([x; 2], chorus_settings, f64::from(x));
+        phaser.step([x; 2], phaser_settings);
+        phaser.step_at([x; 2], phaser_settings, f64::from(x));
+        flanger.step([x; 2], flanger_settings);
+        flanger.step_at([x; 2], flanger_settings, f64::from(x));
+        chorus.step([x; 2], chorus_settings);
+        chorus.step_at([x; 2], chorus_settings, f64::from(x));
         if n % 1_000 == 0 {
             reverb.silence();
             echo.silence();

@@ -12,7 +12,7 @@ pub fn distortion(params: Params, amount: f32) -> DistortionSettings {
     DistortionSettings {
         amount,
         drive: params.number("amount", 0.0..=1.0).unwrap_or(0.5),
-        curve: params.one_of("mode", &modes).unwrap_or_default(),
+        curve: params.one_of("mode", &modes).unwrap_or(Curve::Soft),
     }
 }
 

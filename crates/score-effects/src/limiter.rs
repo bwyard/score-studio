@@ -1,7 +1,7 @@
 //! A limiter without delay.
 
 use crate::glide::Pace;
-use crate::{Frame, clean, heard, mix, playable, within};
+use crate::{Frame, NOTHING, clean, mix, narrow, playable, within};
 
 /// Decibels.
 const LOWEST_CEILING: f32 = -60.0;
@@ -11,11 +11,13 @@ const LONGEST_RELEASE: f32 = 5.0;
 /// How the limiter works. A value out of its range counts as the nearest one within it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LimiterSettings {
-    /// How much of the sound is limited, from 0 for none of it to 1 for all of it. Below 1 the sound can pass the ceiling.
+    /// How much of the sound is limited, from 0 for none of it to 1 for all of it. Below 1 the sound can pass the
+    /// ceiling.
     pub amount: f32,
     /// The highest level to let through, from -60 to 0 decibels, where 0 is full level.
     pub ceiling: f32,
-    /// Seconds until two thirds of what was turned down is back, from 0 to 5.
+    /// Seconds until two thirds of what was turned down is back, from 0 to 5. A longer one is cleaner, above all for
+    /// bass. A shorter one keeps the rest of the sound louder after a peak, so that it pumps less.
     pub release: f32,
 }
 
@@ -36,7 +38,7 @@ struct Shape {
     /// The highest level, where 1 is full.
     ceiling: f32,
     /// How much of what is turned down still is one sample later.
-    hold: f32,
+    hold: f64,
 }
 
 impl Shape {
@@ -46,7 +48,7 @@ impl Shape {
             amount: within(settings.amount, 0.0, 1.0),
             ceiling: 10.0_f32.powf(within(settings.ceiling, LOWEST_CEILING, 0.0) / 20.0),
             hold: if release > 0.0 {
-                (-1.0 / (release * sample_rate)).exp()
+                (-1.0 / (f64::from(release) * f64::from(sample_rate))).exp()
             } else {
                 0.0
             },
@@ -54,11 +56,18 @@ impl Shape {
     }
 }
 
-/// Turns the sound down the moment it would pass the ceiling, and lets it come back slowly. Left and right always change
-/// together, so the sound stays in its place.
+/// Turns the sound down the moment it would pass the ceiling, and lets it come back slowly. Left and right always
+/// change together, so the sound stays in its place.
 ///
-/// At an amount of 1 nothing gets past the ceiling, not even for one sample, and the sound is not delayed. An amount or
-/// a ceiling that was just turned is on its way there for up to half a second.
+/// At an `amount` of 1 no sample ever passes a ceiling that stands still, and the sound is not delayed. While the
+/// ceiling goes down, nothing passes the older one, and after a fifth of a second it is within 1 dB of the new one.
+/// While the amount is on its way, the sound itself comes through. So end with a limiter at an amount of 1 that nobody
+/// turns.
+///
+/// It follows the sound while it is off, and begins turned down when there was a peak just before.
+///
+/// Between two samples the wave can be higher than both, often by 2 to 5 dB. In front of a converter or an MP3, a
+/// ceiling of -1 to -3 dB leaves room for that.
 #[derive(Clone, Debug)]
 pub struct Limiter {
     sample_rate: f32,
@@ -68,8 +77,8 @@ pub struct Limiter {
     wanted: Shape,
     amount: f32,
     ceiling: f32,
-    /// How much of the level is taken away, from 0 to 1.
-    taken: f32,
+    /// How much of the level is taken away, from 0 to 1. What a very loud sound has left is too little for `f32`.
+    taken: f64,
 }
 
 impl Limiter {
@@ -91,15 +100,17 @@ impl Limiter {
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
-    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. The sound in it stays. Call [`Limiter::silence`] too if it should not.
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead,
+    /// or the next sound begins with the old settings. The sound in it stays. Call [`Limiter::silence`] too if it
+    /// should not.
     pub fn jump_to(&mut self, settings: LimiterSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
         self.ceiling = self.wanted.ceiling;
     }
 
-    /// Forget all sound, which is as quick as a step. While something is heard, that clicks. Nothing is turned down any more.
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks. Nothing is turned down any
+    /// more.
     pub fn silence(&mut self) {
         self.taken = 0.0;
     }
@@ -121,13 +132,19 @@ impl Limiter {
         let [left, right] = input;
         let level = left.abs().max(right.abs());
         let over = if level > self.ceiling {
-            1.0 - self.ceiling / level
+            1.0 - f64::from(self.ceiling) / f64::from(level)
         } else {
             0.0
         };
-        self.taken = heard(over.max(self.taken * self.wanted.hold));
+        let taken = over.max(self.taken * self.wanted.hold);
+        self.taken = if taken < f64::from(NOTHING) {
+            0.0
+        } else {
+            taken
+        };
+        let left = narrow(1.0 - self.taken);
         // Rounding can leave a very loud sound a little above the ceiling.
-        let limited = input.map(|x| (x * (1.0 - self.taken)).clamp(-self.ceiling, self.ceiling));
+        let limited = input.map(|x| (x * left).clamp(-self.ceiling, self.ceiling));
         mix(input, limited, self.amount)
     }
 }
@@ -322,6 +339,61 @@ mod tests {
         for (n, input) in sound(20_000) {
             let heard = used.step(input, settings);
             assert_eq!(heard, new.step(input, settings), "{n}");
+        }
+    }
+
+    #[test]
+    fn a_sound_far_above_the_ceiling_comes_out_at_the_ceiling() {
+        let lowest = LimiterSettings {
+            ceiling: -60.0,
+            ..LOW
+        };
+        for level in [1.0, 1e3, 1e5, 1e6] {
+            let [left, _] = Limiter::new(lowest, RATE).step([level; 2], lowest);
+            assert!(
+                (left / ceiling(lowest) - 1.0).abs() < 1e-3,
+                "{left} at {level}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_release_is_as_long_at_the_highest_rate() {
+        let slow = LimiterSettings {
+            release: 5.0,
+            ..LOW
+        };
+        let mut limiter = Limiter::new(slow, 768_000.0);
+        limiter.step([1.0; 2], slow);
+        for _ in 0..3_840_000 {
+            limiter.step([0.0; 2], slow);
+        }
+        // Nine tenths were taken away, and 37% of those are left.
+        let [left, _] = limiter.step([0.01; 2], slow);
+        assert!((left / 0.01 - (1.0 - 0.9 * 0.367_9)).abs() < 1e-3, "{left}");
+    }
+
+    #[test]
+    fn a_ceiling_on_its_way_down_stays_below_the_older_one_and_is_there_in_a_fifth_of_a_second() {
+        let (high, low) = (
+            LimiterSettings {
+                ceiling: 0.0,
+                ..LOW
+            },
+            LimiterSettings {
+                ceiling: -60.0,
+                ..LOW
+            },
+        );
+        for rate in [8_000.0, 48_000.0, 192_000.0] {
+            let mut limiter = Limiter::new(high, rate);
+            for (n, frame) in (0_u16..).zip(wild_sound()) {
+                let [left, right] = limiter.step(frame, low);
+                let most = left.abs().max(right.abs());
+                assert!(most <= 1.0, "{most}");
+                let is_there = f32::from(n) > 0.2 * rate;
+                assert!(!is_there || most <= 1.122 * ceiling(low), "{most} at {n}");
+            }
         }
     }
 }

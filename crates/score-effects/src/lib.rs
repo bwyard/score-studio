@@ -21,17 +21,35 @@
 //!
 //! At an `amount` of 0 an effect is off. To play one like a key, leave it in its place and turn the amount.
 //!
-//! Chorus, flanger and phaser move with the time, which can come from any clock that runs on evenly. Without a song,
-//! count the samples:
+//! Some places to start from, besides the defaults:
+//!
+//! | Effect | Gentle | Strong |
+//! |---|---|---|
+//! | Distortion | `Warm`, drive 0.3, amount 0.5 | `Soft`, drive 0.2, amount 1 |
+//! | Phaser | rate 0.3, depth 0.5, feedback 0.3 | rate 0.5, depth 1, 8 stages, feedback 0.7 |
+//! | Flanger | rate 0.1, depth 0.3, feedback 0.3 | rate 0.25, depth 1, feedback 0.8 |
+//! | Chorus | rate 0.5, depth 0.3, 2 voices | rate 1.5, depth 0.8, 4 voices |
+//! | Echo | repeats 0.3, amount 0.2 | repeats 0.7, amount 0.5 |
+//! | Reverb | length 1.5, amount 0.15 | length 6, amount 0.5 |
+//! | Limiter | ceiling -1 | ceiling -12 |
+//!
+//! They usually go in the order of this table. Distortion comes first, because it would smear echoes, and the limiter
+//! last.
+//!
+//! Full level is 1. Below it there is room for several effects: chorus, flanger and phaser make a held tone up to 6 dB
+//! louder. Distortion makes quiet sounds louder by what `drive` says, and long echoes and rooms add up what is held.
+//! Only a limiter at the end keeps all of that below full level.
+//!
+//! Chorus, flanger and phaser move by a clock of their own. In a song they can go by its time instead, so that they
+//! sound the same whenever it plays. Count the samples in `u64`, because `u32` is full after a day:
 //!
 //! ```
 //! use score_effects::{Chorus, ChorusSettings};
 //!
 //! let mut chorus = Chorus::new(ChorusSettings::default(), 48_000.0);
-//! for n in 0..480_u32 {
-//!     let is_held = n > 100;
-//!     let settings = ChorusSettings { amount: if is_held { 0.5 } else { 0.0 }, ..ChorusSettings::default() };
-//!     let frame = chorus.step([0.2; 2], settings, f64::from(n) / 48_000.0);
+//! let settings = ChorusSettings::default();
+//! for played in 0..480_u64 {
+//!     let frame = chorus.step_at([0.2; 2], settings, played as f64 / 48_000.0);
 //!     # assert!(frame[0] > 0.0);
 //! }
 //! ```
@@ -124,6 +142,11 @@ fn narrow(value: f64) -> f32 {
 )]
 fn samples(seconds: f32, sample_rate: f32) -> usize {
     (seconds * sample_rate).round() as usize
+}
+
+/// How much of a sound may enter a loop with this feedback for it to add up to twice the sound at most.
+fn tame(feedback: f32) -> f32 {
+    (2.0 * (1.0 - feedback)).min(1.0)
 }
 
 /// From `dry` at 0 to `wet` at 1.

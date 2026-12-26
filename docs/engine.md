@@ -189,7 +189,7 @@ All of these work in the order the song lists them. A track's volume comes after
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
 - **Edits do not click.** The step an edit would cause is spread over 5 ms. Delay, reverb, chorus, flanger, phaser, distortion and limiter glide to new settings instead: levels go two thirds of the way in 20 ms. A new delay time, room size, sweep rate or curve fades in over 50 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it. Settings changed in silence are there at once for the next note.
-- **Those seven are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. With an `amount` of 0 they are off, so they can be played like keys. Filter, EQ, compressor, gate, bitcrusher, widener and autopan are still part of the engine.
+- **Those seven are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. With an `amount` of 0 they are off, so they can be played like keys. Outside the engine, flanger and phaser make nothing more than twice as loud and move by a clock of their own. Songs ask for the full level of their feedback, and give the time. Filter, EQ, compressor, gate, bitcrusher, widener and autopan are still part of the engine.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 
@@ -198,7 +198,7 @@ All of these work in the order the song lists them. A track's volume comes after
 | `distortion`, `saturation` | A curve that bends the sound |
 | `filter`, `eq` | Filters that keep their shape up to the highest sounds and can move without clicking. The EQ has a shelf at 320 Hz, a bell at 1 kHz and a shelf at 3.2 kHz |
 | `compressor` | Louder than `threshold` gets turned down by `ratio`. Both sides together, so the sound stays in its place. `makeup` turns the result up |
-| `limiter` | Turns down the moment the ceiling would be passed, so nothing ever gets past it. Adds no delay. A ceiling that was just turned takes up to half a second to get there |
+| `limiter` | Turns down the moment the ceiling would be passed. No sample passes a ceiling that stands still. One that is turned down is within 1 dB after a fifth of a second, and until then nothing passes the older one. Adds no delay. Between samples the wave can be 2 to 5 dB higher |
 | `gate` | Turns down what is quieter than `threshold` |
 | `chorus`, `flanger`, `phaser`, `autopan` | Go back and forth with the time in the song, so they are the same every time |
 | `reverb` | Eight echoes that feed each other (a feedback delay network). `decay` is the time until it is 60 dB quieter |
