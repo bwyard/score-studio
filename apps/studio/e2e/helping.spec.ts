@@ -70,14 +70,17 @@ test('a word is imported in a song with imports', async ({ studio }) => {
 })
 
 test('the list never covers Run and Stop', async ({ studio }) => {
+  const song = (await studio.code.locator('.cm-line').allTextContents()).join('\n')
+  await studio.play()
+  await studio.nextBar()
   for (const [width, height] of [[390, 844], [720, 390], [1440, 900]] as const) {
     await studio.page.setViewportSize({ width, height })
-    await studio.write('\n'.repeat(40))
+    await studio.write(song)
     await studio.page.keyboard.type("bass('a2').c")
     await expect(list(studio)).toBeVisible()
     await studio.page.keyboard.press('ArrowDown')
     const box = await list(studio).boundingBox()
-    const run = await studio.page.getByRole('button', { name: 'Play' }).boundingBox()
+    const run = await studio.page.getByRole('button', { name: 'Run' }).boundingBox()
     expect(box!.y + box!.height).toBeLessThanOrEqual(run!.y)
     await studio.page.keyboard.press('Escape')
   }
@@ -129,6 +132,15 @@ test('a word that somebody searched goes in where the cursor is', async ({ studi
   await guide(studio).getByRole('button', { name: 'Insert .vol' }).click()
   await expect(lastLine(studio)).toHaveText(/^kick\('x\*4'\)\.vol\(/)
   await expect(studio.code).toBeFocused()
+})
+
+test('a dot that is there already is not written again', async ({ studio }) => {
+  await studio.write("kick('x*4').")
+  await guideButton(studio).click()
+  await studio.page.getByRole('searchbox').fill('louder')
+  await guide(studio).getByRole('button', { name: /^\.vol / }).click()
+  await guide(studio).getByRole('button', { name: 'Insert .vol' }).click()
+  await expect(lastLine(studio)).toHaveText(/^kick\('x\*4'\)\.vol\(/)
 })
 
 test('an example goes on a line of its own, and plays', async ({ studio }) => {
