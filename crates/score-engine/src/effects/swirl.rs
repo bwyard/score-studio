@@ -5,11 +5,9 @@ use crate::convert::{exact, narrow, whole};
 use crate::params::Params;
 use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
-use score_effects::Past;
+use score_effects::{ChorusSettings, Past};
 
 const FASTEST: f32 = 50.0;
-/// Seconds a chorus voice is late, and how far that moves at full depth.
-const CHORUS: (f32, f32) = (0.012, 0.003);
 /// The shortest delay of a flanger in seconds, and how much longer it gets at full depth.
 const FLANGER: (f32, f32) = (0.000_3, 0.007);
 /// The lowest place of a phaser's notches in Hz, and how many octaves they move at full depth.
@@ -24,10 +22,13 @@ pub struct Time {
 }
 
 impl Time {
+    pub fn seconds(self) -> f64 {
+        exact(self.sample) / f64::from(self.sample_rate)
+    }
+
     /// Turns so far, without the whole ones.
     fn phase(self, rate: f32) -> f32 {
-        let seconds = exact(self.sample) / f64::from(self.sample_rate);
-        narrow((seconds * f64::from(rate)).fract())
+        narrow((self.seconds() * f64::from(rate)).fract())
     }
 }
 
@@ -44,43 +45,12 @@ fn height(value: f32) -> f32 {
     f32::midpoint(value, 1.0)
 }
 
-/// Copies whose pitch goes slowly up and down, each at another moment.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Chorus {
-    rate: f32,
-    depth: f32,
-    voices: f32,
-}
-
-impl Chorus {
-    pub fn read(params: Params) -> Self {
-        Self {
-            rate: rate(params, 0.8),
-            depth: depth(params),
-            voices: params.number("voices", 2.0..=4.0).unwrap_or(3.0).round(),
-        }
-    }
-
-    /// The longest it looks back, in seconds.
-    pub const REACH: f32 = CHORUS.0 + CHORUS.1;
-
-    /// The voices are at other places on the left than on the right, which makes them wide.
-    pub fn at(&self, past: &Past<Frame>, time: Time) -> Frame {
-        let now = time.phase(self.rate);
-        let late = |turn: f32| {
-            (CHORUS.0 + CHORUS.1 * self.depth * lfo_sine(turn.fract())) * time.sample_rate
-        };
-        let sum = (0..4_u8)
-            .map(f32::from)
-            .take_while(|voice| *voice < self.voices)
-            .fold([0.0; 2], |[left, right], voice| {
-                let turn = now + voice / self.voices;
-                [
-                    left + past.between(late(turn))[0],
-                    right + past.between(late(turn + 0.25))[1],
-                ]
-            });
-        sum.map(|x| x / self.voices.sqrt())
+pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
+    ChorusSettings {
+        amount,
+        rate: rate(params, 0.8),
+        depth: depth(params),
+        voices: params.number("voices", 2.0..=4.0).unwrap_or(3.0),
     }
 }
 
@@ -222,31 +192,19 @@ mod tests {
     }
 
     #[test]
-    fn chorus_voices_are_a_little_late_and_move_apart() {
-        let chorus = read(json!({ "depth": 1, "rate": 1, "voices": 2 }), Chorus::read);
-        let past = ages();
-        for sample in [0, 5_000, 12_000, 31_000] {
-            // Two voices half a turn apart cancel each other's movement, so what is left is the middle.
-            for sum in chorus.at(&past, time(sample)) {
-                let middle = sum * 2.0_f32.sqrt() / 2.0;
-                assert!((middle - 0.012 * RATE).abs() < 0.1, "{middle} at {sample}");
-            }
-        }
-        let three = read(json!({ "depth": 1, "rate": 1, "voices": 3 }), Chorus::read);
-        assert!((three.at(&past, time(0))[0] - 0.012 * RATE * 3.0_f32.sqrt()).abs() < 0.1);
-    }
-
-    #[test]
-    fn a_chorus_looks_back_as_far_as_it_says() {
-        // The voices of the least number, each when it is latest: 12 and 3 milliseconds.
-        assert!((Chorus::REACH - 0.015).abs() < 1e-6);
-    }
-
-    #[test]
-    fn a_chorus_without_depth_stands_still() {
-        let still = read(json!({ "depth": 0 }), Chorus::read);
-        let past = ages();
-        assert_eq!(still.at(&past, time(0)), still.at(&past, time(9_999)));
+    fn a_song_sets_the_chorus() {
+        let read = |params: Value| chorus(Params::new(params.as_object().expect("settings")), 0.5);
+        assert_eq!(read(json!({})), ChorusSettings::default());
+        let expected = ChorusSettings {
+            amount: 0.5,
+            rate: 2.0,
+            depth: 1.0,
+            voices: 4.0,
+        };
+        assert_eq!(
+            read(json!({ "rate": 2, "depth": 1, "voices": 4 })),
+            expected
+        );
     }
 
     #[test]

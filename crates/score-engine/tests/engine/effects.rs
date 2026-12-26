@@ -202,12 +202,18 @@ fn changing_effects_while_they_sound_does_not_click() {
 fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
     let reverb = |params: Value| json!({ "effect": "reverb", "params": params });
     let warm = |mix: f32| json!({ "effect": "saturation", "params": { "mix": mix } });
+    let chorus = |params: Value| json!({ "effect": "chorus", "params": params });
     let ceiling = |level: i8| json!({ "effect": "limiter", "params": { "ceiling": level } });
     let turns = [
         (warm(0.1), warm(0.9)),
         (warm(0.9), warm(0.1)),
         (ceiling(-30), ceiling(-40)),
         (ceiling(-40), ceiling(-30)),
+        (chorus(json!({ "mix": 0 })), chorus(json!({ "mix": 0.5 }))),
+        (
+            chorus(json!({})),
+            chorus(json!({ "rate": 3, "depth": 0.9, "voices": 4 })),
+        ),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.7, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.31, 0.2, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.2, 0.6)),

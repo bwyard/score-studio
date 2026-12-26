@@ -5,22 +5,37 @@ use std::f32::consts::TAU;
 
 pub const RATE: f32 = 48_000.0;
 
+/// Some seconds of a sound that is never the same twice, and different on both sides.
+#[expect(clippy::cast_precision_loss, reason = "a few seconds of samples")]
+pub fn sound(samples: u32) -> impl Iterator<Item = (u32, Frame)> {
+    (0..samples).map(|n| {
+        let x = n as f32;
+        (n, [(x * 0.031).sin() * 0.4, (x * x * 1e-5).cos() * 0.3])
+    })
+}
+
 /// How much sharper the wave of a steady tone bends in the second after a setting is turned than before it and later on.
 /// A click is a sharp bend. Unlike [`sharpest_bend`], it allows for effects that bend the tone themselves.
 ///
 /// The step gets the sound, whether the setting is turned, and a number that counts the samples.
+pub fn sharpest_turn(rate: f32, mut step: impl FnMut(Frame, bool, u16) -> Frame) -> f32 {
+    sharpest_sweep(rate, |input, is_turned, n, _| step(input, is_turned, n))
+}
+
+/// As [`sharpest_turn`], for an effect that goes by the time, which is the last thing the step gets.
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a few seconds of samples"
 )]
-pub fn sharpest_turn(rate: f32, mut step: impl FnMut(Frame, bool, u16) -> Frame) -> f32 {
+pub fn sharpest_sweep(rate: f32, mut step: impl FnMut(Frame, bool, u16, f64) -> Frame) -> f32 {
     let second = rate as usize;
     let heard: Vec<f32> = (0..4 * second)
         .map(|n| {
             let tone = 0.3 * ((n as f32 * 220.0 / rate).fract() * TAU).sin();
-            step([tone; 2], n >= 2 * second, (n % 60_000) as u16)[0]
+            let seconds = n as f64 / f64::from(rate);
+            step([tone; 2], n >= 2 * second, (n % 60_000) as u16, seconds)[0]
         })
         .collect();
     let bend = |from: usize| {

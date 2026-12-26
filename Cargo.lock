@@ -1028,6 +1028,9 @@ dependencies = [
 [[package]]
 name = "score-effects"
 version = "0.0.1"
+dependencies = [
+ "prime-osc",
+]
 
 [[package]]
 name = "score-engine"

@@ -14,11 +14,11 @@ use colour::{Crusher, Width};
 use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
 use score_effects::{
-    Distortion, DistortionSettings, Echo, EchoSettings, Limiter, LimiterSettings, Past, Reverb,
-    ReverbSettings,
+    Chorus, ChorusSettings, Distortion, DistortionSettings, Echo, EchoSettings, Limiter,
+    LimiterSettings, Past, Reverb, ReverbSettings,
 };
 pub use swirl::Time;
-use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
+use swirl::{AutoPan, Flanger, Phaser, Stages};
 
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
@@ -52,9 +52,8 @@ pub enum Settings {
         samples: usize,
     },
     Chorus {
-        chorus: Chorus,
+        chorus: ChorusSettings,
         samples: usize,
-        wet: f32,
     },
     Flanger {
         flanger: Flanger,
@@ -116,9 +115,8 @@ impl Settings {
                 samples: reach(Width::REACH, sample_rate),
             },
             "chorus" => Self::Chorus {
-                chorus: Chorus::read(params),
+                chorus: swirl::chorus(params, wet(0.5)),
                 samples: reach(Chorus::REACH, sample_rate),
-                wet: wet(0.5),
             },
             "flanger" => Self::Flanger {
                 flanger: Flanger::read(params),
@@ -165,6 +163,7 @@ enum Memory {
     Nothing,
     Distortion(Distortion),
     Past(Past<Frame>),
+    Chorus(Chorus),
     Echo(Echo),
     Filter(Charge),
     Equaliser([Charge; 3]),
@@ -199,9 +198,10 @@ impl Effect {
                 Memory::Distortion(Distortion::new(settings, sample_rate))
             }
             Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
-            Settings::Width { samples, .. }
-            | Settings::Chorus { samples, .. }
-            | Settings::Flanger { samples, .. } => Memory::Past(Past::silent(samples)),
+            Settings::Width { samples, .. } | Settings::Flanger { samples, .. } => {
+                Memory::Past(Past::silent(samples))
+            }
+            Settings::Chorus { chorus, .. } => Memory::Chorus(Chorus::new(chorus, sample_rate)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
             Settings::Equaliser(_) => Memory::Equaliser(Default::default()),
             Settings::Compressor(_) => Memory::Taken(0.0),
@@ -227,7 +227,11 @@ impl Effect {
     fn glides_to(&self, settings: &Settings) -> bool {
         matches!(
             self.memory,
-            Memory::Distortion(_) | Memory::Echo(_) | Memory::Limiter(_) | Memory::Room(_)
+            Memory::Chorus(_)
+                | Memory::Distortion(_)
+                | Memory::Echo(_)
+                | Memory::Limiter(_)
+                | Memory::Room(_)
         ) && self.can_become(settings)
     }
 
@@ -237,6 +241,7 @@ impl Effect {
             (Memory::Distortion(memory), Settings::Distortion(settings)) => {
                 memory.jump_to(*settings);
             }
+            (Memory::Chorus(memory), Settings::Chorus { chorus, .. }) => memory.jump_to(*chorus),
             (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
             (Memory::Limiter(memory), Settings::Limiter(settings)) => memory.jump_to(*settings),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
@@ -262,7 +267,6 @@ fn look_back(settings: &Settings, past: &mut Past<Frame>, input: Frame, time: Ti
             let echo = flanger.at(past, time);
             (mix(input, echo, *wet), fed_back(echo, flanger.feedback))
         }
-        Settings::Chorus { chorus, wet, .. } => (mix(input, chorus.at(past, time), *wet), input),
         Settings::Width { width, samples } => (width.at(input, past.ago(samples - 1)), input),
         _ => (input, input),
     };
@@ -314,6 +318,9 @@ fn pass_through(
             let (output, next) = phaser.step(**stages, input, time);
             **stages = next;
             mix(input, output, *wet)
+        }
+        (Settings::Chorus { chorus, .. }, Memory::Chorus(memory)) => {
+            memory.step(input, *chorus, time.seconds())
         }
         (Settings::Delay { echo, .. }, Memory::Echo(memory)) => memory.step(input, *echo),
         (Settings::Reverb { room, .. }, Memory::Room(memory)) => memory.step(input, *room),

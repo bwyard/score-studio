@@ -1,8 +1,8 @@
 //! No effect allocates or frees memory after its start.
 
 use score_effects::{
-    Curve, Distortion, DistortionSettings, Echo, EchoSettings, Limiter, LimiterSettings, Reverb,
-    ReverbSettings,
+    Chorus, ChorusSettings, Curve, Distortion, DistortionSettings, Echo, EchoSettings, Limiter,
+    LimiterSettings, Reverb, ReverbSettings,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -39,6 +39,7 @@ fn turning_every_setting_never_allocates_or_frees() {
     let mut echo = Echo::new(EchoSettings::default(), 4.0, 48_000.0);
     let mut distortion = Distortion::new(DistortionSettings::default(), 48_000.0);
     let mut limiter = Limiter::new(LimiterSettings::default(), 48_000.0);
+    let mut chorus = Chorus::new(ChorusSettings::default(), 48_000.0);
     let before = CALLS.with(Cell::get);
     assert!(before > 0, "nothing is counted");
     for n in 0..20_000_u16 {
@@ -65,14 +66,22 @@ fn turning_every_setting_never_allocates_or_frees() {
             ceiling: -60.0 * x,
             release: x,
         };
+        let chorus_settings = ChorusSettings {
+            amount: x,
+            rate: 50.0 * x,
+            depth: x,
+            voices: 4.0 * x,
+        };
         reverb.step(echo.step([x; 2], echoes), room);
         distortion.step([x; 2], bent);
         limiter.step([x; 2], limits);
+        chorus.step([x; 2], chorus_settings, f64::from(x));
         if n % 1_000 == 0 {
             reverb.jump_to(room);
             echo.jump_to(echoes);
             distortion.jump_to(bent);
             limiter.jump_to(limits);
+            chorus.jump_to(chorus_settings);
         }
     }
     assert_eq!(CALLS.with(Cell::get), before);

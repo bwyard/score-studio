@@ -28,15 +28,18 @@
     )
 )]
 
+mod chorus;
 mod distortion;
 mod echo;
 mod glide;
 mod limiter;
 mod past;
 mod reverb;
+mod sweep;
 #[cfg(test)]
 mod test_support;
 
+pub use chorus::{Chorus, ChorusSettings};
 pub use distortion::{Curve, Distortion, DistortionSettings};
 pub use echo::{Echo, EchoSettings, beats};
 pub use limiter::{Limiter, LimiterSettings};
