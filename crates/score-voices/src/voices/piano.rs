@@ -78,6 +78,8 @@ pub struct Piano {
     seed: u32,
     pub age: u32,
     pub gate: u32,
+    /// Whether it goes on while it is bent too high to be heard, because a hand can bend it back.
+    pub comes_back: bool,
 }
 
 /// How much higher overtone `n` of a string is than its pitch.
@@ -113,6 +115,7 @@ impl Piano {
             seed: note.seed,
             age: 0,
             gate: note.gate,
+            comes_back: false,
         }
     }
 
@@ -138,12 +141,11 @@ impl Piano {
             let slow = (-damped * SLOWER * seconds).exp();
             // One that is too high to be heard fades out before it comes back as a false lower one.
             let room = (5.0 * (1.0 - ratio * hz / highest)).clamp(0.0, 1.0);
-            let next = struck(n, self.hz, self.hammer)
-                * ((1.0 - AFTER) * fast + AFTER * slow)
-                * let_go
-                * room;
+            let whole =
+                struck(n, self.hz, self.hammer) * ((1.0 - AFTER) * fast + AFTER * slow) * let_go;
+            let next = whole * room;
             let before = std::mem::replace(level, next);
-            loudest = loudest.max(next);
+            loudest = loudest.max(if self.comes_back { whole } else { next });
             if before.max(next) <= 1e-5 {
                 continue;
             }

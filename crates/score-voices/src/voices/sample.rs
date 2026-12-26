@@ -102,9 +102,9 @@ impl Sample {
         (frame.map(|x| x * level), Some(next))
     }
 
-    /// Look for places to go on from only so often, in samples.
-    pub fn look_less(&mut self, pause: u32) {
-        self.place = self.place.with_pause(pause);
+    /// Look for places to go on from only so often, in samples, and a part of the most that it can be early.
+    pub fn look_less(&mut self, pause: u32, part: f64) {
+        self.place = self.place.with_pause(pause).with_early(part);
     }
 
     pub fn is_let_go(&self) -> bool {

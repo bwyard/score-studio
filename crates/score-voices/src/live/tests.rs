@@ -480,28 +480,128 @@ fn a_filter_that_resonates_as_much_as_it_can_is_not_much_louder() {
     }
 }
 
+/// The loudness of a second, as the average of the squares.
+fn power(frames: &[Frame]) -> f32 {
+    let sum: f32 = frames.iter().map(|[left, _]| left * left).sum();
+    sum / f32::from(u16::try_from(frames.len()).expect("a second at most"))
+}
+
 #[test]
-fn resonance_stops_at_30_decibels_and_takes_back_what_is_above_12() {
-    for (times, own, wanted, decibels) in [
-        (1.0, None, 1.0, 0.0),
-        (4.0, None, 4.0, 0.0),
-        (0.0, Some(12.0), 0.0, 0.0),
-        (1.0, Some(12.0), 1.0, 0.0),
-        (2.0, Some(12.0), 2.0, -12.0),
-        (4.0, Some(12.0), 2.5, -18.0),
-        (0.5, Some(30.0), 0.5, -3.0),
-        (4.0, Some(-20.0), 1.5, 0.0),
-        (3.0, Some(0.0), 3.0, 0.0),
+fn a_filter_that_resonates_more_does_not_make_a_note_quiet() {
+    let long: Settings = &[("envelope.sustain", 1.0.into())];
+    let sharp: Settings = &[
+        ("filter.Q", 12.0.into()),
+        ("filter.frequency", 440.0.into()),
+    ];
+    for (name, settings) in [
+        ("bass-303", &[] as Settings),
+        ("bass-303", long),
+        ("synth", sharp),
+        ("wobble", &[]),
+        ("pad", &[]),
     ] {
-        let (found, level) = reined(times, own);
+        let instrument = named(name, settings);
+        for n in 0..16_u8 {
+            let hz = 41.2 * (f32::from(n) / 4.0).exp2();
+            let loudness = |resonance: f32| {
+                let mut note =
+                    LiveNote::start(&instrument, at(hz), Knobs { resonance, ..STILL }, RATE);
+                10.0 * power(&heard(&mut note, 24_000)).log10()
+            };
+            let usual = loudness(1.0);
+            for resonance in [1.5, 2.0, 2.5, 4.0] {
+                let quieter = usual - loudness(resonance);
+                assert!(
+                    quieter < 4.0,
+                    "{name} at {hz} Hz is {quieter} dB quieter at {resonance}"
+                );
+            }
+        }
+    }
+}
+
+/// What it is turned down by stands still, so the waves keep their shape.
+#[test]
+fn a_held_tone_that_resonates_is_not_bent() {
+    let long: Settings = &[("envelope.sustain", 1.0.into())];
+    let sharp: Settings = &[
+        ("filter.Q", 30.0.into()),
+        ("filter.frequency", 440.0.into()),
+    ];
+    for (name, settings, hz) in [
+        ("bass-303", long, 400.0),
+        ("bass-303", long, 50.0),
+        ("synth", sharp, 440.0),
+    ] {
+        let mut note = LiveNote::start(
+            &named(name, settings),
+            at(hz),
+            Knobs {
+                resonance: 4.0,
+                ..STILL
+            },
+            RATE,
+        );
+        heard(&mut note, 72_000);
+        let before = note.held;
+        assert!(before < 0.9, "{name}: {before}");
+        for _ in 0..24_000 {
+            note.step();
+            assert!(
+                (note.held / before - 1.0).abs() < 2e-3,
+                "{name}: {} after {before}",
+                note.held
+            );
+        }
+    }
+}
+
+#[test]
+fn a_resonance_that_is_turned_down_fast_does_not_surge() {
+    let settings = &[
+        ("filter.Q", 30.0.into()),
+        ("filter.frequency", 440.0.into()),
+    ];
+    let mut note = LiveNote::start(
+        &named("synth", settings),
+        at(440.0),
+        Knobs {
+            resonance: 4.0,
+            ..STILL
+        },
+        RATE,
+    );
+    let before = loudest(&heard(&mut note, 48_000)[24_000..]);
+    note.turn(Knobs {
+        resonance: 0.0,
+        ..STILL
+    });
+    let after = heard(&mut note, 24_000);
+    assert!(
+        loudest(&after) < 1.05 * before,
+        "{} after {before}",
+        loudest(&after)
+    );
+    let [soon, late] = [&after[7_200..9_600], &after[21_600..]].map(loudest);
+    assert!(soon > 0.8 * late, "{soon} before {late}");
+}
+
+#[test]
+fn a_filter_stops_at_30_decibels() {
+    for (times, own, wanted) in [
+        (4.0, None, 4.0),
+        (0.0, Some(12.0), 0.0),
+        (1.0, Some(12.0), 1.0),
+        (2.0, Some(12.0), 2.0),
+        (4.0, Some(12.0), 2.5),
+        (0.5, Some(30.0), 0.5),
+        (4.0, Some(-20.0), 1.5),
+        (3.0, Some(0.0), 3.0),
+    ] {
+        let found = reined(times, own);
         assert!(
             (found - wanted).abs() < 1e-5,
             "{found} for {times} of {own:?}"
-        );
-        let level = 20.0 * level.log10();
-        assert!(
-            (level - decibels).abs() < 1e-3,
-            "{level} dB for {times} of {own:?}"
         );
     }
     let mut note = a3(&named("bass-303", &[]));
@@ -522,9 +622,9 @@ fn a_level_bends_from_where_it_starts_to_be_too_high() {
         (100.0, MOST),
     ] {
         assert!(
-            (bent(peak) - wanted).abs() < 1e-4,
+            (bent(peak, FULL) - wanted).abs() < 1e-4,
             "{} at {peak}",
-            bent(peak)
+            bent(peak, FULL)
         );
     }
 }
@@ -608,6 +708,28 @@ fn a_note_that_is_cut_off_fades_evenly_in_3_ms() {
         note.cut();
         heard(&mut note, 146);
         assert!(note.is_over(), "{name}");
+    }
+}
+
+/// Too high to be heard is not over: the string still moves.
+#[test]
+fn a_note_that_is_bent_out_of_hearing_comes_back() {
+    for name in [
+        "piano", "guitar", "rhodes", "clavinet", "hammond", "synth", "trumpet", "fmsynth", "fm6",
+    ] {
+        for (hz, rate) in [(3_520.0, 44_100.0), (880.0, 8_000.0)] {
+            let mut note = LiveNote::start(&named(name, &[]), at(hz), STILL, rate);
+            heard(&mut note, 1_000);
+            note.turn(Knobs {
+                pitch: 36.0,
+                ..STILL
+            });
+            heard(&mut note, 4_000);
+            assert!(!note.is_over(), "{name} at {rate}");
+            note.turn(STILL);
+            let after = loudest(&heard(&mut note, 4_000));
+            assert!(after > 1e-3, "{name} at {rate}: {after}");
+        }
     }
 }
 

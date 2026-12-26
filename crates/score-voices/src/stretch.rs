@@ -9,6 +9,8 @@ use crate::sound::{Frame, Sound};
 
 /// Seconds it may be early or late between hits.
 const DRIFT: f64 = 0.012;
+/// Seconds that a note may look for a new place early.
+const EARLY: f64 = 0.006;
 /// Seconds on both sides in which it looks for a place that is alike.
 const SEARCH: f64 = 0.015;
 /// Seconds of a crossfade, which is also how much of the sound is compared.
@@ -163,6 +165,8 @@ pub struct Stretch {
     /// samples, so without this a sound that goes by very fast needs more than a processor has.
     rest: u32,
     pause: u32,
+    /// Seconds that it looks for a new place before it has to.
+    early: f64,
 }
 
 impl Stretch {
@@ -175,10 +179,19 @@ impl Stretch {
         hits: 0,
         rest: 0,
         pause: 0,
+        early: 0.0,
     };
 
     pub fn with_pause(self, pause: u32) -> Self {
         Self { pause, ..self }
+    }
+
+    /// Notes that start together and each have their own part of `EARLY`, from 0 to 1, do not all search at once.
+    pub fn with_early(self, part: f64) -> Self {
+        Self {
+            early: part * EARLY,
+            ..self
+        }
     }
 
     /// Where the tempo has got to, in frames of the file.
@@ -282,9 +295,10 @@ impl Stretch {
         let nearly = NEARLY * sample_rate;
         let off = self.at - self.wanted;
         let is_whole = last.is_none_or(|last| self.at > last + WHOLE * sample_rate);
-        let is_far = off.abs() > DRIFT * sample_rate && is_whole;
+        let is_far = off.abs() > (DRIFT - self.early) * sample_rate && is_whole;
         let is_early = until.is_some_and(|until| {
-            (until.is_last_call && self.at > until.in_one_go + nearly)
+            (until.left <= until.call + self.early * sample_rate
+                && self.at > until.in_one_go + nearly)
                 || (off > nearly && self.at > until.latest)
         });
         if !is_far && !is_early {
@@ -348,8 +362,8 @@ struct Until {
     latest: f64,
     /// From here it plays up to the hit without another jump.
     in_one_go: f64,
-    /// Time to go there: late enough that it is not too far back.
-    is_last_call: bool,
+    /// Samples before the hit when it is time to go there: late enough that it is not too far back.
+    call: f64,
 }
 
 impl Until {
@@ -369,7 +383,7 @@ impl Until {
             fade,
             latest: hit - left.min(2.0 * fade) * pace.pitch,
             in_one_go: hit - left * pace.pitch,
-            is_last_call: left <= call,
+            call,
         }
     }
 }
@@ -566,6 +580,32 @@ mod tests {
             assert!((1..=40).contains(&searches), "{searches} at {tempo}");
             assert!((now.at - now.wanted).abs() < 48_000.0 + 2.0 * tempo);
         }
+    }
+
+    #[test]
+    fn notes_with_a_part_each_do_not_all_search_at_once() {
+        let sound = tape(knocks(), true);
+        let most_at_once = |is_spread: bool| {
+            let mut searches = [0_u32; 48_000 / 64];
+            for n in 0..24_u32 {
+                let part = if is_spread { f64::from(n) / 24.0 } else { 0.0 };
+                let mut now = Stretch::START.with_pause(240).with_early(part);
+                for sample in 0..48_000 {
+                    let pace = Pace {
+                        tempo: 0.8,
+                        pitch: 1.0,
+                    };
+                    let (_, next) = now.step(sound, pace, RATE);
+                    // A hit has to start on time, so what is left to do then stays.
+                    let is_free = next.hits == now.hits;
+                    searches[sample / 64] += u32::from(next.rest == 239 && is_free);
+                    now = next;
+                }
+            }
+            searches.into_iter().max().unwrap_or(0)
+        };
+        assert_eq!(most_at_once(false), 24);
+        assert!(most_at_once(true) <= 8, "{}", most_at_once(true));
     }
 
     #[test]

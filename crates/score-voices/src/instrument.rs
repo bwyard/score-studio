@@ -1,7 +1,8 @@
-use crate::params::{Asked, Params, Takes};
+use crate::params::{Accepts, Asked, Params, Takes};
 use crate::sound::Sound;
 use crate::voices::{self, Missing, NAMES};
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// The shortest release. Less than this clicks.
@@ -48,7 +49,7 @@ impl Setting<'_> {
 }
 
 /// Why an instrument cannot be set up.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Unknown {
     /// There is none with this name. [`Instrument::names`] has them all.
@@ -70,8 +71,8 @@ pub enum Unknown {
         instrument: String,
         /// The name of the setting.
         setting: String,
-        /// What it can be, in words.
-        wanted: String,
+        /// What it can be.
+        wanted: Accepts,
     },
 }
 
@@ -132,8 +133,29 @@ impl Instrument {
         &NAMES
     }
 
+    /// Every setting of an instrument, or of `sample`, and what it can be, in the order of the alphabet.
+    ///
+    /// `filter.Q` is in decibels, from -30 to 30. With the `filter.type` `bandpass` it is a ratio from 0.01 to 100.
+    ///
+    /// ```
+    /// use score_voices::{Accepts, Instrument};
+    ///
+    /// let settings = Instrument::settings("piano")?;
+    /// assert_eq!(settings[2], ("touch".into(), Accepts::Number(0.0..=1.0)));
+    /// # Ok::<(), score_voices::Unknown>(())
+    /// ```
+    pub fn settings(name: &str) -> Result<Vec<(String, Accepts)>, Unknown> {
+        if name != "sample" && !NAMES.contains(&name) {
+            return Err(Unknown::Instrument(name.into()));
+        }
+        Ok(listed(name, Map::new())
+            .into_iter()
+            .filter(|(_, accepts)| *accepts != Accepts::Group)
+            .collect())
+    }
+
     /// An instrument of the song language. A setting inside a group has a dot in its name. A number outside the range of
-    /// its setting counts as the nearest one within it. May allocate, so call it away from the audio thread.
+    /// its setting counts as the nearest one within it, and [`Self::settings`] has the ranges. May allocate, so call it away from the audio thread.
     ///
     /// ```
     /// use score_voices::Instrument;
@@ -169,52 +191,54 @@ impl Instrument {
             voices::Instrument::read(name, params, |_| sound.ok_or(Missing::Instrument))
         };
         let asked = Asked::default();
-        let kind =
-            read(Params::noting(&values, &asked)).map_err(|_| Unknown::Instrument(name.into()))?;
+        let kind = read(Params::noting_in_full(&values, &asked))
+            .map_err(|_| Unknown::Instrument(name.into()))?;
         let asked = asked.into_inner();
-        let Some((path, _)) = settings
+        let unused: Vec<&str> = settings
             .iter()
-            .find(|(path, _)| !asked.contains(ending(path)))
-        else {
+            .map(|(path, _)| *path)
+            .filter(|path| !asked.contains(*path))
+            .collect();
+        let Some(first) = unused.first() else {
             return Ok(Self { kind });
         };
-        // Some settings only count once there is a filter.
-        let mut values = values;
-        let filter = values.entry("filter").or_insert(Value::Null);
-        if !filter.is_object() {
-            *filter = Value::Object(Map::new());
-        }
-        let takes = Takes::default();
-        let _ = read(Params::listing(&values, &takes));
-        let takes = takes.into_inner();
-        Err(match takes.get(*path) {
+        let takes = listed(name, values);
+        // A number in the place of a group is why the settings of the group are not used.
+        let wrong = unused
+            .iter()
+            .find(|path| takes.get(**path) == Some(&Accepts::Group))
+            .unwrap_or(first);
+        Err(match takes.get(*wrong) {
             Some(wanted) => Unknown::Value {
                 instrument: name.into(),
-                setting: (*path).into(),
+                setting: (*wrong).into(),
                 wanted: wanted.clone(),
             },
             None => Unknown::Setting {
                 instrument: name.into(),
-                setting: (*path).into(),
+                setting: (*wrong).into(),
                 choices: takes
-                    .keys()
-                    .filter(|key| {
-                        let group = format!("{key}.");
-                        !takes.keys().any(|other| other.starts_with(&group))
-                    })
-                    .cloned()
+                    .into_iter()
+                    .filter(|(_, accepts)| *accepts != Accepts::Group)
+                    .map(|(path, _)| path)
                     .collect(),
             },
         })
     }
 }
 
-/// How a setting is noted once it is used: by its own name and that of the group around it.
-fn ending(path: &str) -> &str {
-    path.rmatch_indices('.')
-        .nth(1)
-        .and_then(|(dot, _)| path.get(dot + 1..))
-        .unwrap_or(path)
+/// What every setting of an instrument can be, next to these.
+fn listed(name: &str, mut values: Map<String, Value>) -> BTreeMap<String, Accepts> {
+    // Some settings only count once there is a filter.
+    let filter = values.entry("filter").or_insert(Value::Null);
+    if !filter.is_object() {
+        *filter = Value::Object(Map::new());
+    }
+    let takes = Takes::default();
+    let _ = voices::Instrument::read(name, Params::listing(&values, &takes), |_| {
+        Ok(Sound::new(Vec::new()))
+    });
+    takes.into_inner()
 }
 
 /// The settings as a song has them, with groups inside each other.
@@ -256,7 +280,6 @@ fn put(values: &mut Map<String, Value>, path: &str, value: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
 
     fn message(name: &str, settings: &[(&str, Setting)]) -> String {
         Instrument::named(name, settings)
@@ -317,7 +340,7 @@ mod tests {
             ),
             (
                 ("filter", Setting::Number(800.0)),
-                "'filter' of 'synth' has to be settings of its own, each with a name like 'filter.…'",
+                "'filter' of 'synth' has to be a group, whose settings have a dot in their name",
             ),
             (
                 ("filter.Q", Setting::Switch(true)),
@@ -349,6 +372,72 @@ mod tests {
             with("envelope.sustain", 0.0),
             with("envelope.sustain", 0.004)
         );
+    }
+
+    #[test]
+    fn a_setting_counts_by_its_whole_name() {
+        for (name, settings, wrong) in [
+            (
+                "synth",
+                ["envelope.attack", "x.envelope.attack"],
+                "x.envelope.attack",
+            ),
+            (
+                "subsynth",
+                ["filter.adsr.attack", "adsr.attack"],
+                "adsr.attack",
+            ),
+        ] {
+            let message = message(name, &settings.map(|path| (path, 0.5.into())));
+            assert!(
+                message.starts_with(&format!("'{name}' has no setting '{wrong}'")),
+                "{message}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_where_a_group_belongs_is_what_is_wrong() {
+        for settings in [
+            ["envelope.attack", "envelope"],
+            ["envelope", "envelope.attack"],
+        ] {
+            let message = message("synth", &settings.map(|path| (path, 1.0.into())));
+            assert_eq!(
+                message,
+                "'envelope' of 'synth' has to be a group, whose settings have a dot in their name"
+            );
+        }
+    }
+
+    #[test]
+    fn every_setting_of_every_instrument_is_listed_and_can_be_set() {
+        for name in Instrument::names() {
+            for (path, accepts) in Instrument::settings(name).expect(name) {
+                let values: Vec<Setting> = match &accepts {
+                    Accepts::Number(range) => {
+                        assert!(range.start() < range.end(), "{name} {path}");
+                        vec![
+                            Setting::Number(*range.start()),
+                            Setting::Number(*range.end()),
+                        ]
+                    }
+                    Accepts::Words(words) => words.iter().map(|word| Setting::Word(word)).collect(),
+                    Accepts::Switch => vec![true.into(), false.into()],
+                    Accepts::Group => panic!("{name} {path} is a group"),
+                };
+                for value in values {
+                    let found = Instrument::named(name, &[(&path, value)]);
+                    assert!(found.is_ok(), "{name} {path}: {found:?}");
+                }
+            }
+        }
+        let of = |name: &str| Instrument::settings(name).map(|all| all.len());
+        assert_eq!(of("hammond"), Ok(0));
+        assert_eq!(of("banjo"), Err(Unknown::Instrument("banjo".into())));
+        let sample = Instrument::settings("sample").expect("a sample");
+        assert!(sample.contains(&("loop".into(), Accepts::Switch)));
+        assert!(sample.contains(&("fit".into(), Accepts::Number(0.0625..=1_024.0))));
     }
 
     #[test]

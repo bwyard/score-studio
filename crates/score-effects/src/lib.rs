@@ -6,6 +6,9 @@
 //! level goes two thirds of the way in 20 ms, and so does all that shapes a resonator. The length of an echo or a room
 //! fades in over 50 ms.
 //!
+//! Every sample rate from 1,000 to 768,000 works, and what is not a number counts as the lowest. The instruments of
+//! `score-voices` stop at 192,000, because their envelopes would lose time above that.
+//!
 //! A sound that is sent through a [`Resonator`] is only filtered, and never gets more than 6.5 dB louder if it is steady.
 //! Drums come out soft for that, unless they get a [`boost`](ResonatorSettings::boost), which goes for held tones too, or
 //! are played by [`Resonator::strike`].

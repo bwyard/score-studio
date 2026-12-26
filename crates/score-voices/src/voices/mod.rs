@@ -333,6 +333,19 @@ impl Instrument {
         matches!(self, Self::Bass303(_) | Self::Theremin(_))
     }
 
+    /// The highest that its waves get before the filter is said to ring, where the loudest usual ones are from 1 for a synth
+    /// to 2.8 for a wobble far out of tune. The others have no filter that can.
+    #[must_use]
+    pub fn ringing(&self) -> f32 {
+        match self {
+            Self::Synth(_) | Self::Sax(_) => 1.6,
+            Self::Noise(_) => 2.5,
+            Self::Bass303(_) => 3.0,
+            Self::Stack(_) => 3.2,
+            _ => f32::INFINITY,
+        }
+    }
+
     /// The resonance of its filter, if more of that makes it louder.
     #[must_use]
     pub fn decibels(&self) -> Option<f32> {
@@ -526,9 +539,15 @@ impl Voice {
     }
 
     /// For a note that a player holds and turns. Those of a song cost what they cost, so this bounds the work first.
-    pub fn play_by_hand(&mut self, sample_rate: f32) {
-        if let Self::Sample(voice) = self {
-            voice.look_less(whole(f64::from(LOOKING * sample_rate)));
+    pub fn play_by_hand(&mut self, sample_rate: f32, seed: u32) {
+        match self {
+            Self::Sample(voice) => {
+                // Far apart for seeds that follow each other, and 0 for 0.
+                let part = f64::from(seed.wrapping_mul(0x9E37_79B9)) / f64::from(u32::MAX);
+                voice.look_less(whole(f64::from(LOOKING * sample_rate)), part);
+            }
+            Self::Piano(voice) => voice.comes_back = true,
+            _ => {}
         }
     }
 
@@ -1089,7 +1108,7 @@ mod tests {
             };
             let mut song = instrument.start(note).expect("a voice");
             let mut hand = song;
-            hand.play_by_hand(48_000.0);
+            hand.play_by_hand(48_000.0, 0);
             let same = (0..96_000).all(|_| {
                 let frame =
                     |voice: &mut Voice| voice.advance(48_000.0, Motion::STILL).0.map(f32::to_bits);

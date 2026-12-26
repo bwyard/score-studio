@@ -1,5 +1,8 @@
 //! How much of one core notes played by hand need. Run with `cargo run --release -p score-voices --example notes`.
 //! Add `-- 24 piano fm6` for a number of notes and some of the instruments.
+//!
+//! It measures the time on the clock, so the slowest block is often one in which the system did something else. Of 100
+//! blocks, 99 are faster than the number before it, which says more about the notes.
 
 use score_voices::{Instrument, Key, Knobs, LiveNote, Unknown};
 use std::hint::black_box;
@@ -14,8 +17,9 @@ const USUAL: [&str; 12] = [
     "fmsynth", "fm6", "noise",
 ];
 
-/// The share of a core that `count` held notes need on average, and in the slowest block.
-fn load(instrument: &Instrument, count: u16) -> [f64; 2] {
+/// The time on the clock that `count` held notes take, as a share of the time they last: on average, in all but one of 100
+/// blocks, and in the slowest one.
+fn load(instrument: &Instrument, count: u16) -> [f64; 3] {
     let rate = f32::from(RATE);
     // Each on another key. One that has faded is struck again, so all of them always sound.
     let start = |n: u16| {
@@ -29,7 +33,7 @@ fn load(instrument: &Instrument, count: u16) -> [f64; 2] {
     let mut notes: Vec<_> = (0..count).map(start).collect();
     let block = f64::from(BLOCK) / f64::from(RATE);
     let blocks = SECONDS * (RATE / BLOCK);
-    let (mut sum, mut slowest) = (0.0, 0.0_f64);
+    let mut parts = Vec::new();
     for _ in 0..blocks {
         let begin = Instant::now();
         for (n, note) in (0..).zip(&mut notes) {
@@ -40,11 +44,12 @@ fn load(instrument: &Instrument, count: u16) -> [f64; 2] {
                 black_box(note.step());
             }
         }
-        let part = begin.elapsed().as_secs_f64() / block;
-        sum += part;
-        slowest = slowest.max(part);
+        parts.push(begin.elapsed().as_secs_f64() / block);
     }
-    [sum / f64::from(blocks), slowest]
+    let mean = parts.iter().sum::<f64>() / f64::from(blocks);
+    parts.sort_by(f64::total_cmp);
+    let at = |place: usize| parts.get(place).copied().unwrap_or_default();
+    [mean, at(parts.len() * 99 / 100), at(parts.len() - 1)]
 }
 
 fn main() -> Result<(), Unknown> {
@@ -59,14 +64,15 @@ fn main() -> Result<(), Unknown> {
     } else {
         names
     };
-    println!("{count} notes at once, share of one core on average and in the slowest block:");
+    println!("{count} notes at once, share of one core on the clock:");
+    println!(
+        "{:<16}{:>8} {:>8} {:>8}",
+        "", "average", "99 of 100", "slowest"
+    );
     for name in names {
-        let [usual, slowest] = load(&Instrument::named(&name, &[])?, count);
-        println!(
-            "{name:<16}{:>7.1}% {:>7.1}%",
-            100.0 * usual,
-            100.0 * slowest
-        );
+        let [mean, most, slowest] =
+            load(&Instrument::named(&name, &[])?, count).map(|share| 100.0 * share);
+        println!("{name:<16}{mean:>7.1}% {most:>8.1}% {slowest:>7.1}%");
     }
     Ok(())
 }

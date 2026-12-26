@@ -17,12 +17,13 @@ const MOST_TIMES: f32 = 4.0;
 const FULL: f32 = 1.85;
 /// No note gets louder than this.
 const MOST: f32 = 2.2;
-/// Seconds in which a note that was held back comes about two thirds of the way back.
-const FREED: f32 = 0.2;
+/// Seconds after its last loud wave that a note is held back, which is longer than a wave of the lowest keys. So a held
+/// tone is only turned down, and keeps its shape.
+const HELD: f32 = 0.04;
+/// Seconds in which it then comes about two thirds of the way back.
+const FREED: f32 = 0.08;
 /// The most that a filter resonates, in decibels, which is also the most that a setting asks for.
 const RINGING: f32 = 30.0;
-/// Above this many, the level falls by as many decibels as the resonance rises. A bass-303 has these as usual.
-const RINGS: f32 = 12.0;
 /// Seconds that even the shortest tap sounds before its key counts as let go.
 const TAP: f32 = 0.02;
 /// Samples between two looks at the clocks of a voice.
@@ -35,7 +36,8 @@ pub struct Key {
     pub hz: Option<f32>,
     /// How hard it is hit, from 0 to 4, where 1 is as usual.
     pub velocity: f32,
-    /// For what is a little different in every hit. The same seed gives the same note.
+    /// For what is a little different in every hit. The same seed gives the same note. Fitted sounds that start together
+    /// cost least with a seed each, because then they do not all look for a place to go on from at the same moment.
     pub seed: u32,
 }
 
@@ -59,7 +61,13 @@ pub struct Knobs {
     pub pitch: f32,
     /// Octaves added to the frequency of the filter, up to 20 either way.
     pub filter: f32,
-    /// Multiplies the resonance of the filter in decibels, from 0 to 4.
+    /// Multiplies the resonance of the filter in decibels, from 0 to 4. A low-pass or high-pass filter stops at 30 decibels,
+    /// which is 2.5 times the usual 12 of a bass-303.
+    ///
+    /// The level is not turned down for it, so a key near the filter screams and the others keep their weight. Only once
+    /// the note itself gets too loud is all of it held back: a bass-303 at 2.2, as any note, and the others at about twice
+    /// the level they usually have. The gain moves with the loudest waves and stands still for a held tone, which so keeps
+    /// its shape. The same goes for a high resonance in the settings.
     pub resonance: f32,
     /// Multiplies how far one sine bends another, from 0 to 4.
     pub index: f32,
@@ -114,31 +122,18 @@ impl Knobs {
     }
 }
 
-/// How much of its resonance a filter with so many decibels gets when they are multiplied, and how loud it then is.
-fn reined(times: f32, decibels: Option<f32>) -> (f32, f32) {
-    let Some(own) = decibels else {
-        return (times, 1.0);
-    };
-    let wanted = own * times;
-    let times = if wanted.abs() > RINGING {
-        RINGING / own.abs()
-    } else {
-        times
-    };
-    let over = own * times - RINGS;
-    // A setting of 12 is not exactly that once it has been worked out.
-    let level = if over > 0.01 {
-        10.0_f32.powf(-over / 20.0)
-    } else {
-        1.0
-    };
-    (times, level)
+/// How many times its resonance a filter with so many decibels gets.
+fn reined(times: f32, decibels: Option<f32>) -> f32 {
+    match decibels {
+        Some(own) if (own * times).abs() > RINGING => RINGING / own.abs(),
+        _ => times,
+    }
 }
 
-/// A level that is too high, bent towards the most there is.
-fn bent(peak: f32) -> f32 {
-    let room = MOST - FULL;
-    MOST - room * (-(peak - FULL) / room).exp()
+/// A peak above `full`, bent towards a little more than that.
+fn bent(peak: f32, full: f32) -> f32 {
+    let room = full * (MOST / FULL - 1.0);
+    full + room - room * (-(peak - full) / room).exp()
 }
 
 /// The same as [`closer`] for a tempo, which is a very small number.
@@ -192,10 +187,11 @@ pub struct LiveNote {
     /// Decibels of its filter.
     decibels: Option<f32>,
     level: f32,
-    /// Makes up for a filter that resonates a lot.
-    quieter: f32,
-    /// What is left of its level after it was too loud, 1 for all of it.
+    /// The level at which its filter is held back, next to that of the note.
+    ringing: f32,
+    /// What is left of its level after it was too loud, 1 for all of it, and samples before it comes back.
     held: f32,
+    held_for: f32,
     now: Motion,
     wanted: Motion,
     is_turning: bool,
@@ -212,13 +208,14 @@ pub struct LiveNote {
 impl LiveNote {
     /// Press a key. It goes on until [`Self::release`], or until its sound has faded, as that of a drum or string does.
     ///
-    /// The sample rate is in samples a second, from 8,000 to 192,000. One out of that range counts as the nearest within
-    /// it, so a rate in kHz, such as 48.0, plays at the wrong pitch. A sound file has to be at this rate already. What is
+    /// The sample rate can be 1,000 to 192,000. One outside counts as the nearest of those, and what is not a number as the
+    /// lowest, so a rate in kHz, such as 48.0, plays at the wrong pitch. The effects of `score-effects` go up to 768,000,
+    /// but there the envelopes here would lose time. A sound file has to be at this rate already. What is
     /// made of noise changes its level with the rate: next to 48,000, `noise` is 5.6 dB quieter at 192,000, and
     /// `hihat808` 17 dB quieter at 22,050, because most of it is above what that rate can hold.
     #[must_use]
     pub fn start(instrument: &Instrument, key: Key, knobs: Knobs, sample_rate: f32) -> Self {
-        let sample_rate = within(sample_rate, 8_000.0, 192_000.0, 48_000.0);
+        let sample_rate = within(sample_rate, 1_000.0, 192_000.0, 1_000.0);
         let velocity = within(key.velocity, 0.0, MOST_TIMES, 1.0);
         let hz = key
             .hz
@@ -231,8 +228,10 @@ impl LiveNote {
         };
         let now = knobs.motion(bend, sample_rate);
         let decibels = instrument.decibels();
-        let (resonance, quieter) = reined(now.resonance, decibels);
-        let now = Motion { resonance, ..now };
+        let now = Motion {
+            resonance: reined(now.resonance, decibels),
+            ..now
+        };
         let note = Note {
             frequency,
             bend,
@@ -245,7 +244,7 @@ impl LiveNote {
         };
         let mut voice = instrument.start(note);
         if let Some(voice) = &mut voice {
-            voice.play_by_hand(sample_rate);
+            voice.play_by_hand(sample_rate, key.seed);
         }
         Self {
             voice,
@@ -254,8 +253,9 @@ impl LiveNote {
             bend,
             decibels,
             level: velocity * instrument.default_gain(),
-            quieter,
+            ringing: instrument.ringing(),
             held: 1.0,
+            held_for: 0.0,
             now,
             wanted: now,
             is_turning: false,
@@ -287,7 +287,7 @@ impl LiveNote {
             self.knobs = knobs;
             let wanted = knobs.motion(self.bend, self.sample_rate);
             self.wanted = Motion {
-                resonance: reined(wanted.resonance, self.decibels).0,
+                resonance: reined(wanted.resonance, self.decibels),
                 ..wanted
             };
             self.is_turning = true;
@@ -322,7 +322,7 @@ impl LiveNote {
         }
         self.sounded += 1;
         let (frame, goes_on) = voice.advance(self.sample_rate, self.now);
-        let level = self.level * self.now.level * self.quieter;
+        let level = self.level * self.now.level;
         let left = self.left;
         if self.is_cut {
             self.left -= 1.0 / (CUT * self.sample_rate);
@@ -339,11 +339,16 @@ impl LiveNote {
         }
     }
 
-    /// How much of its level a note keeps that wants to be so loud. It gives way at once, and comes back slowly.
+    /// How much of its level a note keeps that wants to be so loud. It gives way at once, and comes back once its waves have
+    /// been lower for a while.
     fn held_back(&mut self, peak: f32) -> f32 {
+        let full = FULL.min(self.ringing * self.level * self.now.level);
         let now = peak * self.held;
-        if now > FULL {
-            self.held = bent(peak).min(now) / peak;
+        if now > full {
+            self.held = bent(peak, full).min(now) / peak;
+            self.held_for = HELD * self.sample_rate;
+        } else if self.held_for > 0.0 {
+            self.held_for -= 1.0;
         } else if self.held < 1.0 {
             self.held = closer(self.held, 1.0, 1.0 / (FREED * self.sample_rate));
         }
@@ -364,7 +369,6 @@ impl LiveNote {
             drive: closer(now.drive, wanted.drive, share),
             tempo: faster(now.tempo, wanted.tempo, share),
         };
-        self.quieter = reined(self.now.resonance, self.decibels).1;
         self.is_turning = self.now != self.wanted;
     }
 }

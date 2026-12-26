@@ -3,13 +3,39 @@ use prime_osc::AdsrParams;
 use serde_json::{Map, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::ops::RangeInclusive;
 
 /// Names of the settings an instrument has asked for.
 pub type Asked = RefCell<BTreeSet<String>>;
 
 /// What each setting can be, by its full name.
-pub type Takes = RefCell<BTreeMap<String, String>>;
+pub type Takes = RefCell<BTreeMap<String, Accepts>>;
+
+/// What a setting can be.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Accepts {
+    /// A number from the first to the last. One outside counts as the nearest of those.
+    Number(RangeInclusive<f32>),
+    /// One of these words.
+    Words(Vec<String>),
+    /// On or off.
+    Switch,
+    /// Nothing by itself. Its settings have a dot in their name, as in `filter.frequency`.
+    Group,
+}
+
+impl fmt::Display for Accepts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Number(range) => write!(f, "a number from {} to {}", range.start(), range.end()),
+            Self::Words(words) => write!(f, "'{}'", words.join("' or '")),
+            Self::Switch => write!(f, "true or false"),
+            Self::Group => write!(f, "a group, whose settings have a dot in their name"),
+        }
+    }
+}
 
 /// Instrument settings as the song wrote them.
 #[derive(Clone, Copy, Debug)]
@@ -20,6 +46,8 @@ pub struct Params<'a> {
     /// Name of the group these settings are in, and of the one around it.
     group: Option<&'a str>,
     outer: Option<&'a str>,
+    /// Whether a used setting is noted by its full name. The engine leaves out the group around its group.
+    is_full: bool,
 }
 
 impl<'a> Params<'a> {
@@ -32,6 +60,7 @@ impl<'a> Params<'a> {
             takes: None,
             group: None,
             outer: None,
+            is_full: false,
         }
     }
 
@@ -43,6 +72,14 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// The same, by full names.
+    pub fn noting_in_full(params: &'a Map<String, Value>, asked: &'a Asked) -> Self {
+        Self {
+            is_full: true,
+            ..Self::noting(params, asked)
+        }
+    }
+
     /// Note what every setting that is asked for can be.
     pub fn listing(params: &'a Map<String, Value>, takes: &'a Takes) -> Self {
         Self {
@@ -51,22 +88,26 @@ impl<'a> Params<'a> {
         }
     }
 
-    fn list(self, name: &str, what: impl FnOnce() -> String) {
+    fn path(self, name: &str, outer: Option<&str>) -> String {
+        let path: Vec<&str> = [outer, self.group, Some(name)]
+            .into_iter()
+            .flatten()
+            .collect();
+        path.join(".")
+    }
+
+    fn list(self, name: &str, what: impl FnOnce() -> Accepts) {
         if let Some(takes) = self.takes {
-            let path: Vec<&str> = [self.outer, self.group, Some(name)]
-                .into_iter()
-                .flatten()
-                .collect();
-            takes.borrow_mut().insert(path.join("."), what());
+            takes
+                .borrow_mut()
+                .insert(self.path(name, self.outer), what());
         }
     }
 
     fn note(self, name: &str) {
         if let Some(asked) = self.asked {
-            asked.borrow_mut().insert(match self.group {
-                Some(group) => format!("{group}.{name}"),
-                None => name.to_string(),
-            });
+            let outer = self.outer.filter(|_| self.is_full);
+            asked.borrow_mut().insert(self.path(name, outer));
         }
     }
 
@@ -91,9 +132,7 @@ impl<'a> Params<'a> {
 
     /// A number kept within `range`, or `None` when the song does not set it.
     pub fn number(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
-        self.list(name, || {
-            format!("a number from {} to {}", range.start(), range.end())
-        });
+        self.list(name, || Accepts::Number(range.clone()));
         let value = self.get(name, Value::as_f64)?;
         Some(narrow(value).clamp(*range.start(), *range.end()))
     }
@@ -106,7 +145,7 @@ impl<'a> Params<'a> {
 
     /// On or off, or `None` when the song does not say.
     pub fn choice(self, name: &str) -> Option<bool> {
-        self.list(name, || "true or false".into());
+        self.list(name, || Accepts::Switch);
         self.get(name, Value::as_bool)
     }
 
@@ -118,11 +157,7 @@ impl<'a> Params<'a> {
     /// The choice a word stands for.
     pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
         self.list(name, || {
-            let words: Vec<String> = choices
-                .iter()
-                .map(|(word, _)| format!("'{word}'"))
-                .collect();
-            words.join(" or ")
+            Accepts::Words(choices.iter().map(|(word, _)| (*word).into()).collect())
         });
         self.get(name, |value| {
             let word = value.as_str()?;
@@ -140,9 +175,7 @@ impl<'a> Params<'a> {
     /// The settings inside a setting.
     #[must_use]
     pub fn group(self, name: &'a str) -> Self {
-        self.list(name, || {
-            format!("settings of its own, each with a name like '{name}.…'")
-        });
+        self.list(name, || Accepts::Group);
         Self {
             values: self.get(name, Value::as_object),
             group: Some(name),
