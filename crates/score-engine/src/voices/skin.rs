@@ -150,3 +150,19 @@ impl Skin {
         (sound, (!fade.is_over(age)).then_some(self))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn toms_and_congas_start_where_the_song_says_and_a_rimshot_never_falls() {
+        let bent = json!({ "pitchFrom": 12, "pitchFall": 0.5 });
+        let params = Params::new(bent.as_object().expect("settings"));
+        for (name, expected) in [("tom", 12.0), ("conga", 12.0), ("rimshot", 0.0)] {
+            let settings = SkinSettings::read(name, params).expect("a drum");
+            assert_eq!(settings.pitch_from, expected, "{name}");
+        }
+    }
+}
