@@ -301,6 +301,22 @@ mod tests {
     }
 
     #[test]
+    fn a_flute_starts_with_the_breath_that_a_movement_gives_it() {
+        let half = Motion {
+            drive: 0.5,
+            ..Motion::STILL
+        };
+        let (mut moved, mut set) = (flute(0.8), flute(0.4));
+        for n in 0..4_800 {
+            let both = [
+                moved.step(48_000.0, half),
+                set.step(48_000.0, Motion::STILL),
+            ];
+            assert_eq!(both[0], both[1], "at {n}");
+        }
+    }
+
+    #[test]
     fn the_jet_is_where_the_half_wave_around_half_a_wave_ago_says() {
         for waves in [0, 10] {
             let mut blown = flute(0.5);

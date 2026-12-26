@@ -369,6 +369,43 @@ fn a_knob_arrives() {
     assert_eq!(note.now, note.wanted);
 }
 
+#[test]
+fn every_knob_covers_two_thirds_of_its_way_in_20_ms() {
+    let places = |motion: Motion| {
+        [
+            ("level", motion.level),
+            ("pitch", motion.pitch),
+            ("filter", motion.filter),
+            ("resonance", motion.resonance),
+            ("index", motion.index),
+            ("detune", motion.detune),
+            ("drive", motion.drive),
+            ("position", motion.position),
+            ("air", motion.air),
+        ]
+    };
+    let mut note = a3(&named("blown", &[]));
+    let from = places(note.now);
+    note.turn(Knobs {
+        level: 0.5,
+        pitch: 12.0,
+        filter: 1.0,
+        resonance: 2.0,
+        index: 2.0,
+        detune: 2.0,
+        drive: 2.0,
+        position: -0.5,
+        air: 3.0,
+        bar: 2.0,
+    });
+    let to = places(note.wanted);
+    heard(&mut note, 960);
+    for (((name, now), (_, from)), (_, to)) in places(note.now).into_iter().zip(from).zip(to) {
+        let covered = (now - from) / (to - from);
+        assert!((covered - 0.632).abs() < 0.002, "{name}: {covered}");
+    }
+}
+
 /// The loudest of some low and high keys.
 fn peak(instrument: &Instrument, knobs: Knobs) -> f32 {
     [55.0, 110.0, 220.0, 400.0, 880.0, 1_760.0]

@@ -357,7 +357,7 @@ impl Wave {
     pub fn start(note: Note, hz: f32, touch: f32, times: AdsrParams) -> Self {
         Self {
             hz,
-            steps: steps(hz),
+            steps: steps(hz * note.bend),
             touch: note.velocity.max(0.01).powf(1.5 * touch),
             long: Ring::filled(|_| 0.0),
             short: Ring::filled(|_| 0.0),
@@ -646,8 +646,15 @@ mod tests {
         );
     }
 
-    fn wave(hz: f32, velocity: f32, gate: u32) -> Wave {
-        let note = Note {
+    const SHORT: AdsrParams = AdsrParams {
+        attack: 0.0,
+        decay: 0.0,
+        sustain: 1.0,
+        release: 0.0,
+    };
+
+    fn note(hz: f32, velocity: f32, gate: u32) -> Note {
+        Note {
             frequency: Some(hz),
             velocity,
             seed: 1,
@@ -656,14 +663,11 @@ mod tests {
             accent: false,
             slide: false,
             time: 0.0,
-        };
-        let times = AdsrParams {
-            attack: 0.0,
-            decay: 0.0,
-            sustain: 1.0,
-            release: 0.0,
-        };
-        Wave::start(note, hz, 1.0, times)
+        }
+    }
+
+    fn wave(hz: f32, velocity: f32, gate: u32) -> Wave {
+        Wave::start(note(hz, velocity, gate), hz, 1.0, SHORT)
     }
 
     #[test]
@@ -673,6 +677,22 @@ mod tests {
             ..Motion::STILL
         };
         assert_near(wave(440.0, 1.0, 1).rate(RATE, motion), 64.0 * 220.0, 0.01);
+    }
+
+    #[test]
+    fn a_note_has_the_steps_of_the_pitch_it_is_moved_to() {
+        for (hz, bend, wanted) in [
+            (196.0, 12.0, 64.0),
+            (196.0, 1.5, 128.0),
+            (440.0, 0.25, 256.0),
+            (440.0, 1.0, 64.0),
+        ] {
+            let note = Note {
+                bend,
+                ..note(hz, 1.0, 1)
+            };
+            assert_near(Wave::start(note, hz, 1.0, SHORT).steps, wanted, 0.0);
+        }
     }
 
     #[test]

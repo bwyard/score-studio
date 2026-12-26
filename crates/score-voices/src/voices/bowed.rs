@@ -227,6 +227,42 @@ mod tests {
     }
 
     #[test]
+    fn the_bow_starts_where_and_as_hard_as_a_movement_says() {
+        let settings = BowedSettings {
+            level: AdsrParams {
+                attack: 0.0,
+                decay: 0.0,
+                sustain: 1.0,
+                release: 0.0,
+            },
+            pressure: 0.8,
+            position: 0.2,
+            brightness: 0.5,
+            touch: 0.0,
+            body: 1.0,
+        };
+        let note = Note {
+            frequency: Some(100.0),
+            velocity: 1.0,
+            seed: 1,
+            gate: u32::MAX,
+            bend: 1.0,
+            accent: false,
+            slide: false,
+            time: 0.0,
+        };
+        let mut bowed = Bowed::start(settings, note);
+        let motion = Motion {
+            drive: 0.5,
+            position: 0.5,
+            ..Motion::STILL
+        };
+        bowed.step(48_000.0, motion);
+        assert_near(bowed.place, place(0.7), 1e-6);
+        assert_near(bowed.pull, pull(0.4, place(0.7)), 1e-6);
+    }
+
+    #[test]
     fn the_string_sticks_until_the_bow_pulls_too_little_and_then_slips_by_the_curve() {
         let (pull, halfway) = (0.3, 0.05);
         for apart in [-0.2, 0.0, 0.1, 0.239] {
