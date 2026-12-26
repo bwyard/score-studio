@@ -43,6 +43,16 @@ const placesIn = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<Place> =>
 const samePlace = (a: Place) => (b: Place): boolean => a.from === b.from && a.to === b.to
 const eachOnce = (places: ReadonlyArray<Place>): ReadonlyArray<Place> => places.filter((place, i) => places.findIndex(samePlace(place)) === i)
 
+const beatsOf = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<number> => [...new Set(tracks.flatMap(({ notes }) => notes.map(({ beat }) => beat)))]
+
+/** The steps of the bar before that the row of the new bar has as well. */
+const alsoIn = ({ score }: SoundingBar, before: ReadonlyArray<ScoreTrack>): ReadonlyArray<ScoreTrack> => before
+  .map(track => {
+    const beats = beatsOf(score.tracks.filter(({ id, silent }) => id === track.id && !silent))
+    return { ...track, notes: track.notes.filter(({ beat }) => beats.includes(beat)) }
+  })
+  .filter(({ notes }) => notes.length > 0)
+
 const NONE: Lights = { places: [], steps: [] }
 
 /**
@@ -65,9 +75,7 @@ export const lightsAt = (bars: { readonly bar?: SoundingBar; readonly before?: S
   const own = litTracks(bar, isGlowing(bar))
   // The places of another version are not the places of this one.
   const rest = before === undefined || before.version !== bar.version ? [] : litTracks(before, isGlowing(before))
-  const steps = bar.score.tracks.map(({ id, notes }) => {
-    const lit = [...own, ...rest].filter(track => track.id === id).flatMap(track => track.notes.map(({ beat }) => beat))
-    return { track: id, beats: [...new Set(notes.map(({ beat }) => beat))].filter(beat => lit.includes(beat)) }
-  })
-  return { places: placesIn([...own, ...rest]), steps: steps.filter(({ beats }) => beats.length > 0) }
+  const lit = [...own, ...alsoIn(bar, rest)]
+  const steps = [...new Set(lit.map(({ id }) => id))].map(id => ({ track: id, beats: beatsOf(lit.filter(track => track.id === id)) }))
+  return { places: placesIn([...own, ...rest]), steps }
 }
