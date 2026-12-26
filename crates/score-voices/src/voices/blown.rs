@@ -134,26 +134,28 @@ fn reed(both: f32) -> f32 {
 impl Blown {
     pub fn start(settings: BlownSettings, note: Note) -> Self {
         let hz = note.frequency.unwrap_or(440.0);
-        let mut wave = Wave::start(note, hz, settings.touch, settings.level);
-        let steps = wave.steps;
-        // Already swinging as it will, so that it is on the right pitch from the start.
-        let swing = swing(settings.breath) / FRAC_PI_2;
-        wave.long = Ring::filled(|ago| {
+        Self {
+            settings,
+            jet: Sum::default(),
+            wave: Wave::start(note, hz, settings.touch, settings.level),
+        }
+    }
+
+    /// Already swinging as it will, so that it is on the right pitch from the start.
+    fn settle(&mut self, breath: f32) {
+        let steps = self.wave.steps;
+        let swing = swing(breath) / FRAC_PI_2;
+        let mouth = self.settings.mouth;
+        self.wave.long = Ring::filled(|ago| {
             let sine = lfo_sine((1.0 - ago / steps).rem_euclid(1.0));
-            match settings.mouth {
+            match mouth {
                 Mouth::Jet => jet(ASIDE + swing * sine) - jet(ASIDE),
                 Mouth::Reed => 0.3 * sine,
             }
         });
         let steps = whole(f64::from(steps)) as usize;
-        let mut jet = Sum::default();
         for ago in steps / 4 + 1..=steps * 3 / 4 {
-            jet.step(wave.long.ago(ago), 0.0);
-        }
-        Self {
-            settings,
-            jet,
-            wave,
+            self.jet.step(self.wave.long.ago(ago), 0.0);
         }
     }
 
@@ -162,6 +164,9 @@ impl Blown {
         let settings = self.settings;
         let rate = self.wave.rate(sample_rate, motion);
         let breath = (settings.breath * motion.drive).clamp(0.0, 1.0);
+        if self.wave.is_new() {
+            self.settle(breath);
+        }
         let open = BRIGHTER * settings.brightness + 1.5 * (breath - 0.5);
         let corner = match settings.mouth {
             Mouth::Jet => OPEN.min(FURTHEST * rate / self.wave.steps),
