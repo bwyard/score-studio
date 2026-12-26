@@ -98,6 +98,19 @@ mod tests {
     }
 
     #[test]
+    fn a_fade_is_there_only_when_it_has_ended_at_what_is_wanted() {
+        let pace = Pace::at(RATE);
+        let mut fade = Fade::still(1);
+        assert!(fade.is_at(1) && !fade.is_at(2));
+        fade.toward(2, pace);
+        assert!(!fade.is_at(1) && !fade.is_at(2));
+        for _ in 0..2_401 {
+            fade.toward(2, pace);
+        }
+        assert!(fade.is_at(2) && !fade.is_at(1));
+    }
+
+    #[test]
     fn a_fade_ends_before_the_next_one_begins() {
         let pace = Pace::at(RATE);
         let mut fade = Fade::still(0.0_f32);

@@ -508,6 +508,40 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_turned_by_itself_arrives_and_then_nothing_moves() {
+        let later = ReverbSettings { wait: 0.1, ..ROOM };
+        let mut room = Reverb::new(ROOM, RATE);
+        for _ in 0..2_402 {
+            room.step([0.0; 2], later);
+        }
+        assert!(!room.is_moving);
+        assert!(room.wait.is_at(samples(0.1, RATE) + 1));
+    }
+
+    /// The signs of the lines cancel in the matrix, all but the little by which the loops differ. So for a steady push
+    /// every line rings almost as if it were alone.
+    #[test]
+    fn a_steady_push_goes_around_each_line_by_itself() {
+        let settings = ReverbSettings {
+            length: 0.5,
+            ..ROOM
+        };
+        let heard = answer(settings, 2.0);
+        for side in [0, 1] {
+            let sum: f32 = heard.iter().map(|frame| frame[side]).sum();
+            let expected: f32 = SECONDS
+                .iter()
+                .map(|pair| {
+                    let left =
+                        10.0_f32.powf(-3.0 * pair[side] * settings.scale() / settings.length);
+                    0.25 * left / (1.0 - left)
+                })
+                .sum();
+            assert!((sum / expected - 1.0).abs() < 0.03, "{sum}, not {expected}");
+        }
+    }
+
+    #[test]
     fn values_that_are_no_numbers_do_no_harm() {
         for wild in [f32::NAN, f32::INFINITY, -1.0, 1e30] {
             let settings = ReverbSettings {
