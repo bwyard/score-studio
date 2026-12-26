@@ -199,7 +199,10 @@ test('F2 behind a command tells about that command', async ({ studio }) => {
 
 test('details never cover the list, however small the window is', async ({ studio }) => {
   const { page } = studio
-  await studio.write("bass('a2')")
+  // The tracks leave less room for the code.
+  await studio.play()
+  await studio.nextBar()
+  await studio.add("bass('a2')")
   for (const [width, height] of [[360, 420], [360, 640], [390, 844], [720, 390], [1440, 900]] as const) {
     await page.setViewportSize({ width, height })
     await studio.code.focus()
@@ -208,7 +211,8 @@ test('details never cover the list, however small the window is', async ({ studi
     await expect(list(studio)).toBeVisible()
     await page.keyboard.press('ArrowDown')
     await expect(list(studio).getByRole('option', { selected: true })).toBeVisible()
-    await expect(page.locator('.cm-completionInfo')).toBeAttached()
+    // It gets its place a moment after it is there.
+    await expect(page.locator('.cm-completionInfo')).toHaveAttribute('style', /./)
     const [words, details] = [await list(studio).boundingBox(), await page.locator('.cm-completionInfo').boundingBox()]
     const isApart = details === null || details.y + details.height <= words!.y + 2 || details.y >= words!.y + words!.height - 2
       || details.x >= words!.x + words!.width - 2 || details.x + details.width <= words!.x + 2

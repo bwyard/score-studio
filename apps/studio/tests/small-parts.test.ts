@@ -150,7 +150,7 @@ describe('the tracks', () => {
     const [kick, hat] = [looksOf('kick'), looksOf('hat')]
     expect(kick.name).not.toBe(hat.name)
     expect(kick.steps).not.toBe(hat.steps)
-    await expect.element(page.getByRole('listitem').filter({ hasText: 'hat' })).toHaveTextContent(/silent/)
+    await expect.element(page.getByRole('listitem').filter({ hasText: 'silent' })).toHaveTextContent('hat silent')
   })
 })
 

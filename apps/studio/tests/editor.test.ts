@@ -162,6 +162,17 @@ describe('the editor', () => {
     expect(editor.cursor()).toBe(14)
   })
 
+  it('takes back what was typed after it first, and then all of it', async () => {
+    const editor = show("kick('x')")
+    editor.insert({ from: 9, to: 9 }, { text: '.vol()', cursor: 5 })
+    await userEvent.keyboard('1')
+    expect(editor.text()).toBe("kick('x').vol(1)")
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect(editor.text()).toBe("kick('x').vol()")
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect(editor.text()).toBe("kick('x')")
+  })
+
   it('takes a word with Tab only when somebody went to it', async () => {
     const editor = show('', { help: helpWith(drum) })
     await userEvent.keyboard('k')
@@ -172,7 +183,7 @@ describe('the editor', () => {
     await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
     await userEvent.keyboard('{Tab}')
     expect(editor.text()).toBe("kick('k')")
-    await expect.element(page.getByRole('textbox', { name: 'Song' })).not.toHaveFocus()
+    expect(document.activeElement?.shadowRoot ?? null).toBeNull()
   })
 
   it('explains the last command when the cursor is behind it', () => {
