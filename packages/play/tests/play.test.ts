@@ -112,4 +112,4 @@ it('works as a command: edits are heard, a broken one is explained, and it stops
   await sees(/Seed \d+ plays from bar/)
   expect(await exit).toBe(0)
   expect(output.text).not.toContain('nothing')
-}, 20_000)
+})
