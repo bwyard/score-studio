@@ -31,6 +31,7 @@
 mod chorus;
 mod distortion;
 mod echo;
+mod flanger;
 mod glide;
 mod limiter;
 mod past;
@@ -42,6 +43,7 @@ mod test_support;
 pub use chorus::{Chorus, ChorusSettings};
 pub use distortion::{Curve, Distortion, DistortionSettings};
 pub use echo::{Echo, EchoSettings, beats};
+pub use flanger::{Flanger, FlangerSettings};
 pub use limiter::{Limiter, LimiterSettings};
 pub use past::Past;
 pub use reverb::{Reverb, ReverbSettings};

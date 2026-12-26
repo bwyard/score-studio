@@ -5,11 +5,9 @@ use crate::convert::{exact, narrow, whole};
 use crate::params::Params;
 use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
-use score_effects::{ChorusSettings, Past};
+use score_effects::{ChorusSettings, FlangerSettings};
 
 const FASTEST: f32 = 50.0;
-/// The shortest delay of a flanger in seconds, and how much longer it gets at full depth.
-const FLANGER: (f32, f32) = (0.000_3, 0.007);
 /// The lowest place of a phaser's notches in Hz, and how many octaves they move at full depth.
 const PHASER: (f32, f32) = (200.0, 4.0);
 const MOST_STAGES: usize = 12;
@@ -54,30 +52,12 @@ pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
     }
 }
 
-/// A copy so close behind that the two cancel each other at evenly spaced pitches, which sweep.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Flanger {
-    rate: f32,
-    depth: f32,
-    pub feedback: f32,
-}
-
-impl Flanger {
-    pub fn read(params: Params) -> Self {
-        Self {
-            rate: rate(params, 0.25),
-            depth: depth(params),
-            feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.5),
-        }
-    }
-
-    /// The longest it looks back, in seconds.
-    pub const REACH: f32 = FLANGER.0 + FLANGER.1;
-
-    pub fn at(&self, past: &Past<Frame>, time: Time) -> Frame {
-        let height = height(lfo_triangle(time.phase(self.rate)));
-        let late = (FLANGER.0 + FLANGER.1 * self.depth * height) * time.sample_rate;
-        past.between(late.max(1.0))
+pub fn flanger(params: Params, amount: f32) -> FlangerSettings {
+    FlangerSettings {
+        amount,
+        rate: rate(params, 0.25),
+        depth: depth(params),
+        feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.5),
     }
 }
 
@@ -182,15 +162,6 @@ mod tests {
         }
     }
 
-    /// A past in which every value says how many samples ago it was.
-    fn ages() -> Past<Frame> {
-        const LENGTH: u16 = 1_000;
-        (0..LENGTH).fold(Past::silent(usize::from(LENGTH)), |mut past, n| {
-            past.append([f32::from(LENGTH - n); 2]);
-            past
-        })
-    }
-
     #[test]
     fn a_song_sets_the_chorus() {
         let read = |params: Value| chorus(Params::new(params.as_object().expect("settings")), 0.5);
@@ -208,19 +179,19 @@ mod tests {
     }
 
     #[test]
-    fn a_flanger_sweeps_between_its_shortest_and_longest_delay() {
-        let flanger = read(json!({ "depth": 1, "rate": 1 }), Flanger::read);
-        let past = ages();
-        let all = (0..48).map(|n| flanger.at(&past, time(n * 1_000))[0]);
-        let (least, most) = all.fold((f32::MAX, 0.0_f32), |(a, b), x| (a.min(x), b.max(x)));
-        assert!((least - 0.000_3 * RATE).abs() < 0.1, "{least}");
-        assert!((most - 0.007_3 * RATE).abs() < 0.1, "{most}");
-        assert!((most - Flanger::REACH * RATE).abs() < 0.1, "{most}");
-
-        let half = read(json!({ "depth": 0.5, "rate": 1 }), Flanger::read);
-        let all = (0..48).map(|n| half.at(&past, time(n * 1_000))[0]);
-        let most = all.fold(0.0_f32, f32::max);
-        assert!((most - 0.003_8 * RATE).abs() < 0.1, "{most}");
+    fn a_song_sets_the_flanger() {
+        let read = |params: Value| flanger(Params::new(params.as_object().expect("settings")), 0.5);
+        assert_eq!(read(json!({})), FlangerSettings::default());
+        let expected = FlangerSettings {
+            amount: 0.5,
+            rate: 2.0,
+            depth: 1.0,
+            feedback: 0.9,
+        };
+        assert_eq!(
+            read(json!({ "rate": 2, "depth": 1, "feedback": 0.9 })),
+            expected
+        );
     }
 
     #[test]

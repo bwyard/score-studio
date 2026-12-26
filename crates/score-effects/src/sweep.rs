@@ -17,6 +17,11 @@ pub fn turn(seconds: f64, rate: f32) -> f32 {
     }
 }
 
+/// From -1 to 1, as from 0 to 1.
+pub fn height(value: f32) -> f32 {
+    f32::midpoint(value, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -33,5 +38,10 @@ mod tests {
         ] {
             assert_eq!(turn(seconds, rate), expected, "{seconds} at {rate}");
         }
+    }
+
+    #[test]
+    fn a_height_goes_from_0_to_1() {
+        assert_eq!([-1.0, 0.0, 1.0].map(height), [0.0, 0.5, 1.0]);
     }
 }

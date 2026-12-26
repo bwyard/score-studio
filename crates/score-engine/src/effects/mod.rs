@@ -14,11 +14,11 @@ use colour::{Crusher, Width};
 use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
 use score_effects::{
-    Chorus, ChorusSettings, Distortion, DistortionSettings, Echo, EchoSettings, Limiter,
-    LimiterSettings, Past, Reverb, ReverbSettings,
+    Chorus, ChorusSettings, Distortion, DistortionSettings, Echo, EchoSettings, Flanger,
+    FlangerSettings, Limiter, LimiterSettings, Past, Reverb, ReverbSettings,
 };
 pub use swirl::Time;
-use swirl::{AutoPan, Flanger, Phaser, Stages};
+use swirl::{AutoPan, Phaser, Stages};
 
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
@@ -56,9 +56,8 @@ pub enum Settings {
         samples: usize,
     },
     Flanger {
-        flanger: Flanger,
+        flanger: FlangerSettings,
         samples: usize,
-        wet: f32,
     },
     Phaser {
         phaser: Phaser,
@@ -119,9 +118,8 @@ impl Settings {
                 samples: reach(Chorus::REACH, sample_rate),
             },
             "flanger" => Self::Flanger {
-                flanger: Flanger::read(params),
+                flanger: swirl::flanger(params, wet(0.5)),
                 samples: reach(Flanger::REACH, sample_rate),
-                wet: wet(0.5),
             },
             "phaser" => Self::Phaser {
                 phaser: Phaser::read(params),
@@ -162,7 +160,8 @@ impl Settings {
 enum Memory {
     Nothing,
     Distortion(Distortion),
-    Past(Past<Frame>),
+    Width(Past<Frame>),
+    Flanger(Flanger),
     Chorus(Chorus),
     Echo(Echo),
     Filter(Charge),
@@ -198,8 +197,9 @@ impl Effect {
                 Memory::Distortion(Distortion::new(settings, sample_rate))
             }
             Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
-            Settings::Width { samples, .. } | Settings::Flanger { samples, .. } => {
-                Memory::Past(Past::silent(samples))
+            Settings::Width { samples, .. } => Memory::Width(Past::silent(samples)),
+            Settings::Flanger { flanger, .. } => {
+                Memory::Flanger(Flanger::new(flanger, sample_rate))
             }
             Settings::Chorus { chorus, .. } => Memory::Chorus(Chorus::new(chorus, sample_rate)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
@@ -230,6 +230,7 @@ impl Effect {
             Memory::Chorus(_)
                 | Memory::Distortion(_)
                 | Memory::Echo(_)
+                | Memory::Flanger(_)
                 | Memory::Limiter(_)
                 | Memory::Room(_)
         ) && self.can_become(settings)
@@ -243,6 +244,9 @@ impl Effect {
             }
             (Memory::Chorus(memory), Settings::Chorus { chorus, .. }) => memory.jump_to(*chorus),
             (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
+            (Memory::Flanger(memory), Settings::Flanger { flanger, .. }) => {
+                memory.jump_to(*flanger);
+            }
             (Memory::Limiter(memory), Settings::Limiter(settings)) => memory.jump_to(*settings),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
             _ => {}
@@ -252,26 +256,8 @@ impl Effect {
     /// The next frame. Works in place: an effect is too large to be moved for every sample.
     fn step(&mut self, input: Frame, moment: Moment) -> Frame {
         let Self { settings, memory } = self;
-        match memory {
-            Memory::Past(past) => look_back(settings, past, input, moment.time),
-            memory => pass_through(settings, memory, input, moment),
-        }
+        play(settings, memory, input, moment)
     }
-}
-
-/// Effects that mix the sound with its own past.
-fn look_back(settings: &Settings, past: &mut Past<Frame>, input: Frame, time: Time) -> Frame {
-    let fed_back = |echo, feedback| both(input, echo, |x, echo| x + echo * feedback);
-    let (output, next) = match settings {
-        Settings::Flanger { flanger, wet, .. } => {
-            let echo = flanger.at(past, time);
-            (mix(input, echo, *wet), fed_back(echo, flanger.feedback))
-        }
-        Settings::Width { width, samples } => (width.at(input, past.ago(samples - 1)), input),
-        _ => (input, input),
-    };
-    past.append(next);
-    output
 }
 
 /// Put the new state in its place, and pass the sound on.
@@ -280,8 +266,8 @@ fn keep<State>(place: &mut State, (output, next): (Frame, State)) -> Frame {
     output
 }
 
-/// All other effects.
-fn pass_through(
+/// The next frame of an effect with these settings.
+fn play(
     settings: &Settings,
     memory: &mut Memory,
     input: Frame,
@@ -321,6 +307,14 @@ fn pass_through(
         }
         (Settings::Chorus { chorus, .. }, Memory::Chorus(memory)) => {
             memory.step(input, *chorus, time.seconds())
+        }
+        (Settings::Flanger { flanger, .. }, Memory::Flanger(memory)) => {
+            memory.step(input, *flanger, time.seconds())
+        }
+        (Settings::Width { width, samples }, Memory::Width(past)) => {
+            let output = width.at(input, past.ago(samples - 1));
+            past.append(input);
+            output
         }
         (Settings::Delay { echo, .. }, Memory::Echo(memory)) => memory.step(input, *echo),
         (Settings::Reverb { room, .. }, Memory::Room(memory)) => memory.step(input, *room),
