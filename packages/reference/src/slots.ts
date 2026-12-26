@@ -104,6 +104,35 @@ const parameterCalled = (place: Place, name: string, { frame, to }: Scope): Rece
 export const isInFunction = (place: Place): boolean =>
   arrowIn(place, place.cursor.frame.segment, place.cursor.end) !== -1
 
+// ── Names that are being made ─────────────────────────────────────────────────
+
+/** Whether some code between two tokens is in brackets that open after the first of them. */
+const isBracketed = ({ cursor: { opened, frame } }: Place, from: number, index: number): boolean =>
+  framesFrom(frame).some(({ open }) => open >= from && open < index) || [...opened].some(([close, open]) => open >= from && open < index && index <= close)
+
+/** Without an operator or a dot, a new line begins a new statement. */
+const beginsStatement = ({ cursor: { code, tokens, end, from } }: Place, index: number): boolean => {
+  const previous = tokens[index - 1]
+  const isGoingOn = previous?.kind === 'mark' && !')]}'.includes(previous.text)
+  if (previous === undefined || isGoingOn || (index < end && tokens[index]?.kind === 'mark')) return false
+  return code.slice(previous.to, index < end ? tokens[index]?.from : from).includes('\n')
+}
+
+/** Whether the cursor is in the value that starts with a token. */
+const isInValue = (place: Place, first: number): boolean => {
+  const { start, end, frame, opened } = place.cursor
+  if (first < start || first > end) return false
+  const around = framesFrom(frame).find(({ open }) => open < first)
+  if (around === undefined || around.segment > first || [...opened].some(([close, open]) => open < first && first <= close)) return false
+  return !Array.from({ length: end - first }, (_, offset) => first + offset + 1).some(index => beginsStatement(place, index) && !isBracketed(place, first, index))
+}
+
+/** Whether the cursor is in the first value of a name, which has nothing to stand for yet. */
+export const isBeingMade = (place: Place, name: string): boolean => {
+  const [first] = place.song.values.get(name) ?? []
+  return first !== undefined && isInValue(place, first)
+}
+
 // ── What brackets are for ─────────────────────────────────────────────────────
 
 /** The word before a bracket, and what it is called on. */

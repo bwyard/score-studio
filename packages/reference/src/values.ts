@@ -3,7 +3,7 @@ import type { Candidate } from './candidates.js'
 import { defined } from './defined.js'
 import { tracksFor } from './inside-text.js'
 import { commandOn, COMMANDS, wordCalled, WORDS } from './lookup.js'
-import { parametersAround } from './slots.js'
+import { isBeingMade, parametersAround } from './slots.js'
 import type { Place, Slot } from './slots.js'
 import { variableCalled } from './song.js'
 import type { Setting, Takes } from './types.js'
@@ -74,7 +74,7 @@ const BY_KIND: Readonly<Record<Takes, (place: Place, slot: Slot) => ReadonlyArra
 export const namesOf = (place: Place, rank: number): ReadonlyArray<Candidate> => {
   const { song, cursor } = place
   const around = parametersAround(place)
-  const variables = song.names.filter(name => !around.includes(name) && name !== cursor.tokens[cursor.end]?.text)
+  const variables = song.names.filter(name => !around.includes(name) && name !== cursor.tokens[cursor.end]?.text && !isBeingMade(place, name))
   return [
     ...around.map(name => ({ ...nameCandidate(name, { rank: RANK.best, detail: 'What this function gets.' }), uses: 1000 })),
     ...variables.map(name => {

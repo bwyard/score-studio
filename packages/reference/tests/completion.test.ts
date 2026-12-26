@@ -157,6 +157,39 @@ describe('completions', () => {
     expect(labels(marked).filter(label => !Number.isNaN(Number(label)))).toEqual(numbers)
   })
 
+  describe('for a name of the song', () => {
+    const names = (marked: string): ReadonlyArray<string> => completions(marked).filter(({ kind, detail }) => kind === 'name' && detail === 'A name this song made.').map(({ label }) => label)
+
+    it.each([
+      ['right behind its `=`', 'tune = |'],
+      ['half typed', 'tune = tu|'],
+      ['in brackets', "tune = synth('a4').layer(|)"],
+      ['on the next line', "tune = synth('a4')\n  .layer(|)"],
+      ['behind an operator on the line before', 'tune = 2 *\n  tu|'],
+      ['in an option', "tune = synth('a4', { decay: tu| })"],
+      ['behind a list', 'tune = [1, 2].concat(tu|)'],
+      ['in a function', "tune = synth('a4').every(4, p => p.layer(tu|))"],
+      ['of `const`', 'const tune = tu|'],
+      ['of a `const` further in', 'const make = () => {\n  const tune = tu|\n}'],
+      ['before a line that gives it another', 'tune = tu|\ntune = 2'],
+    ])('leaves it out of its own value %s', (_where, marked) => { expect(names(marked)).not.toContain('tune') })
+
+    it.each([
+      ['on the next line', "tune = synth('a4')\ntu|"],
+      ['in the value of another', "tune = synth('a4')\nother = tu|"],
+      ['on a line further in', "const make = () => {\n  const tune = Synth('a4')\n  tu|\n}"],
+      ['on an empty line further in', "const make = () => {\n  const tune = Synth('a4')\n  |\n}"],
+      ['two lines further in', "const make = () => {\n  const tune = Synth('a4')\n  tune.vol(1)\n  const other = tu|\n}"],
+      ['behind a semicolon', 'const make = () => { const tune = 2; return tu| }'],
+      ['behind a comma', 'const tune = 2, other = tu|'],
+      ['behind the function it was in', 'const make = () => {\n  tune = 2\n}, other = tu|'],
+      ['above the line that makes it', 'other = tu|\ntune = 2'],
+      ['in a new value, when it had one', "tune = synth('a4')\ntune = tu|"],
+    ])('offers it %s', (_where, marked) => { expect(names(marked)).toContain('tune') })
+
+    it('leaves an instrument of the same name', () => { expect(completions('lead = lea|')[0]).toMatchObject({ label: 'lead', kind: 'instrument' }) })
+  })
+
   it('names the line that a used word is on', () => { expect(labels('bpm(120)\nbp|')).toEqual(['bpm']) })
 
   it.each([-5, 1000, NaN, Infinity, 2.5])('reads position %s as the nearest one', position => {
