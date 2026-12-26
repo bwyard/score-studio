@@ -2833,7 +2833,7 @@ synth('c2').filter(600, 2)
 
 Set how bright the noise of a snare or clap is, or the sound of a cowbell.
 
-Works on `snare`, `snare909`, `clap`, `cowbell` and `rain`.
+Works on `snare`, `snare909`, `clap` and `cowbell`.
 
 - `frequency`: In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
 

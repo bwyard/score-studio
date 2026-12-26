@@ -594,6 +594,7 @@ impl Voice {
                 voice.look_less(whole(f64::from(LOOKING * sample_rate)), part_of(seed));
             }
             Self::Piano(voice) => voice.comes_back = true,
+            Self::Rain(voice) => voice.by_hand = true,
             _ => {}
         }
     }

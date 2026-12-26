@@ -94,7 +94,7 @@ A note played harder is brighter on the FM instruments: `touch` is the power of 
 - **Twelve rings take turns.** In a downpour a drop often lands on one that still rings. It then gets another push and another pitch, and its wave goes on from where it is, so there is no click. With `ring` near 1 and many drops, tones are therefore shorter than `ring` says.
 - **More drops are each softer**, so a downpour is about as loud as a few drops.
 
-`density` and `spread` can move. The movement is multiplied with the setting, as for `pressure` and `breath`. Played by hand, the knob `drive` turns the density, `detune` the spread, and `filter` the brightness.
+`density` and `spread` can move. The movement is multiplied with the setting, as for `pressure` and `breath`. Played by hand, the knob `drive` turns the density, `detune` the spread, and `filter` the brightness. In a song, a filter that moves, as with `.wobble()`, is the one behind the rain, and the drops stay as bright as they were set.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
