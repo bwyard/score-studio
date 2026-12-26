@@ -1,6 +1,7 @@
 use crate::Failure;
 use crate::preparer::{Preparer, silence_after};
 use score_engine::{Bar, Feed, Played, Player, Sound, player};
+use std::collections::VecDeque;
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread::{sleep, spawn};
@@ -20,8 +21,8 @@ pub trait Output {
 /// Play bar plans, one line of JSON each.
 ///
 /// A bar can be sent again to change it, as long as it has not started. Writes one line of JSON to
-/// `bar_lines` for every bar line passed: the bar, whether it repeats an older one, the revision that plays, as
-/// numbered by `Feed::send`, and the sample at which it starts. When the input ends, plays what is left and stops.
+/// `bar_lines` for every bar line passed: the bar, whether an older one plays again, the line
+/// of `plans` that plays, counted from 0, and the sample at which it starts. When the input ends, plays what is left and stops.
 ///
 /// A plan that cannot be played is explained in `problems`, and the last good bar plays again.
 /// `load` reads a sound file at a sample rate, or says why it cannot. Each file is read once, before
@@ -42,23 +43,28 @@ pub fn conduct<P: Output>(
     start: impl FnOnce(Player) -> Result<P, Failure>,
 ) -> Result<P, Failure> {
     let mut bars = Preparer::new(sample_rate, load, problems);
-    let lines = read_lines(plans);
-    let first = lines.recv().map_err(|_| "no bars to play")??;
+    let input = read_lines(plans);
+    let first = input.recv().map_err(|_| "no bars to play")??;
     let (mut last, bar) = bars.read(&first)?;
-    let (mut feed, player) = player(bar, sample_rate);
+    let (feed, player) = player(bar, sample_rate);
+    let mut lines = Lines::new(feed);
     let mut playing = start(player)?;
+    let mut number = 1;
 
     loop {
-        report(&mut feed, bar_lines)?;
+        lines.report(bar_lines)?;
         tell(&mut playing, &mut bars)?;
-        match lines.recv_timeout(POLL) {
-            Ok(line) => match bars.read(&line?) {
-                Ok((plan, bar)) => {
-                    send(&mut feed, bar, bar_lines, || tell(&mut playing, &mut bars))?;
-                    last = plan;
+        match input.recv_timeout(POLL) {
+            Ok(line) => {
+                match bars.read(&line?) {
+                    Ok((plan, bar)) => {
+                        lines.send(bar, number, bar_lines, || tell(&mut playing, &mut bars))?;
+                        last = plan;
+                    }
+                    Err(problem) => bars.say_once(format!("Bar not played: {problem}")),
                 }
-                Err(problem) => bars.say_once(format!("Bar not played: {problem}")),
-            },
+                number += 1;
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
@@ -67,10 +73,11 @@ pub fn conduct<P: Output>(
     // An empty bar lets the last notes ring out. The bar after it is the first repeat.
     last = silence_after(&last);
     let silence = bars.prepare(&last)?;
-    send(&mut feed, silence, bar_lines, || {
-        tell(&mut playing, &mut bars)
-    })?;
-    while report(&mut feed, bar_lines)?.is_none_or(|played| played.bar <= last.bar) {
+    lines.send(silence, number, bar_lines, || tell(&mut playing, &mut bars))?;
+    while lines
+        .report(bar_lines)?
+        .is_none_or(|played| played.bar <= last.bar)
+    {
         tell(&mut playing, &mut bars)?;
         sleep(POLL);
     }
@@ -101,39 +108,77 @@ fn read_lines(input: impl BufRead + Send + 'static) -> Receiver<io::Result<Strin
     received
 }
 
-fn send(
-    feed: &mut Feed,
-    bar: Box<Bar>,
-    bar_lines: &mut impl Write,
-    mut check: impl FnMut() -> Result<(), Failure>,
-) -> Result<(), Failure> {
-    let mut waiting = feed.send(bar);
-    while let Err(bar) = waiting {
-        report(feed, bar_lines)?;
-        // Without a device the queue would stay full.
-        check()?;
-        sleep(POLL);
-        waiting = feed.send(bar);
-    }
-    Ok(())
+/// The player's feed, and which line of the input each bar in it came from.
+struct Lines {
+    feed: Feed,
+    /// Revisions and their lines, from the one playing on.
+    sent: VecDeque<(u64, u64)>,
 }
 
-/// Write out the bar lines passed since the last call, and return the latest.
-fn report(feed: &mut Feed, bar_lines: &mut impl Write) -> Result<Option<Played>, Failure> {
-    let mut latest = None;
-    while let Some(played) = feed.next_played() {
-        let Played {
-            bar,
-            revision,
-            repeated,
-            sample,
-        } = played;
-        writeln!(
-            bar_lines,
-            r#"{{"bar":{bar},"repeated":{repeated},"revision":{revision},"sample":{sample}}}"#
-        )?;
-        latest = Some(played);
+impl Lines {
+    /// The first bar has revision 0 and came from line 0.
+    fn new(feed: Feed) -> Self {
+        Self {
+            feed,
+            sent: VecDeque::from([(0, 0)]),
+        }
     }
-    bar_lines.flush()?;
-    Ok(latest)
+
+    fn send(
+        &mut self,
+        bar: Box<Bar>,
+        line: u64,
+        bar_lines: &mut impl Write,
+        mut check: impl FnMut() -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        let mut waiting = self.feed.send(bar);
+        loop {
+            match waiting {
+                Ok(revision) => {
+                    self.sent.push_back((revision, line));
+                    return Ok(());
+                }
+                Err(bar) => {
+                    self.report(bar_lines)?;
+                    // Without a device the queue would stay full.
+                    check()?;
+                    sleep(POLL);
+                    waiting = self.feed.send(bar);
+                }
+            }
+        }
+    }
+
+    /// Write out the bar lines passed since the last call, and return the latest.
+    fn report(&mut self, bar_lines: &mut impl Write) -> Result<Option<Played>, Failure> {
+        let mut latest = None;
+        while let Some(played) = self.feed.next_played() {
+            let line = self.line_of(played.revision);
+            let Played {
+                bar,
+                repeated,
+                sample,
+                ..
+            } = played;
+            writeln!(
+                bar_lines,
+                r#"{{"bar":{bar},"repeated":{repeated},"line":{line},"sample":{sample}}}"#
+            )?;
+            latest = Some(played);
+        }
+        bar_lines.flush()?;
+        Ok(latest)
+    }
+
+    /// Revisions only go up, so older ones are forgotten.
+    fn line_of(&mut self, revision: u64) -> u64 {
+        while self
+            .sent
+            .front()
+            .is_some_and(|(older, _)| *older < revision)
+        {
+            self.sent.pop_front();
+        }
+        self.sent.front().map_or(0, |(_, line)| *line)
+    }
 }
