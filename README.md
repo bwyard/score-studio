@@ -32,7 +32,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
 
-The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [ADR 033](docs/adr/033-the-engine-is-its-own-product.md) says what belongs to the engine and what to the app. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
+The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
 
 ## Working on it
 

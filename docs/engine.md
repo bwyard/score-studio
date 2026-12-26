@@ -1,6 +1,14 @@
 # Engine
 
-The engine is everything in `crates`. It uses nothing of the song language or the app, so other programs can use it as well. [ADR 033](adr/033-the-engine-is-its-own-product.md) says what belongs in it, and a test keeps it that way.
+The engine is everything in `crates`. It uses nothing of the song language or the app, so other programs can use it as well. A test keeps it that way.
+
+| | What belongs in it |
+|---|---|
+| **Prime** | Maths: numbers in, numbers out. It knows no instrument, song or style |
+| **Engine** | Instruments, effects, playing notes and bars, scales and chords, and the list of settings: what any program that makes music needs |
+| **Score Studio** | The song language, the editor and the app |
+
+There is one engine. The others read its lists and keep no copy.
 
 `crates/score-engine` turns bar plans into sound. `Engine::render` takes the engine, fills a list of stereo frames and returns the engine after them. It never allocates, reads a clock or draws an unseeded random number, so the sound depends only on the bars played and the time.
 
