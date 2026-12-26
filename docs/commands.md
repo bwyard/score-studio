@@ -2740,7 +2740,7 @@ Set how bright the noise of a snare or clap is, or the sound of a cowbell.
 
 Works on `snare`, `snare909`, `clap` and `cowbell`.
 
-- `frequency`: In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
+- `frequency`: In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
 
 ```js
 snare(2).tone(4000)

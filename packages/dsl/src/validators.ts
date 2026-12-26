@@ -11,6 +11,7 @@ import type { ModulationDescriptor } from './modulation.js'
 import { z }          from 'zod'
 import { ScoreError } from '@score/core'
 import { noteName } from './notes.js'
+import { inRange, RANGES } from './ranges.js'
 import { pitchClasses } from './theory.js'
 
 /** `'8'` and `'8n'` are an eighth note, `'8t'` a triplet eighth and `'8.'` a dotted one. */
@@ -124,13 +125,6 @@ const schemaNameLabel       = z.string().min(1)
 const schemaGlyphKind       = z.string().min(1)
 
 const schemaOpacity         = z.number().min(0).max(1)
-
-const schemaDelayTime       = z.union([
-  z.string().regex(NOTE_LENGTH, 'A note length is 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted.'),
-  z.number().min(0).max(10),
-])
-
-const schemaFeedback        = z.number().min(0).max(0.99)
 
 const schemaDurTime         = z.number().min(0).max(60)
 
@@ -280,9 +274,9 @@ export const validateDur = (time: unknown): number =>
 export const validateVolume = (v: unknown, method = 'volume'): number =>
   parse(schemaVolume, v, method, `Use a number 0–2 e.g. .${method}(0.8). Values above 1 amplify.`)
 
-/** `.tone(hz)` — bandpass filter frequency in Hz (20–20000). */
+/** `.tone(hz)` — bandpass filter frequency in Hz. */
 export const validateTone = (hz: unknown): number =>
-  parse(schemaFrequency, hz, 'tone', 'Use a frequency in Hz e.g. .tone(4000). Range 20–20000.')
+  inRange('tone', hz, RANGES.tone, '.tone(4000)')
 
 /** `.attack(s)` / `.decay(s)` / `.release(s)` — seconds &gt;= 0. */
 export const validateAdsrTime = (s: unknown, method: string): number =>
@@ -360,11 +354,13 @@ export const validateSaturate = (amt: unknown): number =>
 export const validateReverbWet = (wet: unknown): number =>
   parse(schemaProbability, wet, 'reverb', 'Use a wet amount 0–1 e.g. .reverb(0.3).')
 
-/** `.delay(time, feedback?)` — time: seconds or note value string, feedback: 0–0.99. */
+const isNoteLength = (time: unknown): time is string => typeof time === 'string' && NOTE_LENGTH.test(time)
+
+/** `.delay(time, feedback?)` — time: seconds or note value string. */
 export const validateDelay = (time: unknown, feedback: unknown): { time: string | number; feedback?: number } => ({
-  time: parse(schemaDelayTime, time, 'delay', 'Use seconds or note value e.g. .delay(0.375) or .delay("8n").'),
+  time: isNoteLength(time) ? time : inRange('delay time', time, RANGES.echoTime, ".delay(0.375), or a note length: 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted, e.g. .delay('8n')"),
   ...(feedback !== undefined
-    ? { feedback: parse(schemaFeedback, feedback, 'delay', 'Use a feedback value 0–0.99 e.g. .delay("8n", 0.4).') }
+    ? { feedback: inRange('delay feedback', feedback, RANGES.feedback, ".delay('8n', 0.4)") }
     : {}),
 })
 
