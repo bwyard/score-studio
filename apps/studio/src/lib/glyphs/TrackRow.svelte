@@ -15,6 +15,9 @@
 
   const { track, bar, isSounding, switches, onflip }: Props = $props()
 
+  /** What a switch does is told beside both of them, so the ones in the other rows can still be seen. */
+  let buttons = $state<HTMLElement | null>(null)
+
   const beats = $derived(bar.score.beats)
   const ticks = $derived([...new Set(track.notes.map(({ beat }) => beat))].map(beat => `M${beat.toFixed(4)} 0V1`).join(''))
   const lines = $derived(Array.from({ length: beats - 1 }, (_, beat) => `M${String(beat + 1)} 0V1`).join(''))
@@ -48,7 +51,7 @@
     {/if}
   </span>
   {#if switches !== undefined}
-    <span class="flex gap-1">
+    <span bind:this={buttons} class="flex gap-1">
       {#each about as [action, letter, word, what] (action)}
         <Tooltip>
           <TooltipTrigger>
@@ -56,7 +59,7 @@
               <Toggle {...props} pressed={switches[action]} aria-label="{word} {track.name}" onclick={() => { onflip(action) }}>{letter}</Toggle>
             {/snippet}
           </TooltipTrigger>
-          <TooltipContent inline strategy="fixed">{word}: {what}</TooltipContent>
+          <TooltipContent inline strategy="fixed" side="left" customAnchor={buttons}>{word}: {what}</TooltipContent>
         </Tooltip>
       {/each}
     </span>

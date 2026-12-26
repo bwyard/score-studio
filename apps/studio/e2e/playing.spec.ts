@@ -142,7 +142,32 @@ test('is silent at once with a key, whatever lies over the song', async ({ studi
   expect(await studio.commands()).toContain('silence')
 })
 
+test('stops and is silent with the same keys on every keyboard', async ({ studio }) => {
+  await studio.play()
+  await studio.page.keyboard.press('F8')
+  await expect(studio.status).toHaveText('Stopped')
+  expect(await studio.commands()).not.toContain('silence')
+  await studio.play()
+  await studio.page.keyboard.press('Shift+F8')
+  await expect(studio.status).toHaveText('Stopped')
+  expect(await studio.commands()).toContain('silence')
+})
+
+test('words about a button cover no other button', async ({ studio }) => {
+  await studio.play()
+  await studio.nextBar()
+  await studio.page.getByRole('button', { name: 'Solo snare' }).hover()
+  const words = await studio.page.getByText('Solo: Hear only this track').boundingBox()
+  const others = await Promise.all((await studio.tracks.getByRole('button').all()).map(button => button.boundingBox()))
+  const covered = others.filter(box => box !== null && words !== null
+    && box.x < words.x + words.width && words.x < box.x + box.width && box.y < words.y + words.height && words.y < box.y + box.height)
+  expect(words).not.toBeNull()
+  expect(others.length).toBeGreaterThan(5)
+  expect(covered).toEqual([])
+})
+
 test('is silent at once with a button that everybody can see', async ({ studio }) => {
+  await expect(studio.page.getByRole('button', { name: 'Silence' })).toBeDisabled()
   await studio.play()
   await expect(studio.page.getByText('Run plays your changes from the next bar.')).toBeVisible()
   await studio.page.getByRole('button', { name: 'Silence' }).click()

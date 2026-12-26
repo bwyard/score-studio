@@ -90,7 +90,7 @@ base('nothing a song says in its worker reaches the page', async ({ page }) => {
   expect(heard).toEqual([])
 })
 
-base('the page for songs has none of the doors to the app', async ({ page }) => {
+base('the page for songs takes away the doors to the app that it can take away', async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, { __TAURI_INTERNALS__: { invoke: () => 'worked' }, ipc: { postMessage: () => 'worked' } })
   })

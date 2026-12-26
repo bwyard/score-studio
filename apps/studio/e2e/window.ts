@@ -74,7 +74,7 @@ const studioIn = (page: Page): Studio => {
     },
     pick: async item => {
       await page.getByRole('button', { name: /^Song menu/ }).click()
-      await page.getByRole('menuitem', { name: new RegExp(`^${item}( Ctrl| F1|$)`) }).click()
+      await page.getByRole('menuitem', { name: new RegExp(`^${item}( Ctrl| F[0-9]|$)`) }).click()
     },
     nextBar: () => inWorld(page, world => { world.playBar() }),
     sent: () => inWorld(page, sentIn),

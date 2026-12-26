@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Action, SoundingBar, Status } from '@score/studio'
-  import { Button, Play, Square } from '@score/ui'
+  import { Button, Play, Square, Tooltip, TooltipContent, TooltipTrigger } from '@score/ui'
   import Position from '../glyphs/Position.svelte'
 
   type Props = {
@@ -16,15 +16,26 @@
   const isStopped = $derived(status.is === 'stopped')
 </script>
 
+{#snippet ends(action: 'stop' | 'panic', word: string, about: string)}
+  <Tooltip>
+    <TooltipTrigger>
+      {#snippet child({ props })}
+        <Button {...props} size="lg" class="px-4" variant="outline" disabled={isStopped} onclick={() => { onact(action) }}>
+          {#if action === 'stop'}<Square class="fill-current" aria-hidden="true" />{/if} {word}
+        </Button>
+      {/snippet}
+    </TooltipTrigger>
+    <TooltipContent inline strategy="fixed">{about}</TooltipContent>
+  </Tooltip>
+{/snippet}
+
 <div class="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
   <div class="flex gap-2">
     <Button size="lg" class="w-28" variant={isStopped || hasEdits ? 'default' : 'outline'} onclick={() => { onact('run') }}>
       {#if isStopped}<Play class="fill-current" aria-hidden="true" /> Play{:else}Run{/if}
     </Button>
-    <Button size="lg" variant="outline" disabled={isStopped} onclick={() => { onact('stop') }}>
-      <Square class="fill-current" aria-hidden="true" /> Stop
-    </Button>
-    <Button size="lg" class="px-3" variant="ghost" onclick={() => { onact('panic') }}>Silence</Button>
+    {@render ends('stop', 'Stop', 'Fades out.')}
+    {@render ends('panic', 'Silence', 'Cuts the sound off at once, for when it is too loud.')}
   </div>
   {#if bar !== undefined}
     <Position bpm={bar.score.bpm} bar={bar.score.bar + 1} beat={beat + 1} />

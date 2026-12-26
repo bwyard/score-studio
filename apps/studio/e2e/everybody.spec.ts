@@ -35,6 +35,11 @@ const states: Readonly<Record<string, (studio: Studio) => Promise<void>>> = {
     await studio.page.getByRole('button', { name: 'Mute kick' }).hover()
     await expect(studio.page.getByText('Mute: Silence this track')).toBeVisible()
   },
+  'words about Silence': async studio => {
+    await studio.play()
+    await studio.page.getByRole('button', { name: 'Silence' }).hover()
+    await expect(studio.page.getByText('Cuts the sound off at once')).toBeVisible()
+  },
   'a file that another program changed': async studio => {
     await studio.choose({ name: 'set.js', folder: '/songs', text: "kick('x*4')" })
     await studio.pick('Open…')

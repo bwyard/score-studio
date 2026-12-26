@@ -8,7 +8,7 @@ hat('x*8').vol(.25)
 
 line = synth('a2 [a2 ~ g2 ~] [a2 ~] e2').vol(.25).cut(800)
 
-// Every line is a track. Change one while it plays: you hear it from the next bar.
+// Every line is a track. Change one while it plays and press Run: you hear it from the next bar.
 // Put // in front of a line to stop it. A mistake does not stop the music.
 //
 // Things to try, one at a time:

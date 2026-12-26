@@ -38,6 +38,7 @@
 
 <svelte:window {onkeydowncapture} onpagehide={studio.keep} />
 
+<TooltipProvider>
 <main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto sm:grid-cols-[minmax(0,1fr)_auto]">
   <h1 class="sr-only">Score</h1>
   <header class="flex min-w-0 flex-wrap items-center gap-x-4 px-1 py-2 sm:col-span-2">
@@ -51,9 +52,7 @@
 
   {#if sounding.bar !== undefined}
     <div class="grid max-h-[34dvh] min-h-0 border-t border-border sm:max-h-none sm:w-80 sm:border-t-0 sm:border-l lg:w-[26rem]">
-      <TooltipProvider>
-        <Tracks bar={sounding.bar} sounding={sounding.tracks} switches={studio.switches} onflip={studio.flip} />
-      </TooltipProvider>
+      <Tracks bar={sounding.bar} sounding={sounding.tracks} switches={studio.switches} onflip={studio.flip} />
     </div>
   {/if}
 
@@ -67,6 +66,7 @@
     <Transport status={studio.status} hasEdits={studio.hasEdits} bar={sounding.bar} beat={sounding.beat} onact={studio.act} />
   </footer>
 </main>
+</TooltipProvider>
 
 <LiveRegion text={studio.news} />
 
