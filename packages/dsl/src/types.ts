@@ -1275,6 +1275,40 @@ export type StringMachineProps = Melodic & {
   readonly envelope?: Envelope
 }
 
+/** Options of {@link Rain}. */
+export type RainProps = Melodic & {
+  /**
+   * How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly density?: number
+  /**
+   * How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.3
+   */
+  readonly spread?: number
+  /**
+   * How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly ring?: number
+  /**
+   * How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each shower swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.002, decay: 0.2, sustain: 0.9, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+}
+
 /** Options of {@link Arp}. */
 export type ArpDSLProps = Common & {
   /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
@@ -1341,7 +1375,7 @@ export type InstrumentDescriptor = {
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | Hihat909Props | HihatOpen909Props | CrashProps | RideProps | TomProps | CongaProps | RimshotProps | ShakerProps | TambourineProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
-    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | StringMachineProps
+    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | RainProps | StringMachineProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string

@@ -7,9 +7,9 @@ const RATE: f32 = 48_000.0;
 /// With room for rounding.
 const LIMIT: f32 = MOST + 1e-5;
 
-type Settings<'a> = &'a [(&'a str, Setting<'a>)];
+pub(super) type Settings<'a> = &'a [(&'a str, Setting<'a>)];
 
-fn tone(frames: u16) -> Sound {
+pub(super) fn tone(frames: u16) -> Sound {
     Sound::new(
         (0..frames)
             .map(|n| [(f32::from(n) * 0.05).sin() * 0.5; 2])
@@ -29,11 +29,11 @@ fn beats() -> Sound {
     )
 }
 
-fn named(name: &str, settings: Settings) -> Instrument {
+pub(super) fn named(name: &str, settings: Settings) -> Instrument {
     Instrument::named(name, settings).unwrap_or_else(|error| panic!("{name}: {error}"))
 }
 
-fn of_sound(sound: Sound, settings: Settings) -> Instrument {
+pub(super) fn of_sound(sound: Sound, settings: Settings) -> Instrument {
     Instrument::of_sound(sound, settings).expect("a sound")
 }
 
@@ -46,7 +46,7 @@ fn all() -> Vec<(&'static str, Instrument)> {
         .collect()
 }
 
-fn at(hz: f32) -> Key {
+pub(super) fn at(hz: f32) -> Key {
     Key {
         hz: Some(hz),
         ..Key::default()
@@ -71,7 +71,7 @@ fn length(note: &mut LiveNote, most: usize) -> usize {
         .count()
 }
 
-fn loudest(frames: &[Frame]) -> f32 {
+pub(super) fn loudest(frames: &[Frame]) -> f32 {
     frames
         .iter()
         .flatten()
@@ -79,7 +79,7 @@ fn loudest(frames: &[Frame]) -> f32 {
 }
 
 /// The furthest either side moves from one sample to the next.
-fn jump(frames: &[Frame]) -> f32 {
+pub(super) fn jump(frames: &[Frame]) -> f32 {
     frames.windows(2).fold(0.0, |most, two| {
         let side = |side: usize| (two[1][side] - two[0][side]).abs();
         most.max(side(0)).max(side(1))
@@ -109,6 +109,7 @@ fn a_key_can_be_held_for_as_long_as_one_likes_and_then_let_go() {
         "theremin",
         "bowed",
         "blown",
+        "rain",
         "stringmachine",
     ] {
         let mut note = a3(&named(name, &[]));
@@ -309,6 +310,11 @@ fn a_turned_knob_is_heard_and_does_not_click() {
         ("blown", named("blown", &[]), air),
         ("blown", named("blown", &[]), filter(2.0)),
         ("blown", named("blown", &[]), pitch(-7.0)),
+        ("rain", named("rain", &[]), drive),
+        ("rain", named("rain", &[]), detune),
+        ("rain", named("rain", &[]), level(0.2)),
+        ("rain", named("rain", &[]), filter(-2.0)),
+        ("rain", named("rain", &[]), pitch(-7.0)),
         ("a fitted sound", fitted, pitch(7.0)),
     ] {
         let mut note = a3(&instrument);
@@ -615,14 +621,14 @@ fn a_held_tone_that_resonates_is_not_bent() {
             RATE,
         );
         heard(&mut note, 72_000);
-        let before = note.held;
+        let before = note.reins.held;
         assert!(before < 0.9, "{name}: {before}");
         for _ in 0..24_000 {
             note.step();
             assert!(
-                (note.held / before - 1.0).abs() < 2e-3,
+                (note.reins.held / before - 1.0).abs() < 2e-3,
                 "{name}: {} after {before}",
-                note.held
+                note.reins.held
             );
         }
     }
@@ -753,7 +759,7 @@ fn a_note_as_usual_is_not_held_back() {
                 let mut note = LiveNote::start(&instrument, at(hz), STILL, RATE);
                 let most = loudest(&heard(&mut note, 12_000));
                 assert!(most < FULL, "{name} at {hz} Hz: {most}");
-                assert!(note.held >= 1.0);
+                assert!(note.reins.held >= 1.0);
             }
         }
     }
@@ -779,9 +785,13 @@ fn a_note_that_is_too_loud_is_turned_down_without_an_edge_and_comes_back() {
     assert!(jump(&frames[4_800..]) < 1.1 * step);
     note.turn(STILL);
     heard(&mut note, 19_200);
-    assert!(note.held > 0.95, "still at {} after 0.4 seconds", note.held);
+    assert!(
+        note.reins.held > 0.95,
+        "still at {} after 0.4 seconds",
+        note.reins.held
+    );
     heard(&mut note, 72_000);
-    assert_eq!(note.held, 1.0);
+    assert_eq!(note.reins.held, 1.0);
 }
 
 #[test]
@@ -936,6 +946,7 @@ fn the_longest_release_takes_a_minute_at_every_sample_rate() {
             "pad",
             "bowed",
             "blown",
+            "rain",
             "stringmachine",
         ] {
             let instrument = named(name, &[("envelope.release", 60.0.into())]);
@@ -962,7 +973,7 @@ enum Act {
     Cut,
 }
 
-fn knobs() -> impl Strategy<Value = Knobs> {
+pub(super) fn knobs() -> impl Strategy<Value = Knobs> {
     let any = || prop_oneof![4 => -5.0_f32..5.0, 1 => any::<f32>()];
     (
         (any(), any(), any(), any(), any()),

@@ -12,7 +12,7 @@ const RATE: u16 = 48_000;
 const SECONDS: u16 = 10;
 /// Samples worked out in one go.
 const BLOCK: u16 = 128;
-const USUAL: [&str; 15] = [
+const USUAL: [&str; 16] = [
     "synth",
     "supersaw",
     "pad",
@@ -27,6 +27,7 @@ const USUAL: [&str; 15] = [
     "noise",
     "bowed",
     "blown",
+    "rain",
     "stringmachine",
 ];
 

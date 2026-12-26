@@ -1,6 +1,6 @@
 //! Playing a note by hand never allocates or frees memory.
 
-use score_voices::{Instrument, Key, Knobs, LiveNote, Setting, Sound};
+use score_voices::{Instrument, Key, Knobs, LiveNote, LiveNotes, Setting, Sound};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -82,4 +82,44 @@ fn a_note_starts_turns_and_ends_without_allocating() {
     }
     assert_eq!(CALLS.with(Cell::get), before);
     assert!(loudest > 0.1);
+}
+
+#[test]
+fn many_notes_start_steal_and_end_without_allocating() {
+    let round = Sound::new(vec![[0.1; 2]; 4_800]);
+    let round = Instrument::of_sound(round, &[("loop", true.into())]).expect("a sound");
+    let named = ["synth", "piano", "bowed", "fm6", "supersaw", "crash"]
+        .map(|name| Instrument::named(name, &[]).expect(name));
+    let mut all: Vec<LiveNotes> = named
+        .iter()
+        .chain([&round])
+        .flat_map(|instrument| {
+            [
+                LiveNotes::many(instrument, 4, 48_000.0),
+                LiveNotes::one(instrument, 48_000.0),
+            ]
+        })
+        .collect();
+    let mut block = [[0.0; 2]; 64];
+    let before = CALLS.with(Cell::get);
+    for notes in &mut all {
+        for id in 0..200 {
+            notes.press(id, Key::default());
+            notes.turn_one(id, Knobs::default());
+            notes.play(&mut block);
+            notes.sustain(id % 7 == 0);
+            // A tap, and a key that was down for longer.
+            notes.release(id);
+            notes.release(id / 2);
+            notes.press(id / 3, Key::default());
+        }
+        notes.turn(Knobs::default());
+        notes.release_all();
+        notes.cut_all();
+        while !notes.is_silent() {
+            notes.play(&mut block);
+        }
+        notes.step();
+    }
+    assert_eq!(CALLS.with(Cell::get), before);
 }

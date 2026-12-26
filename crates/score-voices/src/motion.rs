@@ -13,9 +13,9 @@ pub struct Motion {
     pub resonance: f32,
     /// Multiplies how far one sine bends another.
     pub index: f32,
-    /// Multiplies how far oscillators are out of tune, and the ensemble of a string machine.
+    /// Multiplies how far oscillators are out of tune, how far apart drops of rain are, and the ensemble of a string machine.
     pub detune: f32,
-    /// Multiplies how hard a drum is pressed.
+    /// Multiplies how hard a drum is pressed, and how dense rain is.
     pub drive: f32,
     /// Added to where a string is bowed, from the bridge at 0 to the end of the fingerboard at 1.
     pub position: f32,

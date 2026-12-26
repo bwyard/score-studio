@@ -81,6 +81,7 @@ export const INSTRUMENTS = {
   'bowed':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.06, decay: 0.15, release: 0.2 } },
   'blown':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.04, decay: 0.15, release: 0.1 }, octave: 4 },
   'stringmachine': { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.25, decay: 0.3, release: 0.6 } },
+  'rain':          { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.002, decay: 0.2, release: 0.3 }, octave: 5 },
   'pluck':         { gain: 0.27, kind: 'plucked', pattern: MELODY },
   'karplus':       { gain: 0.25, kind: 'plucked', pattern: MELODY },
   'guitar':        { gain: 0.25, kind: 'plucked', pattern: MELODY },

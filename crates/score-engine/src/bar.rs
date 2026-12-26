@@ -741,7 +741,10 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
         MovementSetting::Index => matches!(instrument, Instrument::Fm(_) | Instrument::Fm6(_)),
         MovementSetting::Detune => matches!(
             instrument,
-            Instrument::Stack(_) | Instrument::Fm6(_) | Instrument::StringMachine(_)
+            Instrument::Stack(_)
+                | Instrument::Fm6(_)
+                | Instrument::Rain(_)
+                | Instrument::StringMachine(_)
         ),
         MovementSetting::Drive => {
             matches!(
@@ -750,6 +753,7 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
                     | Instrument::Bass808(_)
                     | Instrument::Bowed(_)
                     | Instrument::Blown(_)
+                    | Instrument::Rain(_)
             )
         }
         MovementSetting::Filter | MovementSetting::Resonance => {

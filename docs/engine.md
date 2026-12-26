@@ -26,6 +26,8 @@ app thread                    all cores        audio thread, may not allocate or
 
 The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set and from where to where, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.
 
+`LiveNotes` plays many of them by their keys: `many` holds up to 64 at once, and `one` plays only the newest key and goes back to the one before it. It knows the sustain pedal, and turns the knobs of all notes or of one. When it is full, one note ends in 3 ms: the old one of the same key, else one that was let go, else one that is held, the least heard first. The sum is held back the same way as a note, to 2.2, and up to 1.85 it is the plain sum, so one key sounds exactly as a `LiveNote`. That is still above full level, which is 1: three keys of a `bass-303` get to about 2.2, and six of a `supersaw` to 1.9. So the program that plays it turns it down or limits it to 1. The engine does that for songs with a limit of its own, which other programs cannot call.
+
 Every instrument of the song language has a voice. Settings follow the original. `prepare` lists every setting or word that does nothing on its instrument, and an instrument that does not exist.
 
 | How it is made | Instruments |
@@ -46,6 +48,7 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Up to 32 overtones of a stiff string, a little too high, and the knock of a hammer | `piano` |
 | A wave that goes round in a string, kept going by the friction of a bow, and three places where the body rings | `bowed` |
 | A wave that goes round in a pipe, kept going by a reed or a jet of air | `blown` |
+| Drops that fall by chance: 12 sines that ring and fade in turn, each with a splash of noise | `rain` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
@@ -95,6 +98,16 @@ A note played harder is brighter on the FM instruments: `touch` is the power of 
 - **Both start in motion**, as after a perfect attack. The note is on its pitch from the first wave on, and a low one is at its level after about 0.1 seconds.
 
 `pressure` and `breath` can move. The movement is multiplied with the setting, so `.pressure(lfo(1))` goes from 0 to the setting and never above it: for the whole range, write `.pressure(1).pressure(lfo(1))`. The other settings cannot move. In a song `position` is set for a note or a bar. Played by hand, both sound until they are let go, and more can be turned meanwhile: the pressure or the breath with the knob `drive`, the `position` of the bow, the `air` in the pipe, and the brightness with `filter`.
+
+### Rain
+
+`rain` is many short drops, like the particles of a Mutable Instruments Plaits, but worked out in its own way.
+
+- **All chance comes from the seed of the note.** The first drop falls when the note starts, at its pitch. The waits after it are drawn so that a drop is as likely at one moment as at any other. The time between drops is counted in seconds, so the sample rate moves them by less than a sample each.
+- **Twelve rings take turns.** In a downpour a drop often lands on one that still rings. It then gets another push and another pitch, and its wave goes on from where it is, so there is no click. With `ring` near 1 and many drops, tones are therefore shorter than `ring` says.
+- **More drops are each softer**, so a downpour is about as loud as a few drops.
+
+`density` and `spread` can move. The movement is multiplied with the setting, as for `pressure` and `breath`. Played by hand, the knob `drive` turns the density, `detune` the spread, and `filter` the brightness. In a song, a filter that moves, as with `.wobble()`, is the one behind the rain, and the drops stay as bright as they were set.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
@@ -192,8 +205,8 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 | Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
 | Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
-| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune, and the `ensemble` of a string machine |
-| Drive | Multiplied: how hard the 808 and hard kicks are pressed, the `pressure` of a bow and the `breath` in a pipe. At most the setting itself |
+| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, the operators of `fm6` out of tune, the drops of `rain` from the pitch, and the `ensemble` of a string machine |
+| Drive | Multiplied: how hard the 808 and hard kicks are pressed, the `pressure` of a bow, the `breath` in a pipe and the `density` of rain. At most the setting itself |
 
 The last four take at most 5 ms too, also into a bar where they do not move.
 

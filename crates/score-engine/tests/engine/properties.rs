@@ -53,6 +53,7 @@ const INSTRUMENTS: &[&str] = &[
     "bowed",
     "blown",
     "stringmachine",
+    "rain",
     "rhodes",
     "guitar",
     "clavinet",
