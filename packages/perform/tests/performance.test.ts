@@ -201,6 +201,16 @@ describe('going on somewhere else', () => {
     expect(await played(swelling, true)).toEqual(await played(swelling, false))
   })
 
+  it('still knows the seed the song wrote, so that an edit with the same one changes no chances', async () => {
+    const stage: Stage = {
+      load: createLoader(() => Promise.resolve(songOf([Kick(4)], { seed: 7 }))),
+      send: () => undefined, finish: () => undefined, tell: () => undefined, bars: Infinity,
+    }
+    const moved = await resume(stage, JSON.parse(JSON.stringify((await perform(stage, 5)).now())) as ReturnType<Awaited<ReturnType<typeof perform>>['now']>)
+    await moved.edited()
+    expect(moved.now().seed).toBe(5)
+  })
+
   it('sends nothing by itself', async () => {
     const plans: BarPlan[] = []
     const stage: Stage = { load: () => Promise.resolve({ song: songOf([Kick(4)]), usedChance: false }), send: plan => { plans.push(plan) }, finish: () => undefined, tell: () => undefined, bars: Infinity }
