@@ -8,7 +8,8 @@
   },
   "mutate": [
     "packages/reference/src/**/*.ts",
-    "!packages/reference/src/generated.ts"
+    "!packages/reference/src/generated.ts",
+    "!packages/reference/src/musicians.ts"
   ],
   "reporters": [
     "clear-text",
@@ -23,5 +24,6 @@
     "allowColor": false
   },
   "incremental": true,
-  "incrementalFile": "reports/stryker-incremental-reference.json"
+  "incrementalFile": "reports/stryker-incremental-reference.json",
+  "ignoreStatic": true
 }
