@@ -28,6 +28,8 @@ const PITCHED: &[&str] = &[
     "hoover",
     "synclead",
     "piano",
+    "bowed",
+    "blown",
     "pluck",
     "karplus",
     "guitar",
