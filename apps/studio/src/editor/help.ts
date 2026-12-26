@@ -1,10 +1,14 @@
-import { autocompletion, completionStatus, currentCompletions, pickedCompletion } from '@codemirror/autocomplete'
+import {
+  acceptCompletion, autocompletion, completionStatus, currentCompletions, pickedCompletion, selectedCompletion,
+} from '@codemirror/autocomplete'
 import type { Completion } from '@codemirror/autocomplete'
+import { isolateHistory } from '@codemirror/commands'
 import { EditorState, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, showTooltip, tooltips } from '@codemirror/view'
 import type { Rect, Tooltip } from '@codemirror/view'
 import { withImport } from '@score/studio'
+import { callBefore } from './code.js'
 
 /** Something that can be written. */
 export type Suggestion = {
@@ -58,7 +62,8 @@ export type Insertion = {
   readonly isLine?: boolean
 }
 
-type Range = { readonly from: number; readonly to: number }
+/** A part of the text. */
+export type Range = { readonly from: number; readonly to: number }
 
 /** Write something, with its imports, and put the cursor in it. */
 export const writeInto = (view: EditorView, { from, to }: Range, { text, cursor = text.length, imports = [] }: Insertion, picked?: Completion): void => {
@@ -70,7 +75,8 @@ export const writeInto = (view: EditorView, { from, to }: Range, { text, cursor 
     selection: { anchor: changes.mapPos(from, -1) + cursor },
     scrollIntoView: true,
     userEvent: 'input.complete',
-    ...(picked === undefined ? {} : { annotations: pickedCompletion.of(picked) }),
+    // One undo takes back this and nothing that was typed before it.
+    annotations: [isolateHistory.of('full'), ...(picked === undefined ? [] : [pickedCompletion.of(picked)])],
   })
 }
 
@@ -108,14 +114,18 @@ const inList = ({ word, insert = word, cursor, importFrom, short, details, sort,
 
 /** The least room, in pixels, that the details need beside the list. */
 const BESIDE = 200
+/** And above or below it. With less, the list alone is more use, and F2 tells the rest. */
+const BEYOND = 64
 
 /** Where the details go: beside the list when there is room, and else above or below it. They never cover it. */
 const placeDetails = (...[, list, , , space]: [EditorView, Rect, Rect, Rect, Rect]): { style: string; class: string } => {
   const right = space.right - list.right
   const above = list.top - space.top
   const below = space.bottom - list.bottom
+  const beyond = Math.max(above, below)
   if (right >= BESIDE) return { style: `top: 0; left: 100%; max-width: ${String(right)}px`, class: '' }
   if (list.left - space.left >= BESIDE) return { style: `top: 0; right: 100%; max-width: ${String(list.left - space.left)}px`, class: '' }
+  if (beyond < BEYOND) return { style: 'display: none', class: '' }
   return above > below
     ? { style: `bottom: 100%; left: 0; max-width: 100%; max-height: ${String(above)}px`, class: '' }
     : { style: `top: 100%; left: 0; max-width: 100%; max-height: ${String(below)}px`, class: '' }
@@ -156,7 +166,8 @@ const asked = StateField.define<Tooltip | null>({
 export const explainHere = (view: EditorView, { explain }: SongHelp, onmore: (id: string) => void): void => {
   const { state } = view
   const { head } = state.selection.main
-  const about = explain(state.doc.toString(), head)
+  const code = state.doc.toString()
+  const about = explain(code, head) ?? explain(code, callBefore(code, head) ?? head)
   const nothing = 'Put the cursor on a word of the song to read about it.'
   const tooltip: Tooltip = {
     pos: about?.from ?? head, above: true, create: () => ({ dom: about === undefined ? detailsBox({ texts: [nothing] }) : aboutBox(about, onmore) }),
@@ -173,6 +184,9 @@ const aboutBox = ({ id, title, texts, warning }: About, onmore: (id: string) => 
   return element('div', 'cm-about', element('strong', '', title), ...texts.map(text => paragraph(text)),
     ...(warning === undefined ? [] : [paragraph(warning, 'cm-warning')]), more)
 }
+
+/** Tab leaves the code, unless somebody went to a word of the list. */
+const takeWithTab = keymap.of([{ key: 'Tab', run: view => selectedCompletion(view.state) !== null && acceptCompletion(view) }])
 
 const closeAbout = keymap.of([{
   key: 'Escape',
@@ -220,6 +234,7 @@ export const helpIn = ({ suggest, explain }: SongHelp, onmore: (id: string) => v
   countWords,
   asked,
   closeAbout,
+  takeWithTab,
   hoverTooltip(({ state }, pos) => {
     const about = explain(state.doc.toString(), pos)
     return about === undefined ? null : { pos: about.from, end: about.to, above: true, create: () => ({ dom: aboutBox(about, onmore) }) }

@@ -18,10 +18,13 @@
 <!-- Escape works from everything in it that has the keyboard. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside id="guide" aria-labelledby="guide-title" class="flex min-h-0 flex-1 flex-col" {onkeydown}>
-  <div class="flex items-center justify-between py-1 pr-2 pl-4">
+  <div class="flex items-center justify-between py-1 pr-2 pl-4 [@media(max-height:32rem)]:py-0">
     <h2 id="guide-title" class="text-sm">Guide</h2>
     <Button variant="ghost" size="icon" aria-label="Close the guide" onclick={guide.close}><X aria-hidden="true" /></Button>
   </div>
+  {#key guide.refusal}
+    {#if guide.refusal !== undefined}<p role="alert" class="px-4 pb-2 text-sm">{guide.refusal.text}</p>{/if}
+  {/key}
   <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
     {#key guide.turn}
       {#if guide.entry === undefined}

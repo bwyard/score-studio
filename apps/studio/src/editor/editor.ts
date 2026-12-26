@@ -1,4 +1,4 @@
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { closeBrackets, closeBracketsKeymap, closeCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { javascriptLanguage } from '@codemirror/lang-javascript'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
@@ -8,7 +8,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import type { Place, TextChange } from '@score/studio'
 import { explainHere, helpIn, writeInto } from './help.js'
-import type { Insertion, SongHelp } from './help.js'
+import type { Insertion, Range, SongHelp } from './help.js'
 import { look } from './look.js'
 import { light, marks, pointOut } from './marks.js'
 import { asVersion, lineNow, markVersion, varied, versions } from './versions.js'
@@ -32,12 +32,14 @@ export type SongEditor = {
   /** Put the cursor on a line of a version. */
   readonly goTo: (version: number, line: number) => void
   readonly focus: () => void
+  /** Take away the list of words. */
+  readonly closeList: () => void
   /** Where the cursor is, in characters from the start. */
   readonly cursor: () => number
   /** Say what the word by the cursor does. */
   readonly explain: () => void
-  /** Write something at the cursor, or on a line of its own below it. */
-  readonly insert: (insertion: Insertion) => void
+  /** Write something in place of a part of the text. */
+  readonly insert: (place: Range, insertion: Insertion) => void
 }
 
 export type SongEditorOptions = {
@@ -65,17 +67,6 @@ const extensionsFor = ({ label, onedit, help, onmore = nobody }: SongEditorOptio
   }),
   ...(help === undefined ? [] : [helpIn(help, onmore)]),
 ]
-
-/** Where something goes, and what is written there. A dot that is there already is not written again. */
-const placeFor = ({ doc, selection }: EditorState, insertion: Insertion): readonly [Place, Insertion] => {
-  const { from, to, head } = selection.main
-  if (insertion.isLine !== true) {
-    const isDotted = insertion.text.startsWith('.') && doc.sliceString(from - 1, from) === '.'
-    return [{ from: isDotted ? from - 1 : from, to }, insertion]
-  }
-  const line = doc.lineAt(head)
-  return line.text.trim() === '' ? [line, insertion] : [{ from: line.to, to: line.to }, { ...insertion, text: `\n${insertion.text}` }]
-}
 
 /**
  * Make an editor for songs.
@@ -124,8 +115,9 @@ export const createSongEditor = (options: SongEditorOptions): SongEditor => {
       view.focus()
     },
     focus: () => { view.focus() },
+    closeList: () => { closeCompletion(view) },
     cursor: () => view.state.selection.main.head,
     explain: () => { if (options.help !== undefined) explainHere(view, options.help, options.onmore ?? nobody) },
-    insert: insertion => { writeInto(view, ...placeFor(view.state, insertion)) },
+    insert: (place, insertion) => { writeInto(view, place, insertion) },
   }
 }

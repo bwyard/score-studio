@@ -2,6 +2,7 @@ import { EditorState } from '@codemirror/state'
 import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import '../src/app.css'
 import { createSongEditor } from '../src/editor/editor.js'
 import type { SongEditorOptions } from '../src/editor/editor.js'
 import type { About, Suggestion } from '../src/editor/help.js'
@@ -12,7 +13,11 @@ afterEach(() => { mounted.splice(0).forEach(unmount => { unmount() }) })
 
 const show = (text: string, more: Partial<SongEditorOptions> = {}) => {
   const editor = createSongEditor({ text, label: 'Song', onedit: () => undefined, ...more })
-  mounted.push(editor.mount(document.body))
+  const window = document.createElement('div')
+  window.style.height = '400px'
+  document.body.append(window)
+  const unmount = editor.mount(window)
+  mounted.push(() => { unmount(); window.remove() })
   editor.focus()
   return editor
 }
@@ -95,7 +100,7 @@ describe('the editor', () => {
   const drum = { word: 'kick', insert: "kick('')", cursor: 6, short: 'a drum', details: { texts: ['A low drum, as in `x*4`.'], example: "kick('x*4')" } }
   const helpWith = (word: Suggestion, back = 1) => ({
     suggest: vi.fn((_: string, at: number) => ({ from: at - back, to: at, words: [word] })),
-    explain: vi.fn((): About | undefined => ({ from: 0, to: 4, id: 'kick', title: 'kick', texts: ['A low drum.'], warning: 'It does nothing here.' })),
+    explain: vi.fn((_: string, _at: number): About | undefined => ({ from: 0, to: 4, id: 'kick', title: 'kick', texts: ['A low drum.'], warning: 'It does nothing here.' })),
   })
   const announced = (): string => page.getByRole('textbox', { name: 'Song' }).element().closest('.cm-editor')?.querySelector('[aria-live]')?.textContent ?? ''
 
@@ -150,18 +155,33 @@ describe('the editor', () => {
     await expect.element(page.getByText(/Put the cursor on a word/)).not.toBeInTheDocument()
   })
 
-  it('inserts at the cursor, or on a line of its own', () => {
-    const editor = show("kick('x').\n\nhat('x')")
-    editor.goTo(editor.mark(1).length === 0 ? 0 : 1, 1)
-    editor.insert({ text: 'a = 1', isLine: true })
-    expect(editor.text()).toBe("kick('x').\na = 1\n\nhat('x')")
-    editor.goTo(1, 2)
-    editor.insert({ text: 'b = 2', isLine: true })
-    expect(editor.text()).toBe("kick('x').\na = 1\nb = 2\nhat('x')")
-    editor.open("kick('x').")
-    editor.insert({ text: 'vol()', cursor: 4 })
-    expect(editor.text()).toBe("vol()kick('x').")
-    expect(editor.cursor()).toBe(4)
+  it('writes in place of a part of the text, with the cursor in it', () => {
+    const editor = show("kick('x').")
+    editor.insert({ from: 9, to: 10 }, { text: '.vol()', cursor: 5 })
+    expect(editor.text()).toBe("kick('x').vol()")
+    expect(editor.cursor()).toBe(14)
+  })
+
+  it('takes a word with Tab only when somebody went to it', async () => {
+    const editor = show('', { help: helpWith(drum) })
+    await userEvent.keyboard('k')
+    await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Tab}')
+    expect(editor.text()).toBe("kick('')")
+    await userEvent.keyboard('k')
+    await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
+    await userEvent.keyboard('{Tab}')
+    expect(editor.text()).toBe("kick('k')")
+    await expect.element(page.getByRole('textbox', { name: 'Song' })).not.toHaveFocus()
+  })
+
+  it('explains the last command when the cursor is behind it', () => {
+    const help = helpWith(drum)
+    help.explain.mockReturnValueOnce(undefined)
+    const editor = show("kick('x').vol(.5)", { help })
+    editor.insert({ from: 17, to: 17 }, { text: ' ' })
+    editor.explain()
+    expect(help.explain.mock.calls).toEqual([["kick('x').vol(.5) ", 18], ["kick('x').vol(.5) ", 10]])
   })
 
   it('imports a word that the song has not imported yet', async () => {

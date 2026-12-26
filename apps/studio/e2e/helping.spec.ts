@@ -143,6 +143,92 @@ test('a dot that is there already is not written again', async ({ studio }) => {
   await expect(lastLine(studio)).toHaveText(/^kick\('x\*4'\)\.vol\(/)
 })
 
+test('a command needs a sound, and one undo takes it back', async ({ studio }) => {
+  const { page } = studio
+  await guideButton(studio).click()
+  await page.getByRole('searchbox').fill('filter')
+  await guide(studio).getByRole('button', { name: /^\.cut / }).click()
+  const insert = guide(studio).getByRole('button', { name: 'Insert .cut' })
+  const before = await studio.code.locator('.cm-line').allTextContents()
+  await insert.click()
+  await expect(guide(studio).getByRole('alert')).toHaveText('Put the cursor on a sound first.')
+  await expect(studio.code.locator('.cm-line').first()).toHaveText('// A song to start from')
+
+  await studio.code.getByText('kick').first().click()
+  await insert.click()
+  await expect(guide(studio).getByRole('alert')).toBeHidden()
+  await expect(studio.code).toContainText("kick('x*4').cut().vol(.85)")
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(studio.code.locator('.cm-line')).toHaveText(before)
+})
+
+test('playing an edit closes the list', async ({ studio }) => {
+  await studio.play()
+  await studio.nextBar()
+  await studio.add("bass('a2')")
+  await studio.page.keyboard.type('.c')
+  await expect(list(studio)).toBeVisible()
+  await studio.page.keyboard.press('Control+Enter')
+  await expect(list(studio)).toBeHidden()
+})
+
+test('Tab leaves the code while nothing in the list is picked', async ({ studio }) => {
+  const { page } = studio
+  await studio.write('')
+  await page.keyboard.type('kic')
+  await expect(list(studio)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(studio.code).not.toBeFocused()
+  await expect(lastLine(studio)).toHaveText('kic')
+  await expect(list(studio)).toBeHidden()
+  await studio.code.focus()
+  await page.keyboard.press('Control+Space')
+  await expect(list(studio)).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(list(studio).getByRole('option', { selected: true })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(studio.code).toBeFocused()
+  await expect(lastLine(studio)).toHaveText(/^kick\(/)
+})
+
+test('F2 behind a command tells about that command', async ({ studio }) => {
+  await studio.write("kick('x*4').vol(.5)")
+  await studio.page.keyboard.press('F2')
+  await expect(studio.page.locator('.cm-announced')).toContainText('.vol')
+})
+
+test('details never cover the list, however small the window is', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("bass('a2')")
+  for (const [width, height] of [[360, 420], [360, 640], [390, 844], [720, 390], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height })
+    await studio.code.focus()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('.c')
+    await expect(list(studio)).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(list(studio).getByRole('option', { selected: true })).toBeVisible()
+    await expect(page.locator('.cm-completionInfo')).toBeAttached()
+    const [words, details] = [await list(studio).boundingBox(), await page.locator('.cm-completionInfo').boundingBox()]
+    const isApart = details === null || details.y + details.height <= words!.y + 2 || details.y >= words!.y + words!.height - 2
+      || details.x >= words!.x + words!.width - 2 || details.x + details.width <= words!.x + 2
+    expect(isApart, String(width) + ' by ' + String(height)).toBe(true)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+  }
+})
+
+test('the guide shows more than one word at 200%, also while it plays', async ({ studio }) => {
+  const { page } = studio
+  await page.setViewportSize({ width: 720, height: 390 })
+  await studio.play()
+  await studio.nextBar()
+  await guideButton(studio).click()
+  await page.getByRole('searchbox').fill('louder')
+  await expect(guide(studio).getByRole('listitem').nth(2)).toBeInViewport({ ratio: 1 })
+})
+
 test('an example goes on a line of its own, and plays', async ({ studio }) => {
   const { page } = studio
   await studio.write("kick('x*4')")

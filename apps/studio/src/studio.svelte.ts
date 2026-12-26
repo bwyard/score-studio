@@ -119,6 +119,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     const { folder } = desk.song
     ranFrom = desk.opened
     hasEdits = false
+    editor.closeList()
     tellShow({ type: 'run', song: { version, code: editor.mark(version), ...(folder === undefined ? {} : { folder }) } })
   }
 

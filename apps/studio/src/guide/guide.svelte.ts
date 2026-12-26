@@ -2,6 +2,7 @@ import { entryOf, helpAt, REFERENCE, search } from '@score/reference'
 import type { Entry } from '@score/reference'
 import type { SongEditor } from '../editor/editor.js'
 import type { Insertion } from '../editor/help.js'
+import { placeFor } from './placing.js'
 import { kindOfSong } from './words.js'
 
 /** Every word of the language beside the code. Closed until somebody asks for it. */
@@ -22,6 +23,8 @@ export type Guide = {
   /** Read an entry, or with nothing go back to the list. */
   readonly read: (id?: string) => void
   readonly insert: (insertion: Insertion) => void
+  /** Why nothing was inserted. Each time is another one, so that it is told again. */
+  readonly refusal: { readonly text: string } | undefined
 }
 
 const OFTEN = 12
@@ -40,6 +43,7 @@ export const createGuide = (editor: Pick<SongEditor, 'text' | 'cursor' | 'insert
   let query = $state('')
   let song = $state<Guide['song']>('live')
   let id = $state<string>()
+  let refusal = $state.raw<Guide['refusal']>()
 
   const words = $derived(REFERENCE.filter(({ songs }) => songs.includes(song)))
   const found = $derived(query.trim() === ''
@@ -59,18 +63,26 @@ export const createGuide = (editor: Pick<SongEditor, 'text' | 'cursor' | 'insert
     get song() { return song },
     get found() { return found },
     get entry() { return entry },
+    get refusal() { return refusal },
     open: asked => {
       const code = editor.text()
       song = kindOfSong(code)
       id = asked ?? helpAt(code, editor.cursor())?.id
+      refusal = undefined
       isOpen = true
       turn += 1
     },
     close,
     look: text => { query = text },
-    read: next => { id = next },
+    read: next => {
+      id = next
+      refusal = undefined
+    },
     insert: insertion => {
-      editor.insert(insertion)
+      const placed = placeFor(editor.text(), editor.cursor(), insertion)
+      refusal = placed === undefined ? { text: 'Put the cursor on a sound first.' } : undefined
+      if (placed === undefined) return
+      editor.insert(placed.place, placed.insertion)
       editor.focus()
     },
   }
