@@ -31,6 +31,7 @@
 mod distortion;
 mod echo;
 mod glide;
+mod limiter;
 mod past;
 mod reverb;
 #[cfg(test)]
@@ -38,6 +39,7 @@ mod test_support;
 
 pub use distortion::{Curve, Distortion, DistortionSettings};
 pub use echo::{Echo, EchoSettings, beats};
+pub use limiter::{Limiter, LimiterSettings};
 pub use past::Past;
 pub use reverb::{Reverb, ReverbSettings};
 

@@ -11,10 +11,11 @@ use crate::convert::whole;
 use crate::params::Params;
 use crate::sound::Frame;
 use colour::{Crusher, Width};
-use dynamics::{Compressor, Gate, Limiter, Opening};
+use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
 use score_effects::{
-    Distortion, DistortionSettings, Echo, EchoSettings, Past, Reverb, ReverbSettings,
+    Distortion, DistortionSettings, Echo, EchoSettings, Limiter, LimiterSettings, Past, Reverb,
+    ReverbSettings,
 };
 pub use swirl::Time;
 use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
@@ -40,7 +41,7 @@ pub enum Settings {
     },
     Equaliser([Filter; 3]),
     Compressor(Compressor),
-    Limiter(Limiter),
+    Limiter(LimiterSettings),
     Gate(Gate),
     Crusher {
         crusher: Crusher,
@@ -104,7 +105,7 @@ impl Settings {
             }
             "eq" => Self::Equaliser(Band::equaliser(params).map(|band| band.at(sample_rate))),
             "compressor" => Self::Compressor(Compressor::read(params, sample_rate)),
-            "limiter" => Self::Limiter(Limiter::read(params, sample_rate)),
+            "limiter" => Self::Limiter(dynamics::limiter(params)),
             "gate" => Self::Gate(Gate::read(params, sample_rate)),
             "bitcrusher" => Self::Crusher {
                 crusher: Crusher::read(params),
@@ -167,8 +168,9 @@ enum Memory {
     Echo(Echo),
     Filter(Charge),
     Equaliser([Charge; 3]),
-    /// Decibels a compressor is taking away, or the share a limiter is.
+    /// Decibels a compressor is taking away.
     Taken(f32),
+    Limiter(Limiter),
     Gate(Opening),
     Phaser(Box<Stages>),
     Room(Box<Reverb>),
@@ -202,7 +204,8 @@ impl Effect {
             | Settings::Flanger { samples, .. } => Memory::Past(Past::silent(samples)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
             Settings::Equaliser(_) => Memory::Equaliser(Default::default()),
-            Settings::Compressor(_) | Settings::Limiter(_) => Memory::Taken(0.0),
+            Settings::Compressor(_) => Memory::Taken(0.0),
+            Settings::Limiter(settings) => Memory::Limiter(Limiter::new(settings, sample_rate)),
             Settings::Gate(_) => Memory::Gate(Opening::default()),
             Settings::Phaser { .. } => Memory::Phaser(Box::default()),
             Settings::Reverb { room, .. } => Memory::Room(Box::new(Reverb::new(room, sample_rate))),
@@ -224,7 +227,7 @@ impl Effect {
     fn glides_to(&self, settings: &Settings) -> bool {
         matches!(
             self.memory,
-            Memory::Distortion(_) | Memory::Echo(_) | Memory::Room(_)
+            Memory::Distortion(_) | Memory::Echo(_) | Memory::Limiter(_) | Memory::Room(_)
         ) && self.can_become(settings)
     }
 
@@ -235,6 +238,7 @@ impl Effect {
                 memory.jump_to(*settings);
             }
             (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
+            (Memory::Limiter(memory), Settings::Limiter(settings)) => memory.jump_to(*settings),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
             _ => {}
         }
@@ -304,9 +308,7 @@ fn pass_through(
         (Settings::Compressor(compressor), Memory::Taken(taken)) => {
             keep(taken, compressor.step(*taken, input))
         }
-        (Settings::Limiter(limiter), Memory::Taken(taken)) => {
-            keep(taken, limiter.step(*taken, input))
-        }
+        (Settings::Limiter(settings), Memory::Limiter(memory)) => memory.step(input, *settings),
         (Settings::Gate(gate), Memory::Gate(opening)) => keep(opening, gate.step(*opening, input)),
         (Settings::Phaser { phaser, wet }, Memory::Phaser(stages)) => {
             let (output, next) = phaser.step(**stages, input, time);
