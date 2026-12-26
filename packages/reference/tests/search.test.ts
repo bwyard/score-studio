@@ -34,6 +34,13 @@ describe('search', () => {
     expect(found(text).slice(0, 3)).toContain(best)
   })
 
+  it.each([['ohat09', 'ohat909'], ['kick99', 'kick909'], ['bas808', 'bass808']])('takes %s for the nearest word, %s', (text, first) => { expect(found(text)[0]).toBe(first) })
+
+  it.each([['crash', 'Crash'], ['ride', 'Ride'], ['snare909', 'Snare909']])('puts %s of live songs before %s of songs with imports, which examples use more', (live, imported) => {
+    expect(entryOf(imported)?.uses ?? 0).toBeGreaterThan(entryOf(live)?.uses ?? 0)
+    expect(found(live).slice(0, 2)).toEqual([live, imported])
+  })
+
   it.each(['', '   ', '?!', 'xqzwvk'])('finds nothing for %j', text => { expect(search(text)).toEqual([]) })
 
   it('puts what fits every word before what fits one', () => {
