@@ -24,7 +24,7 @@ app thread                    all cores        audio thread, may not allocate or
 
 ## Instruments
 
-The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound.
+The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set and from where to where, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.
 
 Every instrument of the song language has a voice. Settings follow the original. `prepare` lists every setting or word that does nothing on its instrument, and an instrument that does not exist.
 
@@ -208,8 +208,8 @@ All of these work in the order the song lists them. A track's volume comes after
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
-- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delays and reverbs glide to new settings instead: levels go two thirds of the way in 20 ms, and a new delay time or room size fades in over 50 ms, so no pitch bends. A new delay time keeps the echoes, unless it needs more memory than the effect has.
-- **Delay and reverb are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. An effect that stays keeps its past when others are added or taken away around it.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delays and reverbs glide to new settings instead: levels go two thirds of the way in 20 ms, and a new delay time or room size fades in over 50 ms, so no pitch bends. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it. Settings changed in silence are there at once for the next note.
+- **Delay and reverb are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. It also has grains, and a resonator, a string or bar that rings when it is hit or a sound is sent through it. A hit rings at its full level. What is sent through is turned down so far that no steady sound gets more than about twice as loud, so noise and drums come out soft. A boost brings them up, and held tones with them. No song can ask for these two yet.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 

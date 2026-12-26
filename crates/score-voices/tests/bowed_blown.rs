@@ -534,7 +534,7 @@ fn a_note_is_the_same_every_time_and_its_copy_goes_on_as_it_does() {
         let instrument = set(sound, &[("air", 0.8)][..usize::from(sound.0 == "blown")]);
         let [mut first, mut second] = [(); 2].map(|()| press(&instrument, 330.0, 1.0, RATE));
         assert_eq!(hear(&mut first, 5_000), hear(&mut second, 5_000));
-        let mut copy = first;
+        let mut copy = first.clone();
         assert_eq!(hear(&mut first, 5_000), hear(&mut copy, 5_000));
         let other = Key {
             hz: Some(330.0),

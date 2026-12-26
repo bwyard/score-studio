@@ -5,7 +5,7 @@ use crate::effects::{self, Chain, Time};
 use crate::motion::{Moment, Motion, Movement, Moving};
 use rayon::prelude::*;
 use score_voices::Frame;
-use score_voices::{Instrument, MOST_NOTES, Note, Voice};
+use score_voices::engine::{Instrument, MOST_NOTES, Note, Voice};
 use std::mem::{Discriminant, discriminant};
 
 /// Twice the most tracks in a bar, so tracks an edit removed can ring out beside the new ones.

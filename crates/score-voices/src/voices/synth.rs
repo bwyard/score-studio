@@ -221,6 +221,11 @@ impl Filter {
         }
     }
 
+    /// Its resonance in decibels. A band never gets louder with it.
+    pub fn decibels(&self) -> Option<f32> {
+        (self.keep != Keep::Band).then(|| 20.0 * self.q.log10())
+    }
+
     /// How much goes into the filter. A band gets less when it is narrow, so its centre passes at its own level. What is
     /// in the filter keeps its level when the resonance moves.
     fn share(&self) -> f32 {
@@ -304,6 +309,10 @@ impl SynthSettings {
         }
     }
 
+    pub fn decibels(&self) -> Option<f32> {
+        self.filter.and_then(|filter| filter.decibels())
+    }
+
     pub fn has_filter(&self) -> bool {
         self.filter.is_some()
     }
@@ -336,7 +345,7 @@ pub struct Synth {
     hz: f32,
     phase: f32,
     filter: SvfState,
-    level: AdsrState,
+    pub level: AdsrState,
     pub gate: u32,
 }
 

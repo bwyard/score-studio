@@ -1028,6 +1028,9 @@ dependencies = [
 [[package]]
 name = "score-effects"
 version = "0.0.1"
+dependencies = [
+ "prime-random",
+]
 
 [[package]]
 name = "score-engine"
@@ -1074,6 +1077,7 @@ dependencies = [
  "prime-osc",
  "prime-random",
  "prime-signal",
+ "proptest",
  "serde_json",
 ]
 

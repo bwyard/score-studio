@@ -67,6 +67,67 @@ use theremin::{Theremin, ThereminSettings};
 /// The most notes any instrument plays at once.
 pub const MOST_NOTES: u32 = 16;
 
+/// Every instrument that plays notes by itself.
+pub const NAMES: [&str; 57] = [
+    "acoustic-guitar",
+    "arp",
+    "bass-303",
+    "bass-guitar",
+    "bass808",
+    "blown",
+    "bowed",
+    "clap909",
+    "clavinet",
+    "conga",
+    "cowbell808",
+    "crash",
+    "donk",
+    "dx7-lead",
+    "flugelhorn",
+    "fm6",
+    "fmsynth",
+    "french-horn",
+    "guitar",
+    "hammond",
+    "hihat",
+    "hihat808",
+    "hihat909",
+    "hihatopen808",
+    "hihatopen909",
+    "hoover",
+    "karplus",
+    "kick",
+    "kick808",
+    "kick909",
+    "kickHardcore",
+    "kickHardstyle",
+    "noise",
+    "pad",
+    "piano",
+    "pluck",
+    "reese",
+    "rhodes",
+    "ride",
+    "rimshot",
+    "sax",
+    "shaker",
+    "snare",
+    "snare909",
+    "stab",
+    "subsynth",
+    "supersaw",
+    "synclead",
+    "synth",
+    "tambourine",
+    "theremin",
+    "tom",
+    "trombone",
+    "trumpet",
+    "wavetable",
+    "wobble",
+    "wurlitzer",
+];
+
 /// What a sound without a clear pitch counts as, so that a C4 plays it as it is.
 const MIDDLE_C: f32 = 261.625_58;
 
@@ -289,6 +350,31 @@ impl Instrument {
         matches!(self, Self::Bass303(_) | Self::Theremin(_))
     }
 
+    /// The highest that its waves get before the filter is said to ring, where the loudest usual ones are from 1 for a synth
+    /// to 2.8 for a wobble far out of tune. The others have no filter that can.
+    #[must_use]
+    pub fn ringing(&self) -> f32 {
+        match self {
+            Self::Synth(_) | Self::Sax(_) => 1.6,
+            Self::Noise(_) => 2.5,
+            Self::Bass303(_) => 3.0,
+            Self::Stack(_) => 3.2,
+            _ => f32::INFINITY,
+        }
+    }
+
+    /// The resonance of its filter, if more of that makes it louder.
+    #[must_use]
+    pub fn decibels(&self) -> Option<f32> {
+        match self {
+            Self::Synth(settings) | Self::Sax(settings) => settings.decibels(),
+            Self::Bass303(settings) => Some(settings.decibels()),
+            Self::Stack(settings) => settings.filter.decibels(),
+            Self::Noise(settings) => settings.filter.decibels(),
+            _ => None,
+        }
+    }
+
     /// True when it has a filter that can move.
     #[must_use]
     pub fn has_filter(&self) -> bool {
@@ -485,6 +571,58 @@ impl Voice {
         }
     }
 
+    /// For a note that a player holds and turns. Those of a song cost what they cost, so this bounds the work first.
+    pub fn play_by_hand(&mut self, sample_rate: f32, seed: u32) {
+        match self {
+            Self::Sample(voice) => {
+                voice.look_less(whole(f64::from(LOOKING * sample_rate)), part_of(seed));
+            }
+            Self::Piano(voice) => voice.comes_back = true,
+            _ => {}
+        }
+    }
+
+    /// Hold the key for another while, longer than a count of samples goes.
+    pub fn hold(&mut self, sample_rate: f32) {
+        let (age, gate) = match self {
+            Self::Bass303(voice) => (None, &mut voice.gate),
+            Self::Synth(voice) => (None, &mut voice.gate),
+            Self::Theremin(voice) => (None, &mut voice.gate),
+            Self::Organ(voice) => (None, &mut voice.gate),
+            Self::Bass808(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Brass(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Fm(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Fm6(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Noise(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Stack(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::Sample(voice) if !voice.is_let_go() => {
+                voice.age = wound_back(voice.age, sample_rate);
+                return;
+            }
+            Self::Bowed(voice) => return voice.wave.hold(),
+            Self::Blown(voice) => return voice.wave.hold(),
+            // The others fade by themselves, long before that.
+            _ => return,
+        };
+        *gate = u32::MAX;
+        if let Some(age) = age {
+            *age = wound_back(*age, sample_rate);
+        }
+    }
+
+    /// Make up for the time that long envelopes lose when so many samples are added to it one by one.
+    pub fn keep_time(&mut self, sample_rate: f32, samples: u32) {
+        let dt = 1.0 / sample_rate;
+        match self {
+            Self::Synth(voice) => caught_up(&mut voice.level, dt, samples),
+            Self::Bass303(voice) => {
+                caught_up(&mut voice.filter_level, dt, samples);
+                caught_up(&mut voice.amp_level, dt, samples);
+            }
+            _ => {}
+        }
+    }
+
     /// Glide to the next note, if this one is being held for it.
     pub fn slide_to(self, note: Note, instrument: &Instrument, sample_rate: f32) -> Option<Self> {
         match (self, instrument) {
@@ -496,6 +634,35 @@ impl Voice {
                 .map(Self::Theremin),
             _ => None,
         }
+    }
+}
+
+/// Seconds between two searches through a sound that is played by hand. Hits are further apart unless it goes by very fast.
+const LOOKING: f32 = 0.005;
+/// A morphing wave, and what is worked out every few samples, are at the same place again after so many seconds.
+const AGAIN: f32 = 96.0;
+/// Below this many seconds, the time that is lost cannot be heard.
+const SHORT: f32 = 4.0;
+
+/// A part from 0 to 1 for a seed, far from those of the seeds around it, and 0 for 0.
+fn part_of(seed: u32) -> f64 {
+    f64::from(seed.wrapping_mul(0x9E37_79B9)) / f64::from(u32::MAX)
+}
+
+/// The age of a note, or a lower one at which it sounds the same.
+fn wound_back(age: u32, sample_rate: f32) -> u32 {
+    const HALF: u32 = u32::MAX / 2 + 1;
+    if age < HALF {
+        return age;
+    }
+    let round = (whole(f64::from(AGAIN * sample_rate)) & !15).max(16);
+    age - HALF / 2 / round * round
+}
+
+fn caught_up(level: &mut AdsrState, dt: f32, samples: u32) {
+    if level.elapsed >= SHORT {
+        let added = (level.elapsed + dt) - level.elapsed;
+        level.elapsed += approximate(samples) * (dt - added);
     }
 }
 
@@ -863,5 +1030,157 @@ mod tests {
         assert!(average.abs() < 0.02, "{average}");
         assert!((-1.0..-0.99).contains(&lowest), "{lowest}");
         assert!((0.99..=1.0).contains(&highest), "{highest}");
+    }
+
+    /// Counts of samples end after 6 hours at 192,000 a second.
+    #[test]
+    fn a_key_can_be_held_for_longer_than_samples_can_be_counted() {
+        const RATE: f32 = 48_000.0;
+        const OLD: u32 = (1 << 31) + 7 * 16;
+        for name in [
+            "synth",
+            "bass-303",
+            "theremin",
+            "hammond",
+            "bass808",
+            "trumpet",
+            "fmsynth",
+            "fm6",
+            "noise",
+            "supersaw",
+            "wavetable",
+        ] {
+            let sustained =
+                json!({ "sound": "organ", "envelope": { "sustain": 1.0 }, "wave": "sine" });
+            let note = Note {
+                frequency: Some(220.0),
+                bend: 1.0,
+                gate: u32::MAX,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut voice = instrument(name, &sustained).start(note).expect("a voice");
+            let play = |voice: &mut Voice, samples: u32| {
+                (0..samples).fold(0.0_f32, |most, _| {
+                    most.max(voice.advance(RATE, Motion::STILL).0[0].abs())
+                })
+            };
+            play(&mut voice, 48_000);
+            match &mut voice {
+                Voice::Synth(voice) => voice.gate = 1,
+                Voice::Bass303(voice) => voice.gate = 1,
+                Voice::Theremin(voice) => voice.gate = 1,
+                Voice::Organ(voice) => voice.gate = 1,
+                Voice::Bass808(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Brass(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Fm(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Fm6(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Noise(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::Stack(voice) => (voice.age, voice.gate) = (OLD, 1),
+                _ => {}
+            }
+            voice.hold(RATE);
+            play(&mut voice, 48_000);
+            assert!(play(&mut voice, 24_000) > 0.05, "{name} while held");
+            voice.release();
+            play(&mut voice, 24_000);
+            assert!(play(&mut voice, 4_800) < 0.01, "{name} after");
+        }
+    }
+
+    #[test]
+    fn a_loop_that_was_held_for_hours_can_be_let_go() {
+        let tone = Sound::new(vec![[0.5; 2]; 4_800]);
+        let params = json!({ "loop": true });
+        let instrument = Instrument::read(
+            "sample",
+            Params::new(params.as_object().expect("settings")),
+            |_| Ok(tone),
+        );
+        let note = Note {
+            frequency: None,
+            bend: 1.0,
+            gate: u32::MAX,
+            velocity: 1.0,
+            accent: false,
+            slide: false,
+            seed: 1,
+            time: 0.0,
+        };
+        let mut voice = instrument.expect("a sample").start(note).expect("a voice");
+        if let Voice::Sample(sample) = &mut voice {
+            sample.age = u32::MAX - 100;
+        }
+        voice.hold(48_000.0);
+        assert!((0..1_000).all(|_| voice.advance(48_000.0, Motion::STILL).1));
+        voice.release();
+        voice.hold(48_000.0);
+        assert!(!(0..1_000).all(|_| voice.advance(48_000.0, Motion::STILL).1));
+    }
+
+    /// Only a sound that goes by far too fast is searched less than in a song.
+    #[test]
+    fn a_sound_played_by_hand_is_the_same_as_in_a_song_at_a_usual_tempo() {
+        let knocks = Sound::new(
+            (0..48_000_u32)
+                .map(|n| {
+                    let since = approximate(n % 6_000);
+                    [(since * 0.13).cos() * (-since / 400.0).exp(); 2]
+                })
+                .collect(),
+        );
+        for (rate, is_same) in [(0.7, true), (1.3, true), (300.0, false)] {
+            let params = json!({ "loop": true, "keyLock": true, "rate": rate });
+            let params = Params::new(params.as_object().expect("settings"));
+            let instrument = Instrument::read("sample", params, |_| Ok(knocks)).expect("a sample");
+            let note = Note {
+                frequency: None,
+                bend: 1.0,
+                gate: u32::MAX,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut song = instrument.start(note).expect("a voice");
+            let mut hand = song;
+            hand.play_by_hand(48_000.0, 0);
+            let same = (0..96_000).all(|_| {
+                let frame =
+                    |voice: &mut Voice| voice.advance(48_000.0, Motion::STILL).0.map(f32::to_bits);
+                frame(&mut song) == frame(&mut hand)
+            });
+            assert_eq!(same, is_same, "at {rate}");
+        }
+    }
+
+    #[test]
+    fn seeds_that_follow_each_other_are_spread_from_0_to_1() {
+        assert_eq!(part_of(0).to_bits(), 0.0_f64.to_bits());
+        let mut parts: Vec<f64> = (0..24).map(part_of).chain([1.0]).collect();
+        parts.sort_by(f64::total_cmp);
+        assert!(
+            parts.windows(2).all(|two| two[1] - two[0] < 0.08),
+            "{parts:?}"
+        );
+        assert!((0.0..=1.0).contains(&part_of(u32::MAX)));
+    }
+
+    #[test]
+    fn an_age_is_wound_back_by_whole_rounds() {
+        for rate in [44_100.0_f32, 48_000.0, 192_000.0] {
+            let round = whole(f64::from(96.0 * rate));
+            assert_eq!(wound_back((1 << 31) - 1, rate), (1 << 31) - 1);
+            for age in [1 << 31, (1 << 31) + 5, u32::MAX] {
+                let now = wound_back(age, rate);
+                assert!(now < age - (1 << 29) && now >= 1 << 29, "{now}");
+                assert_eq!((age - now) % round, 0);
+                assert_eq!((age - now) % 16, 0);
+            }
+        }
     }
 }

@@ -5,7 +5,7 @@ const MOST_REPEATS: f32 = 0.95;
 /// Seconds.
 const LONGEST: f32 = 60.0;
 
-/// Seconds that some beats take.
+/// Seconds that some beats take. The tempo has to be above 0.
 ///
 /// ```
 /// // A dotted eighth at 120 beats a minute.
@@ -71,7 +71,10 @@ pub struct Echo {
 }
 
 impl Echo {
-    /// Silence, with memory for echoes that are at least `longest` seconds apart, up to a minute.
+    /// Silence, with memory for echoes up to `longest` seconds apart, a minute at most. Four seconds take two megabytes at
+    /// 48 kHz.
+    ///
+    /// The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
     pub fn new(settings: EchoSettings, longest: f32, sample_rate: f32) -> Self {
         let sample_rate = playable(sample_rate);
@@ -93,15 +96,32 @@ impl Echo {
     /// True when it has the memory for echoes this many seconds apart. Longer ones come as late as it can.
     #[must_use]
     pub fn reaches(&self, seconds: f32) -> bool {
-        samples(seconds, self.sample_rate) <= self.past.longest()
+        (0.0..=LONGEST).contains(&seconds)
+            && samples(seconds, self.sample_rate) <= self.past.longest()
     }
 
-    /// The next frame.
-    pub fn step(&mut self, input: Frame, settings: EchoSettings) -> Frame {
+    /// Take these settings at once, without gliding. While something is heard, that clicks.
+    ///
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
+    /// the next sound begins with the old settings.
+    pub fn jump_to(&mut self, settings: EchoSettings) {
+        self.want(settings);
+        self.amount = self.wanted.amount;
+        self.repeats = self.wanted.repeats;
+        self.length = Fade::still(self.wanted.length);
+    }
+
+    /// Note where these settings lead.
+    fn want(&mut self, settings: EchoSettings) {
         if self.settings != settings {
             self.settings = settings;
             self.wanted = Shape::of(settings, self.past.longest(), self.sample_rate);
         }
+    }
+
+    /// The next frame.
+    pub fn step(&mut self, input: Frame, settings: EchoSettings) -> Frame {
+        self.want(settings);
         self.amount = self.pace.toward(self.amount, self.wanted.amount);
         self.repeats = self.pace.toward(self.repeats, self.wanted.repeats);
         self.length.toward(self.wanted.length, self.pace);
@@ -222,8 +242,47 @@ mod tests {
             ..ALL_WET
         };
         let mut echo = Echo::new(far, 0.01, RATE);
-        assert!(echo.reaches(0.01) && !echo.reaches(30.0));
+        assert!(echo.reaches(0.01) && !echo.reaches(30.0) && !echo.reaches(f32::NAN));
         assert_eq!(answer(&mut echo, far, 600)[511], [1.0, -0.5]);
+    }
+
+    #[test]
+    fn it_jumps_to_settings_without_a_glide() {
+        let later = EchoSettings {
+            amount: 0.5,
+            time: 0.02,
+            repeats: 0.25,
+        };
+        let mut echo = Echo::new(ALL_WET, 1.0, RATE);
+        echo.jump_to(later);
+        let expected = answer(&mut Echo::new(later, 1.0, RATE), later, 2_500);
+        assert!(answer(&mut echo, later, 2_500) == expected);
+    }
+
+    #[test]
+    fn a_time_turned_on_every_sample_does_not_click() {
+        let times = |n: u16| EchoSettings {
+            amount: 0.5,
+            time: 0.2 + f32::from(n % 97) * 0.001,
+            repeats: 0.5,
+        };
+        let mut echo = Echo::new(times(0), 1.0, RATE);
+        let mut n = 0_u16;
+        let bend = sharpest_bend(|input, is_turned| {
+            n = n.wrapping_add(u16::from(is_turned));
+            echo.step(input, times(n))
+        });
+        assert!(bend < 3.0, "{bend}");
+    }
+
+    #[test]
+    fn no_sound_is_too_loud_to_recover_from() {
+        let mut echo = Echo::new(ALL_WET, 0.1, RATE);
+        for _ in 0..20_000 {
+            assert!(echo.step([f32::MAX; 2], ALL_WET)[0].is_finite());
+        }
+        let after = (0..100_000).map(|_| echo.step([0.0; 2], ALL_WET));
+        assert_eq!(after.last(), Some([0.0; 2]));
     }
 
     #[test]

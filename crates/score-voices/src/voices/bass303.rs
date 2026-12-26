@@ -61,6 +61,10 @@ impl Bass303Settings {
         }
     }
 
+    pub fn decibels(&self) -> f32 {
+        20.0 * self.q.log10()
+    }
+
     fn boost(&self, note: Note) -> f32 {
         if note.accent { self.accent } else { 1.0 }
     }
@@ -79,8 +83,8 @@ pub struct Bass303 {
     pitch: Glide,
     phase: f32,
     filter: SvfState,
-    filter_level: AdsrState,
-    amp_level: AdsrState,
+    pub filter_level: AdsrState,
+    pub amp_level: AdsrState,
     pub gate: u32,
     boost: Glide,
     slide: bool,

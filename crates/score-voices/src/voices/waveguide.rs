@@ -417,6 +417,11 @@ impl Wave {
         self.stroke.next()
     }
 
+    /// Hold it for another while, longer than a count of samples goes.
+    pub fn hold(&mut self) {
+        self.stroke.gate = u32::MAX;
+    }
+
     pub fn release(&mut self) {
         self.stroke.gate = 0;
     }

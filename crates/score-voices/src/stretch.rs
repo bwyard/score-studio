@@ -9,6 +9,8 @@ use crate::sound::{Frame, Sound};
 
 /// Seconds it may be early or late between hits.
 const DRIFT: f64 = 0.012;
+/// Seconds that a note may look for a new place early.
+const EARLY: f64 = 0.006;
 /// Seconds on both sides in which it looks for a place that is alike.
 const SEARCH: f64 = 0.015;
 /// Seconds of a crossfade, which is also how much of the sound is compared.
@@ -117,6 +119,27 @@ impl Tape {
     }
 }
 
+impl Tape {
+    /// How many hits have started once it is at `wanted`, when `before` of them had already.
+    fn started(self, before: u64, wanted: f64) -> u64 {
+        let is_due = |number: u64| self.hit(number).is_some_and(|hit| hit <= wanted);
+        // One or none as a rule, but a sound that goes by very fast can have thousands. So twice as far every time, and then
+        // back by halves.
+        let (mut number, mut step) = (before, 1);
+        while is_due(number + step - 1) {
+            number += step;
+            step *= 2;
+        }
+        while step > 1 {
+            step /= 2;
+            if is_due(number + step - 1) {
+                number += step;
+            }
+        }
+        number
+    }
+}
+
 /// How fast it goes, in frames of the file for each sample.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pace {
@@ -138,6 +161,12 @@ pub struct Stretch {
     fade: u32,
     /// Hits that have started.
     hits: u64,
+    /// Samples before it may search again, and how many that are after each search. A search costs as much as hundreds of
+    /// samples, so without this a sound that goes by very fast needs more than a processor has.
+    rest: u32,
+    pause: u32,
+    /// Seconds that it looks for a new place before it has to.
+    early: f64,
 }
 
 impl Stretch {
@@ -148,7 +177,22 @@ impl Stretch {
         fade_left: 0,
         fade: 1,
         hits: 0,
+        rest: 0,
+        pause: 0,
+        early: 0.0,
     };
+
+    pub fn with_pause(self, pause: u32) -> Self {
+        Self { pause, ..self }
+    }
+
+    /// Notes that start together and each have their own part of `EARLY`, from 0 to 1, do not all search at once.
+    pub fn with_early(self, part: f64) -> Self {
+        Self {
+            early: part * EARLY,
+            ..self
+        }
+    }
 
     /// Where the tempo has got to, in frames of the file.
     pub fn wanted(self) -> f64 {
@@ -188,6 +232,7 @@ impl Stretch {
             at: now.at + pace.pitch,
             from: now.from + pace.pitch,
             fade_left: now.fade_left.saturating_sub(1),
+            rest: now.rest.saturating_sub(1),
             ..now
         };
         (frame, next)
@@ -206,22 +251,27 @@ impl Stretch {
 
     /// A hit that is due starts now, whatever was going on.
     fn on_the_hit(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
-        let mut now = self;
-        while tape.hit(now.hits).is_some_and(|hit| hit <= now.wanted) {
-            now.hits += 1;
-        }
+        let mut now = Self {
+            hits: tape.started(self.hits, self.wanted),
+            ..self
+        };
         // At a low pitch the same way through the file takes longer.
         let slow = pace.pitch.min(1.0) * sample_rate;
         if now.hits > self.hits && (now.at - now.wanted).abs() > ON_TIME * slow {
             // On a frame, because a place between two dulls the high tones.
-            let search = Search {
-                low: now.wanted - EASE * slow,
-                middle: now.wanted,
-                high: now.wanted,
-                width: EASE * slow,
-                faded: EASED * sample_rate,
+            let to = if now.rest > 0 {
+                now.wanted
+            } else {
+                now.rest = now.pause;
+                let search = Search {
+                    low: now.wanted - EASE * slow,
+                    middle: now.wanted,
+                    high: now.wanted,
+                    width: EASE * slow,
+                    faded: EASED * sample_rate,
+                };
+                search.best(tape, now.at).unwrap_or(now.wanted)
             };
-            let to = search.best(tape, now.at).unwrap_or(now.wanted);
             now.jump(to.round(), shortest_fade(pace) * sample_rate)
         } else {
             now
@@ -230,6 +280,9 @@ impl Stretch {
 
     /// Go on from another place when it is too far off, or would play the next hit too early.
     fn kept_near(self, tape: Tape, pace: Pace, sample_rate: f64) -> Self {
+        if self.rest > 0 {
+            return self;
+        }
         let last = self.hits.checked_sub(1).and_then(|hit| tape.hit(hit));
         let first = match last {
             Some(last) => last,
@@ -242,7 +295,7 @@ impl Stretch {
         let nearly = NEARLY * sample_rate;
         let off = self.at - self.wanted;
         let is_whole = last.is_none_or(|last| self.at > last + WHOLE * sample_rate);
-        let is_far = off.abs() > DRIFT * sample_rate && is_whole;
+        let is_far = off.abs() > (DRIFT - self.early) * sample_rate && is_whole;
         let is_early = until.is_some_and(|until| {
             (until.is_last_call && self.at > until.in_one_go + nearly)
                 || (off > nearly && self.at > until.latest)
@@ -281,9 +334,13 @@ impl Stretch {
             width,
             faded: fade * pace.pitch,
         };
+        let rested = Self {
+            rest: self.pause,
+            ..self
+        };
         search
             .best(tape, self.at)
-            .map_or(self, |to| self.jump(to, fade))
+            .map_or(rested, |to| rested.jump(to, fade))
     }
 }
 
@@ -482,6 +539,91 @@ mod tests {
             .windows(2)
             .filter(|w| w[0][0] <= 0.0 && w[1][0] > 0.0)
             .count()
+    }
+
+    /// Counting them one by one is what this is measured against.
+    #[test]
+    fn hits_are_counted_the_same_however_many_go_by_at_once() {
+        for looped in [false, true] {
+            let sound = tape(knocks(), looped);
+            assert!(sound.sound.hits().len() > 4);
+            for tempo in [1.0, 5_999.0, 6_000.0, 20_000.0, 48_000.0, 1_234_567.8] {
+                let (mut found, mut counted, mut wanted) = (0, 0, 0.0);
+                for _ in 0..50 {
+                    while sound.hit(counted).is_some_and(|hit| hit <= wanted) {
+                        counted += 1;
+                    }
+                    found = sound.started(found, wanted);
+                    assert_eq!(found, counted, "at {wanted} with loop {looped}");
+                    wanted += tempo;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_sound_that_goes_by_very_fast_is_searched_only_so_often() {
+        let sound = tape(knocks(), true);
+        for (tempo, pitch) in [(400.0, 1.0), (3_000.0, 0.5), (90_000.0, 1.0), (0.5, 4.0)] {
+            let mut now = Stretch::START.with_pause(240);
+            let (mut searches, mut since) = (0, 240);
+            for _ in 0..9_600 {
+                let (_, next) = now.step(sound, Pace { tempo, pitch }, RATE);
+                since += 1;
+                if next.rest == 239 {
+                    assert!(since >= 240, "{since} samples apart at {tempo}");
+                    (searches, since) = (searches + 1, 0);
+                }
+                now = next;
+            }
+            assert!((1..=40).contains(&searches), "{searches} at {tempo}");
+            assert!((now.at - now.wanted).abs() < 48_000.0 + 2.0 * tempo);
+        }
+    }
+
+    #[test]
+    fn notes_with_a_part_each_do_not_all_search_at_once() {
+        let sound = tape(knocks(), true);
+        let most_at_once = |is_spread: bool| {
+            let mut searches = [0_u32; 48_000 / 64];
+            for n in 0..24_u32 {
+                let part = if is_spread { f64::from(n) / 24.0 } else { 0.0 };
+                let mut now = Stretch::START.with_pause(240).with_early(part);
+                for sample in 0..48_000 {
+                    let pace = Pace {
+                        tempo: 0.8,
+                        pitch: 1.0,
+                    };
+                    let (_, next) = now.step(sound, pace, RATE);
+                    // A hit has to start on time, so what is left to do then stays.
+                    let is_free = next.hits == now.hits;
+                    searches[sample / 64] += u32::from(next.rest == 239 && is_free);
+                    now = next;
+                }
+            }
+            searches.into_iter().max().unwrap_or(0)
+        };
+        assert_eq!(most_at_once(false), 24);
+        assert!(most_at_once(true) <= 12, "{}", most_at_once(true));
+    }
+
+    #[test]
+    fn a_sound_without_hits_waits_too_before_it_goes_on_from_another_place() {
+        for (rest, jumps) in [(0, true), (1, false), (100, false)] {
+            let start = Stretch {
+                at: 20_000.0,
+                wanted: 25_000.0,
+                rest,
+                pause: 240,
+                ..Stretch::START
+            };
+            let pace = Pace {
+                tempo: 1.0,
+                pitch: 1.0,
+            };
+            let (_, next) = start.step(tape(tone(), true), pace, RATE);
+            assert_eq!(next.fade_left > 0, jumps, "after a rest of {rest}");
+        }
     }
 
     #[test]
@@ -837,6 +979,7 @@ mod tests {
             fade_left: 100,
             fade: 100,
             hits: 9,
+            ..Stretch::START
         };
         let sound = tape(halves.collect(), false);
         let (levels, _) = (0..100).fold((Vec::new(), start), |(mut levels, now), _| {

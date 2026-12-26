@@ -42,7 +42,7 @@ pub struct Bass808 {
     phase: f32,
     level: AdsrState,
     gain: Line,
-    age: u32,
+    pub age: u32,
     pub gate: u32,
 }
 

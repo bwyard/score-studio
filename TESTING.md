@@ -12,6 +12,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A dropout, because the engine is too slow | `cargo run --release -p score-engine --example load`. By hand, see below |
 | A click after an edit | `bars.rs`, `effects.rs` |
 | An instrument or effect that does not do what its settings say | `voices.rs`, `basic_voices.rs`, `effects.rs`, and the tests in each file of `src/effects` |
+| A note played by hand that clicks, hurts, never ends or is lost | `crates/score-voices/src/live/tests.rs` plays every instrument, turns every knob to its ends and makes calls in random order. `audio_thread.rs` in the same crate counts allocations |
 | Sound that gets lost, doubled or late on its way through a bus | `buses.rs` in the engine, `buses.test.ts` in the resolver |
 | A drum that no longer sounds like its machine | `real_drums.rs` compares it with numbers measured from recordings |
 | An instrument whose tone changes without anybody meaning it | `timbres.rs` compares ten frequency bands of every instrument, from the front of a note to its end, with `fixtures/timbres.json` |
@@ -30,7 +31,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
-| A test that passes whatever the code does | `cargo xtask mutants` |
+| A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
 
 The tests of the engine are one program, `crates/score-engine/tests/engine`, with a file for each subject. A new file is a `mod` in its `main.rs`. As programs of their own each had to be linked after every change, and mutation tests do that hundreds of times. `audio_thread.rs` stays apart, because it counts what the whole program allocates.
 
@@ -47,6 +48,7 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask check` | Before a push. Format, lints, tests, dependencies |
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
+| `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
