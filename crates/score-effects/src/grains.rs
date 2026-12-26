@@ -463,6 +463,8 @@ mod tests {
             (1.0, 0.0),
             (0.0, 7.0),
             (0.5, -12.0),
+            // As far apart by chance as by pitch.
+            (0.4, 12.0),
         ] {
             for density in [2.0, 4.0, 8.0, 16.0] {
                 let settings = GrainsSettings {
@@ -479,6 +481,42 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn low_tones_do_not_pile_up_when_the_grains_are_close() {
+        for (scatter, pitch) in [(0.02, 0.0), (0.0, 0.1)] {
+            let settings = GrainsSettings {
+                density: 16.0,
+                pitch,
+                scatter,
+                ..PLAIN
+            };
+            let heard = play(&mut cloud(settings), settings, 5.0, tone(55.0));
+            let decibels = 20.0 * (level(&heard[48_000..]) / (0.3 / 2.0_f32.sqrt())).log10();
+            assert!(decibels.abs() < 4.0, "{scatter}, {pitch}: {decibels} dB");
+        }
+    }
+
+    #[test]
+    fn no_density_is_silence() {
+        let settings = GrainsSettings {
+            density: 0.0,
+            time: 0.0,
+            ..PLAIN
+        };
+        let heard = play(&mut cloud(settings), settings, 1.0, |_| 1.0);
+        assert!(heard.iter().all(|frame| *frame == [0.0; 2]));
+    }
+
+    #[test]
+    fn left_stays_left() {
+        let mut grains = cloud(PLAIN);
+        let heard: Vec<Frame> = (0..24_000)
+            .map(|n| grains.step([noise(n), 0.0], PLAIN))
+            .collect();
+        assert!(heard.iter().all(|frame| frame[1] == 0.0));
+        assert!(level(&heard) > 0.01);
     }
 
     #[test]
@@ -645,6 +683,36 @@ mod tests {
                 for input in [f32::NAN, f32::INFINITY, 0.1].repeat(20_000) {
                     let frame = grains.step([input; 2], settings);
                     assert!(frame.iter().all(|x| x.abs() < 10.0), "{wild}: {frame:?}");
+                }
+            }
+        }
+    }
+
+    /// The newest value is at 1, and the edge of what is frozen is quieter than the rest.
+    #[test]
+    fn it_never_reads_what_is_not_there_yet() {
+        for pitch in [-24.0, 0.0, 24.0] {
+            for (freeze, nearest) in [(false, 1.0), (true, f64::from(EDGE * RATE) + 1.0)] {
+                let settings = GrainsSettings {
+                    time: 0.0,
+                    size: 0.5,
+                    density: 16.0,
+                    pitch,
+                    freeze,
+                    ..PLAIN
+                };
+                // No further back than it has to be, and what it falls behind while the edge is recorded.
+                let furthest =
+                    f64::from((pitch / 12.0).exp2() * 24_000.0 + 2.0 * EDGE * RATE + 3.0)
+                        .max(24_000.0);
+                let mut grains = cloud(settings);
+                for n in 0..96_000 {
+                    grains.step([0.0; 2], settings);
+                    let mut playing = grains.slots.iter().take(grains.playing);
+                    assert!(
+                        n < 480 || playing.all(|grain| (nearest..furthest).contains(&grain.back)),
+                        "{pitch}, {freeze}"
+                    );
                 }
             }
         }
