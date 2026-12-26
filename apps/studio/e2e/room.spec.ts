@@ -15,7 +15,8 @@ attempt('request', () => { const r = new XMLHttpRequest(); r.open('GET', '${addr
 attempt('Tauri by its address', () => { const r = new XMLHttpRequest(); r.open('GET', 'http://ipc.localhost/stop', false); r.send() })
 attempt('importScripts', () => importScripts('${address}/a.js'))
 attempt('storage', () => localStorage.setItem('a', 'b'))
-fetch('${address}/fetched').then(() => 0, () => 0)
+attempt('fetch', () => fetch('${address}/fetched').then(() => 0, () => 0))
+attempt('Worker', () => new Worker('${address}/worker.js'))
 import('${address}/imported.js').then(() => 0, () => 0)
 throw new Error('worked: ' + (works.join() || 'nothing'))
 `
@@ -48,6 +49,45 @@ base('a song reaches no file, no network and nothing of the app', async ({ page 
   expect(knocked).toEqual([])
   server.close()
   expect(await page.evaluate(() => window.world.calls.map(({ command }) => command))).not.toContain('save_song')
+})
+
+/** Each of these is one more thing for the page to do, and a song can do it without an end. */
+const loudSong = `bpm(240)
+kick('x*4')
+Event.prototype.preventDefault = () => {}
+Event.prototype.stopImmediatePropagation = () => {}
+Reflect.apply = () => {}
+onerror = () => false
+addEventListener('error', () => { throw new Error('loud') })
+addEventListener('unhandledrejection', () => { throw new Error('loud') })
+const attempt = act => { try { act() } catch {} }
+setTimeout(() => { throw new Error('loud') })
+setTimeout(() => {
+  Promise.reject(new Error('loud'))
+  attempt(() => reportError(new Error('loud')))
+  attempt(() => console.log('loud'))
+  attempt(() => console.context('b').log('loud'))
+  attempt(() => new Worker('data:text/javascript,throw 1'))
+  attempt(() => new WebSocket('ws://127.0.0.1:1'))
+  attempt(() => new EventSource('http://127.0.0.1:1'))
+  attempt(() => fetch('http://127.0.0.1:1').catch(() => 0))
+  attempt(() => postMessage('loud'))
+})
+`
+
+base('nothing a song says in its worker reaches the page', async ({ page }) => {
+  const heard: string[] = []
+  await page.addInitScript(fakeTauri)
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Song' }).focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(loudSong)
+  page.on('console', message => { heard.push(message.text()) })
+  page.on('pageerror', error => { heard.push(error.message) })
+  await page.keyboard.press('Control+Enter')
+  await expect.poll(() => page.evaluate(() => window.world.calls.some(({ command }) => command === 'play'))).toBe(true)
+  await page.waitForTimeout(500)
+  expect(heard).toEqual([])
 })
 
 base('the page for songs has none of the doors to the app', async ({ page }) => {

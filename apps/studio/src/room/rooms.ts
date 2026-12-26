@@ -60,6 +60,7 @@ export const createRooms = (frame: HTMLIFrameElement, tell: (event: RoomEvent) =
   const end = ({ key, port, timers }: Cell): void => {
     timers.forEach(clearTimeout)
     port.onmessage = null
+    port.onmessageerror = null
     port.close()
     order({ type: 'close', key })
   }
@@ -95,6 +96,8 @@ export const createRooms = (frame: HTMLIFrameElement, tell: (event: RoomEvent) =
     const { promise, resolve } = Promise.withResolvers<undefined>()
     const cell: Cell = { key, port: port1, started: promise, isReady: false, open: new Set(), timers: new Map() }
     port1.onmessage = ({ data }) => { hear(cell, data, () => { resolve(undefined) }) }
+    // Something came that has no meaning here, such as a picture. We never send that.
+    port1.onmessageerror = () => { giveUp(cell) }
     order({ type: 'open', key }, port2)
     return cell
   }

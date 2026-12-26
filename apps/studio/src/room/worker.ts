@@ -1,3 +1,4 @@
+import './quiet.js'
 import './missing.js'
 import type { Asked } from '@score/studio'
 import { createRoom, SHELF, songReader } from '@score/studio/room'

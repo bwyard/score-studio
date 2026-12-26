@@ -17,6 +17,11 @@ addEventListener('message', ({ source, data, ports }: MessageEvent<Order>) => {
     return
   }
   const worker = new SongWorker()
+  // Workers keep their errors to themselves, so one that comes here is broken.
+  worker.onerror = event => {
+    event.preventDefault()
+    worker.terminate()
+  }
   workers.set(data.key, worker)
   worker.postMessage(undefined, [...ports])
 })

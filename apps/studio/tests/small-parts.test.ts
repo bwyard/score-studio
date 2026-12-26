@@ -158,6 +158,8 @@ kick('x*4')
     ['answers what nobody asked', 'const after = (say, said) => say({ ...said, request: 99 })'],
     ['answers twice', 'const after = (say, said) => say(said)'],
     ['is ready again', "const after = say => say({ type: 'ready' })"],
+    ['sends what the window cannot read', "const picture = new VideoFrame(new Uint8Array(16), { format: 'RGBA', codedWidth: 2, codedHeight: 2, timestamp: 0 }); const after = say => say(picture)"],
+    ['never stops sending what the window cannot read', "const picture = new VideoFrame(new Uint8Array(16), { format: 'RGBA', codedWidth: 2, codedHeight: 2, timestamp: 0 }); const after = say => setTimeout(() => { for (;;) say(picture) })"],
     ['never stops talking', "const after = say => setTimeout(() => { for (;;) say('x'.repeat(100_000)) })"],
   ])('is closed when its song %s, and others still work', async (_, after) => {
     const { heard, rooms, close } = ask(`${after}\n${TAKEN}`)
@@ -185,6 +187,33 @@ kick('x*4')`)
     expect(heard[1]).not.toHaveProperty('answer.problem')
     close()
   })
+
+  it.each([
+    ['errors', "reportError(new Error('x'))"],
+    ['errors in turns', "setTimeout(() => { throw new Error('x') })", 200],
+    ['promises that fail', "Promise.reject(new Error('x'))", 200],
+    ['lines for the console', "console.log('x')"],
+    ['requests', "fetch('http://127.0.0.1:1/').catch(() => 0)", 200],
+    ['imports', "import('http://127.0.0.1:1/').catch(() => 0)", 200],
+    ['workers', "new Worker('data:text/javascript,throw 1')", 200],
+  ])('does not keep the window busy with %s', async (_, act, most = 1e9) => {
+    const { heard, close } = ask(`kick('x*4')
+Event.prototype.preventDefault = () => {}
+const end = Date.now() + 2_000
+const go = () => {
+  for (let i = 0; i < ${String(most)} && Date.now() < end; i++) try { ${act} } catch {}
+  if (Date.now() < end) setTimeout(go)
+}
+setTimeout(go, 100)`, 3_000)
+    await expect.poll(() => heard.length, { timeout: 5_000 }).toBe(1)
+    const times: number[] = [performance.now()]
+    while (performance.now() - (times[0] ?? 0) < 4_000) {
+      await new Promise(done => { setTimeout(done, 20) })
+      times.push(performance.now())
+    }
+    expect(Math.max(...times.slice(1).map((time, i) => time - (times[i] ?? 0)))).toBeLessThan(500)
+    close()
+  }, 60_000)
 
   it('cannot reach the page it is in', async () => {
     const { heard, close } = ask("throw new Error(typeof postMessage)")
