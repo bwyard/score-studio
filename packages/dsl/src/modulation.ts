@@ -30,8 +30,8 @@ const DEPTH = [0, 24] as const
  * A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
  * starts high, and a sawtooth rises from low.
  *
- * @param rate - Times a second. 1 without it.
- * @param depth - How far it goes. In semitones for pitch, and from 0 to 1 for everything else. 1 without it.
+ * @param rate - Times a second, from 0.01 to 50. 1 without it.
+ * @param depth - How far it goes. In semitones for pitch, up to 24, and from 0 to 1 for everything else. 1 without it.
  * @param shape - `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
  *
  * @example
@@ -51,9 +51,9 @@ export const lfo = (
 /**
  * The same as `lfo()` with a sine, and a place to start.
  *
- * @param rate - Times a second. 1 without it.
+ * @param rate - Times a second, from 0.01 to 50. 1 without it.
  * @param depth - How far it goes, as in `lfo()`. 1 without it.
- * @param phaseOffset - Where it starts, in radians. 0 without it, which is the middle.
+ * @param phaseOffset - Where it starts, in radians, from -1000 to 1000. 0 without it, which is the middle.
  *
  * @example
  * ```ts
@@ -69,8 +69,8 @@ export const sine = (rate = 1, depth = 1, phaseOffset = 0): ModulationDescriptor
  * Rise over a number of bars, then stay. Volume rises from silence, the filter from four octaves down, and pitch from
  * one octave down, all to where they were set. Pan goes from left to right.
  *
- * @param bars - How long it takes, counted from the bar where the part comes in. 8 without it.
- * @param loop - `true` starts again each time, counted from the start of the song. `false` without it.
+ * @param bars - How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it.
+ * @param loop - `true` starts again each time, counted from the start of the song, and needs at least 0.01 bars. `false` without it.
  *
  * @example
  * ```ts
@@ -84,8 +84,8 @@ export const ramp = (bars = 8, loop = false): ModulationDescriptor =>
  * Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
  * `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
  *
- * @param opts - `speed`: how fast. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it.
- *   The constants of the attractor are `r`: 28 without it, `sigma`: 10 without it, and `b`: 2.667 without it.
+ * @param opts - `speed`: how fast, from 0 to 0.1. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it.
+ *   The constants of the attractor are `r`: from 0 to 100, 28 without it, `sigma`: from 0 to 50, 10 without it, and `b`: from 0 to 10, 2.667 without it.
  *
  * @example
  * ```ts
@@ -104,7 +104,7 @@ export const lorenz = (opts: { r?: number; sigma?: number; b?: number; speed?: n
 /**
  * Wander at random, but always back towards the middle: an Ornstein-Uhlenbeck process. It follows the song's seed.
  *
- * @param theta - How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. 0.3 without it.
+ * @param theta - How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. From 0.01 to 10. 0.3 without it.
  * @param sigma - The furthest it goes, as the depth of `lfo()`. 1 without it.
  *
  * @example

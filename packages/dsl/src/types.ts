@@ -6,7 +6,7 @@ import type { InstrumentType } from '@score/instruments'
 
 /** What every instrument takes. */
 type Common = {
-  /** How loud, as in `.vol()`. Its usual volume without it. */
+  /** How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. */
   readonly volume?: number
   /** Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. */
   readonly effects?: ReadonlyArray<EffectDescriptor>
@@ -299,7 +299,7 @@ export type Clap909Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 1150
    */
@@ -441,7 +441,7 @@ export type Cowbell808Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 850
    */
@@ -469,7 +469,7 @@ export type SynthDSLProps = Melodic & {
    */
   readonly frequency?: number
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -491,13 +491,13 @@ export type SynthDSLProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 2000
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -541,7 +541,7 @@ export type SampleProps = Drum & {
   readonly attack?: number
   /** Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`. */
   readonly decay?: number
-  /** The level it falls to, from 0 to 1. With a `decay` it falls to silence without it. */
+  /** The level it falls to. From 0 to 1. With a `decay` it falls to silence without it. */
   readonly sustain?: number
   /** Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it. */
   readonly release?: number
@@ -568,7 +568,7 @@ export type ThereminDSLProps = Common & {
    */
   readonly vibratoDepth?: number
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.17
    */
@@ -584,12 +584,12 @@ export type SaxDSLProps = Melodic & {
    */
   readonly note?: string
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.8
    */
   readonly gain?: number
-  /** Seconds each note is held, as in `.dur()`. Its usual length without it. */
+  /** Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it. */
   readonly duration?: number
 }
 
@@ -628,13 +628,13 @@ export type SubSynthDSLProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 800
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -807,7 +807,7 @@ export type FMSynthDSLProps = Melodic & {
    */
   readonly modAdsr?: Envelope
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -823,13 +823,13 @@ export type Bass303Props = Melodic & {
    */
   readonly wave?: 'sawtooth' | 'square'
   /**
-   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000.
+   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
    *
    * @defaultValue 400
    */
   readonly cutoff?: number
   /**
-   * As `.resonance()`: how much the filter squeals. From 0 to 30.
+   * As `.resonance()`: how much the filter squeals. From 0 to 30. The command takes 0.1 to 30.
    *
    * @defaultValue 12
    */
@@ -1041,13 +1041,13 @@ export type NoiseProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 8000
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -1248,7 +1248,7 @@ export type ArpDSLProps = Common & {
    */
   readonly mode?: 'up' | 'down' | 'pingpong' | 'random'
   /**
-   * How many hits each note stays: 1 or more.
+   * How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.
    *
    * @defaultValue 1
    */
@@ -1260,7 +1260,7 @@ export type ArpDSLProps = Common & {
    */
   readonly wave?: Waveform
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -1327,7 +1327,7 @@ export type InstrumentDescriptor = {
 
 /** Options of {@link Song}. */
 export type SongProps = {
-  /** The tempo in beats a minute. Four beats are a bar. */
+  /** The tempo in beats a minute. From 10 to 1000. Four beats are a bar. */
   readonly bpm: number
   /** Its parts. */
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>

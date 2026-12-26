@@ -90,9 +90,11 @@ export type Change<T> = (it: T & number[]) => PartDescriptor | PatternInput
 export type PartDescriptor = {
   readonly _type:           'ChainablePart'
   readonly _version:        1
+  /** What the engine calls the instrument, e.g. `'kick808'`. */
   readonly instrumentType:  string
   /** Alias for instrumentType — satisfies AudioComponent.type contract. */
   readonly type:            string
+  /** What tells the part apart from others while the song changes. A new one without it. */
   readonly id:              string
   /** Human-readable label — GUI mixer name, codePatcher correlation. */
   readonly _name?:          string
@@ -188,6 +190,7 @@ export type PartDescriptor = {
     readonly opacity?: number
   }
   // ── Props — for engine backwards compat during transition ──────────────────
+  /** The options of the instrument, e.g. `{ decay: 0.5 }`. None without it. */
   readonly props: Record<string, unknown>
   /** The same part with some fields replaced, and its commands working on those. */
   readonly _as?: (fields: Partial<PartDescriptor>) => PartDescriptor
@@ -206,7 +209,7 @@ export type ShortMethods<T> = {
   /**
    * Set what the part plays. Text fills one bar, however many steps it has.
    *
-   * @param what - Text, a number of evenly spread hits, a list of 16ths, or a function `(step, bar, seed) => value`.
+   * @param what - Text, how many hits to spread evenly (a whole number of 0 or more), a list of 16ths, or a function `(step, bar, seed) => value`.
    * @example `kick().play('x x x [x x]')`
    * @example `bass().play('a2 ~ c3 [a2 e3]')`
    * @example `hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)`
@@ -215,7 +218,7 @@ export type ShortMethods<T> = {
   /**
    * Set how loud it is. Text gives every note the level of its place in the bar.
    *
-   * @param level - 0 is silent, 1 is full level and 2 is twice that. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
+   * @param level - From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.
    * @example `hat('x*8').vol(0.3)`
    * @example `hat('x*16').vol('.8 .3 .5 .3')`
    */
@@ -224,7 +227,7 @@ export type ShortMethods<T> = {
    * Set how hard notes are played, on top of the volume. On `fm`, `fm6` and `lead` a soft note is also less bright, unless
    * they have `.touch(0)`.
    *
-   * @param level - A number or text, as for `.vol()`. 1 changes nothing. A movement does not work here.
+   * @param level - From 0 to 2. 1 changes nothing. Or text, as for `.vol()`. A movement does not work here.
    * @example `hat('x*8').vol(0.5).vel('[1 .6]*4')`
    */
   readonly vel:         (level: Values) => T
@@ -247,15 +250,15 @@ export type ShortMethods<T> = {
   /**
    * Move the notes by octaves.
    *
-   * @param octaves - Up, or down when negative.
+   * @param octaves - Whole octaves, from -4 to 4. Negative goes down.
    * @example `synth('a2 c3 e3 g3').oct(1)`
    */
   readonly oct:         (octaves: number) => T
   /**
    * Add echoes.
    *
-   * @param time - Note length such as `'8'` or `'8.'` (dotted), or seconds. A dotted 8th without it.
-   * @param feedback - How much of each echo comes back, from 0 to 0.95. 0.4 without it.
+   * @param time - Note length such as `'8'` or `'8.'` (dotted), or seconds, from 0 to 10. More than 5 sounds the same. A dotted 8th without it.
+   * @param feedback - How much of each echo comes back, from 0 to 0.99. More than 0.95 sounds the same. 0.4 without it.
    * @example `synth('a4 ~ ~ ~').echo('8.', 0.5)`
    */
   readonly echo:        (time?: number | string, feedback?: number) => T
@@ -269,7 +272,7 @@ export type ShortMethods<T> = {
   /**
    * Make the sound rough by keeping fewer digits of it.
    *
-   * @param bits - 16 is clean, 4 is harsh. 8 without it.
+   * @param bits - A whole number from 1 to 32. 16 is clean, 4 is harsh. 8 without it.
    * @example `hat('x*8').crush(6)`
    */
   readonly crush:       (bits?: number) => T
@@ -353,7 +356,7 @@ export type ShortMethods<T> = {
    *
    * Drummers who play pushed or laid back move by up to about 50 ms.
    *
-   * @param ms - Milliseconds, up to 100. 20 without it.
+   * @param ms - Milliseconds, from 0 to 100. 20 without it.
    * @example
    * ```js
    * kick('x*4')
@@ -364,7 +367,7 @@ export type ShortMethods<T> = {
   /**
    * Play behind the beat, for a laid-back feel.
    *
-   * @param ms - Milliseconds, up to 100. 20 without it.
+   * @param ms - Milliseconds, from 0 to 100. 20 without it.
    * @example `snare('~ x ~ x').lay(15)`
    */
   readonly lay:         (ms?: number) => T
@@ -408,22 +411,22 @@ export type RhythmMethods<T> = {
   /**
    * Spread hits as evenly as possible over a number of steps.
    *
-   * @param hits - How many hits.
-   * @param steps - How many steps. 16 without it.
+   * @param hits - How many hits: a whole number of 0 or more.
+   * @param steps - How many steps: a whole number from 1 to 128. 16 without it.
    * @example `hat().euclidean(5, 8)`
    */
   readonly euclidean:   (hits: number, steps?: number) => T
   /**
    * Move the whole pattern later by a number of 16ths. Steps that fall off the end come back at the start.
    *
-   * @param steps - 16ths to move. Negative moves earlier.
+   * @param steps - A whole number of 16ths to move. Negative moves earlier.
    * @example `snare(2).shift(4)`
    */
   readonly shift:       (steps: number) => T
   /**
    * Start part of the way through the pattern.
    *
-   * @param amount - From 0 to 1. `0.5` starts halfway.
+   * @param amount - From -1 to 1. `0.5` starts halfway, and `-0.25` a quarter before the end.
    * @example `kick909(3).phase(0.25)`
    */
   readonly phase:       (amount: number) => T
@@ -444,7 +447,7 @@ export type RhythmMethods<T> = {
   /**
    * Split every hit into several fast ones that fill its step.
    *
-   * @param times - Hits for each step, up to 32.
+   * @param times - Hits for each step: a whole number from 0 to 32.
    * @example `snare(2).stutter(3)`
    */
   readonly stutter:     (times: number) => T
@@ -472,7 +475,7 @@ export type RhythmMethods<T> = {
    * The function gets the part, so any command works in it. It can also work on the steps as a list,
    * like the functions of `@score/pattern`, but text then loses its chords, held notes and `?`. Several `.every()` add up.
    *
-   * @param n - Bars from one change to the next.
+   * @param n - Bars from one change to the next: a whole number of 1 or more.
    * @param change - What to do with the part in those bars.
    * @example `kick909(4).every(4, p => p.fast(2))`
    * @example `bass('a2 - - a2 - - c3 -').every(2, p => p.rev().cutoff(1200))`
@@ -482,7 +485,7 @@ export type RhythmMethods<T> = {
   /**
    * Change the part in the last bar of every `n`, to lead into the next ones. Otherwise the same as `.every()`.
    *
-   * @param n - Bars from one fill to the next.
+   * @param n - Bars from one fill to the next: a whole number of 1 or more.
    * @param change - What to do with the part in those bars.
    * @example `snare('- x - x').fill(4, p => p.fast(2))`
    */
@@ -515,7 +518,7 @@ export type RhythmMethods<T> = {
    * and `sample`, `.cut()` in it needs one on the part itself as well, and `.res()` does nothing. Effects belong to the
    * whole bar, so they do nothing here.
    *
-   * @param pieces - How many pieces the bar has.
+   * @param pieces - How many pieces the bar has: a whole number of 1 or more.
    * @param change - What to do with the part in that piece.
    * @example `hat('x*8').chunk(4, p => p.fast(2))`
    * @example `synth('a3 c4 e4 g4').chunk(4, p => p.octave(1))`
@@ -537,21 +540,21 @@ export type SpeedMethods<T> = {
   /**
    * Play the pattern faster.
    *
-   * @param times - `2` doubles the speed, `1.5` makes triplets.
+   * @param times - From 1/64 to 64. `2` doubles the speed, `1.5` makes triplets.
    * @example `hat(8).fast(2)`
    */
   readonly fast:        (times: number) => T
   /**
    * Play the pattern slower. A pattern of one bar then takes `times` bars.
    *
-   * @param times - `2` is half the speed.
+   * @param times - From 1/64 to 64. `2` is half the speed.
    * @example `bass('a2 - - a2 - - c3 -').slow(2)`
    */
   readonly slow:        (times: number) => T
   /**
    * Set how fast the pattern goes by with one number.
    *
-   * @param times - `2` is double speed and `0.5` half. Negative plays backwards.
+   * @param times - From -64 to 64, but not closer to 0 than 1/64. `2` is double speed and `0.5` half. Negative plays backwards.
    * @example `kick909(4).speed(0.5)`
    */
   readonly speed:       (times: number) => T
@@ -576,28 +579,28 @@ export type SpeedMethods<T> = {
   /**
    * Play the pattern a whole number of times in the time of one.
    *
-   * @param times - How many times.
+   * @param times - How many times: a whole number from 1 to 64.
    * @example `kick909(3).repeat(2)`
    */
   readonly repeat:      (times: number) => T
   /**
    * Make the pattern last a number of bars, however many steps it has.
    *
-   * @param bars - How long one round takes. Less than 1 also works.
+   * @param bars - How long one round takes, from 1/16 to 1024.
    * @example `hat('x-x-x').stretch(2)`
    */
   readonly stretch:     (bars: number) => T
   /**
    * Another name for `.slow()`.
    *
-   * @param times - Times slower. 2 without it.
+   * @param times - Times slower, from 1/64 to 64. 2 without it.
    * @example `tri('a3 c4 e4 g4').augment(4)`
    */
   readonly augment:     (times?: number) => T
   /**
    * Another name for `.fast()`.
    *
-   * @param times - Times faster. 2 without it.
+   * @param times - Times faster, from 1/64 to 64. 2 without it.
    * @example `tri('a3 - c4 -').diminish()`
    */
   readonly diminish:    (times?: number) => T
@@ -615,7 +618,7 @@ export type FeelMethods<T> = {
   /**
    * Play a little early or late, differently on every hit.
    *
-   * @param seconds - The furthest a hit can move. `0.01` is loose, `0.03` is sloppy.
+   * @param seconds - The furthest a hit can move, 0 or more. `0.01` is loose, `0.03` is sloppy.
    * @example `hat(8).humanize(0.01)`
    */
   readonly humanize:    (seconds: number) => T
@@ -647,28 +650,28 @@ export type ArrangementMethods<T> = {
   /**
    * Stay silent before a bar.
    *
-   * @param bar - The first bar that plays.
+   * @param bar - The first bar that plays: a whole number of 0 or more.
    * @example `hat(8).fromBar(8)`
    */
   readonly fromBar:     (bar: number) => T
   /**
    * Stay silent from a bar on.
    *
-   * @param bar - The first bar that is silent.
+   * @param bar - The first bar that is silent: a whole number of 0 or more.
    * @example `kick909(4).untilBar(8)`
    */
   readonly untilBar:    (bar: number) => T
   /**
    * Get louder from silence, starting at bar 0 or at `.fromBar()`.
    *
-   * @param bars - How long it takes.
+   * @param bars - How long it takes, 0 or more.
    * @example `sax('a3').fromBar(4).fadeIn(8)`
    */
   readonly fadeIn:      (bars: number) => T
   /**
    * Get quieter until silent at `.untilBar()`. Needs `.untilBar()`.
    *
-   * @param bars - How long it takes.
+   * @param bars - How long it takes, 0 or more.
    * @example `sax('a3').untilBar(16).fadeOut(4)`
    */
   readonly fadeOut:     (bars: number) => T
@@ -724,7 +727,7 @@ export type PitchMethods<T> = {
   /**
    * Move every note by whole octaves.
    *
-   * @param octaves - From -4 to 4.
+   * @param octaves - Whole octaves, from -4 to 4.
    * @example `tri('a3 c4 e4').octave(1)`
    */
   readonly octave:      (octaves: number) => T
@@ -740,7 +743,7 @@ export type PitchMethods<T> = {
   /**
    * Hold every note for a fixed time, instead of the length of its envelope.
    *
-   * @param seconds - How long a note is held. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.
+   * @param seconds - How long a note is held, from 0 to 60. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.
    * @example `synth('c3').hits(0, 8).dur(0.6)`
    */
   readonly dur:         (seconds: Values) => T
@@ -758,7 +761,7 @@ export type LevelMethods<T> = {
   /**
    * Set how loud the part is.
    *
-   * @param level - 0 is silent, 1 is full level and 2 is the most. Without this command it plays at its usual volume. Or text or a movement, as in `.vol()`.
+   * @param level - From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume. Or text or a movement, as in `.vol()`.
    * @example `hat(8).volume(0.4)`
    */
   readonly volume:      (level: Movable) => T
@@ -773,14 +776,14 @@ export type LevelMethods<T> = {
   /**
    * Set how long a note takes to reach full level.
    *
-   * @param seconds - `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.
+   * @param seconds - From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.
    * @example `sax('a3').attack(0.8)`
    */
   readonly attack:      (seconds: Values) => T
   /**
    * Set how long a note takes to fall from full level to its sustain level.
    *
-   * @param seconds - Time in seconds. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
+   * @param seconds - Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
    * @example `synth('c3').decay(0.2)`
    */
   readonly decay:       (seconds: Values) => T
@@ -794,7 +797,7 @@ export type LevelMethods<T> = {
   /**
    * Set how long a note takes to fade out after it ends.
    *
-   * @param seconds - Time in seconds. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.
+   * @param seconds - Time in seconds, from 0 to 60. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.
    * @example `sax('a3').release(2)`
    */
   readonly release:     (seconds: Values) => T
@@ -814,7 +817,7 @@ export type DuckingMethods<T> = {
    * Get quieter whenever another part hits, then come back.
    *
    * @param source - The part to follow, or its name.
-   * @param opts - `amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it. `attack`: seconds to get quieter. 0.001 without it. `release`: seconds to come back. 0.3 without it.
+   * @param opts - `amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it. `attack`: seconds to get quieter, from 0 to 60. 0.001 without it. `release`: seconds to come back, from 0 to 60. 0.3 without it.
    * @example
    * ```js
    * kick('x*4')
@@ -826,7 +829,7 @@ export type DuckingMethods<T> = {
    * Duck by 0.8 and set only how long coming back takes.
    *
    * @param source - The part to follow, or its name.
-   * @param release - Seconds to come back. 0.3 without it.
+   * @param release - Seconds to come back, from 0 to 60. 0.3 without it.
    * @example
    * ```js
    * kick('x*4')
@@ -849,7 +852,7 @@ export type DuckingMethods<T> = {
    * Every setting of ducking at once.
    *
    * @param source - The part to follow, or its name.
-   * @param opts - `mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: 0.8 without it. `attack`: 0.001 without it. `release`: 0.3 without it. They mean the same as in `.duckWith()`.
+   * @param opts - `mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: from 0 to 1. 0.8 without it. `attack`: seconds, from 0 to 60. 0.001 without it. `release`: seconds, from 0 to 60. 0.3 without it. They mean the same as in `.duckWith()`.
    * @example
    * ```js
    * kick('x*4')
@@ -909,15 +912,15 @@ export type SoundMethods<T> = {
   /**
    * Make the sound rougher by storing it with fewer bits.
    *
-   * @param bits - From 1 to 32. 8 is an old sampler.
+   * @param bits - A whole number from 1 to 32. 8 is an old sampler.
    * @example `snare(2).bit(8)`
    */
   readonly bit:         (bits: number) => T
   /**
    * Repeat the sound as an echo.
    *
-   * @param time - A note length, `'8n'`, `'8.'` for dotted or `'8t'` for a triplet, or seconds.
-   * @param feedback - How much of each echo is repeated again, from 0 to 0.95. 0.3 without it.
+   * @param time - A note length, `'8n'`, `'8.'` for dotted or `'8t'` for a triplet, or seconds, from 0 to 10. More than 5 sounds the same.
+   * @param feedback - How much of each echo is repeated again, from 0 to 0.99. More than 0.95 sounds the same. 0.3 without it.
    * @example `tri('a3 - c4 -').delay('8.', 0.4)`
    * @example `tri('a3 - c4 -').delay(0.3)`
    */
@@ -926,7 +929,7 @@ export type SoundMethods<T> = {
    * Put the sound in a room of any size.
    *
    * @param wet - How much of the room to hear, from 0 to 1.
-   * @param opts - `size`: from 0 to 1. 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, which follow from the size without it. `preDelay`: seconds before it answers, 0 without it.
+   * @param opts - `size`: from 0 to 1. 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, from 0.05 to 30. They follow from the size without it. `preDelay`: seconds before it answers, from 0 to 0.5. 0 without it.
    * @example `sax('a3').reverb(0.4)`
    */
   readonly reverb:      (wet: number, opts?: Record<string, unknown>) => T
@@ -948,30 +951,30 @@ export type SoundMethods<T> = {
    * Sweep notches through the sound.
    *
    * @param depth - From 0 to 1. 0.5 without it.
-   * @param rate - Sweeps a second. 1 without it.
+   * @param rate - Sweeps a second, from 0.1 to 50. 1 without it.
    * @example `sax('a3').phaser(0.5, 0.3)`
    */
   readonly phaser:      (depth?: number, rate?: number) => T
   /**
    * Make the loud parts quieter.
    *
-   * @param threshold - The level in dB above which it works. -24 without it.
-   * @param ratio - How strongly. 4 without it.
+   * @param threshold - The level in dB above which it works, from -120 to 0. -24 without it.
+   * @param ratio - How strongly, from 1 to 100. 4 without it.
    * @example `snare(2).compressor(-20, 4)`
    */
   readonly compressor:  (threshold?: number, ratio?: number) => T
   /**
    * Never let the sound get louder than a level.
    *
-   * @param ceiling - In dB. -1 without it.
+   * @param ceiling - In dB, from -60 to 0. -1 without it.
    * @example `bass('a2').limiter(-3)`
    */
   readonly limiter:     (ceiling?: number) => T
   /**
    * Silence the sound while it is quieter than a level.
    *
-   * @param threshold - In dB. -40 without it.
-   * @param ratio - How strongly. 10 without it.
+   * @param threshold - In dB, from -120 to 0. -40 without it.
+   * @param ratio - How strongly, from 1 to 100. 10 without it.
    * @example `snare(2).gate(-30)`
    */
   readonly gate:        (threshold?: number, ratio?: number) => T
@@ -1027,7 +1030,7 @@ export type MovementMethods<T> = {
   /**
    * Sweep the filter up and down, two octaves each way from where `cut` puts it.
    *
-   * @param perBar - Sweeps in one bar. `4` is one every beat, `0.25` one every four bars.
+   * @param perBar - Sweeps in one bar, from 0.01 to 64. `4` is one every beat, `0.25` one every four bars.
    * @param depth - From 0 to 1. 1 without it.
    * @example `bass('a2').wobble(4)`
    */
@@ -1035,7 +1038,7 @@ export type MovementMethods<T> = {
   /**
    * Move the volume down and up. It starts loud.
    *
-   * @param perBar - Times in one bar. `8` is every 8th note.
+   * @param perBar - Times in one bar, from 0.01 to 64. `8` is every 8th note.
    * @param depth - From 0 to 1, where it goes down to silence. 0.8 without it.
    * @example `sax('a3').tremolo(8)`
    */
@@ -1043,7 +1046,7 @@ export type MovementMethods<T> = {
   /**
    * Move the part from side to side, starting in the middle.
    *
-   * @param perBar - Times in one bar.
+   * @param perBar - Times in one bar, from 0.01 to 64.
    * @param depth - From 0 to 1, fully left and right. 0.8 without it.
    * @example `hat(16).autopan(0.5)`
    */
@@ -1051,29 +1054,29 @@ export type MovementMethods<T> = {
   /**
    * Move the volume slowly, like breathing.
    *
-   * @param perBar - Breaths in one bar. 0.5 without it: one every two bars.
+   * @param perBar - Breaths in one bar, from 0.01 to 64. 0.5 without it: one every two bars.
    * @example `sax('a3').breathe()`
    */
   readonly breathe:     (perBar?: number) => T
   /**
    * Bend the pitch up and down quickly, as a singer does. It does not follow the tempo.
    *
-   * @param rate - Times a second. 5 sounds natural.
-   * @param depth - How far to bend each way, in semitones. 0.3 without it.
+   * @param rate - Times a second, from 0.01 to 50. 5 sounds natural.
+   * @param depth - How far to bend each way, in semitones from 0 to 24. 0.3 without it.
    * @example `synth('c4').vibrato(5, 0.5)`
    */
   readonly vibrato:     (rate: number, depth?: number) => T
   /**
    * Move the volume very quickly, like a flute played with a rolling tongue. It does not follow the tempo.
    *
-   * @param rate - Times a second. 12 without it.
+   * @param rate - Times a second, from 0.01 to 50. 12 without it.
    * @example `synth('c4').flutter()`
    */
   readonly flutter:     (rate?: number) => T
   /**
    * Let the pitch wander a little, as old analogue synths do.
    *
-   * @param amount - The furthest it goes, in semitones. 0.3 without it.
+   * @param amount - The furthest it goes, in semitones from 0 to 24. 0.3 without it.
    * @example `synth('c3').drift(0.2)`
    */
   readonly drift:       (amount?: number) => T
@@ -1081,7 +1084,7 @@ export type MovementMethods<T> = {
    * Get louder from silence over a number of bars, then stay there. It counts from the bar where the part comes in: the
    * start of the song, `.fromBar()`, or its section. Added while the song plays, it starts with the edit.
    *
-   * @param bars - How long it takes.
+   * @param bars - How long it takes, from 0 to 10000.
    * @example `sax('a3').swell(8)`
    */
   readonly swell:       (bars: number) => T

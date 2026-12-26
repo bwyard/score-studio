@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "composite": false,
+    "lib": ["ES2023"],
     "declaration": false,
     "declarationMap": false,
     "noEmit": true,
