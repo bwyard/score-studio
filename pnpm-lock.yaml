@@ -44,6 +44,9 @@ importers:
       '@score/resolver':
         specifier: workspace:*
         version: link:packages/resolver
+      '@score/studio':
+        specifier: workspace:*
+        version: link:packages/studio
       '@stryker-mutator/core':
         specifier: 10.2.0
         version: 10.2.0(@types/node@25.9.13)
@@ -197,6 +200,45 @@ importers:
       '@score/pattern':
         specifier: workspace:*
         version: link:../pattern
+
+  packages/studio:
+    dependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.1.1
+        version: 4.1.9
+      '@score/bar-plan':
+        specifier: workspace:*
+        version: link:../bar-plan
+      '@score/core':
+        specifier: workspace:*
+        version: link:../core
+      '@score/dsl':
+        specifier: workspace:*
+        version: link:../dsl
+      '@score/effects':
+        specifier: workspace:*
+        version: link:../effects
+      '@score/instruments':
+        specifier: workspace:*
+        version: link:../instruments
+      '@score/math':
+        specifier: workspace:*
+        version: link:../math
+      '@score/musical':
+        specifier: workspace:*
+        version: link:../musical
+      '@score/pattern':
+        specifier: workspace:*
+        version: link:../pattern
+      '@score/perform':
+        specifier: workspace:*
+        version: link:../perform
+      '@score/resolver':
+        specifier: workspace:*
+        version: link:../resolver
+      acorn:
+        specifier: ^8.19.2
+        version: 8.19.2
 
 packages:
 

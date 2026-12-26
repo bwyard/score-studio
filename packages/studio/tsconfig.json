@@ -1,0 +1,43 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": []
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../bar-plan"
+    },
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../dsl"
+    },
+    {
+      "path": "../effects"
+    },
+    {
+      "path": "../instruments"
+    },
+    {
+      "path": "../math"
+    },
+    {
+      "path": "../musical"
+    },
+    {
+      "path": "../pattern"
+    },
+    {
+      "path": "../perform"
+    },
+    {
+      "path": "../resolver"
+    }
+  ]
+}

@@ -34,6 +34,7 @@
     "@score/perform": "workspace:*",
     "@score/play": "workspace:*",
     "@score/resolver": "workspace:*",
+    "@score/studio": "workspace:*",
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "^25.5.0",

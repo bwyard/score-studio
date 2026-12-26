@@ -1,0 +1,31 @@
+{
+  "name": "@score/studio",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./room": {
+      "types": "./dist/room/index.d.ts",
+      "import": "./dist/room/index.js"
+    }
+  },
+  "dependencies": {
+    "@cfworker/json-schema": "^4.1.1",
+    "@score/bar-plan": "workspace:*",
+    "@score/core": "workspace:*",
+    "@score/dsl": "workspace:*",
+    "@score/effects": "workspace:*",
+    "@score/instruments": "workspace:*",
+    "@score/math": "workspace:*",
+    "@score/musical": "workspace:*",
+    "@score/pattern": "workspace:*",
+    "@score/perform": "workspace:*",
+    "@score/resolver": "workspace:*",
+    "acorn": "^8.19.2"
+  }
+}
