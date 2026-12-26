@@ -242,6 +242,75 @@ mod tests {
         assert!((0.999..=1.0).contains(&jet(1e3)));
     }
 
+    /// A flute without the noise of its breath, a loop of 256 steps long.
+    fn flute(breath: f32) -> Blown {
+        let settings = BlownSettings {
+            level: AdsrParams {
+                attack: 0.0,
+                decay: 0.0,
+                sustain: 1.0,
+                release: 0.0,
+            },
+            mouth: Mouth::Jet,
+            breath,
+            air: 0.0,
+            brightness: 0.5,
+            touch: 0.0,
+        };
+        let note = Note {
+            frequency: Some(100.0),
+            velocity: 1.0,
+            seed: 1,
+            gate: u32::MAX,
+            bend: 1.0,
+            accent: false,
+            slide: false,
+            time: 0.0,
+        };
+        Blown::start(settings, note)
+    }
+
+    fn power(wave: impl Iterator<Item = f32>) -> f32 {
+        wave.map(|x| x * x).sum()
+    }
+
+    #[test]
+    fn a_flute_starts_close_to_the_wave_it_settles_on() {
+        for (breath, most) in [(0.0, 0.1), (0.5, 0.12), (1.0, 0.18)] {
+            let mut first = flute(breath);
+            first.settle(breath);
+            let mut later = flute(breath);
+            // A hundred waves.
+            for _ in 0..48_000 {
+                later.step(48_000.0, Motion::STILL);
+            }
+            let wave = |blown: &Blown, by: usize| {
+                let place = |ago: usize| blown.wave.long.ago((ago + by) % 256 + 1);
+                (0..256).map(place).collect::<Vec<_>>()
+            };
+            let start = wave(&first, 0);
+            // Wherever in its wave the later one is.
+            let apart = (0..256).map(|by| {
+                let later = wave(&later, by);
+                power(start.iter().zip(later).map(|(a, b)| a - b))
+            });
+            let least = apart.fold(f32::MAX, f32::min) / power(start.iter().copied());
+            assert!(least < most, "{breath}: {least}");
+        }
+    }
+
+    #[test]
+    fn the_jet_is_where_the_half_wave_around_half_a_wave_ago_says() {
+        for waves in [0, 10] {
+            let mut blown = flute(0.5);
+            for _ in 0..=waves * 480 {
+                blown.step(48_000.0, Motion::STILL);
+            }
+            let half: f32 = (65..=192).map(|ago| blown.wave.long.ago(ago)).sum();
+            assert!((blown.jet.step(0.0, 0.0) - half).abs() < 1e-3, "{half}");
+        }
+    }
+
     #[test]
     fn a_reed_lets_in_what_its_curve_says_and_nothing_when_it_is_shut() {
         for both in [1.0, 1.5, 9.0] {
