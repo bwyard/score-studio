@@ -46,6 +46,12 @@ describe('what is lit', () => {
     expect(lightsAt({ bar: sounding(chord) }, 0, true).places).toEqual([at(1), at(2)])
   })
 
+  it('lights two places that start together, or end together', () => {
+    const [short, long, late] = [{ from: 1, to: 2 }, { from: 1, to: 4 }, { from: 3, to: 4 }]
+    const nested = scoreWith(track('pad', [{ beat: 0, places: [short, long, late] }]))
+    expect(lightsAt({ bar: sounding(nested) }, 0, false).places).toEqual([short, long, late])
+  })
+
   it('changes once in a bar for somebody who wants less movement', () => {
     const places = [0, 100, 700, 1_999].map(now => lightsAt({ bar: sounding(FOUR) }, now, true))
     expect(new Set(places.map(one => JSON.stringify(one))).size).toBe(1)

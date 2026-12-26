@@ -261,6 +261,34 @@ describe('whatever happens', () => {
   })
 })
 
+describe('time and words', () => {
+  const times = ({ effects }: Run) => effects.flatMap(effect => effect.type === 'ask' ? [effect.within] : [])
+
+  it('gives a song longer to be read than to work out one bar', () => {
+    expect(times(last(run(1)))).toEqual([4_000])
+    expect(times(last(...PLAYING, run(2)))).toEqual([4_000])
+    expect(times(last(...PLAYING, bar(1)))).toEqual([2_000])
+  })
+
+  it('has what the engine said once, the newest last, and not without an end', () => {
+    expect(playing(play(...PLAYING, said('a'), said('b'), said('a'))).said).toEqual(['b', 'a'])
+    const many = playing(play(...PLAYING, ...Array.from({ length: 60 }, (_, i) => said(String(i))))).said
+    expect(many).toHaveLength(50)
+    expect(many.at(-1)).toBe('59')
+  })
+
+  it('waits for the other bars when one of two is answered', () => {
+    const two = play(...PLAYING, bar(1), bar(2), answer(0, 4, [3]))
+    expect(playing(two).player.open).toEqual([{ request: 6, bar: 2 }])
+  })
+
+  it('leaves a mistake in an edit on the screen while the song before it goes on', () => {
+    const refused = [...TRYING, failed(3, 4, 'no', 7)]
+    const [asked] = asks(last(...refused, bar(1)))
+    expect(last(...refused, bar(1), answer(0, asked![1], [3])).show.trouble).toMatchObject({ from: 'edit', message: 'no' })
+  })
+})
+
 describe('what the window says about it', () => {
   it('has one state at a time', () => {
     const words = (...events: ReadonlyArray<ShowEvent>) => statusOf(play(...events).show)

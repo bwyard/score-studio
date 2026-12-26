@@ -85,6 +85,31 @@ describe('saving', () => {
   })
 })
 
+describe('what is known about the file', () => {
+  it('stays when a panel opens and closes', () => {
+    const looked = after(fresh, EDITED, { type: 'shows', panel: 'keys' }, { type: 'closes' })
+    expect(looked).toEqual({ song: FIRST, saved: FIRST.text, isUnsaved: true, opened: 0 })
+  })
+
+  it('stays when the word that it is saved goes', () => {
+    const edited = after(fresh, { type: 'saved', song: FILE }, EDITED)
+    expect(edited).toEqual({ song: FILE, saved: FILE.text, isUnsaved: true, opened: 0 })
+  })
+
+  it('no longer says that unsaved work is back once somebody goes on with it', () => {
+    const back = openDesk({ song: { ...FILE, text: 'more' }, saved: 'from the file' }, FIRST)
+    expect(after(back, EDITED)).toEqual({ song: { ...FILE, text: 'more' }, saved: 'from the file', isUnsaved: true, opened: 0 })
+  })
+
+  it('marks a text that rests as another one, also when no letter was seen', () => {
+    expect(after(fresh, { type: 'rests', text: 'more' })).toMatchObject({ isUnsaved: true })
+  })
+
+  it('has nothing to do after a song is saved and nobody wants to leave', () => {
+    expect(effectsOf(after(fresh, EDITED), { type: 'saved', song: FILE })).toEqual([])
+  })
+})
+
 it('shows one panel at a time', () => {
   expect(after(fresh, { type: 'shows', panel: 'keys' }, { type: 'shows', panel: 'examples' }).panel).toEqual({ is: 'examples' })
 })

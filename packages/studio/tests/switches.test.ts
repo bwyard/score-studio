@@ -27,6 +27,11 @@ describe('muting and soloing in the code', () => {
     expect(flip(song, 'solo', 'bass', false)).not.toContain('solo')
   })
 
+  it('leaves the other names of a line apart', () => {
+    expect(flip("mute('kick, hat  snare')\n", 'mute', 'kick', false)).toBe("mute('hat snare')\n")
+    expect(switched("mute('kick').vol(1)\n", 'mute').size).toBe(0)
+  })
+
   it('works in a song with a mistake', () => {
     expect(flip("kick('x\nhat(", 'mute', 'hat', true)).toBe("kick('x\nhat(\nmute('hat')\n")
   })
