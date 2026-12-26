@@ -1017,12 +1017,13 @@ mod tests {
             ..open
         };
         let mut grains = cloud(open);
-        // The wave stops at its top and goes on from 0.
-        let mut heard = play(&mut grains, open, 2.001, tone(220.0));
+        // The recording stops and goes on at different places in the wave.
+        let after = |start: usize| move |n: usize| tone(220.0)(start + n);
+        let mut heard = play(&mut grains, open, 2.0, after(0));
         grains.jump_to(frozen);
-        heard.extend(play(&mut grains, frozen, 0.1, tone(220.0)));
+        heard.extend(play(&mut grains, frozen, 0.101, after(96_000)));
         grains.jump_to(open);
-        heard.extend(play(&mut grains, open, 1.0, tone(220.0)));
+        heard.extend(play(&mut grains, open, 1.0, after(100_848)));
         let bend = |part: &[Frame]| {
             part.windows(3)
                 .map(|x| (x[2][0] - 2.0 * x[1][0] + x[0][0]).abs())
