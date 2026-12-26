@@ -5,8 +5,8 @@
 //! the same voices, at times it knows ahead.
 //!
 //! Full level is 1. One note can pass it: a bass-303 gets to 1.6 as usual, a rimshot to 1.5, and none to more than 2.2.
-//! Notes add up, so 24 that start together can reach about 20. [`LiveNotes`] holds the sum
-//! back to the level of one. Any other sum needs a limiter before it goes to the speakers.
+//! Notes add up, so 24 that start together can reach about 20. [`LiveNotes`] holds its sum
+//! back to the 2.2 of one note, which is still too much for the speakers. So turn every sum down, or limit it to 1.
 
 #![forbid(unsafe_code)]
 
