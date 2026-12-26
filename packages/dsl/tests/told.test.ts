@@ -1,4 +1,5 @@
 import { inspect, isDeepStrictEqual } from 'node:util'
+import type { ScoreErrorInstance } from '@score/core'
 import { describe, expect, it } from 'vitest'
 import * as validators from '../src/validators.js'
 import { lfo } from '../src/modulation.js'
@@ -106,12 +107,13 @@ const VALUES: readonly unknown[] = [...NUMBERS, ...TEXTS, ...LISTS, ...OTHERS]
 
 const written = (value: unknown): string => inspect(value, { breakLength: Infinity })
 
+/** Whether a value is taken, or how to write it instead. */
 const told = (check: Check, value: unknown): string => {
   try {
     const result = check(value)
     return isDeepStrictEqual(result, value) ? 'good' : `good, as ${written(result)}`
   } catch (error) {
-    if (error instanceof Error && error.name === 'ScoreError') return error.message
+    if (error instanceof Error && error.name === 'ScoreError') return (error as ScoreErrorInstance).context.fix
     throw error
   }
 }
@@ -133,12 +135,15 @@ describe('what a song is told about a value', () => {
   })
 
   it.each<readonly [string, () => unknown, string]>([
-    ['no number', () => v.validateVolume(undefined), 'volume() — Required Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.'],
-    ['text for a number', () => v.validateVolume('1'), 'volume() — Expected number, received string Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.'],
-    ['the first of three mistakes', () => v.validateEq(99, 'a', -99), 'eq() — Number must be less than or equal to 40 Use dB values -40 to +40 e.g. .eq(3, 0, -2).'],
-    ['a fraction before a number that is too small', () => v.validateEvery(0.5), 'every() — Expected integer, received float Use a positive integer e.g. .every(4, p => p.fast(2)).'],
-    ['the first bad step', () => v.validateStepProb([0.5, 2, 'a']), 'stepProb() — Number must be less than or equal to 1 Use an array of numbers 0–1 e.g. .stepProb([1, 0.5, 0.8, 1]).'],
-    ['an unknown choice', () => v.validateShape('saw'), "lfo() — there is no such choice. Use 'sine', 'triangle', 'square' or 'sawtooth', e.g. lfo(2, 1, 'square')."],
+    ['no number', () => v.validateVolume(undefined), 'volume() cannot be undefined. Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.'],
+    ['text for a number', () => v.validateVolume('1'), "volume() cannot be '1'. Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify."],
+    ['the first of three mistakes', () => v.validateEq(99, 'a', -99), 'eq() cannot be 99. Use dB values -40 to +40 e.g. .eq(3, 0, -2).'],
+    ['a fraction', () => v.validateEvery(0.5), 'every() cannot be 0.5. Use a positive integer e.g. .every(4, p => p.fast(2)).'],
+    ['the first bad step', () => v.validateStepProb([0.5, 2, 'a']), 'stepProb() cannot have 2 in its list. Use an array of numbers 0–1 e.g. .stepProb([1, 0.5, 0.8, 1]).'],
+    ['an empty list', () => v.validateNotes([]), 'notes() cannot be an empty list. Use a non-empty array e.g. .notes(["C4","E4","G4"]).'],
+    ['a long text', () => v.validateVolume('la '.repeat(40)), `volume() cannot be '${'la '.repeat(40).slice(0, 40)}…'. Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.`],
+    ['a function', () => v.validateVolume(() => 1), 'volume() cannot be a function. Use a number 0–2 e.g. .volume(0.8). Values above 1 amplify.'],
+    ['an unknown choice', () => v.validateShape('saw'), "lfo() cannot be 'saw'. Use 'sine', 'triangle', 'square' or 'sawtooth', e.g. lfo(2, 1, 'square')."],
   ])('names %s', (_, check, text) => {
     expect(check).toThrow(expect.objectContaining({ name: 'ScoreError', message: text }))
   })

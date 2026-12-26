@@ -14,7 +14,6 @@
     "@score/core": "workspace:*",
     "@score/instruments": "workspace:*",
     "@score/math": "workspace:*",
-    "@score/pattern": "workspace:*",
-    "zod": "^3.24.0"
+    "@score/pattern": "workspace:*"
   }
 }
