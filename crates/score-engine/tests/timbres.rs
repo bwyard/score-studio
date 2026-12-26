@@ -86,6 +86,8 @@ const PITCHED: [&str; 34] = [
     "clavinet",
     "hammond",
 ];
+/// All but the one it has without a name.
+const FM6_SOUNDS: [&str; 5] = ["bell", "bass", "organ", "brass", "pluck"];
 const BANDS: [f32; 10] = [
     40.0, 80.0, 160.0, 320.0, 640.0, 1_280.0, 2_560.0, 5_120.0, 10_240.0, 16_000.0,
 ];
@@ -159,6 +161,14 @@ fn with_settings() -> impl Iterator<Item = (String, Vec<[f32; 2]>)> {
     ]
     .into_iter()
     .map(|(name, what, params, note)| (format!("{name}, {what}"), play(name, params, note)))
+    .chain(FM6_SOUNDS.map(|sound| {
+        // Softer than usual, so that how much a sound listens to that counts too.
+        let note = json!({ "beat": 0, "frequency": 220, "velocity": 0.5 });
+        (
+            format!("fm6, {sound}"),
+            play("fm6", json!({ "sound": sound }), note),
+        )
+    }))
 }
 
 fn prints() -> BTreeMap<String, Vec<f64>> {

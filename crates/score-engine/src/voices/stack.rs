@@ -506,6 +506,24 @@ mod tests {
     }
 
     #[test]
+    fn a_note_starts_where_it_falls_from() {
+        let note = Note {
+            frequency: Some(220.0),
+            bend: 1.0,
+            gate: 4_800,
+            velocity: 1.0,
+            accent: false,
+            slide: false,
+            seed: 1,
+            time: 0.0,
+        };
+        for (semitones, times) in [(12.0, 2.0), (-12.0, 0.5), (0.0, 1.0)] {
+            let settings = read("hoover", &json!({ "pitchFrom": semitones }));
+            assert_eq!(Stack::start(settings, note).pitch.now(), times);
+        }
+    }
+
+    #[test]
     fn unison_counts_pairs() {
         for (pairs, count) in [(1, 2), (2, 4), (4, 8)] {
             let params = json!({ "unison": pairs });

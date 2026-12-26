@@ -274,6 +274,32 @@ fn an_operator_above_what_can_be_heard_is_silent() {
 }
 
 #[test]
+fn an_operator_near_the_highest_pitch_is_quieter_the_closer_it_is() {
+    let of = |hz: f32| {
+        let heard = play(
+            alone(0.0, some(&[(1, (2.0, 1.0))])),
+            f64::from(hz) / 2.0,
+            1.1,
+        );
+        level(&heard[at(0.1)..], hz)
+    };
+    // It fades from 17,280 Hz to 21,600 Hz.
+    let all = of(16_000.0);
+    assert!((of(19_440.0) / all - 0.5).abs() < 0.01);
+    let quarter = of(20_520.0) / all;
+    assert!((quarter - 0.25).abs() < 0.01, "{quarter}");
+}
+
+#[test]
+fn a_loop_on_a_high_note_bends_less_so_that_its_overtones_fit() {
+    let of = |hz: f64| play(alone(1.0, some(&[(6, (1.0, 1.0))])), hz, 0.6)[at(0.1)..].to_vec();
+    for hz in [2_640.0, 3_520.0, 7_040.0] {
+        let below = false_tones(&of(hz), hz as f32);
+        assert!(below < -80.0, "{hz} Hz: {below} dB");
+    }
+}
+
+#[test]
 fn detune_and_fixed_pitches() {
     let mut params = steady(
         32,
@@ -405,7 +431,8 @@ fn a_note_starts_at_another_pitch_and_falls_to_its_own() {
             .count() as f32
             / (to - from)
     };
-    assert!(turns(0.0, 0.02) > 800.0, "{}", turns(0.0, 0.02));
+    let first = turns(0.0, 0.02);
+    assert!((800.0..=1_000.0).contains(&first), "{first}");
     assert!((turns(0.25, 0.75) - 500.0).abs() < 4.0);
     // Between the two it goes down all the way.
     assert!(turns(0.02, 0.06) > turns(0.06, 0.1));
@@ -428,6 +455,23 @@ fn every_sound_is_another_one_and_none_is_too_loud() {
         }
     }
     assert_eq!(play(json!({}), 220.0, 0.5), heard[0]);
+}
+
+/// What is too small to stand out in the levels of its bands.
+#[test]
+fn small_settings_of_the_sounds_stay_as_they_are() {
+    for (name, setting) in [
+        ("brass", json!({ "pitchFrom": -0.6 })),
+        ("pluck", json!({ "feedback": 0.3 })),
+        ("pluck", json!({ "op5": { "detune": -5 } })),
+    ] {
+        let mut params = setting.clone();
+        params["sound"] = json!(name);
+        assert!(
+            play(json!({ "sound": name }), 220.0, 0.3) == play(params, 220.0, 0.3),
+            "{name} is no longer {setting}"
+        );
+    }
 }
 
 /// Settings in the layout where none bends another and the sixth bends itself.

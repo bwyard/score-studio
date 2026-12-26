@@ -40,7 +40,7 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6`, `donk` |
 | A sine that falls to its pitch, pressed into a soft distortion | `bass808` |
 | Noise through a filter, another one left and right | `noise` |
-| Up to 24 overtones of a stiff string, a little too high, and the knock of a hammer | `piano` |
+| Up to 32 overtones of a stiff string, a little too high, and the knock of a hammer | `piano` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
