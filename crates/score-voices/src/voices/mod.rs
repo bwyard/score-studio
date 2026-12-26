@@ -1092,6 +1092,35 @@ mod tests {
     }
 
     #[test]
+    fn a_bow_and_a_breath_go_on_while_they_are_held_and_no_longer() {
+        for (name, seconds) in [("bowed", 0.21), ("blown", 0.19)] {
+            let instrument = instrument(name, &json!({}));
+            assert!((instrument.default_seconds() - seconds).abs() < 1e-6);
+            let note = Note {
+                frequency: Some(220.0),
+                bend: 1.0,
+                gate: 4_800,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut voice = instrument.start(note).expect("a voice");
+            let goes_on = |voice: &mut Voice, samples: u32| {
+                (0..samples).all(|_| voice.advance(48_000.0, Motion::STILL).1)
+            };
+            assert!(goes_on(&mut voice, 2_400));
+            let mut left = voice;
+            assert!(!goes_on(&mut left, 48_000), "{name}");
+            voice.hold(48_000.0);
+            assert!(goes_on(&mut voice, 48_000), "{name} while held");
+            voice.release();
+            assert!(!goes_on(&mut voice, 24_000), "{name} after");
+        }
+    }
+
+    #[test]
     fn a_loop_that_was_held_for_hours_can_be_let_go() {
         let tone = Sound::new(vec![[0.5; 2]; 4_800]);
         let params = json!({ "loop": true });
