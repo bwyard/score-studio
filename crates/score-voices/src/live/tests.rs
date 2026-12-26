@@ -586,6 +586,41 @@ fn a_resonance_that_is_turned_down_fast_does_not_surge() {
     assert!(soon > 0.8 * late, "{soon} before {late}");
 }
 
+/// Otherwise a soft note would ring as loud as a hard one.
+#[test]
+fn a_softer_note_is_held_back_at_a_lower_level() {
+    let ringing: [(&str, Settings, f32); 2] = [
+        ("bass-303", &[("envelope.sustain", 1.0.into())], 2.1),
+        (
+            "synth",
+            &[
+                ("filter.Q", 30.0.into()),
+                ("filter.frequency", 440.0.into()),
+            ],
+            0.4,
+        ),
+    ];
+    for (name, settings, full) in ringing {
+        for (velocity, level) in [(0.5, 1.0), (1.0, 0.5), (0.5, 0.5)] {
+            let key = Key {
+                velocity,
+                ..at(400.0)
+            };
+            let knobs = Knobs {
+                level,
+                resonance: 4.0,
+                ..STILL
+            };
+            let mut note = LiveNote::start(&named(name, settings), key, knobs, RATE);
+            let most = loudest(&heard(&mut note, 48_000)) / (velocity * level * full);
+            assert!(
+                (1.0..1.2).contains(&most),
+                "{name}: {most} at {velocity} and {level}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_filter_stops_at_30_decibels() {
     for (times, own, wanted) in [

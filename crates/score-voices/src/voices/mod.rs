@@ -542,9 +542,7 @@ impl Voice {
     pub fn play_by_hand(&mut self, sample_rate: f32, seed: u32) {
         match self {
             Self::Sample(voice) => {
-                // Far apart for seeds that follow each other, and 0 for 0.
-                let part = f64::from(seed.wrapping_mul(0x9E37_79B9)) / f64::from(u32::MAX);
-                voice.look_less(whole(f64::from(LOOKING * sample_rate)), part);
+                voice.look_less(whole(f64::from(LOOKING * sample_rate)), part_of(seed));
             }
             Self::Piano(voice) => voice.comes_back = true,
             _ => {}
@@ -610,6 +608,11 @@ const LOOKING: f32 = 0.005;
 const AGAIN: f32 = 96.0;
 /// Below this many seconds, the time that is lost cannot be heard.
 const SHORT: f32 = 4.0;
+
+/// A part from 0 to 1 for a seed, far from those of the seeds around it, and 0 for 0.
+fn part_of(seed: u32) -> f64 {
+    f64::from(seed.wrapping_mul(0x9E37_79B9)) / f64::from(u32::MAX)
+}
 
 /// The age of a note, or a lower one at which it sounds the same.
 fn wound_back(age: u32, sample_rate: f32) -> u32 {
@@ -1116,6 +1119,18 @@ mod tests {
             });
             assert_eq!(same, is_same, "at {rate}");
         }
+    }
+
+    #[test]
+    fn seeds_that_follow_each_other_are_spread_from_0_to_1() {
+        assert_eq!(part_of(0).to_bits(), 0.0_f64.to_bits());
+        let mut parts: Vec<f64> = (0..24).map(part_of).chain([1.0]).collect();
+        parts.sort_by(f64::total_cmp);
+        assert!(
+            parts.windows(2).all(|two| two[1] - two[0] < 0.08),
+            "{parts:?}"
+        );
+        assert!((0.0..=1.0).contains(&part_of(u32::MAX)));
     }
 
     #[test]

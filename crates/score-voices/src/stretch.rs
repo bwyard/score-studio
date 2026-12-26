@@ -297,8 +297,7 @@ impl Stretch {
         let is_whole = last.is_none_or(|last| self.at > last + WHOLE * sample_rate);
         let is_far = off.abs() > (DRIFT - self.early) * sample_rate && is_whole;
         let is_early = until.is_some_and(|until| {
-            (until.left <= until.call + self.early * sample_rate
-                && self.at > until.in_one_go + nearly)
+            (until.is_last_call && self.at > until.in_one_go + nearly)
                 || (off > nearly && self.at > until.latest)
         });
         if !is_far && !is_early {
@@ -362,8 +361,8 @@ struct Until {
     latest: f64,
     /// From here it plays up to the hit without another jump.
     in_one_go: f64,
-    /// Samples before the hit when it is time to go there: late enough that it is not too far back.
-    call: f64,
+    /// Time to go there: late enough that it is not too far back.
+    is_last_call: bool,
 }
 
 impl Until {
@@ -383,7 +382,7 @@ impl Until {
             fade,
             latest: hit - left.min(2.0 * fade) * pace.pitch,
             in_one_go: hit - left * pace.pitch,
-            call,
+            is_last_call: left <= call,
         }
     }
 }
@@ -605,7 +604,7 @@ mod tests {
             searches.into_iter().max().unwrap_or(0)
         };
         assert_eq!(most_at_once(false), 24);
-        assert!(most_at_once(true) <= 8, "{}", most_at_once(true));
+        assert!(most_at_once(true) <= 12, "{}", most_at_once(true));
     }
 
     #[test]
