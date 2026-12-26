@@ -1,8 +1,22 @@
-//! Reverb and echo, one stereo frame at a time.
+//! Reverb, echo and grains, one stereo frame at a time.
 //!
-//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`] and [`Echo::step`] can
-//! run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
-//! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`], [`Echo::step`] and
+//! [`Grains::step`] can run on an audio thread. The settings are given with every frame, and a changed one glides to its
+//! new value instead of clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//!
+//! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled when
+//! it begins.
+//!
+//! ```
+//! use score_effects::{Grains, GrainsSettings};
+//!
+//! let cloud = GrainsSettings { pitch: 12.0, density: 8.0, ..GrainsSettings::default() };
+//! let mut grains = Grains::new(cloud, 4.0, 1, 48_000.0);
+//! let playing = grains.step([0.5; 2], cloud);
+//! // From here on it plays on from what it has heard.
+//! let held = grains.step([0.0; 2], GrainsSettings { freeze: true, ..cloud });
+//! # assert!(playing[0] > 0.0 && held[0].is_finite());
+//! ```
 //!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
@@ -30,12 +44,14 @@
 
 mod echo;
 mod glide;
+mod grains;
 mod past;
 mod reverb;
 #[cfg(test)]
 mod test_support;
 
 pub use echo::{Echo, EchoSettings, beats};
+pub use grains::{Grains, GrainsSettings};
 pub use past::Past;
 pub use reverb::{Reverb, ReverbSettings};
 
