@@ -30,6 +30,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
+| Reading a song, completing or explaining it that gets slow in a long song | The `speed.test.ts` files, by themselves with `pnpm test:speed`, because they fail on a busy computer |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
 | A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
 
@@ -49,11 +50,13 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
 | `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
+| `pnpm mutants:reference` | After changing completion, help or search |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
+| `pnpm test:speed` | After changing the resolver, completion or help. With nothing else running |
 
-CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+CI runs these too, all but `pnpm mutants:reference`, which takes several minutes: run that yourself. Once a week it fuzzes for half an hour and mutates everything.
 
 When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test engine commands::`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 

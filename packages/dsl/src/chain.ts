@@ -164,7 +164,7 @@ const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat
  * Song authors can call `createPart()` directly to build custom instruments or compose parts
  * with plain functions. The chain is sugar; the descriptor is always accessible.
  *
- * @param init           - Descriptor object. Only `instrumentType` is required.
+ * @param init           - `instrumentType`: what the engine calls the instrument, e.g. `'kick808'`. `props`: the options of the instrument, e.g. `{ decay: 0.5 }`. None without it. `id`: what tells the part apart from others while the song changes. A new one without it.
  * @param buildExtensions - Puts your own commands back on after each command, as `extendPart` does. None without it.
  * @returns A `ChainablePart` with all chain methods attached.
  *
@@ -215,6 +215,8 @@ export const createPart = (
   const inBars = (method: string, bars: Bars, change: unknown): ChainablePart =>
     cp({ ...desc, _every: [...(desc._every ?? []), { bars, change: changing(method, change) }] })
 
+  const repeating = (echo: ReturnType<typeof validateDelay>): ChainablePart => cp({ ...desc, ...appendFx(desc, makeFx('delay', echo)) })
+
   const faster = (times: number): Partial<PartDescriptor> => ({ _speed: (desc._speed ?? 1) * times })
 
   // New notes replace those written in the text, and keep its rhythm.
@@ -254,7 +256,7 @@ export const createPart = (
     },
     res:    amount => isMovement(amount) ? part.modulate('res', amount) : setting('res', amount, ({ _filter }, value) => ({ _filter: { ..._filter, Q: validateRes(value) } })),
     oct:    octaves => part.octave(octaves),
-    echo:   (time = '8.', feedback = 0.4) => part.delay(time, feedback),
+    echo:   (time = '8.', feedback = 0.4) => repeating(validateDelay(time, feedback, 'echo')),
     crunch: amount => part.distortion(amount),
     crush:  (bits = 8) => part.bit(bits),
     room:   amount => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: wetness(amount, 'room'), size: 0.4 })) }),
@@ -367,12 +369,7 @@ export const createPart = (
     pan:    position     => cp({ ...desc, ...setTo(desc, position, { setting: 'pan', check: validatePan, fixed: _pan => ({ _pan }) }) }),
     widen:  (amt)        => cp({ ...desc, ...appendFx(desc, makeFx('stereo-widener', { width: 1 + validateWiden(amt) })) }),
     reverb: (wet, opts = {}) => cp({ ...desc, ...appendFx(desc, makeFx('reverb', { mix: validateReverbWet(wet), ...opts })) }),
-    delay:  (time, feedback) => {
-      const validated = validateDelay(time, feedback)
-      return cp({ ...desc, ...appendFx(desc, makeFx('delay', validated.feedback !== undefined
-        ? { time: validated.time, feedback: validated.feedback }
-        : { time: validated.time })) })
-    },
+    delay:  (time, feedback) => repeating(validateDelay(time, feedback)),
     chorus: (depth = 0.5) => cp({ ...desc, ...appendFx(desc, makeFx('chorus',  { depth: validateModDepth(depth,  'chorus') })) }),
     flange: (depth = 0.5) => cp({ ...desc, ...appendFx(desc, makeFx('flanger', { depth: validateModDepth(depth,  'flange') })) }),
 
