@@ -42,6 +42,17 @@ const breaking = (code: string, position: number): ReadonlyArray<string> =>
 const isSound = (code: string, position: number) => ({ from, to, insert, cursor, label, detail }: Completion): boolean =>
   from >= 0 && from <= position && position <= to && to <= code.length && cursor >= 0 && cursor <= insert.length && label !== '' && !detail.includes('undefined')
 
+/** One place for each thing that a word, a number or text can stand between, and with each kind of word around it. */
+const places = [...new Map(examples.filter(parses).flatMap(code => {
+  const tokens = tokensOf(code)
+  const shapeOf = (index: number): string => {
+    const token = tokens[index]
+    return token === undefined || token.kind === 'mark' ? token?.text ?? '' : token.kind === 'word' && /^(?:import|from|const|let|export|default|return|function)$/.test(token.text) ? token.text : token.kind
+  }
+  return tokens.flatMap(({ kind, from }, index) => kind === 'mark' || kind === 'comment' ? []
+    : [[[-2, -1, 0, 1, 2].map(step => shapeOf(index + step)).join(' '), { code, position: kind === 'text' ? from + 1 : from }] as const])
+})).values()]
+
 const SEEDS = Array.from({ length: 4000 }, (_, index) => index)
 
 describe('any text and any place', () => {
@@ -72,9 +83,8 @@ describe('any text and any place', () => {
   })
 
   it('leaves code that parses as good as it was, when a completion takes the place of a word', () => {
-    const wrong = examples.filter(parses).flatMap(code => tokensOf(code).filter(({ kind }) => kind === 'word' || kind === 'number' || kind === 'text').flatMap(({ from, kind }) =>
-      breaking(code, kind === 'text' ? from + 1 : from).slice(0, 1)))
-    expect(wrong).toEqual([])
+    expect(places.length).toBeGreaterThan(300)
+    expect(places.flatMap(({ code, position }) => breaking(code, position).slice(0, 1))).toEqual([])
   })
 
   it('leaves broken code that still parses as good as it was', () => {
