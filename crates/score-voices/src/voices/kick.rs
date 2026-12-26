@@ -76,3 +76,35 @@ impl Kick {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn kick(settings: &Value) -> KickSettings {
+        KickSettings::read(Params::new(settings.as_object().expect("settings")))
+    }
+
+    #[test]
+    fn its_settings_can_be_given_with_or_without_synth() {
+        for (name, value) in [("frequency", 80.0), ("pitchDrop", 0.3)] {
+            let plain = kick(&json!({ name: value }));
+            assert_ne!(plain, kick(&json!({})), "{name}");
+            assert_eq!(plain, kick(&json!({ "synth": { name: value } })), "{name}");
+        }
+    }
+
+    #[test]
+    fn it_rings_on_after_its_fall_unless_a_song_says_how_long() {
+        let longer = kick(&json!({ "pitchDrop": 0.3 })).level.length
+            - kick(&json!({ "pitchDrop": 0.1 })).level.length;
+        assert!((longer - 0.2).abs() < 1.0e-6, "{longer}");
+        assert_eq!(
+            kick(&json!({ "pitchDrop": 0.3, "decay": 0.5 }))
+                .level
+                .length,
+            0.5
+        );
+    }
+}

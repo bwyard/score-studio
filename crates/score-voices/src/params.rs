@@ -357,3 +357,19 @@ impl<'a> Params<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_q_that_is_never_0_is_a_ratio_and_any_other_is_in_decibels() {
+        for (range, wanted) in [
+            (0.1..=30.0, Unit::Plain),
+            (0.0..=30.0, Unit::Decibels),
+            (-30.0..=30.0, Unit::Decibels),
+        ] {
+            assert_eq!(Unit::of("filter.Q", &Accepts::Number(range)), wanted);
+        }
+    }
+}
