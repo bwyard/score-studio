@@ -514,4 +514,20 @@ mod tests {
             assert!(bend < 2.0, "{still:?} to {turned:?}: {bend}");
         }
     }
+
+    #[test]
+    fn less_goes_in_when_much_goes_in_again_unless_the_full_level_is_wanted() {
+        for (feedback, share) in [(0.0, 1.0), (0.5, 1.0), (0.8, 0.4), (0.95, 0.1)] {
+            let settings = PhaserSettings { feedback, ..PLAIN };
+            let phaser = || Phaser::new(settings, RATE);
+            let tame = phaser().step([0.5, -0.3], settings);
+            let full = phaser().at_full_level().step([0.5, -0.3], settings);
+            for (tame, full) in tame.into_iter().zip(full) {
+                assert!(
+                    (tame / full - share).abs() < 1e-5,
+                    "{tame} of {full} at {feedback}"
+                );
+            }
+        }
+    }
 }
