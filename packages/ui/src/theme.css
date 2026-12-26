@@ -33,14 +33,14 @@
 
 /* The colour of each sort of sound. A test proves that people who see fewer colours can tell every two of them apart. */
 @theme static {
-  --color-sound-kick: oklch(0.726 0.156 61);
-  --color-sound-snare: oklch(0.656 0.2 6);
-  --color-sound-hat: oklch(0.817 0.17 150);
-  --color-sound-bass: oklch(0.705 0.2 307);
-  --color-sound-lead: oklch(0.622 0.102 235);
-  --color-sound-keys: oklch(0.93 0.087 200);
-  --color-sound-sample: oklch(0.93 0.18 105);
-  --color-sound-other: oklch(0.769 0.015 270);
+  --color-sound-kick: oklch(0.81 0.126 72);
+  --color-sound-snare: oklch(0.619 0.06 22);
+  --color-sound-hat: oklch(0.83 0.06 136);
+  --color-sound-bass: oklch(0.624 0.068 288);
+  --color-sound-lead: oklch(0.75 0.094 236);
+  --color-sound-keys: oklch(0.837 0.082 213);
+  --color-sound-sample: oklch(0.702 0.089 68);
+  --color-sound-other: oklch(0.72 0 255);
 
   /* The step grid: a step that is heard, one that nobody hears, the row of a track, and the start of a beat. */
   --color-lit: var(--color-foreground);
