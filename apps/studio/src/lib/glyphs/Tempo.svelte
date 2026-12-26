@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FASTEST, readTempo, SLOWEST } from '@score/studio'
+  import { tick } from 'svelte'
   import { Input, Tooltip, TooltipContent, TooltipTrigger } from '@score/ui'
 
   type Props = {
@@ -9,6 +10,8 @@
     onset: (bpm: number) => void
   }
 
+  type FieldEvent = Event & { readonly currentTarget: HTMLInputElement }
+
   const { bpm, canSet, onset }: Props = $props()
 
   /** What is being typed. */
@@ -17,6 +20,13 @@
   const shown = $derived(bpm === undefined ? '–' : String(Number(bpm.toFixed(2))))
   const isWrong = $derived(typed !== undefined && readTempo(typed) === undefined)
   const about = $derived(canSet ? 'Tempo: write another one in the song.' : 'The song works out its tempo. Change it in the code.')
+
+  /** The first click selects all of it, so the browser must not put its cursor where the mouse is. */
+  const onmousedown = (event: FieldEvent): void => {
+    if (event.currentTarget === document.activeElement) return
+    event.preventDefault()
+    event.currentTarget.focus()
+  }
 
   const settle = (): void => {
     const next = typed === undefined ? undefined : readTempo(typed)
@@ -33,7 +43,7 @@
     Enter: field => {
       if (isWrong) return
       settle()
-      field.select()
+      void tick().then(() => { field.select() })
     },
     Escape: () => { typed = undefined },
     ArrowUp: () => { step(1) },
@@ -61,9 +71,10 @@
           aria-invalid={isWrong}
           aria-describedby={isWrong ? 'tempo-wrong' : undefined}
           readonly={!canSet}
-          class="w-18 px-2 text-center text-xl font-medium tabular-nums read-only:border-transparent aria-invalid:border-destructive"
+          class="w-18 px-2 text-center text-xl font-medium tabular-nums low:w-14 low:text-base read-only:border-transparent aria-invalid:border-destructive"
           bind:value={() => typed ?? shown, text => { typed = text }}
-          onfocus={(event: FocusEvent & { readonly currentTarget: HTMLInputElement }) => { event.currentTarget.select() }}
+          onfocus={({ currentTarget }: FieldEvent) => { currentTarget.select() }}
+          {onmousedown}
           onblur={settle}
           {onkeydown}
         />

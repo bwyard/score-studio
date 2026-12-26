@@ -81,7 +81,7 @@ test('the list never covers Run and Stop', async ({ studio }) => {
     await studio.page.keyboard.press('ArrowDown')
     const box = await list(studio).boundingBox()
     const run = await studio.page.getByRole('button', { name: 'Run' }).boundingBox()
-    expect(box!.y + box!.height).toBeLessThanOrEqual(run!.y)
+    expect(box!.y).toBeGreaterThanOrEqual(run!.y + run!.height)
     await studio.page.keyboard.press('Escape')
   }
 })

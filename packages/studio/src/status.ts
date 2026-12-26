@@ -16,9 +16,19 @@ export const statusOf = ({ stage }: Show): Status => {
   if (stage.is === 'stopped') return { is: 'stopped', text: 'Stopped' }
   if (stage.is === 'opening') return { is: 'opening', text: 'Reading the song' }
   if (stage.candidate !== undefined) return { is: 'trying', text: 'Checking the edit' }
-  if (stage.waiting !== undefined) return { is: 'waiting', text: `The edit plays from bar ${String(stage.waiting.bar + 1)}` }
+  if (stage.waiting !== undefined) return { is: 'waiting', text: `Edit plays from bar ${String(stage.waiting.bar + 1)}` }
   return { is: 'playing', text: 'Playing' }
 }
+
+/**
+ * Say what to do about an edit that nobody hears yet.
+ *
+ * @param status - How playing goes.
+ * @param hasEdits - Whether the text is another one than the version that plays.
+ * @returns The state, in other words when there is something to do.
+ */
+export const withEdits = (status: Status, hasEdits: boolean): Status =>
+  status.is === 'playing' && hasEdits ? { ...status, text: 'Run plays your edit' } : status
 
 /**
  * Find the version that somebody ran last and that was not refused.

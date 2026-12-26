@@ -4,9 +4,13 @@
   import GuideEntry from './GuideEntry.svelte'
   import GuideList from './GuideList.svelte'
 
-  type Props = { guide: Guide }
+  type Props = {
+    guide: Guide
+    /** It is under a tab, which has its name and puts it away. */
+    hasTab?: boolean
+  }
 
-  const { guide }: Props = $props()
+  const { guide, hasTab = false }: Props = $props()
 
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return
@@ -18,9 +22,9 @@
 <!-- Escape works from everything in it that has the keyboard. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside id="guide" aria-labelledby="guide-title" class="flex min-h-0 flex-1 flex-col" {onkeydown}>
-  <div class="flex items-center justify-between py-1 pr-2 pl-4 [@media(max-height:32rem)]:py-0">
-    <h2 id="guide-title" class="text-sm">Guide</h2>
-    <Button variant="ghost" size="icon" aria-label="Close the guide" onclick={guide.close}><X aria-hidden="true" /></Button>
+  <div class={hasTab ? 'pt-2' : 'flex items-center justify-between py-1 pr-2 pl-4'}>
+    <h2 id="guide-title" class={hasTab ? 'sr-only' : 'text-sm'}>Guide</h2>
+    {#if !hasTab}<Button variant="ghost" size="icon" aria-label="Close the guide" onclick={guide.close}><X aria-hidden="true" /></Button>{/if}
   </div>
   {#key guide.refusal}
     {#if guide.refusal !== undefined}<p role="alert" class="px-4 pb-2 text-sm">{guide.refusal.text}</p>{/if}

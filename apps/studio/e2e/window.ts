@@ -80,7 +80,7 @@ const studioIn = (page: Page): Studio => {
     sent: () => inWorld(page, sentIn),
     commands: () => inWorld(page, ({ calls }) => calls.map(({ command }) => command)),
     choose: file => page.evaluate(chosen => { window.world.choose(chosen) }, file),
-    expectWaiting: () => expect(page.locator('p[data-status]')).toContainText('The edit plays from bar'),
+    expectWaiting: () => expect(page.locator('p[data-status]')).toContainText('Edit plays from bar'),
     expectAccessible: async () => {
       // The lights stay as they are, because the check fails when a step it looks at goes away.
       await page.evaluate(() => new Promise<void>(done => {

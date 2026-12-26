@@ -45,7 +45,7 @@
 <TooltipProvider>
 <main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto">
   <h1 class="sr-only">Score</h1>
-  <header class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-1 py-2">
+  <header class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-1 py-2 low:flex-nowrap low:gap-x-2 low:py-1">
     <SongMenu name={titleOf(song)} hasFile={song.folder !== undefined} {isUnsaved} {isMac} onact={studio.act} ontell={studio.tell} />
     <Transport
       status={studio.status}
@@ -58,7 +58,7 @@
       ontempo={studio.setTempo}
     />
     {#if !layout.isSingle}
-      <div class="mr-2 ml-auto flex gap-1">
+      <div class="order-2 mr-2 ml-auto flex gap-1">
         <Button variant="ghost" class="aria-pressed:bg-muted" aria-pressed={layout.hasSteps} onclick={layout.flipSteps}>Steps</Button>
         <Button
           variant="ghost"
@@ -70,7 +70,7 @@
       </div>
     {/if}
     {#if notice !== undefined}
-      <p data-kind={notice.kind} class="basis-full px-3 text-sm text-muted-foreground data-[kind=problem]:text-destructive">{notice.text}</p>
+      <p data-kind={notice.kind} class="order-3 basis-full px-3 text-sm text-muted-foreground data-[kind=problem]:text-destructive">{notice.text}</p>
     {/if}
   </header>
 

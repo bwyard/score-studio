@@ -316,7 +316,7 @@ describe('what the window says about it', () => {
     expect(words(...PLAYING)).toEqual({ is: 'playing', text: 'Playing' })
     expect(words(...TRYING).is).toBe('trying')
     const edited = [...TRYING, answer(3, 4, [2, 3], { from: 2 })]
-    expect(words(...edited)).toEqual({ is: 'waiting', text: 'The edit plays from bar 3' })
+    expect(words(...edited)).toEqual({ is: 'waiting', text: 'Edit plays from bar 3' })
     expect(words(...edited, heard(2, 3)).is).toBe('playing')
   })
 

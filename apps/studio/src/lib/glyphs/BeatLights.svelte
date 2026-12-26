@@ -17,7 +17,7 @@
   const numbers = $derived([['Bar', bar ?? '–'], ['Beat', bar === undefined ? '–' : beat]] as const)
 </script>
 
-<div class="flex items-center gap-4">
+<div class="flex items-center gap-4 low:gap-2">
   <span class="flex h-6 items-center gap-1.5" aria-hidden="true" data-beats>
     {#each { length: count }, i}
       <!-- The first beat of the bar is the large one. -->
@@ -30,7 +30,7 @@
       ></span>
     {/each}
   </span>
-  <dl class="flex items-baseline gap-4 tabular-nums">
+  <dl class="flex items-baseline gap-4 tabular-nums low:sr-only">
     {#each numbers as [name, value] (name)}
       <div class="flex items-baseline gap-1.5">
         <dt class="text-xs text-muted-foreground">{name}</dt>

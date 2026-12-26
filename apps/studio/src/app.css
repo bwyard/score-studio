@@ -1,3 +1,8 @@
 @import 'tailwindcss';
 @import '@score/ui/theme.css';
 @source '../../../packages/ui/src';
+
+/* The panels are under the code. The same as in layout.svelte.ts, as is the next one. */
+@custom-variant narrow (@media (width < 40rem));
+/* There is hardly any room from top to bottom, as at 200%. */
+@custom-variant low (@media (width >= 40rem) and (height < 32rem));

@@ -31,7 +31,7 @@ test('plays an edit from the next bar, without a gap', async ({ studio }) => {
   await studio.add("pad('am').swell(4)\n")
   await studio.run()
 
-  await expect(studio.status).toHaveText('The edit plays from bar 2')
+  await expect(studio.status).toHaveText('Edit plays from bar 2')
   expect(plansFrom(await studio.sent(), before)[0]?.bar).toBe(1)
   await studio.nextBar()
   await expect(studio.status).toHaveText('Playing')
@@ -127,7 +127,7 @@ test('plays the last of many quick edits', async ({ studio }) => {
     await studio.write(`bpm(${String(bpm)})\nkick('x*4')\n`)
     await studio.run()
   }
-  await expect(studio.status).toHaveText('The edit plays from bar 2')
+  await expect(studio.status).toHaveText('Edit plays from bar 2')
   await expect.poll(async () => plansFrom(await studio.sent(), 0).at(-1)?.bpm).toBe(120)
   await studio.nextBar()
   await studio.shows('BPM', 120)
@@ -169,10 +169,10 @@ test('words about a button cover no other button', async ({ studio }) => {
 test('is silent at once with a button that everybody can see', async ({ studio }) => {
   await expect(studio.page.getByRole('button', { name: 'Silence' })).toBeDisabled()
   await studio.play()
-  await expect(studio.page.getByText('Run plays your changes from the next bar.')).toBeVisible()
+  await studio.add('// more')
+  await expect(studio.status).toHaveText('Run plays your edit')
   await studio.page.getByRole('button', { name: 'Silence' }).click()
   await expect(studio.status).toHaveText('Stopped')
-  await expect(studio.page.getByText('Run plays your changes')).toBeHidden()
   expect(await studio.commands()).toContain('silence')
 })
 
@@ -189,7 +189,7 @@ test('plays a correction of a song that hangs in a later bar', async ({ studio }
   await studio.write(song(''))
   await studio.run()
 
-  await expect(studio.status).toHaveText('The edit plays from bar 5')
+  await expect(studio.status).toHaveText('Edit plays from bar 5')
   await expect(studio.problem).toBeHidden()
   await studio.nextBar()
   await expect(studio.status).toHaveText('Playing')

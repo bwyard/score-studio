@@ -1,8 +1,8 @@
 import {
-  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withTempo,
+  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withEdits, withTempo,
 } from '@score/studio'
 import type {
-  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, Status, Switch, TextChange, Trouble, Version,
+  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, SoundingBar, Status, Switch, TextChange, Trouble, Version,
 } from '@score/studio'
 import { tick } from 'svelte'
 import { createSongEditor } from './editor/editor.js'
@@ -30,7 +30,7 @@ export type Studio = {
   readonly hasEdits: boolean
   /** The tracks that each switch is on for, or `undefined` when the song on the screen has no such words or is not the one that plays. */
   readonly switches: Readonly<Record<Switch, ReadonlySet<string>>> | undefined
-  /** The tempo that is heard, or else the one in the text. */
+  /** The tempo of the version that was run last, or of the text when that song does not play. */
   readonly tempo: number | undefined
   /** Whether the song says its tempo as a number, so that it can be changed. */
   readonly canSetTempo: boolean
@@ -59,6 +59,9 @@ const newsOf = (before: Status, now: Status): string | undefined => {
   if (before.is === now.is || (before.is === 'waiting' && now.is === 'playing')) return undefined
   return now.is === 'trying' || now.is === 'opening' ? '' : now.text
 }
+
+/** A song can work its tempo out, and then only the music tells. */
+const tempoOf = (version: Version | undefined, bar: SoundingBar | undefined): number | undefined => tempoIn(version?.code ?? '') ?? bar?.score.bpm
 
 const heardIn = ({ stage }: Show): Heard | undefined => stage.is === 'playing' ? stage.heard : undefined
 
@@ -224,6 +227,8 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
   const newest = $derived(newestOf(show))
   const isSameSong = $derived(newest !== undefined && ranFrom === desk.opened)
 
+  const tempo = $derived(isSameSong ? tempoOf(newest, sounding.bar) : written)
+
   const setTempo = (bpm: number): void => {
     const change = (code: string): ReadonlyArray<TextChange> => withTempo(code, bpm)
     if (newest !== undefined && isSameSong && change(newest.code).length > 0) writeInBoth(newest, change)
@@ -255,12 +260,12 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     guide,
     sounding,
     get desk() { return desk },
-    get status() { return status },
+    get status() { return isSameSong ? withEdits(status, hasEdits) : status },
     get problem() { return problem },
     get leftOut() { return leftOut(show) },
     get hasEdits() { return hasEdits },
     get switches() { return switches },
-    get tempo() { return sounding.bar?.score.bpm ?? written },
+    get tempo() { return tempo },
     get canSetTempo() { return written !== undefined },
     get news() { return news },
     act: action => { actions[action]() },

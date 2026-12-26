@@ -70,6 +70,7 @@ test('a new tempo is written in the song and heard from the next bar', async ({ 
   await page.keyboard.press('Enter')
   await expect(studio.code).toContainText('bpm(140)')
   await studio.expectWaiting()
+  await studio.shows('BPM', 140)
   await studio.nextBar()
   await studio.shows('BPM', 140)
   expect((await studio.sent()).at(-1)).toContain('"bpm":140')

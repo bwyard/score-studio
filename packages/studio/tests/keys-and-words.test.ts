@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpenedSong, readRoomMessage, readSaving, SHORTCUTS, spoken } from '../src/index.js'
+import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpenedSong, readRoomMessage, readSaving, SHORTCUTS, spoken, withEdits } from '../src/index.js'
 import type { Pressed } from '../src/index.js'
 
 const press = (key: string, more: Partial<Pressed> = {}): Pressed =>
@@ -173,5 +173,13 @@ describe('what comes over a border', () => {
     expect(readSaving({ type: 'saved', song: { name: 'a.js', text: '' } })).toBeDefined()
     expect(readSaving({ type: 'changed' })).toEqual({ type: 'changed' })
     expect(readSaving({ type: 'saved' })).toBeUndefined()
+  })
+})
+
+describe('an edit that is not run', () => {
+  it('is only told about while the song plays', () => {
+    expect(withEdits({ is: 'playing', text: 'Playing' }, true)).toEqual({ is: 'playing', text: 'Run plays your edit' })
+    expect(withEdits({ is: 'playing', text: 'Playing' }, false).text).toBe('Playing')
+    expect(withEdits({ is: 'stopped', text: 'Stopped' }, true).text).toBe('Stopped')
   })
 })

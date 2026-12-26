@@ -74,7 +74,7 @@ test('solos a track without playing an edit that is not finished', async ({ stud
 
   await page.getByRole('button', { name: 'Solo kick' }).click()
 
-  await expect(studio.status).toHaveText('The edit plays from bar 2')
+  await expect(studio.status).toHaveText('Edit plays from bar 2')
   await expect(studio.problem).toBeHidden()
   await expect(studio.code).toContainText("solo('kick')")
   await expect(studio.code).toContainText("snare('x")

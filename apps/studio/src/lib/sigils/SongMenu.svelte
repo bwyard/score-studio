@@ -25,11 +25,11 @@
   {/each}
 {/snippet}
 
-<div class="flex min-w-0 items-baseline gap-3">
+<div class="flex min-w-0 items-baseline gap-3 low:items-center low:gap-1">
   <DropdownMenu>
     <DropdownMenuTrigger
       aria-label="Song menu, {name}"
-      class="flex h-9 min-w-0 items-center gap-2 rounded-md px-3 text-base outline-2 outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring data-[state=open]:bg-muted"
+      class="flex h-9 min-w-0 items-center gap-2 rounded-md px-3 text-base low:px-2 low:text-sm outline-2 outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring data-[state=open]:bg-muted"
     >
       <span class="truncate">{name}</span>
       <ChevronDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -44,6 +44,6 @@
     </DropdownMenuContent>
   </DropdownMenu>
   {#if isUnsaved || !hasFile}
-    <span class="shrink-0 text-xs text-muted-foreground">{isUnsaved ? 'Not saved' : 'No file yet'}</span>
+    <span class="shrink-0 text-xs text-muted-foreground low:w-10 low:leading-tight">{isUnsaved ? 'Not saved' : 'No file yet'}</span>
   {/if}
 </div>

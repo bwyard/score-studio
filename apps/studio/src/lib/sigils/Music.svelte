@@ -30,6 +30,6 @@
         {/if}
       </div>
     {/if}
-    {#if guide.isOpen}<GuidePanel {guide} />{/if}
+    {#if guide.isOpen}<GuidePanel {guide} hasTab={layout.isSingle} />{/if}
   </div>
 </div>
