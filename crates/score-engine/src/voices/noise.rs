@@ -117,3 +117,37 @@ impl Noise {
         ([left_sound * gain, right_sound * gain], Some(next))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_filter_starts_where_the_note_and_the_moving_settings_have_it() {
+        let settings = json!({ "filter": { "frequency": 1_000.0 } });
+        let settings = NoiseSettings::read(Params::new(settings.as_object().expect("settings")));
+        assert!((settings.filter.hz - 1_000.0).abs() < 1e-3);
+        let note = Note {
+            frequency: Some(2.0 * PITCH),
+            bend: 1.0,
+            gate: 48_000,
+            velocity: 1.0,
+            accent: false,
+            slide: false,
+            seed: 1,
+            time: 0.0,
+        };
+        let motion = Motion {
+            filter: 3.0,
+            pitch: 0.25,
+            ..Motion::STILL
+        };
+        let opening = Noise::start(settings, note)
+            .look_ahead(48_000.0, motion)
+            .opening
+            .now();
+        let wanted = Filter::opening(1_500.0, 48_000.0);
+        assert!((opening - wanted).abs() < 1e-6, "{opening}, not {wanted}");
+    }
+}

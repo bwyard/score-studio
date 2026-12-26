@@ -241,6 +241,50 @@ mod tests {
     }
 
     #[test]
+    fn the_first_overtone_is_more_to_the_left() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let mut piano = Piano::start(settings, NOTE);
+        // The second one is too high to be heard here.
+        piano.ring(48_000.0, 12_000.0, 1.0);
+        assert!(piano.levels[0] > 0.1 && piano.levels[1] <= 0.0);
+        let [left, right] = [0, 1].map(|side| {
+            let sound = piano.ready.iter().filter_map(|frame| frame.get(side));
+            sound.map(|sample| sample.abs()).sum::<f32>()
+        });
+        let wanted = (1.0 + SPREAD) / (1.0 - SPREAD);
+        assert!((left / right - wanted).abs() < 1e-3, "{left} and {right}");
+    }
+
+    #[test]
+    fn what_is_left_after_the_fast_part_of_the_fade_goes_on_fading_slowly() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let note = Note {
+            frequency: Some(MIDDLE),
+            ..NOTE
+        };
+        let [four, five] = [4, 5].map(|seconds| {
+            let mut piano = Piano::start(settings, note);
+            piano.age = seconds * 48_000 - EVERY;
+            piano.ring(48_000.0, MIDDLE, 1.0);
+            piano.levels[0]
+        });
+        let a_second = SLOWER * (1.0 + MIDDLE / DAMPED) / settings.length;
+        let wanted = (-TO_SILENCE * a_second).exp();
+        assert!((five / four - wanted).abs() < 1e-3, "{five} of {four}");
+    }
+
+    #[test]
+    fn the_knock_fades_with_the_string_when_the_key_is_let_go() {
+        let settings = PianoSettings::read(Params::new(&Map::new()));
+        let [held, half] = [1.0, 0.5].map(|let_go| {
+            let mut piano = Piano::start(settings, NOTE);
+            piano.hit(48_000.0, let_go)
+        });
+        assert!(held > 0.1);
+        assert!((half / held - 0.5).abs() < 1e-6, "{half} of {held}");
+    }
+
+    #[test]
     fn a_block_goes_on_where_the_one_before_it_stopped() {
         let settings = PianoSettings::read(Params::new(&Map::new()));
         let mut piano = Piano::start(settings, NOTE);
