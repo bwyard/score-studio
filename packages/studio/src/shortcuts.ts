@@ -72,8 +72,14 @@ const isPressed = (pressed: Pressed, isMac: boolean): ((shortcut: Shortcut) => b
  */
 export const actionFor = (pressed: Pressed, isMac: boolean): Action | undefined => SHORTCUTS.find(isPressed(pressed, isMac))?.action
 
+/** On a Mac, the F keys change the light and the volume unless Fn is pressed as well. */
+const firstOf = (isMac: boolean, isAlone: boolean): ReadonlyArray<string> => {
+  if (isAlone) return isMac ? ['Fn'] : []
+  return [isMac ? 'Cmd' : 'Ctrl']
+}
+
 const wordsFor = (isMac: boolean) => ({ key, shift, alone }: Combination): ReadonlyArray<string> =>
-  [...(alone === true ? [] : [isMac ? 'Cmd' : 'Ctrl']), ...(shift === true ? ['Shift'] : []), key.length === 1 ? key.toUpperCase() : key]
+  [...firstOf(isMac, alone === true), ...(shift === true ? ['Shift'] : []), key.length === 1 ? key.toUpperCase() : key]
 
 /**
  * Say which keys an action has.

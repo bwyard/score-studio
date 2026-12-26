@@ -55,7 +55,8 @@ describe('keys', () => {
     expect(actionFor(press('s', { ctrlKey: false, metaKey: true }), true)).toBe('save')
     expect(actionFor(press('s'), true)).toBeUndefined()
     expect(keysOf('saveAs', true)).toEqual([['Cmd', 'Shift', 'S']])
-    expect(keysOf('keys', true)).toEqual([['F1']])
+    expect(keysOf('keys', true)).toEqual([['Fn', 'F1']])
+    expect(keysOf('panic', true)).toEqual([['Cmd', 'Shift', '.'], ['Fn', 'Shift', 'F8']])
     expect(keysOf('run', false)).toEqual([['Ctrl', 'Enter']])
     expect(keysOf('panic', false)).toEqual([['Ctrl', 'Shift', '.'], ['Shift', 'F8']])
   })
@@ -75,6 +76,19 @@ describe('words', () => {
     expect(spoken(explain(mistake, false))).toBe('This version does not play. Line 3: There is no kik. Check how it is spelled. Change the song and press Play.')
     expect(spoken(explain({ from: 'sound', message: 'the device is gone.' }, false))).toBe('The sound stopped. the device is gone. Press Play to start again.')
     expect(explain({ from: 'song', message: 'x' }, true).next).toContain('repeats')
+  })
+})
+
+describe('what a song may not use', () => {
+  const about = (message: string): string => explain({ from: 'edit', message }, false).message
+
+  it.each(['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'importScripts'])('is the network, with %s', name => {
+    expect(about(`${name} is not defined`)).toBe(`A song cannot use the network, so there is no ${name}.`)
+    expect(about(`Can't find variable: ${name}`)).toBe(about(`${name} is not defined`))
+  })
+
+  it.each(['Worker', 'SharedWorker', 'BroadcastChannel'])('is another program, with %s', name => {
+    expect(about(`${name} is not defined`)).toBe(`A song runs on its own, so there is no ${name}.`)
   })
 })
 
