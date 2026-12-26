@@ -49,6 +49,9 @@ type Clicked = { readonly hits: ReadonlyArray<number>; readonly version: number 
 /** A number that the text has, and the version that plays not yet. */
 type Next = { readonly control: string; readonly changes: () => ReadonlyArray<TextChange> }
 
+/** What played before a control was taken, and the last version that is from the control. */
+type Before = { readonly code: string; readonly version: number }
+
 const NOTHING: ReadonlyArray<TextChange> = []
 
 /**
@@ -65,7 +68,7 @@ const NOTHING: ReadonlyArray<TextChange> = []
 export const createHands = ({ editor, text, bar, newest, write }: HandsParts): Hands => {
   const clicked = new SvelteMap<string, Clicked>()
   /** What to play next, and what was played before the control was taken. */
-  const held: { next?: Next; timer?: ReturnType<typeof setTimeout>; before?: string } = {}
+  const held: { next?: Next; timer?: ReturnType<typeof setTimeout>; before?: Before } = {}
 
   const placeOf = ({ nameAt }: ScoreTrack): Place | undefined => {
     const now = text()
@@ -92,7 +95,10 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
     delete held.timer
     const changes = held.next?.changes() ?? NOTHING
     delete held.next
-    if (changes.length > 0) write(NOTHING, changes)
+    if (changes.length === 0) return
+    const isOurs = held.before?.version === newest()?.version
+    const version = write(NOTHING, changes)
+    if (held.before !== undefined && isOurs) held.before = { ...held.before, version }
   }
 
   /** What to play of a track later. Something in front of its name can change before that. */
@@ -104,7 +110,7 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
   /** Remember what plays before a control is turned, with what is still to be played. */
   const remember = (): void => {
     const version = newest()
-    if (version !== undefined) held.before ??= withChanges(version.code, held.next?.changes() ?? NOTHING)
+    if (version !== undefined) held.before ??= { code: withChanges(version.code, held.next?.changes() ?? NOTHING), version: version.version }
   }
 
   const turn = (track: ScoreTrack, command: string, value: number): void => {
@@ -140,7 +146,11 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
       // It is played when its time comes.
       if (keep) return
       delete held.next
-      const back = before === undefined ? NOTHING : changeBetween(newest()?.code ?? before, before)
+      const playing = newest()
+      if (before === undefined || playing === undefined) return
+      // Somebody ran the text while it was held, so that is what has to play.
+      const wanted = before.version === playing.version ? before.code : text()
+      const back = changeBetween(playing.code, wanted)
       if (back.length > 0) write(NOTHING, back)
     },
     canSwitch: row => {

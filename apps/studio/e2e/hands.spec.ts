@@ -93,6 +93,48 @@ test('Escape puts a knob back, in the code and in what plays', async ({ studio }
   await expect.poll(async () => (await studio.sent()).at(-1)).toContain('"gain":0.8')
 })
 
+/** Take a fader in its middle and pull it to the left, without letting go. */
+const pull = async ({ page }: Studio, fader: Locator): Promise<void> => {
+  const { x, y, width, height } = (await fader.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + 4, y + height / 2, { steps: 5 })
+}
+
+test('Escape after a run while a knob is held keeps what was run', async ({ studio }) => {
+  const { page } = studio
+  await studio.play()
+  await studio.add("clap('~ x ~ x')\n")
+  await pull(studio, slider(studio, 'Volume of kick'))
+  await page.keyboard.press('Control+Enter')
+  await studio.expectWaiting()
+  await expect.poll(async () => (await studio.sent()).at(-1)).toContain('clap')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect.poll(() => textIn(studio)).toContain("kick('x*4').vol(.8)")
+  await expect.poll(async () => (await studio.sent()).at(-1)).toContain('"gain":0.8')
+  expect((await studio.sent()).at(-1)).toContain('clap')
+})
+
+test('a knob that goes away while it is held is let go, so later typing is safe', async ({ studio }) => {
+  const { page } = studio
+  const knob = slider(studio, 'decay of kick')
+  const { x, y, width } = (await knob.boundingBox())!
+  await page.mouse.move(x + width / 2, y + 20)
+  await page.mouse.down()
+  await page.mouse.move(x + width / 2, y, { steps: 4 })
+  await page.keyboard.press('Shift+F2')
+  await expect(knob).toBeHidden()
+  await page.mouse.up()
+  await studio.add('// typed later')
+
+  await pull(studio, slider(studio, 'Volume of kick'))
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect.poll(() => textIn(studio)).toContain("kick('x*4').vol(.8)")
+  await expect.poll(() => textIn(studio)).toContain('// typed later')
+})
+
 test('a knob goes on working while the music goes on for many bars', async ({ studio }) => {
   const { page } = studio
   await studio.play()

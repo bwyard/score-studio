@@ -1,3 +1,6 @@
+import { createAttachmentKey } from 'svelte/attachments'
+import type { Attachment } from 'svelte/attachments'
+
 /** What a control tells while somebody turns it. */
 export type Turned = {
   /** It is dragged to this place, from 0 to 1. */
@@ -16,6 +19,7 @@ export type Handlers = {
   readonly onpointermove: (event: Pointer) => void
   readonly onlostpointercapture: () => void
   readonly onkeydown: (event: KeyboardEvent) => void
+  readonly [attachment: symbol]: Attachment<HTMLElement>
 }
 
 /** Pixels up from one end of a knob to the other. */
@@ -81,6 +85,8 @@ export const turning = (way: 'up' | 'across', shareNow: () => number, { onturn, 
     },
     onpointermove: turn,
     onlostpointercapture: () => { rest(true) },
+    // An element that goes away while it is held does not hear that it is let go.
+    [createAttachmentKey()]: () => () => { rest(true) },
     onkeydown: event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const by = KEYS[event.key]

@@ -85,6 +85,18 @@ describe.each(both)('a %s', kind => {
     expect(to.onrest.mock.calls).toEqual([[false]])
   })
 
+  it('is let go when it goes away while it is held, and only then', async () => {
+    const to = told()
+    const { unmount } = await drawn[kind](to)
+    hand().take()
+    await unmount()
+    expect(to.onrest.mock.calls).toEqual([[true]])
+
+    const free = told()
+    await (await drawn[kind](free)).unmount()
+    expect(free.onrest).not.toHaveBeenCalled()
+  })
+
   it('stays between its ends', async () => {
     const to = told()
     await drawn[kind](to)
