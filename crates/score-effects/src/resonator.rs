@@ -1,8 +1,9 @@
 //! A body that rings: a string, a bar, and what lies between them.
 //!
 //! A body moves in many modes at once, and each is a sine that fades. Their pitches are those of a stiff string held at
-//! both ends (Fletcher, "Normal vibration frequencies of a stiff piano string", 1964):
-//! `f(n) = f(1) * n * sqrt(1 - b + b * n * n)`. At `b = 0` that is a string with whole multiples, at `b = 1` a bar.
+//! both ends: `f(n) = f(1) * n * sqrt((1 + B * n * n) / (1 + B))` (Fletcher, "Normal vibration frequencies of a stiff
+//! piano string", Journal of the Acoustical Society of America 36, 1964). With `b = B / (1 + B)` that is
+//! `f(1) * n * sqrt(1 - b + b * n * n)`: a string with whole multiples at `b = 0`, and a bar at `b = 1`.
 //! Where it is struck says how loud each mode is: `sin(pi * n * position)`.
 //!
 //! The controls are named after those of Rings by Mutable Instruments (Emilie Gillet). The formulas are other ones.
@@ -548,10 +549,53 @@ mod tests {
                 // Each mode is a sine, which has half the energy of its level, and there are two sides.
                 let measured = heard.sqrt() / 0.1;
                 assert!(
-                    (0.85..1.15).contains(&measured),
+                    (0.95..1.03).contains(&measured),
                     "{measured} with {settings:?}"
                 );
             }
+        }
+    }
+
+    /// All modes set out upwards together, whether they are hit or a click is sent through them.
+    #[test]
+    fn a_body_moves_the_way_it_is_pushed() {
+        let settings = ResonatorSettings {
+            length: 30.0,
+            position: 0.0,
+            ..WET
+        };
+        let modes = || (1..=16).map(f64::from);
+        let level = |n: f64| (PI * n * 0.01).sin();
+        let usual = (modes().map(|n| level(n).powi(2)).sum::<f64>() * 1.16).sqrt();
+        let expected = |lean: f64| -> f64 {
+            modes()
+                .map(|n| {
+                    let side = if n % 2.0 == 1.0 {
+                        1.0 + lean
+                    } else {
+                        1.0 - lean
+                    };
+                    side * level(n) / usual * (TAU * 220.0 * n / 48_000.0).sin()
+                })
+                .sum()
+        };
+        let mut hit = Resonator::new(settings, 16, RATE);
+        hit.strike(0.1);
+        let from_hit = hit.step([0.0; 2], settings);
+        let mut sent = Resonator::new(settings, 16, RATE);
+        sent.step([1.0; 2], settings);
+        let from_click = sent.step([0.0; 2], settings);
+        // A click has little energy, so it moves the body less than a hit.
+        let share = (1.0 - 10.0_f64.powf(-6.0 / (30.0 * 48_000.0))).sqrt();
+        for ((hit, click), lean) in from_hit.into_iter().zip(from_click).zip([0.4, -0.4]) {
+            assert!(
+                (f64::from(hit) / (0.1 * expected(lean)) - 1.0).abs() < 1e-3,
+                "{hit}"
+            );
+            assert!(
+                (f64::from(click) / (share * expected(lean)) - 1.0).abs() < 1e-3,
+                "{click}"
+            );
         }
     }
 
