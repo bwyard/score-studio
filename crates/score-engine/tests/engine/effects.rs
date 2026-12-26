@@ -199,9 +199,12 @@ fn changing_effects_while_they_sound_does_not_click() {
 
 /// A click is a sharp bend in the wave, even where the wave does not jump.
 #[test]
-fn turning_a_delay_or_reverb_bends_a_tone_hardly_more_than_the_tone_itself() {
+fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
     let reverb = |params: Value| json!({ "effect": "reverb", "params": params });
+    let warm = |mix: f32| json!({ "effect": "saturation", "params": { "mix": mix } });
     let turns = [
+        (warm(0.1), warm(0.9)),
+        (warm(0.9), warm(0.1)),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.7, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.31, 0.2, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.2, 0.6)),
@@ -228,7 +231,9 @@ fn turning_a_delay_or_reverb_bends_a_tone_hardly_more_than_the_tone_itself() {
                 most.max((x[2] - 2.0 * x[1] + x[0]).abs())
             })
         };
-        let change = bend(&heard[at(1.99)..at(2.3)]) / bend(&heard[at(1.5)..at(1.99)]);
+        // An effect may bend the tone by itself, before the turn or after it.
+        let still = bend(&heard[at(1.5)..at(1.99)]).max(bend(&heard[at(2.8)..at(3.3)]));
+        let change = bend(&heard[at(1.99)..at(2.3)]) / still;
         assert!(change < 3.0, "{change} from {before} to {after}");
     }
 }

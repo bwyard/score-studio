@@ -7,14 +7,15 @@ mod filter;
 mod space;
 mod swirl;
 
-use crate::convert::{narrow, whole};
+use crate::convert::whole;
 use crate::params::Params;
 use crate::sound::Frame;
 use colour::{Crusher, Width};
-use distortion::Curve;
 use dynamics::{Compressor, Gate, Limiter, Opening};
 use filter::{Band, Charge, Filter};
-use score_effects::{Echo, EchoSettings, Past, Reverb, ReverbSettings};
+use score_effects::{
+    Distortion, DistortionSettings, Echo, EchoSettings, Past, Reverb, ReverbSettings,
+};
 pub use swirl::Time;
 use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
 
@@ -25,10 +26,7 @@ const SMOOTHING: f32 = 0.005;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Settings {
-    Distortion {
-        curve: Curve,
-        wet: f32,
-    },
+    Distortion(DistortionSettings),
     Delay {
         echo: EchoSettings,
         samples: usize,
@@ -87,14 +85,8 @@ impl Settings {
                 .unwrap_or(usual)
         };
         Some(match name {
-            "distortion" => Self::Distortion {
-                curve: Curve::read(params),
-                wet: wet(0.5),
-            },
-            "saturation" => Self::Distortion {
-                curve: Curve::warm(params.number("drive", 0.0..=1.0).unwrap_or(0.3)),
-                wet: wet(0.5),
-            },
+            "distortion" => Self::Distortion(distortion::distortion(params, wet(0.5))),
+            "saturation" => Self::Distortion(distortion::saturation(params, wet(0.5))),
             "delay" => {
                 let echo = space::echo(params, wet(0.5));
                 Self::Delay {
@@ -170,9 +162,7 @@ impl Settings {
 #[derive(Clone, Debug)]
 enum Memory {
     Nothing,
-    Distortion {
-        before: [f64; 2],
-    },
+    Distortion(Distortion),
     Past(Past<Frame>),
     Echo(Echo),
     Filter(Charge),
@@ -203,7 +193,9 @@ struct Effect {
 impl Effect {
     fn new(settings: Settings, sample_rate: f32) -> Self {
         let memory = match settings {
-            Settings::Distortion { .. } => Memory::Distortion { before: [0.0; 2] },
+            Settings::Distortion(settings) => {
+                Memory::Distortion(Distortion::new(settings, sample_rate))
+            }
             Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
             Settings::Width { samples, .. }
             | Settings::Chorus { samples, .. }
@@ -230,12 +222,18 @@ impl Effect {
 
     /// True when it goes to these settings without a click by itself.
     fn glides_to(&self, settings: &Settings) -> bool {
-        matches!(self.memory, Memory::Echo(_) | Memory::Room(_)) && self.can_become(settings)
+        matches!(
+            self.memory,
+            Memory::Distortion(_) | Memory::Echo(_) | Memory::Room(_)
+        ) && self.can_become(settings)
     }
 
     /// Take its settings at once. Only for when nothing is heard.
     fn jump(&mut self) {
         match (&mut self.memory, &self.settings) {
+            (Memory::Distortion(memory), Settings::Distortion(settings)) => {
+                memory.jump_to(*settings);
+            }
             (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
             _ => {}
@@ -286,11 +284,8 @@ fn pass_through(
     }: Moment,
 ) -> Frame {
     match (settings, memory) {
-        (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
-            let now = input.map(f64::from);
-            let bent = curve.between_frames(*before, now).map(narrow);
-            *before = now;
-            mix(input, bent, *wet)
+        (Settings::Distortion(settings), Memory::Distortion(memory)) => {
+            memory.step(input, *settings)
         }
         (Settings::Filter { band, still, moves }, Memory::Filter(charge)) => {
             let now = if *moves {
@@ -504,10 +499,12 @@ mod tests {
         }
     }
 
-    fn clip(level: f64) -> Settings {
-        Settings::Distortion {
-            curve: Curve::Hard(level),
-            wet: 1.0,
+    /// Makes a sound that is opposite left and right this many times as loud, from the first sample on.
+    fn times(width: f32) -> Settings {
+        let params = serde_json::json!({ "width": width });
+        Settings::Width {
+            width: Width::read(Params::new(params.as_object().expect("settings"))),
+            samples: 1,
         }
     }
 
@@ -614,9 +611,9 @@ mod tests {
 
     #[test]
     fn an_edit_carries_on_from_the_last_sample_and_fades_into_the_new_sound() {
-        let edits = [vec![clip(1.0)], vec![], vec![delay(4)]];
+        let edits = [vec![times(1.0)], vec![], vec![delay(4)]];
         for settings in edits {
-            let (_, played) = listen(chain(&[clip(0.5)]), &[0.4; 9]);
+            let (_, played) = listen(chain(&[times(2.0)]), &[0.4; 9]);
             let steady = settings.first().map_or(0.4, |first| match first {
                 Settings::Delay { .. } => 0.0,
                 _ => 0.4,
@@ -664,7 +661,10 @@ mod tests {
         let (_, struck) = listen(edit(played, &[delay(7)]), &[1.0]);
         echoes_still_to_come(struck, 7);
 
-        let (_, struck) = listen(chain(&[clip(0.5)]), &[1.0]);
+        let (_, struck) = listen(
+            chain(&[Settings::Distortion(DistortionSettings::default())]),
+            &[1.0],
+        );
         let quiet = echoes_still_to_come(struck, 1);
         let (_, quiet) = listen(quiet, &[0.0; 3]);
         assert!(!quiet.is_ringing());

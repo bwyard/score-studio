@@ -1,5 +1,7 @@
 //! How a changed setting gets to its new value.
 
+use crate::{Frame, mix};
+
 /// Seconds in which a level covers about two thirds of the way.
 const LEVEL: f32 = 0.02;
 /// Seconds to fade from one length to another.
@@ -75,6 +77,16 @@ impl<T: Copy + PartialEq> Fade<T> {
     /// True when it has nothing left to do.
     pub fn is_at(&self, wanted: T) -> bool {
         self.share >= 1.0 && self.to == wanted
+    }
+
+    /// As [`Fade::hear`], for left and right.
+    pub fn hear_frame(&self, at: impl Fn(&T) -> Frame) -> Frame {
+        let new = at(&self.to);
+        if self.share < 1.0 {
+            mix(at(&self.from), new, self.share)
+        } else {
+            new
+        }
     }
 
     /// What is heard at these lengths.

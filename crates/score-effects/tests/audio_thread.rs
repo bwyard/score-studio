@@ -1,6 +1,8 @@
 //! No effect allocates or frees memory after its start.
 
-use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings};
+use score_effects::{
+    Curve, Distortion, DistortionSettings, Echo, EchoSettings, Reverb, ReverbSettings,
+};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -34,6 +36,7 @@ static ALLOCATOR: Counting = Counting;
 fn turning_every_setting_never_allocates_or_frees() {
     let mut reverb = Reverb::new(ReverbSettings::default(), 48_000.0);
     let mut echo = Echo::new(EchoSettings::default(), 4.0, 48_000.0);
+    let mut distortion = Distortion::new(DistortionSettings::default(), 48_000.0);
     let before = CALLS.with(Cell::get);
     assert!(before > 0, "nothing is counted");
     for n in 0..20_000_u16 {
@@ -50,10 +53,17 @@ fn turning_every_setting_never_allocates_or_frees() {
             time: 9.0 * x,
             repeats: x,
         };
+        let bent = DistortionSettings {
+            amount: x,
+            drive: x,
+            curve: if n % 2 == 0 { Curve::Soft } else { Curve::Warm },
+        };
         reverb.step(echo.step([x; 2], echoes), room);
+        distortion.step([x; 2], bent);
         if n % 1_000 == 0 {
             reverb.jump_to(room);
             echo.jump_to(echoes);
+            distortion.jump_to(bent);
         }
     }
     assert_eq!(CALLS.with(Cell::get), before);

@@ -28,6 +28,7 @@
     )
 )]
 
+mod distortion;
 mod echo;
 mod glide;
 mod past;
@@ -35,6 +36,7 @@ mod reverb;
 #[cfg(test)]
 mod test_support;
 
+pub use distortion::{Curve, Distortion, DistortionSettings};
 pub use echo::{Echo, EchoSettings, beats};
 pub use past::Past;
 pub use reverb::{Reverb, ReverbSettings};
@@ -76,6 +78,15 @@ fn clean(input: Frame) -> Frame {
 /// What stays in the loops.
 fn heard(value: f32) -> f32 {
     if value.abs() < NOTHING { 0.0 } else { value }
+}
+
+/// Back to the numbers that sound is made of.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the nearest number is what is wanted"
+)]
+fn narrow(value: f64) -> f32 {
+    value as f32
 }
 
 /// The nearest whole number of samples.
