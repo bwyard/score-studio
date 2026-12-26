@@ -301,6 +301,39 @@ fn a_sound_file_on_this_computer_plays() {
     assert!(text.contains("no file"), "{text}");
 }
 
+#[cfg(unix)]
+use std::os::unix::fs::symlink as link_to;
+#[cfg(windows)]
+use std::os::windows::fs::symlink_file as link_to;
+
+/// Windows only lets some people make links. Those who cannot make one cannot follow this either.
+#[test]
+fn a_link_plays_when_it_stays_on_this_computer_and_is_not_followed_to_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    std::fs::write(at("kick.wav"), wav(4_800)).unwrap();
+    if link_to("kick.wav", at("near.wav")).is_err() {
+        return;
+    }
+    link_to(at("near.wav"), at("twice.wav")).unwrap();
+    link_to("//127.0.0.1/none/a.wav", at("far.wav")).unwrap();
+    link_to("far.wav", at("behind.wav")).unwrap();
+    link_to("a.wav", at("b.wav")).unwrap();
+    link_to("b.wav", at("a.wav")).unwrap();
+    let stage = Stage::new(open_silent);
+    let said = |name: &str| said_about(&stage, at(name).to_str().unwrap());
+    for name in ["far.wav", "behind.wav"] {
+        let text = said(name);
+        assert!(text.contains("on another computer"), "{name}: {text}");
+    }
+    assert!(said("a.wav").contains("leads nowhere"));
+    let near = plan_with(0, &sample(at("twice.wav").to_str().unwrap()));
+    let seen = until(&play(&stage, 1, vec![near]), |event| is_heard(event, 1));
+    let complains = |event: &EngineEvent| matches!(event, EngineEvent::Said { text } if text.contains("cannot play"));
+    assert!(!seen.iter().any(complains), "{seen:?}");
+    stage.silence();
+}
+
 /// Silence of so many frames, as a file.
 fn wav(frames: u32) -> Vec<u8> {
     let length = frames * 4;
@@ -327,6 +360,8 @@ struct Pulled {
 
 #[derive(Default)]
 struct Log {
+    /// How often it asked for sound.
+    blocks: AtomicU64,
     is_gone: AtomicBool,
     fades: AtomicU64,
     dropped: AtomicBool,
@@ -340,6 +375,7 @@ impl Output for Pulled {
         if self.log.is_gone.load(Ordering::Relaxed) {
             return Err("the audio device is gone".into());
         }
+        self.log.blocks.fetch_add(1, Ordering::Relaxed);
         let mut block = [0.0; 2 * 512];
         self.player.fill(&mut block, 2);
         self.heard += 512;
@@ -486,5 +522,10 @@ fn silence_does_not_wait_for_a_device_that_is_slow_to_start() {
     stage.silence();
     go.send(()).unwrap();
     assert_eq!(ended(&events), None);
-    assert!(log.dropped.load(Ordering::Relaxed), "it never got to play");
+    assert!(log.dropped.load(Ordering::Relaxed));
+    assert_eq!(
+        log.blocks.load(Ordering::Relaxed),
+        0,
+        "it never got to play"
+    );
 }

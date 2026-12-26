@@ -1,15 +1,17 @@
+use crate::beside::{tidy, write};
+use crate::form::Form;
 use crate::mark::Mark;
 use crate::messages::{KeptWork, LastSession, OpenedSong};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use tempfile::Builder;
 use thiserror::Error;
 
 /// More than any song. It only keeps somebody from opening a film by mistake.
 const MOST_BYTES: u64 = 4 * 1024 * 1024;
 const KEPT: &str = "kept-work.json";
+const NOTES: &str = "saving";
 const VERSION: std::num::NonZeroU64 = std::num::NonZeroU64::MIN;
 
 /// Why a file could not be opened or saved, and what to do about it.
@@ -78,8 +80,7 @@ struct Current {
     known: Option<Mark>,
     /// The version of another program that somebody was asked about.
     asked: Option<Mark>,
-    /// How its lines end.
-    is_windows: bool,
+    form: Form,
     /// The last call that was about unsaved work, and that work.
     turn: u32,
     unsaved: Option<String>,
@@ -107,10 +108,6 @@ fn reason_of(error: &io::Error) -> String {
         io::ErrorKind::ReadOnlyFilesystem => "that disk can only be read".into(),
         _ => error.to_string(),
     }
-}
-
-fn has_windows_lines(bytes: &[u8]) -> bool {
-    bytes.windows(2).any(|two| two == b"\r\n")
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, FileError> {
@@ -141,34 +138,6 @@ fn text_of(path: &Path, bytes: &[u8]) -> Result<String, FileError> {
         .replace('\r', "\n"))
 }
 
-/// Write the whole file or nothing: a crash halfway leaves the old one as it was.
-fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    // Through a link, to the file it points at.
-    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    if fs::metadata(&target).is_ok_and(|about| about.permissions().readonly()) {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    let folder = target.parent().ok_or(io::ErrorKind::NotFound)?;
-    // A name nobody has. When anything fails, the file goes with it.
-    let mut beside = new_file().tempfile_in(folder)?;
-    beside.write_all(bytes)?;
-    beside.as_file().sync_all()?;
-    if let Ok(about) = fs::metadata(&target) {
-        fs::set_permissions(beside.path(), about.permissions())?;
-    }
-    beside.persist(&target)?;
-    Ok(())
-}
-
-/// A file as any other program makes it, where the rest of the computer may read it.
-fn new_file() -> Builder<'static, 'static> {
-    let mut file = Builder::new();
-    file.prefix(".score-").suffix(".saving");
-    #[cfg(unix)]
-    file.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
-    file
-}
-
 fn song(path: &Path, text: String) -> OpenedSong {
     OpenedSong {
         name: name_of(path),
@@ -187,6 +156,12 @@ impl Files {
             folder,
             now: Mutex::default(),
         }
+    }
+
+    /// Clear away what is left of files that were being written when the app or the computer stopped. It can take long
+    /// when a song was on a disk of another computer.
+    pub fn tidy(&self) {
+        tidy(&self.folder, &self.folder.join(NOTES));
     }
 
     fn now(&self) -> MutexGuard<'_, Current> {
@@ -211,7 +186,7 @@ impl Files {
             song: number,
             path: Some(path),
             known: Some(Mark::of(&bytes)),
-            is_windows: has_windows_lines(&bytes),
+            form: Form::of(&bytes),
             ..Current::default()
         };
         // Only for the next start. It is no reason not to open a song.
@@ -245,15 +220,12 @@ impl Files {
     pub fn save(&self, text: &str, place: Where, turn: u32) -> Result<OpenedSong, FileError> {
         let mut now = self.now();
         let path = Self::path_for(&mut now, place)?;
-        let bytes = if now.is_windows {
-            text.replace('\n', "\r\n").into_bytes()
-        } else {
-            text.as_bytes().to_vec()
-        };
+        let bytes = now.form.bytes_of(text);
         if bytes.len() as u64 > MOST_BYTES {
             return Err(FileError::TooLong);
         }
-        write(&path, &bytes).map_err(|error| cannot_save(&path, &error))?;
+        write(&path, &bytes, Some(&self.folder.join(NOTES)))
+            .map_err(|error| cannot_save(&path, &error))?;
         now.known = Some(Mark::of(&bytes));
         now.asked = None;
         now.path = Some(path.clone());
@@ -323,7 +295,7 @@ impl Files {
         };
         fs::create_dir_all(&self.folder)
             .and_then(|()| Ok(serde_json::to_vec(&kept)?))
-            .and_then(|bytes| write(&self.folder.join(KEPT), &bytes))
+            .and_then(|bytes| write(&self.folder.join(KEPT), &bytes, None))
             .map_err(FileError::Keep)
     }
 
@@ -367,7 +339,7 @@ impl Files {
             path: Some(path),
             // Not what is there now: it may have changed since.
             known: known.and_then(|mark| mark.parse().ok()),
-            is_windows: has_windows_lines(&bytes),
+            form: Form::of(&bytes),
             unsaved: Some(text),
             ..Current::default()
         };

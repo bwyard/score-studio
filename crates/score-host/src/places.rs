@@ -1,20 +1,61 @@
-use std::path::Path;
+use std::fs;
+use std::path::{Component, Path, PathBuf, absolute};
 
 const ELSEWHERE: &str = "it is on another computer. Copy the file to this one first";
 const NO_FOLDER: &str = "sound files are found from the folder of the song. Save the song first";
 const NO_FILE: &str = "that is no file";
+const ROUND: &str = "it is a link that leads nowhere";
+
+/// More links than any path has. Two that point at each other have no end.
+const MOST_LINKS: u32 = 32;
 
 /// Check where a sound file is before anything touches it.
 ///
 /// A song from somebody else must not make this computer call another one, which tells that one who is here. So it is
-/// the form of the path that counts, and only a drive of this computer is allowed.
-pub fn sound_path(path: &str) -> Result<&Path, String> {
-    let path = Path::new(path);
-    check_form(path)?;
+/// the form of the path that counts, and only a drive of this computer is allowed. A drive letter can also be a folder
+/// of another computer, but then somebody here chose that.
+pub fn sound_path(path: &str) -> Result<PathBuf, String> {
+    let path = behind_links(Path::new(path), MOST_LINKS)?;
     if path.metadata().is_ok_and(|about| !about.is_file()) {
         return Err(NO_FILE.into());
     }
     Ok(path)
+}
+
+/// Follow every link by hand, to check where it leads before anybody goes there. A link can be read without that.
+fn behind_links(path: &Path, links: u32) -> Result<PathBuf, String> {
+    check_form(path)?;
+    // Windows takes out `..` before it looks at any link, and others after it.
+    let path = absolute(path).map_err(|error| error.to_string())?;
+    let mut place = PathBuf::new();
+    let mut parts = path.components();
+    while let Some(part) = parts.next() {
+        if part == Component::ParentDir {
+            place.pop();
+            continue;
+        }
+        place.push(part);
+        let Some(target) = fs::read_link(&place).ok().filter(|to| !is_disk(to)) else {
+            continue;
+        };
+        place.pop();
+        let left = links.checked_sub(1).ok_or(ROUND)?;
+        return behind_links(&place.join(target).join(parts.as_path()), left);
+    }
+    Ok(place)
+}
+/// Whether a folder is where a disk of this computer was put.
+#[cfg(windows)]
+fn is_disk(target: &Path) -> bool {
+    target
+        .as_os_str()
+        .to_string_lossy()
+        .starts_with(r"\\?\Volume{")
+}
+
+#[cfg(not(windows))]
+fn is_disk(_: &Path) -> bool {
+    false
 }
 
 #[cfg(windows)]

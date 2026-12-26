@@ -6,6 +6,7 @@
 mod commands;
 
 use score_host::{Files, Stage, open_silent, open_speakers};
+use std::thread::spawn;
 use tauri::webview::PageLoadEvent;
 use tauri::{App, Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
@@ -31,6 +32,8 @@ fn stage() -> Stage {
 fn set_up(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Files::new(app.path().app_local_data_dir()?));
     app.manage(stage());
+    let app = app.handle().clone();
+    spawn(move || app.state::<Files>().tidy());
     Ok(())
 }
 

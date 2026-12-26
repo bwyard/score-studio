@@ -225,7 +225,7 @@ fn perform(
 
 /// Read a sound file for a song.
 fn load_sound(path: &str, sample_rate: u32) -> Result<Recording, String> {
-    load(sound_path(path)?, sample_rate).map_err(|error| error.to_string())
+    load(&sound_path(path)?, sample_rate).map_err(|error| error.to_string())
 }
 
 // ── Following what is heard ──────────────────────────────────────────────────

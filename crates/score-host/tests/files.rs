@@ -103,7 +103,92 @@ fn keeps_the_line_ends_of_the_file() {
     let path = desk.write("windows.js", b"\xef\xbb\xbfone\r\ntwo\r\n");
     assert_eq!(desk.open(path.clone()).unwrap().text, "one\ntwo\n");
     desk.files.save("one\nthree\n", Where::Here, 0).unwrap();
-    assert_eq!(fs::read(path).unwrap(), b"one\r\nthree\r\n");
+    assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfone\r\nthree\r\n");
+    // Also after the app was closed with unsaved work.
+    desk.files
+        .keep("windows.js", Some("four\n".into()), at(1))
+        .unwrap();
+    let later = desk.again();
+    assert_eq!(later.last(SONG).unwrap().song.text, "four\n");
+    later.save("four\n", Where::Here, 2).unwrap();
+    assert_eq!(fs::read(path).unwrap(), b"\xef\xbb\xbffour\r\n");
+    let plain = desk.write("plain.js", b"one\n");
+    desk.open(plain.clone()).unwrap();
+    desk.files.save("two\n", Where::Here, 0).unwrap();
+    assert_eq!(fs::read(plain).unwrap(), b"two\n");
+}
+
+/// A file from two hours ago, or from now.
+fn left_behind(path: &std::path::Path, bytes: &[u8], is_old: bool) {
+    fs::write(path, bytes).unwrap();
+    let hours = if is_old { 2 } else { 0 };
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(hours * 60 * 60);
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(then)
+        .unwrap();
+}
+
+#[test]
+fn clears_away_what_a_crash_left_and_nothing_of_anybody_else() {
+    let desk = Desk::new();
+    let notes = desk.path("app").join("saving");
+    fs::create_dir_all(&notes).unwrap();
+    // What there is when the app stops halfway: the file, and a note that tells where it is.
+    let crash = |name: &str, is_old: bool| {
+        let path = desk.path(name);
+        left_behind(&path, b"half", is_old);
+        left_behind(&notes.join(name), path.to_str().unwrap().as_bytes(), is_old);
+        path
+    };
+    let ours = crash(".score-old.saving", true);
+    let busy = crash(".score-new.saving", false);
+    let gone = crash(".score-gone.saving", true);
+    fs::remove_file(gone).unwrap();
+    let unknown = desk.path(".score-unknown.saving");
+    left_behind(&unknown, b"theirs", true);
+    let song = desk.path("song.js");
+    left_behind(&song, b"theirs", true);
+    left_behind(
+        &notes.join(".score-wrong.saving"),
+        song.to_str().unwrap().as_bytes(),
+        true,
+    );
+    let away = desk.path("no such disk").join(".score-away.saving");
+    left_behind(
+        &notes.join(".score-away.saving"),
+        away.to_str().unwrap().as_bytes(),
+        true,
+    );
+    let own = desk.path("app").join(".score-kept.saving");
+    left_behind(&own, b"half", true);
+
+    desk.files.tidy();
+    let is_there = [&ours, &own, &busy, &unknown, &song].map(|path| path.exists());
+    assert_eq!(is_there, [false, false, true, true, true]);
+    let mut left: Vec<_> = fs::read_dir(notes)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, [".score-away.saving", ".score-new.saving"]);
+}
+
+#[test]
+fn a_save_takes_its_note_away_again() {
+    let desk = Desk::new();
+    desk.files
+        .save("a", Where::To(desk.path("a.js")), 0)
+        .unwrap();
+    assert!(
+        desk.files
+            .save("b", Where::To(desk.path("app")), 0)
+            .is_err()
+    );
+    let notes = fs::read_dir(desk.path("app").join("saving")).unwrap();
+    assert_eq!(notes.count(), 0);
 }
 
 #[test]
@@ -148,6 +233,15 @@ fn a_file_that_cannot_be_written_keeps_its_text_and_is_explained() {
     let mut permissions = fs::metadata(&path).unwrap().permissions();
     permissions.set_readonly(true);
     fs::set_permissions(&path, permissions).unwrap();
+    // Every system notes when something was put in a folder, or taken out.
+    let touched = || {
+        fs::metadata(desk.folder.path())
+            .unwrap()
+            .modified()
+            .unwrap()
+    };
+    let before = touched();
+    std::thread::sleep(std::time::Duration::from_millis(50));
     let problem = desk
         .files
         .save("after", Where::Here, 0)
@@ -159,6 +253,7 @@ fn a_file_that_cannot_be_written_keeps_its_text_and_is_explained() {
     );
     assert!(problem.contains("Save as"), "{problem}");
     assert_eq!(fs::read(&path).unwrap(), b"before");
+    assert_eq!(touched(), before, "nobody tried to write");
 
     let nowhere = desk.path("no such folder").join("song.js");
     let problem = desk.files.save("after", Where::To(nowhere), 0).unwrap_err();
@@ -360,11 +455,12 @@ fn a_save_that_fails_leaves_nothing_behind() {
     fs::create_dir(&folder).unwrap();
     fs::write(folder.join("inside"), b"").unwrap();
     assert!(desk.files.save("text", Where::To(folder), 0).is_err());
-    let names: Vec<_> = fs::read_dir(desk.folder.path())
+    let mut names: Vec<_> = fs::read_dir(desk.folder.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect();
-    assert_eq!(names, ["a folder"]);
+    names.sort();
+    assert_eq!(names, ["a folder", "app"]);
 }
 
 #[test]

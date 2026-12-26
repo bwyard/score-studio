@@ -4,8 +4,10 @@
 
 #![forbid(unsafe_code)]
 
+mod beside;
 mod device;
 mod files;
+mod form;
 mod mark;
 mod messages;
 mod places;
