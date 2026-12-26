@@ -164,7 +164,7 @@ const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat
  * Song authors can call `createPart()` directly to build custom instruments or compose parts
  * with plain functions. The chain is sugar; the descriptor is always accessible.
  *
- * @param init           - Descriptor object. Only `instrumentType` is required.
+ * @param init           - `instrumentType`: what the engine calls the instrument, e.g. `'kick808'`. `props`: the options of the instrument, e.g. `{ decay: 0.5 }`. None without it. `id`: what tells the part apart from others while the song changes. A new one without it.
  * @param buildExtensions - Puts your own commands back on after each command, as `extendPart` does. None without it.
  * @returns A `ChainablePart` with all chain methods attached.
  *

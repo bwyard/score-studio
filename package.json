@@ -17,9 +17,10 @@
     "test": "tsc -b && vitest run",
     "test:coverage": "tsc -b && vitest run --coverage",
     "mutants": "stryker run",
+    "mutants:reference": "stryker run stryker.reference.config.json",
     "play": "tsc -b && node tools/play.mjs",
     "render": "tsc -b && node tools/render.mjs",
-    "generate": "node tools/generate-types.mjs && tsc -b && node tools/generate-docs.mjs"
+    "generate": "node tools/generate-types.mjs && tsc -b && node tools/generate-docs.mjs && node tools/generate-reference.mjs"
   },
   "devDependencies": {
     "@score/core": "workspace:*",
@@ -30,6 +31,7 @@
     "@score/effects": "workspace:*",
     "@score/dsl": "workspace:*",
     "@score/bar-plan": "workspace:*",
+    "@score/reference": "workspace:*",
     "@score/resolver": "workspace:*",
     "@score/live": "workspace:*",
     "@score/play": "workspace:*",

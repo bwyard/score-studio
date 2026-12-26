@@ -34,7 +34,7 @@ export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
  *
  * All parts loop until something stops them. Give it one object to also set a `seed` or an `arrangement`.
  *
- * @param propsOrBpm - The tempo in beats per minute, or an object with these options.
+ * @param propsOrBpm - The tempo in beats per minute, from 10 to 1000, or an object with these options.
  * @param shorthandTracks - The parts, when the tempo comes first. An object goes without them, as it has `tracks`.
  * @returns A validated {@link SongDefinition}.
  * @throws `ScoreError` if `bpm` is missing or non-positive.
