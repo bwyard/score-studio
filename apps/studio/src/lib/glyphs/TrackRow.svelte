@@ -7,19 +7,21 @@
   type Props = {
     track: ScoreTrack
     bar: SoundingBar
-    isSounding: boolean
+    /** The beats of the steps that are hit now. */
+    lit?: ReadonlyArray<number>
     /** Whether each switch is on. Absent when the song has no such words. */
     switches?: Readonly<Record<Switch, boolean>>
     onflip: (action: Switch) => void
   }
 
-  const { track, bar, isSounding, switches, onflip }: Props = $props()
+  const { track, bar, lit = [], switches, onflip }: Props = $props()
 
   /** What a switch does is told beside both of them, so the ones in the other rows can still be seen. */
   let buttons = $state<HTMLElement | null>(null)
 
   const beats = $derived(bar.score.beats)
-  const ticks = $derived([...new Set(track.notes.map(({ beat }) => beat))].map(beat => `M${beat.toFixed(4)} 0V1`).join(''))
+  const drawn = (at: ReadonlyArray<number>): string => [...new Set(at)].map(beat => `M${beat.toFixed(4)} 0V1`).join('')
+  const steps = $derived(drawn(track.notes.map(({ beat }) => beat)))
   const lines = $derived(Array.from({ length: beats - 1 }, (_, beat) => `M${String(beat + 1)} 0V1`).join(''))
   const words = $derived(track.silent ? 'silent' : `${String(track.notes.length)} ${track.notes.length === 1 ? 'note' : 'notes'}`)
   const about = [['mute', 'M', 'Mute', 'Silence this track'], ['solo', 'S', 'Solo', 'Hear only this track']] as const
@@ -33,18 +35,22 @@
   }
 </script>
 
-<li data-sounding={isSounding} class="group flex items-center gap-3 py-1">
-  <span class="w-20 truncate text-sm text-muted-foreground group-data-[sounding=true]:text-foreground lg:w-28" title={track.name}>{track.name}</span>
+<li data-silent={track.silent} class="group flex items-center gap-3 py-1">
+  <span class="w-20 truncate text-sm group-data-[silent=true]:text-muted-foreground lg:w-28" title={track.name}>{track.name}</span>
   <span class="sr-only">{words}</span>
-  <span class={['relative h-6 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/50', track.silent && 'opacity-40']} aria-hidden="true">
+  <span class="relative h-6 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/50" aria-hidden="true">
     <svg class="absolute inset-0 size-full translate-x-0.5 overflow-visible" viewBox="0 0 {beats} 1" preserveAspectRatio="none">
       <path d={lines} class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" />
       <path
-        d={ticks}
-        class="stroke-muted-foreground group-data-[sounding=true]:stroke-primary forced-colors:stroke-[CanvasText]"
+        data-steps
+        d={steps}
+        class="stroke-primary group-data-[silent=true]:stroke-muted-foreground/60 forced-colors:stroke-[CanvasText] forced-colors:group-data-[silent=true]:stroke-[GrayText]"
         stroke-width="4"
         vector-effect="non-scaling-stroke"
       />
+      {#if lit.length > 0}
+        <path data-lit d={drawn(lit)} class="stroke-foreground forced-colors:stroke-[Highlight]" stroke-width="8" vector-effect="non-scaling-stroke" />
+      {/if}
     </svg>
     {#if !prefersReducedMotion.current}
       <span class="absolute inset-0 border-l border-foreground" {@attach goes(bar)}></span>

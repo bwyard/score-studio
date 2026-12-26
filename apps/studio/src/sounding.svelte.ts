@@ -1,7 +1,7 @@
 import { beatAt, lightsAt } from '@score/studio'
 import type { Heard, Lights, Place, SoundingBar } from '@score/studio'
 import { prefersReducedMotion } from 'svelte/motion'
-import { SvelteSet } from 'svelte/reactivity'
+import { SvelteMap } from 'svelte/reactivity'
 
 /** Follows what is heard. */
 export type Sounding = {
@@ -9,16 +9,18 @@ export type Sounding = {
   readonly bar: SoundingBar | undefined
   /** The beat in it, counted from 0. */
   readonly beat: number
-  /** Ids of the tracks that sound now. */
-  readonly tracks: ReadonlySet<string>
+  /** The beats that each track hits now, by its id. */
+  readonly lit: ReadonlyMap<string, ReadonlyArray<number>>
   readonly hear: (heard: Heard | undefined) => void
 }
 
 type Light = (version: number, places: ReadonlyArray<Place>) => void
 
-const nameOf = ({ places, tracks }: Lights): string => `${places.map(({ from, to }) => `${String(from)}-${String(to)}`).join()} ${tracks.join()}`
+const nameOf = ({ places, steps }: Lights): string =>
+  `${places.map(({ from, to }) => `${String(from)}-${String(to)}`).join()} ${steps.map(({ track, beats }) => `${track}:${beats.join()}`).join(' ')}`
 
-const DARK = nameOf({ places: [], tracks: [] })
+const NOTHING: Lights = { places: [], steps: [] }
+const DARK = nameOf(NOTHING)
 
 /**
  * Follow the bars as they are heard, and light up what they play.
@@ -31,7 +33,7 @@ const DARK = nameOf({ places: [], tracks: [] })
 export const followSound = (light: Light): Sounding => {
   let bar = $state.raw<SoundingBar>()
   let beat = $state(0)
-  const tracks = new SvelteSet<string>()
+  const lit = new SvelteMap<string, ReadonlyArray<number>>()
   const drawn: { before?: SoundingBar; name: string; frame?: number } = { name: DARK }
 
   const draw = (version: number, lights: Lights): void => {
@@ -39,8 +41,9 @@ export const followSound = (light: Light): Sounding => {
     if (name === drawn.name) return
     drawn.name = name
     light(version, lights.places)
-    ;[...tracks].filter(track => !lights.tracks.includes(track)).forEach(track => { tracks.delete(track) })
-    lights.tracks.forEach(track => { tracks.add(track) })
+    ;[...lit.keys()].filter(id => lights.steps.every(({ track }) => track !== id)).forEach(id => { lit.delete(id) })
+    // Only the rows that change are drawn again.
+    lights.steps.filter(({ track, beats }) => lit.get(track)?.join() !== beats.join()).forEach(({ track, beats }) => { lit.set(track, beats) })
   }
 
   const step = (): void => {
@@ -54,12 +57,12 @@ export const followSound = (light: Light): Sounding => {
   return {
     get bar() { return bar },
     get beat() { return beat },
-    tracks,
+    lit,
     hear: heard => {
       if (drawn.frame !== undefined) cancelAnimationFrame(drawn.frame)
       drawn.before = heard === undefined ? undefined : bar
       bar = heard === undefined ? undefined : { score: { ...heard.score, bar: heard.bar }, version: heard.version, since: performance.now() }
-      if (heard === undefined) draw(0, { places: [], tracks: [] })
+      if (heard === undefined) draw(0, NOTHING)
       step()
     },
   }

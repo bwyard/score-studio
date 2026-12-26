@@ -1,4 +1,4 @@
-import type { Place, Score, ScoreNote } from './generated/song-room.js'
+import type { Place, Score, ScoreNote, ScoreTrack } from './generated/song-room.js'
 
 /** A bar that is heard, and when it started, in milliseconds. */
 export type SoundingBar = { readonly score: Score; readonly version: number; readonly since: number }
@@ -6,8 +6,8 @@ export type SoundingBar = { readonly score: Score; readonly version: number; rea
 /** What lights up, and in which version of the code. */
 export type Lights = {
   readonly places: ReadonlyArray<Place>
-  /** Ids of the tracks that sound. */
-  readonly tracks: ReadonlyArray<string>
+  /** The beats of the steps that are hit, for each track that hits one. */
+  readonly steps: ReadonlyArray<{ readonly track: string; readonly beats: ReadonlyArray<number> }>
 }
 
 /**
@@ -32,41 +32,42 @@ export const beatAt = ({ score, since }: SoundingBar, now: number): number =>
 
 type IsLit = (note: ScoreNote) => boolean
 
-const lightsIn = ({ score }: SoundingBar, isLit: IsLit): Lights => {
-  const lit = score.tracks.map(({ id, nameAt, notes }) => ({ id, nameAt, notes: notes.filter(isLit) })).filter(({ notes }) => notes.length > 0)
-  return {
-    tracks: lit.map(({ id }) => id),
-    // A note that was not written anywhere lights up the name of its track.
-    places: lit.flatMap(({ nameAt, notes }) => notes.flatMap(({ places }) => places ?? (nameAt === undefined ? [] : [nameAt]))),
-  }
-}
+/** A track that is muted has its notes here as well, but nobody hears them. */
+const litTracks = ({ score }: SoundingBar, isLit: IsLit): ReadonlyArray<ScoreTrack> =>
+  score.tracks.filter(({ silent }) => !silent).map(track => ({ ...track, notes: track.notes.filter(isLit) })).filter(({ notes }) => notes.length > 0)
+
+/** A note that was not written anywhere lights up the name of its track. */
+const placesIn = (tracks: ReadonlyArray<ScoreTrack>): ReadonlyArray<Place> =>
+  eachOnce(tracks.flatMap(({ nameAt, notes }) => notes.flatMap(({ places }) => places ?? (nameAt === undefined ? [] : [nameAt]))))
 
 const samePlace = (a: Place) => (b: Place): boolean => a.from === b.from && a.to === b.to
 const eachOnce = (places: ReadonlyArray<Place>): ReadonlyArray<Place> => places.filter((place, i) => places.findIndex(samePlace(place)) === i)
 
-const NONE: Lights = { places: [], tracks: [] }
+const NONE: Lights = { places: [], steps: [] }
 
 /**
  * What to light up now.
  *
  * @param bars - The bar that is heard, and the one before it, whose last steps may still be lit.
  * @param now - The time, in milliseconds.
- * @param isCalm - Light everything a bar plays for as long as the bar, so that it changes only once in a bar.
+ * @param isCalm - Light everything a bar plays in the code for as long as the bar, so that it changes only once in a bar.
  * @returns The lights. A step is there once, also when it plays a chord.
  */
 export const lightsAt = (bars: { readonly bar?: SoundingBar; readonly before?: SoundingBar }, now: number, isCalm: boolean): Lights => {
   const { bar, before } = bars
   if (bar === undefined) return NONE
-  if (isCalm) {
-    const all = lightsIn(bar, () => true)
-    return { ...all, places: eachOnce(all.places) }
-  }
+  // The rows of the tracks then stay as they are.
+  if (isCalm) return { places: placesIn(litTracks(bar, () => true)), steps: [] }
   const isGlowing = (sounding: SoundingBar): IsLit => ({ beat }) => {
     const age = now - sounding.since - msOf(beat, sounding.score)
     return age >= 0 && age < GLOW
   }
-  const own = lightsIn(bar, isGlowing(bar))
+  const own = litTracks(bar, isGlowing(bar))
   // The places of another version are not the places of this one.
-  const rest = before === undefined || before.version !== bar.version ? NONE : lightsIn(before, isGlowing(before))
-  return { places: eachOnce([...own.places, ...rest.places]), tracks: [...new Set([...own.tracks, ...rest.tracks])] }
+  const rest = before === undefined || before.version !== bar.version ? [] : litTracks(before, isGlowing(before))
+  const steps = bar.score.tracks.map(({ id, notes }) => {
+    const lit = [...own, ...rest].filter(track => track.id === id).flatMap(track => track.notes.map(({ beat }) => beat))
+    return { track: id, beats: [...new Set(notes.map(({ beat }) => beat))].filter(beat => lit.includes(beat)) }
+  })
+  return { places: placesIn([...own, ...rest]), steps: steps.filter(({ beats }) => beats.length > 0) }
 }

@@ -5,12 +5,13 @@
 
   type Props = {
     bar: SoundingBar
-    sounding: ReadonlySet<string>
+    /** The beats that each track hits now, by its id. */
+    lit: ReadonlyMap<string, ReadonlyArray<number>>
     switches?: Readonly<Record<Switch, ReadonlySet<string>>>
     onflip: (action: Switch, track: string) => void
   }
 
-  const { bar, sounding, switches, onflip }: Props = $props()
+  const { bar, lit, switches, onflip }: Props = $props()
 
   /** A song names all its kicks together, and only the screen counts them. */
   const wordFor = (name: string): string => name.replace(/ \d+$/, '')
@@ -30,7 +31,7 @@
       <TrackRow
         {track}
         {bar}
-        isSounding={sounding.has(track.id)}
+        lit={lit.get(track.id)}
         switches={switches && { mute: switches.mute.has(word), solo: switches.solo.has(word) }}
         onflip={(action: Switch) => { onflip(action, word) }}
       />

@@ -21,8 +21,8 @@ describe('where the music is', () => {
 describe('what is lit', () => {
   it('lights a step from when it is heard, for a moment', () => {
     const lit = (now: number) => lightsAt({ bar: sounding(FOUR) }, now, false)
-    expect(lit(-1)).toEqual({ places: [], tracks: [] })
-    expect(lit(0)).toEqual({ places: [at(0)], tracks: ['kick'] })
+    expect(lit(-1)).toEqual({ places: [], steps: [] })
+    expect(lit(0)).toEqual({ places: [at(0)], steps: [{ track: 'kick', beats: [0] }] })
     expect(lit(GLOW - 1).places).toEqual([at(0)])
     expect(lit(GLOW).places).toEqual([])
     expect(lit(500).places).toEqual([at(1)])
@@ -31,13 +31,25 @@ describe('what is lit', () => {
   it('keeps the last step of a bar lit over the bar line, but not that of another version', () => {
     const before = sounding(scoreWith(track('hat', [{ beat: 3.9, places: [at(9)] }])))
     const bar = sounding(scoreWith(track('kick', [{ beat: 0, places: [at(0)] }])), 2_000)
-    expect(lightsAt({ bar, before }, 2_010, false)).toEqual({ places: [at(0), at(9)], tracks: ['kick', 'hat'] })
+    expect(lightsAt({ bar, before }, 2_010, false)).toEqual({ places: [at(0), at(9)], steps: [{ track: 'kick', beats: [0] }] })
     expect(lightsAt({ bar, before: { ...before, version: 2 } }, 2_010, false).places).toEqual([at(0)])
+  })
+
+  it('keeps a step lit over the bar line only where the new bar has it as well', () => {
+    const hat = track('hat', [{ beat: 0 }, { beat: 3.9 }])
+    const [before, bar] = [sounding(scoreWith(hat)), sounding(scoreWith(hat), 2_000)]
+    expect(lightsAt({ bar, before }, 2_010, false).steps).toEqual([{ track: 'hat', beats: [0, 3.9] }])
+  })
+
+  it('lights nothing for a track that is muted', () => {
+    const muted = scoreWith(track('kick', [{ beat: 0, places: [at(0)] }], { silent: true, nameAt: at(5) }))
+    expect(lightsAt({ bar: sounding(muted) }, 0, false)).toEqual({ places: [], steps: [] })
+    expect(lightsAt({ bar: sounding(muted) }, 0, true)).toEqual({ places: [], steps: [] })
   })
 
   it('lights the name of a track whose notes are not written anywhere', () => {
     expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }], { nameAt: at(5) }))) }, 0, false).places).toEqual([at(5)])
-    expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }]))) }, 0, false)).toEqual({ places: [], tracks: ['kick'] })
+    expect(lightsAt({ bar: sounding(scoreWith(track('kick', [{ beat: 0 }]))) }, 0, false)).toEqual({ places: [], steps: [{ track: 'kick', beats: [0] }] })
   })
 
   it('has each place once, also in a chord', () => {
@@ -56,10 +68,11 @@ describe('what is lit', () => {
     const places = [0, 100, 700, 1_999].map(now => lightsAt({ bar: sounding(FOUR) }, now, true))
     expect(new Set(places.map(one => JSON.stringify(one))).size).toBe(1)
     expect(places[0]?.places).toEqual([0, 1, 2, 3].map(at))
+    expect(places[0]?.steps).toEqual([])
   })
 
   it('lights nothing when nothing is heard', () => {
-    expect(lightsAt({}, 0, false)).toEqual({ places: [], tracks: [] })
+    expect(lightsAt({}, 0, false)).toEqual({ places: [], steps: [] })
   })
 
   it('never turns a place on more than three times in a second, however fast the notes are', () => {

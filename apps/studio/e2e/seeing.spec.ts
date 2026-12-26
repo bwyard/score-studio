@@ -17,6 +17,16 @@ test('lights up the steps that are heard, also after somebody typed above them',
   await expect(studio.code.locator('.cm-lit')).toHaveCount(0)
 })
 
+test('lights up the step in the row of its track, and nothing else in it', async ({ studio }) => {
+  await studio.write("bpm(60)\nkick('x ~ ~ ~')\n")
+  await studio.play()
+  await studio.nextBar()
+  const lit = studio.tracks.locator('[data-lit]')
+  await expect(lit).toHaveAttribute('d', 'M0.0000 0V1')
+  await expect(lit).toHaveCount(0)
+  await expect(studio.tracks.getByRole('listitem')).toHaveAttribute('data-silent', 'false')
+})
+
 test('lights up nothing before it is heard', async ({ studio }) => {
   await studio.play()
   await expect(studio.code.locator('.cm-lit')).toHaveCount(0)
@@ -31,6 +41,7 @@ test.describe('for somebody who wants less motion', () => {
     await studio.nextBar()
     await expect(studio.code.locator('.cm-lit')).toHaveCount(2)
     expect(await studio.page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await expect(studio.tracks.locator('[data-lit]')).toHaveCount(0)
   })
 })
 

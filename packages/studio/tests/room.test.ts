@@ -27,9 +27,11 @@ describe('what a bar shows', () => {
     expect(score.tracks[2]!.notes).toHaveLength(2)
   })
 
-  it('shows a muted track as silent, without notes', async () => {
-    const { tracks } = await scoreOf("kick('x*4').mute()\nhat('x*8')")
-    expect(tracks.map(({ silent, notes }) => [silent, notes.length])).toEqual([[true, 0], [false, 8]])
+  it.each(["kick('x*4').mute()\nhat('x*8')", "kick('x*4')\nhat('x*8').solo()"])('shows a track that is not heard as silent, with its pattern and nothing to light up: %s', async code => {
+    const { tracks } = await scoreOf(code)
+    expect(tracks.map(({ silent, notes }) => [silent, notes.length])).toEqual([[true, 4], [false, 8]])
+    expect(tracks[0]!.notes.filter(({ places }) => places !== undefined)).toEqual([])
+    expect(tracks[1]!.notes[0]!.places).toHaveLength(1)
   })
 
   it('points at the words of a live song', async () => {

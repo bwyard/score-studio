@@ -65,9 +65,9 @@
         'sm:h-auto sm:max-h-none sm:w-80 sm:border-t-0 sm:border-l sm:data-[guide=true]:h-auto lg:w-[26rem]']}
     >
       {#if sounding.bar !== undefined}
-        <!-- On a small screen there is no room for both. -->
-        <div class="grid min-h-0 flex-1 group-data-[guide=true]/side:max-h-[40%] group-data-[guide=true]/side:flex-none group-data-[guide=true]/side:border-b group-data-[guide=true]/side:border-border max-sm:group-data-[guide=true]/side:hidden">
-          <Tracks bar={sounding.bar} sounding={sounding.tracks} switches={studio.switches} onflip={studio.flip} />
+        <!-- On a small or a low screen there is no room for both. -->
+        <div class="grid min-h-0 flex-1 group-data-[guide=true]/side:max-h-[40%] group-data-[guide=true]/side:flex-none group-data-[guide=true]/side:border-b group-data-[guide=true]/side:border-border max-sm:group-data-[guide=true]/side:hidden [@media(max-height:32rem)]:group-data-[guide=true]/side:hidden">
+          <Tracks bar={sounding.bar} lit={sounding.lit} switches={studio.switches} onflip={studio.flip} />
         </div>
       {/if}
       {#if guide.isOpen}<GuidePanel {guide} />{/if}

@@ -47,9 +47,10 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
   const most = Math.floor(MOST_NOTES / Math.max(1, ids.length))
   const parts = ids.map(id => {
     const layers = heard.filter(track => trackOf(track) === id)
-    return { id, silent: layers.every(({ muted }) => muted), notes: layers.filter(({ muted }) => !muted).flatMap(({ notes }) => notes).slice(0, most) }
+    const loud = layers.filter(({ muted }) => !muted)
+    return { id, silent: loud.length === 0, notes: (loud.length === 0 ? layers : loud).flatMap(({ notes }) => notes).slice(0, most) }
   })
-  const count = parts.reduce((sum, { notes }) => sum + notes.length, 0)
+  const count = parts.reduce((sum, { silent, notes }) => sum + (silent ? 0 : notes.length), 0)
   const mostForNote = Math.min(MOST_FOR_NOTE, Math.floor(MOST_PLACES / Math.max(1, count)))
   return {
     bar: plan.bar,
@@ -62,7 +63,8 @@ export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
         name: nameOf(id).slice(0, LONGEST_NAME),
         silent,
         ...(nameAt === undefined ? {} : { nameAt }),
-        notes: notes.map(noteIn(places, id, mostForNote)),
+        // What nobody hears does not light up.
+        notes: notes.map(silent ? ({ beat }) => ({ beat: Math.min(beat, LAST_BEAT) }) : noteIn(places, id, mostForNote)),
       }
     }),
   }
