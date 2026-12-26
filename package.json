@@ -16,6 +16,7 @@
     "lint": "eslint packages --max-warnings 0",
     "test": "tsc -b && vitest run",
     "test:coverage": "tsc -b && vitest run --coverage",
+    "test:speed": "tsc -b && vitest run --config vitest.speed.config.ts",
     "mutants": "stryker run",
     "mutants:reference": "stryker run stryker.reference.config.json",
     "play": "tsc -b && node tools/play.mjs",
