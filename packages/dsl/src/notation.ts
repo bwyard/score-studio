@@ -70,9 +70,13 @@ const commonDivisor = (a: number, b: number): number => b === 0 ? a : commonDivi
 const commonMultiple = (a: number, b: number): number => a / commonDivisor(a, b) * b
 const periodOf = (pieces: ReadonlyArray<Piece>): number => pieces.reduce((period, piece) => commonMultiple(period, piece.period), 1)
 
+/** Stands for a rest that is written, until the text has been read. */
+const REST = '-'
+
 const rest: Piece = { period: 1, play: () => [] }
 const sound = (value: number | string, place: TextPlace): Piece =>
   ({ period: 1, play: (_bar, { at, length }) => [writtenAt({ at, length, value }, place)] })
+const writtenRest = (place: TextPlace): Piece => sound(REST, place)
 
 const inOrder = (items: ReadonlyArray<Item>): Piece => {
   const total = items.reduce((sum, { weight }) => sum + weight, 0)
@@ -133,7 +137,7 @@ const longer = (reading: Reading, token: string, by: (weight: number) => number)
 
 const HITS = /[xX1]/
 const addMark = (reading: Reading, mark: string): Reading =>
-  mark === '_' ? longer(reading, '_', weight => weight + 1) : append(reading, { piece: HITS.test(mark) ? sound(1, reading.place) : rest, weight: 1 })
+  mark === '_' ? longer(reading, '_', weight => weight + 1) : append(reading, { piece: HITS.test(mark) ? sound(1, reading.place) : writtenRest(reading.place), weight: 1 })
 
 /** Each mark in a row has a place of its own. */
 const addRow = (reading: Reading, marks: string): Reading => {
@@ -150,7 +154,7 @@ const addMarks = (reading: Reading, marks: string): Reading => {
 
 const addWord = (reading: Reading, word: string): Reading => {
   if (MARKS.test(word)) return addMarks(reading, word)
-  if (/^r$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
+  if (/^r$/i.test(word)) return append(reading, { piece: writtenRest(reading.place), weight: 1 })
   return append(reading, { piece: sound(noteName(word) ?? chordName(word) ?? refuse(`"${word}" is not a step`, word), reading.place), weight: 1 })
 }
 
@@ -169,6 +173,8 @@ const hasSteps = (text: string): boolean => {
 
 const addStep = (reading: Reading, word: string): Reading =>
   WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word)), reading.place), weight: 1 }) : addWord(reading, word)
+
+const readerFor = (text: string): Read => readToken(hasSteps(text) ? addStep : addWord)
 
 /** Finish what is between two commas. */
 const layerOf = ({ open, items }: Frame): Piece => {
@@ -240,7 +246,9 @@ const phraseOf = (bars: number, events: ReadonlyArray<PhraseEvent>): Phrase => (
 const lengthOf = (piece: Piece, text: string): number =>
   piece.period <= MOST_BARS ? piece.period : refuse(`"${text}" takes too many bars before it repeats`, text)
 
-const readText = (text: string, read: Read): Phrase => {
+const isSound = ({ value }: PhraseEvent): boolean => value !== REST
+
+const readText = (text: string, read: Read, isKept = isSound): Phrase => {
   const nowhere: TextPlace = { text, from: 0, to: 0 }
   const { frame, outer } = Array.from(text.matchAll(TOKEN)).reduce<Reading>(
     (reading, { 0: token, index }) => read({ ...reading, place: { text, from: index, to: index + token.length } }, token),
@@ -249,7 +257,7 @@ const readText = (text: string, read: Read): Phrase => {
   const piece = together([...frame.layers, layerOf(frame)])
   const bars = lengthOf(piece, text)
   const events = range(bars).reduce<ReadonlyArray<PhraseEvent>>((all, bar) => {
-    const more = [...all, ...piece.play(bar, { at: bar * STEPS_PER_BAR, length: STEPS_PER_BAR })]
+    const more = [...all, ...piece.play(bar, { at: bar * STEPS_PER_BAR, length: STEPS_PER_BAR }).filter(isKept)]
     return more.length <= MOST_EVENTS ? more : refuse(`"${text}" has too many notes`, text)
   }, [])
   return phraseOf(bars, events)
@@ -274,7 +282,20 @@ const readText = (text: string, read: Read): Phrase => {
  * readPhrase('<a2 c3 e3>').bars   // → 3
  * ```
  */
-export const readPhrase = (text: string): Phrase => readText(text, readToken(hasSteps(text) ? addStep : addWord))
+export const readPhrase = (text: string): Phrase => readText(text, readerFor(text))
+
+const overlaps = (a: PhraseEvent, b: PhraseEvent): boolean => a.at < b.at + b.length - NEARLY && b.at < a.at + a.length - NEARLY
+
+/**
+ * The notes, chords and steps in text, in order, with `'-'` for every rest that is written. A rest next to a note at the
+ * same time is none, and the gaps of `(3,8)` are not written.
+ */
+export const notesIn = (text: string): string[] => {
+  const { events } = readText(text, readerFor(text), () => true)
+  return events
+    .filter((event, i) => isSound(event) || !events.some((other, j) => (isSound(other) || j < i) && overlaps(event, other)))
+    .flatMap(({ value }) => typeof value === 'string' ? [value] : [])
+}
 
 const HOW_TO_SET = 'Text for a setting has a value for each piece of the bar: ".5 1" is two halves, "<400 900>" one value for each bar, "~" leaves it as it is.'
 
@@ -355,6 +376,21 @@ export const readSetting = (text: string): Phrase => {
  */
 export const isPhrase = (pattern: unknown): pattern is Phrase =>
   typeof pattern === 'object' && pattern !== null && 'events' in pattern
+
+const RESTS: ReadonlyArray<string> = ['', 'R', 'r', '-', '.', '~']
+
+/**
+ * Whether a step or a note in a list is a rest.
+ *
+ * @param value - A note, a hit, or one of `'~'`, `'-'`, `'.'`, `'r'`, `''` and `0`, which are rests.
+ * @returns `true` for a rest.
+ *
+ * @example
+ * ```ts
+ * ['a3', '-', 'e4', 0].filter(note => !isRest(note)) // → ['a3', 'e4']
+ * ```
+ */
+export const isRest = (value: unknown): boolean => typeof value === 'string' ? RESTS.includes(value) : !(Number(value) > 0)
 
 /** Whether text is just a pitch, such as `'a2'`. */
 export const isPitch = (text: string): boolean => noteName(text.trim()) !== undefined

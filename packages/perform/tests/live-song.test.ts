@@ -11,7 +11,7 @@ describe('a live song', () => {
 
   it('says on which line it failed', () => {
     const { js, names, play } = liveScript('bpm(90)\nbpm(0)')
-    expect(() => play(new Function(...names, js) as () => void)).toThrow(/^line 2: bpm needs a tempo/)
+    expect(() => play(new Function(...names, js) as () => void)).toThrow(/^line 2: bpm cannot be 0/)
   })
 
   it('is refused before it runs when something is missing', () => {

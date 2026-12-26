@@ -64,7 +64,7 @@ describe('a setting of an instrument that moves', () => {
   })
 
   it('says in plain words that there is no such setting', () => {
-    expect(() => readLiveSong("fm('a2').modulate('index', lfo(1))")).toThrow(/no such choice\. Use volume/)
+    expect(() => readLiveSong("fm('a2').modulate('index', lfo(1))")).toThrow("modulate() cannot be 'index'. Use volume")
   })
 
   it('takes a layer along for the resonance', () => {

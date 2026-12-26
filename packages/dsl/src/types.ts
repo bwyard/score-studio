@@ -1155,11 +1155,165 @@ export type PianoProps = Melodic & {
   readonly touch?: number
 }
 
+/** Options of {@link Bowed}. */
+export type BowedProps = Melodic & {
+  /**
+   * Which instrument the string is on. A larger one has a deeper body.
+   *
+   * @defaultValue `'violin'`
+   */
+  readonly sound?: 'violin' | 'viola' | 'cello' | 'bass'
+  /**
+   * How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly pressure?: number
+  /**
+   * Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.
+   *
+   * @defaultValue 0.4
+   */
+  readonly position?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.06, decay: 0.15, sustain: 0.9, release: 0.2 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Blown}. */
+export type BlownProps = Melodic & {
+  /**
+   * What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.
+   *
+   * @defaultValue `'flute'`
+   */
+  readonly sound?: 'flute' | 'clarinet'
+  /**
+   * How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly breath?: number
+  /**
+   * How much of the breath itself is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.3
+   */
+  readonly air?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.04, decay: 0.15, sustain: 0.9, release: 0.1 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link StringMachine}. */
+export type StringMachineProps = Melodic & {
+  /**
+   * How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0
+   */
+  readonly cello?: number
+  /**
+   * How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.
+   *
+   * @defaultValue 1
+   */
+  readonly viola?: number
+  /**
+   * How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly violin?: number
+  /**
+   * How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.8
+   */
+  readonly ensemble?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.25, decay: 0.3, sustain: 0.9, release: 0.6 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Rain}. */
+export type RainProps = Melodic & {
+  /**
+   * How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly density?: number
+  /**
+   * How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.3
+   */
+  readonly spread?: number
+  /**
+   * How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly ring?: number
+  /**
+   * How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each shower swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.002, decay: 0.2, sustain: 0.9, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+}
+
 /** Options of {@link Arp}. */
 export type ArpDSLProps = Common & {
   /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
   readonly pattern?: (number | string)[]
-  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. */
+  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest. */
   readonly notes: string[]
   /**
    * The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.
@@ -1221,7 +1375,7 @@ export type InstrumentDescriptor = {
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | Hihat909Props | HihatOpen909Props | CrashProps | RideProps | TomProps | CongaProps | RimshotProps | ShakerProps | TambourineProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
-    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps
+    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | RainProps | StringMachineProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string

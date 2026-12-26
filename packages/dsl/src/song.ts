@@ -1,6 +1,7 @@
 import { ScoreError } from '@score/core'
 import type { SongProps, SongDefinition, TrackComponent, InstrumentDescriptor } from './types.js'
 import type { ChainablePart } from './chain.js'
+import { inRange, RANGES } from './ranges.js'
 import { readKey } from './theory.js'
 
 /** Track types accepted by the `Song()` shorthand positional form. */
@@ -37,7 +38,7 @@ export const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999)
  * @param propsOrBpm - The tempo in beats per minute, from 10 to 1000, or an object with these options.
  * @param shorthandTracks - The parts, when the tempo comes first. An object goes without them, as it has `tracks`.
  * @returns A validated {@link SongDefinition}.
- * @throws `ScoreError` if `bpm` is missing or non-positive.
+ * @throws `ScoreError` if `bpm` is missing, or is not from 10 to 1000.
  * @throws `ScoreError` if `tracks` is empty.
  * @throws `ScoreError` if `key` is not a key.
  * @throws `ScoreError` if `seed` is not a whole number of 0 or more.
@@ -62,13 +63,7 @@ export const Song = (
   const props: SongProps = typeof propsOrBpm === 'number'
     ? { bpm: propsOrBpm, tracks: (shorthandTracks ?? []) as ReadonlyArray<TrackComponent | InstrumentDescriptor> }
     : propsOrBpm
-  if (!props.bpm || props.bpm <= 0) {
-    throw ScoreError('Song bpm must be a positive number', {
-      received: props.bpm,
-      fix: 'Provide a positive bpm — e.g. Song({ bpm: 140, tracks: [...] })',
-      docs: 'https://score.dev/docs/dsl/song',
-    })
-  }
+  const bpm = inRange(RANGES.tempo, props.bpm, { setting: 'Song bpm', example: 'Song({ bpm: 140, tracks: [...] })' })
   if (props.tracks.length === 0) {
     throw ScoreError('Song requires at least one track', {
       received: props.tracks,
@@ -85,7 +80,7 @@ export const Song = (
   }
   return {
     _type: 'SongDefinition',
-    bpm: props.bpm,
+    bpm,
     tracks: props.tracks,
     arrangement: props.arrangement ?? [],
     // Whoever plays the song shows the seed, so a version can be heard again.

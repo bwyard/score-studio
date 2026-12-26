@@ -47,6 +47,10 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `hoover` | the growling lead of early rave, which falls into its note | [`Hoover`](#hooverpitch) |
 | `synclead` | a tearing lead whose overtones sweep down | [`SyncLead`](#syncleadpitch) |
 | `piano` | a bright, short piano, as in house | [`Piano`](#pianopitch) |
+| `bowed` | a string under a bow: violin, viola, cello or double bass | [`Bowed`](#bowedpitch) |
+| `blown` | a pipe that is blown: flute or clarinet | [`Blown`](#blownpitch) |
+| `rain` | rain, from single drops to a downpour | [`Rain`](#rainpitch) |
+| `stringmachine` | the shimmering strings of a 1970s keyboard, for chords | [`StringMachine`](#stringmachinepitch) |
 | `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
@@ -1154,7 +1158,7 @@ Sax('a3 - c4 d4').dur(0.35)
 
 ### `Arp(notes)`
 
-Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise.
+Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise. A rest between the notes takes a hit as well, however long it is: `'c4 ~ g4'`.
 
 In a live song it is `arp`. Its usual pattern is `'xxxx xxxx xxxx xxxx'`. Its usual volume is 0.25.
 
@@ -1167,7 +1171,7 @@ Its options. Write them after the notes, or use the command.
 | `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. |  |
-| `notes` | `.notes()` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. | *needed* |
+| `notes` | `.notes()` | The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest. | *needed* |
 | `mode` | `.mode()` | The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any. | `'up'` |
 | `rate` | `.rate()` | How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000. | `1` |
 | `wave` | `.wave()` | The wave it plays. | `'triangle'` |
@@ -1543,6 +1547,129 @@ Its options. Write them after the notes, or use the command.
 Piano('c4 - eb4 -').vel('1 .6').room(0.2)
 ```
 
+### `Bowed(pitch?)`
+
+A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.
+
+In a live song it is `bowed`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | Which instrument the string is on. A larger one has a deeper body. | `'violin'` |
+| `pressure` | `.pressure()` | How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `position` | `.position()` | Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself. | `0.4` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.06` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.15` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.2` |
+
+```js
+Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)
+Bowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)
+```
+
+### `Blown(pitch?)`
+
+A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.
+
+In a live song it is `blown`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow. | `'flute'` |
+| `breath` | `.breath()` | How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `air` | `.air()` | How much of the breath itself is heard. From 0 to 1. It cannot move by itself. | `0.3` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.04` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.15` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.1` |
+
+```js
+Blown('d5@2 a4 f5').breath(0.7).air(0.6)
+Blown('d3 - a3 -').sound('clarinet').breath(0.2)
+```
+
+### `Rain(pitch?)`
+
+Rain: drops that fall by chance around a pitch, each a short tone or a click. A note is a shower, and the same song has the same drops every time.
+
+In a live song it is `rain`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options. `'a5'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `density` | `.density()` | How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `spread` | `.spread()` | How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it. | `0.3` |
+| `ring` | `.ring()` | How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself. | `0.5` |
+| `brightness` | `.brightness()` | How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself. | `0.5` |
+| `envelope` |  | How each shower swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.002` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
+
+```js
+Rain('a5@16').density(0.8).spread(0.7).room(0.4)
+Rain('e6@8 b5@8').density(0.3).ring(0.8)
+```
+
+### `StringMachine(pitch?)`
+
+The strings of a 1970s keyboard: saws an octave apart that swell slowly, and an ensemble that makes them shimmer. Good for chords.
+
+In a live song it is `stringmachine`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `cello` | `.cello()` | How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself. | `0` |
+| `viola` | `.viola()` | How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself. | `1` |
+| `violin` | `.violin()` | How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself. | `0.6` |
+| `ensemble` | `.ensemble()` | How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it. | `0.8` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.25` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.3` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.6` |
+
+```js
+StringMachine('<am f c g>').release(1.5).room(0.3)
+StringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))
+```
+
 ### `Pad(pitch?)`
 
 Slow, soft chords.
@@ -1846,6 +1973,7 @@ Set what the part plays. Text fills one bar, however many steps it has.
 ```js
 kick().play('x x x [x x]')
 bass().play('a2 ~ c3 [a2 e3]')
+arp('a3 ~ e4').play('x*8')
 hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)
 ```
 
@@ -2578,7 +2706,7 @@ synth('c3').hits(0, 8).dur(0.6)
 
 Change the list of notes with your own function. It runs in every bar.
 
-- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
+- `change`: Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest, also for layers that play along.
 
 ```js
 synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)
@@ -2740,7 +2868,7 @@ Set how bright the noise of a snare or clap is, or the sound of a cowbell.
 
 Works on `snare`, `snare909`, `clap` and `cowbell`.
 
-- `frequency`: In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
+- `frequency`: In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
 
 ```js
 snare(2).tone(4000)
@@ -2923,7 +3051,7 @@ Play other sounds along with this one, as one instrument. The volume, pan, effec
 then work on all of them together, wherever they are written.
 
 A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. All of these are silent where the part is. One with a rhythm of its own, such as `clap('~ x')`, goes on. A function gets a
 copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
 
 - `layers`: Other parts, or functions that change a copy of this one.
@@ -2931,13 +3059,16 @@ copy of the part as it is so far. Every layer takes one of the 128 tracks of a s
 ```js
 supersaw('a3 c4 e4 c4').layer(sub().octave(-1))
 kick909(4).layer(snare(2).volume(0.5))
+arp('a3 c4 e4').layer(clap('~ x ~ x'))
 synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ```
 
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune and drive multiply.
+where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure,
+breath, density, spread and ensemble multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and
+never above it.
 
 ### `.wobble(perBar, depth?)`
 

@@ -1,5 +1,7 @@
 # Engine
 
+The engine is everything in `crates`. It uses nothing of the song language or the app, so other programs can use it as well. [ADR 033](adr/033-the-engine-is-its-own-product.md) says what belongs in it, and a test keeps it that way.
+
 `crates/score-engine` turns bar plans into sound. `Engine::render` takes the engine, fills a list of stereo frames and returns the engine after them. It never allocates, reads a clock or draws an unseeded random number, so the sound depends only on the bars played and the time.
 
 ```
@@ -22,7 +24,15 @@ app thread                    all cores        audio thread, may not allocate or
 - **When the device is gone, playing stops** and says so. When only the default device changes, Windows plays on through the old one and says so. macOS and PipeWire move to the new one.
 - `Feed::next_played` reports every bar line, when it is worked out. That log and the bars that were sent reproduce a live set sample for sample.
 
+## Notes, scales and chords
+
+`crates/score-theory` reads their names and knows what is in them: `read_note`, `read_key`, `read_chord`, and for a scale the nearest note, a step and the chord on a step. The song language does not keep its own list. A test writes the tables to `fixtures/theory.json` with `SCORE_UPDATE=1`, and `pnpm generate` makes the TypeScript from that file. The same file holds names that both sides have to read the same way.
+
 ## Instruments
+
+The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set and from where to where, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.
+
+`LiveNotes` plays many of them by their keys: `many` holds up to 64 at once, and `one` plays only the newest key and goes back to the one before it. It knows the sustain pedal, and turns the knobs of all notes or of one. When it is full, one note ends in 3 ms: the old one of the same key, else one that was let go, else one that is held, the least heard first. The sum is held back the same way as a note, to 2.2, and up to 1.85 it is the plain sum, so one key sounds exactly as a `LiveNote`. That is still above full level, which is 1: three keys of a `bass-303` get to about 2.2, and six of a `supersaw` to 1.9. So the program that plays it turns it down or limits it to 1. The engine does that for songs with a limit of its own, which other programs cannot call.
 
 Every instrument of the song language has a voice. Settings follow the original. `prepare` lists every setting or word that does nothing on its instrument, and an instrument that does not exist.
 
@@ -35,12 +45,16 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Curves of our own | `kick`, `snare`, `hihat` |
 | One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
 | Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable`, `reese`, `hoover`, `synclead` |
+| Three saws an octave apart that never leave each other, two copies of them that run a little faster and slower, and one filter for each side | `stringmachine` |
 | 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
 | A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
 | Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6`, `donk` |
 | A sine that falls to its pitch, pressed into a soft distortion | `bass808` |
 | Noise through a filter, another one left and right | `noise` |
 | Up to 32 overtones of a stiff string, a little too high, and the knock of a hammer | `piano` |
+| A wave that goes round in a string, kept going by the friction of a bow, and three places where the body rings | `bowed` |
+| A wave that goes round in a pipe, kept going by a reed or a jet of air | `blown` |
+| Drops that fall by chance: 12 sines that ring and fade in turn, each with a splash of noise | `rain` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
@@ -64,6 +78,42 @@ The brass and electric pianos are formulas with numbers fitted to recordings:
 - **The sounds** are our own settings, and follow no recording and no DX7 patch.
 
 A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by. Songs that use `.vel()` on `fm` or `lead` sound a little softer than before it was there. `.touch(0)` brings that back.
+
+### A string machine
+
+`stringmachine` is built like the string keyboards of the 1970s, but is no copy of one:
+
+- **The registers** `cello`, `viola` and `violin` are saws an octave below the note, at it and an octave above. As in a machine that divides one clock, they are always in step.
+- **The ensemble** of such a machine is a set of delays that get longer and shorter, one swing slow (0.625 a second) and one fast (6 a second). A saw that is late is the same saw at another place in its wave. So nothing is kept: each late copy is a saw that runs up to 13 cents faster or slower, and comes back. How late it is comes from the time alone, so it never drifts away from the note, however long that is held.
+- **The swings follow the time in the song**, not that of the note, so a whole chord shimmers together, and a song that starts in the middle is where it would have been. Played by hand, they start with each note.
+
+`ensemble` can move. The movement is multiplied with the setting, as with `pressure`.
+
+### A bow and a breath
+
+`bowed` and `blown` are physical models: a wave goes round in a loop, and a bow, a reed or a jet of air keeps it going. They follow no recording.
+
+- **The loop always has the same whole number of steps**, 256 for low notes and 64 for high ones. The pitch is how fast the steps follow each other, and the output is read between them. So a note is within 3 cents at every key, setting and sample rate, and it needs no memory from outside.
+- **False tones.** All that arises in the loop are true overtones. Those that are too high for the output are filtered out before it is read. What is left comes back as false lower tones at least 46 dB below the pitch, up to the highest key of a piano with `brightness` at 1.
+- **A note that is turned far up** by a knob or a movement stops at 2,000 Hz if it began at 200 Hz or lower, at 4,000 Hz up to 400 Hz, and else at 8,000 Hz. Its loop has more steps, and would take too long to work out above that. What counts is where it begins after `.pitch()`. With `.glide()` it is where the slide ends: one that comes down from a very high note to a low one starts at 2,000 or 4,000 Hz at most, and stays there until the slide gets lower. A shorter loop would reach higher, but make the low note it ends on darker.
+- **The string** has the friction of rosin from [Serafin, Smith and Woodhouse](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf) (1999), which falls as the string slips faster. How soon it falls is our own choice. `position` puts the bow at 6 to 20% of the string. `pressure` goes from the least to the most pull that keeps the note on its pitch there, so there is no setting at which it croaks or whistles. On a real string both exist, and a hard pressed note goes a little flat.
+- **The string is as wide at every place of the bow.** On a real one a bow near the bridge is louder.
+- **The string remembers.** After `pressure` or `position` was turned, it can keep a little of how bright it was, up to 2 dB of its highs, until the next note.
+- **The clarinet** has a reed that lets in less air the further the breath shuts it, after [Taillard and Kergomard](https://arxiv.org/abs/1307.6325) (2015). Its even overtones are 60 dB or more below the pitch. A real one has more of them, from its bell and its holes. The model sounds as hollow in every register. A real one does so in its low notes, and much less in its high ones, from about A4 on (the clarino register).
+- **The flute** has a jet of air whose edge is off its middle, as in Fletcher and Douglas (1980), which makes the even overtones. High overtones get out of the pipe better than low ones. With the usual `breath`, the second and third overtone are 5 to 13 dB below the pitch at C4 and C5, and closer when it is blown harder. [Fletcher](https://www.phys.unsw.edu.au/music/people/publications/Fletcher1975.pdf) (1975) measured them within about 10 dB. In loud low notes he found the pitch itself weaker than its overtones, which the model does not reach: there the pitch stays the loudest. Its fifth overtone is weaker than on a real one. Blown harder it gets brighter, but never jumps an octave up as a real one does.
+- **Both start in motion**, as after a perfect attack. The note is on its pitch from the first wave on, and a low one is at its level after about 0.1 seconds.
+
+`pressure` and `breath` can move. The movement is multiplied with the setting, so `.pressure(lfo(1))` goes from 0 to the setting and never above it: for the whole range, write `.pressure(1).pressure(lfo(1))`. The other settings cannot move. In a song `position` is set for a note or a bar. Played by hand, both sound until they are let go, and more can be turned meanwhile: the pressure or the breath with the knob `drive`, the `position` of the bow, the `air` in the pipe, and the brightness with `filter`.
+
+### Rain
+
+`rain` is many short drops, like the particles of a Mutable Instruments Plaits, but worked out in its own way.
+
+- **All chance comes from the seed of the note.** The first drop falls when the note starts, at its pitch. The waits after it are drawn so that a drop is as likely at one moment as at any other. The time between drops is counted in seconds, so the sample rate moves them by less than a sample each.
+- **Twelve rings take turns.** In a downpour a drop often lands on one that still rings. It then gets another push and another pitch, and its wave goes on from where it is, so there is no click. With `ring` near 1 and many drops, tones are therefore shorter than `ring` says.
+- **More drops are each softer**, so a downpour is about as loud as a few drops.
+
+`density` and `spread` can move. The movement is multiplied with the setting, as for `pressure` and `breath`. Played by hand, the knob `drive` turns the density, `detune` the spread, and `filter` the brightness. In a song, a filter that moves, as with `.wobble()`, is the one behind the rain, and the drops stay as bright as they were set.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
@@ -161,8 +211,8 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 | Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
 | Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
-| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune |
-| Drive | Multiplied: how hard the 808 and hard kicks are pressed |
+| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, the operators of `fm6` out of tune, the drops of `rain` from the pitch, and the `ensemble` of a string machine |
+| Drive | Multiplied: how hard the 808 and hard kicks are pressed, the `pressure` of a bow, the `breath` in a pipe and the `density` of rain. At most the setting itself |
 
 The last four take at most 5 ms too, also into a bar where they do not move.
 
@@ -188,8 +238,8 @@ All of these work in the order the song lists them. A track's volume comes after
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
-- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delays and reverbs glide to new settings instead: levels go two thirds of the way in 20 ms, and a new delay time or room size fades in over 50 ms, so no pitch bends. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it. Settings changed in silence are there at once for the next note.
-- **Delay and reverb are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. It also has grains, and a resonator, a string or bar that rings when it is hit or a sound is sent through it. A hit rings at its full level. What is sent through is turned down so far that no steady sound gets more than about twice as loud, so noise and drums come out soft. A boost brings them up, and held tones with them. No song can ask for these two yet.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delay, reverb, chorus, flanger, phaser, distortion and limiter glide to new settings instead: levels go two thirds of the way in 20 ms. A new delay time, room size, sweep rate or curve fades in over 50 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it. Settings changed in silence are there at once for the next note.
+- **Those seven are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. With an `amount` of 0 they are off, so they can be played like keys. Outside the engine, flanger and phaser move by a clock of their own, and more feedback rings more without getting much louder or softer. Songs ask for the full level of their feedback, and give the time. Filter, EQ, compressor, gate, bitcrusher, widener and autopan are still part of the engine. The crate also has grains, and a resonator, a string or bar that rings when it is hit or a sound is sent through it. A hit rings at its full level. What is sent through is turned down so far that no steady sound gets more than about twice as loud, so noise and drums come out soft. A boost brings them up, and held tones with them. No song can ask for these two yet.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 
@@ -198,7 +248,7 @@ All of these work in the order the song lists them. A track's volume comes after
 | `distortion`, `saturation` | A curve that bends the sound |
 | `filter`, `eq` | Filters that keep their shape up to the highest sounds and can move without clicking. The EQ has a shelf at 320 Hz, a bell at 1 kHz and a shelf at 3.2 kHz |
 | `compressor` | Louder than `threshold` gets turned down by `ratio`. Both sides together, so the sound stays in its place. `makeup` turns the result up |
-| `limiter` | Turns down the moment the ceiling is passed. Adds no delay |
+| `limiter` | Turns down the moment the ceiling would be passed. No sample passes a ceiling that stands still. One that is turned down is within 1 dB after a fifth of a second, and until then nothing passes the older one. Adds no delay. Between samples the wave can be 2 to 5 dB higher |
 | `gate` | Turns down what is quieter than `threshold` |
 | `chorus`, `flanger`, `phaser`, `autopan` | Go back and forth with the time in the song, so they are the same every time |
 | `reverb` | Eight echoes that feed each other (a feedback delay network). `decay` is the time until it is 60 dB quieter |

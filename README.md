@@ -6,7 +6,7 @@ This is the new home of [Score](https://github.com/bwyard/score). It is early: e
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
-          JavaScript        JSON      56 instruments
+          JavaScript        JSON      60 instruments
 ```
 
 A song is a function of time. The resolver asks it what happens in a bar and gets the same answer every time, in any order.
@@ -24,9 +24,11 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/ui` | The buttons, menus and dialogs of the window, and its colours |
 | `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
+| `crates/score-theory` | Note names, scales and chords. The song language gets its tables from here |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
-| `crates/score-effects` | Reverb, delay, grains and a body that rings, also for other programs |
+| `crates/score-effects` | Reverb, delay, chorus, flanger, phaser, distortion, limiter, grains and a body that rings, also for other programs |
+| `crates/score-voices` | The instruments, also one note at a time for other programs |
 | `crates/score-samples` | Reads sound files |
 | `crates/score-device` | Sends the sound to the speakers or to a file |
 | `crates/score-host` | The engine and the song files, for the window |
@@ -34,7 +36,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
 
-The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
+The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [ADR 033](docs/adr/033-the-engine-is-its-own-product.md) says what belongs to the engine and what to the app. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
 
 ## Working on it
 
@@ -59,7 +61,6 @@ No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no 
 | `src/convert.rs` | Number conversions that can lose something | Sound needs them. All of them are here, each with its reason |
 | `Effect::step`, `Slot::advance`, `Slot::fill`, `Slot::give`, `Sounding::advance`, `Voice::advance`, `Engine::fill`, `Player::fill` | Change memory in place | Copying every track and note for every sample costs too much. Each instrument still takes its state and returns the next |
 | Tests and examples | `unwrap`, `expect`, `panic`, indexing, exact comparisons | A failure there is a failed test |
-| `Cargo.toml` | Prime comes from git | It has no release yet. `Cargo.lock` pins the commit |
 | CI | Runs on GitHub's machines | Public repository |
 
 ## Playing a song

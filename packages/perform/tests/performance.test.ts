@@ -2,6 +2,7 @@ import type { BarPlan } from '@score/bar-plan'
 import { Kick, Kick909, Song } from '@score/dsl'
 import type { ChainablePart, SongDefinition, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
+import { readLiveSong } from '@score/play'
 import { createLoader } from '../src/load.js'
 import { inWords } from '../src/news.js'
 import { perform, resume, takeOver } from '../src/performance.js'
@@ -89,8 +90,8 @@ describe('saving', () => {
 
   it.each([
     ['a crash', fails('oops'), 'oops'],
-    ['text for a tempo', () => songOf([Kick(4)], { bpm: '120' as unknown as number }), 'The engine cannot play this bpm'],
-    ['a tempo out of range', () => songOf([Kick(4)], { bpm: 5000 }), 'The engine cannot play this bpm'],
+    ['text for a tempo', () => songOf([Kick(4)], { bpm: '120' as unknown as number }), "Song bpm cannot be '120'"],
+    ['a tempo out of range', () => songOf([Kick(4)], { bpm: 5000 }), 'Song bpm cannot be 5000'],
     ['a planned instrument', () => songOf([{ ...Kick(4), instrumentType: 'kazoo' }]), "There is no 'kazoo' instrument yet"],
   ])('explains %s once, sends nothing and never claims that it plays', async (_name, edit, problem) => {
     const { performance, save, after } = await setup(() => songOf([Kick(4)]))
@@ -99,6 +100,15 @@ describe('saving', () => {
     expect(said[0]?.startsWith(`Edit not played: ${problem}`)).toBe(true)
     expect(await save(edit)).toEqual({ bars: [], said: [] })
     expect((await after(() => { performance.bar(1) })).bars[0]?.bpm).toBe(120)
+  })
+
+  it('leaves the music as it is when an arp in a live line has no notes', async () => {
+    const lines = (...more: ReadonlyArray<string>): Read => () => readLiveSong(["kick('x*4')", ...more].join('\n'))
+    const { performance, plans, save, after } = await setup(lines(), { seed: 5 })
+    const { bars, said } = await save(lines('arp([]).layer(clap())'))
+    expect(bars).toEqual([])
+    expect(said).toEqual([expect.stringMatching(/^Edit not played: line 2: arp — it has no notes\..*arp\('c4 e4 g4'\)/)])
+    expect(notes((await after(() => { performance.bar(1) })).bars)).toEqual(notes(plans.slice(0, 1)))
   })
 
   it('plays only the last of several quick saves', async () => {

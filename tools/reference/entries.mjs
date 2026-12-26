@@ -28,7 +28,7 @@ const givenTo = (name, long, seen) => {
   const given = {
     bus: [{ ...first, takes: ['text', 'track'] }],
     sample: [{ ...first, about: 'The file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.', takes: ['text'] }, { ...plays, about: 'Its hits as text. Once a bar without it.' }],
-    arp: [{ ...first, about: 'The notes as text, or a list of them.', takes: ['text', 'list'] }, { ...plays, about: 'Its rhythm as text. Its usual pattern without it.' }],
+    arp: [{ ...first, about: 'The notes as text, or a list of them. A rest takes a hit too.', takes: ['text', 'list'] }, { ...plays, about: 'Its rhythm as text. Its usual pattern without it.' }],
   }[name] ?? [plays]
   const options = name === 'bus' ? [] : [{ name: 'options', about: 'Its options, after what it plays.', isOptional: true, takes: ['options'] }]
   return [...given.map((setting, place) => compact({ ...setting, seen: seen(name, place) })), ...options]
@@ -58,7 +58,8 @@ export const wordEntry = ({ seen, uses }) => item => compact({
 })
 
 /** Functions that a live song has as well. A name that is also a command is that there. */
-const inLiveSongs = ({ name }) => Object.hasOwn(STAGE, name) && !Object.hasOwn(dsl.Kick(), name) && !LIVE.includes(name)
+const inLiveSongs = ({ name }) => Object.hasOwn(STAGE, name) && !Object.hasOwn(dsl.Kick(), name) && !OF_OPTIONS.has(name) && !LIVE.includes(name)
+const OF_OPTIONS = new Set(Object.values(dsl.OPTIONS).flatMap(options => Object.keys(options).map(dsl.commandFor)))
 const STAGE = dsl.createStage().scope
 
 export const titleOf = ({ pack, file }) => [...COMMANDS, ...FUNCTIONS].find(([, from, files]) => from === pack && files.includes(file))?.[0]

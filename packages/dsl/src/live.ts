@@ -6,13 +6,14 @@ import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
-  AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Reese, Rhodes, SyncLead,
+  AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Blown, Bowed, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Rain, Reese, Rhodes, StringMachine, SyncLead,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
 import {
   Clap909, Conga, Cowbell808, Crash, HiHat, Hihat808, Hihat909, HihatOpen808, HihatOpen909, Kick, Kick808, Kick909, KickHardcore, KickHardstyle,
   Ride, Rimshot, Shaker, Snare, Snare909, Tambourine, Tom,
 } from './percussion.js'
+import { inRange, RANGES } from './ranges.js'
 import { Song } from './song.js'
 import { chord, readKey } from './theory.js'
 import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
@@ -60,6 +61,10 @@ export const LIVE_INSTRUMENTS = {
   hoover:   instrument('the growling lead of early rave, which falls into its note', playing(() => Hoover())),
   synclead: instrument('a tearing lead whose overtones sweep down', playing(() => SyncLead())),
   piano:    instrument('a bright, short piano, as in house', playing(() => Piano())),
+  bowed:    instrument('a string under a bow: violin, viola, cello or double bass', playing(() => Bowed())),
+  blown:    instrument('a pipe that is blown: flute or clarinet', playing(() => Blown())),
+  rain:     instrument('rain, from single drops to a downpour', playing(() => Rain())),
+  stringmachine: instrument('the shimmering strings of a 1970s keyboard, for chords', playing(() => StringMachine())),
   noise:    instrument('noise through a filter, for risers and sweeps', playing(() => Noise())),
   synth:    instrument('a plain synth with a saw wave', playing(() => Synth('saw'))),
   square:   instrument('the same with a square wave: hollow', playing(() => Synth('square'))),
@@ -411,8 +416,7 @@ const arranged = ({ tracks, inside }: Layered) => ({ sectionType, bars, names }:
   }
 }
 
-const tempoFrom = (tempo: unknown): number =>
-  typeof tempo === 'number' && Number.isFinite(tempo) && tempo > 0 ? tempo : refuse('bpm needs a tempo above 0', 'Write beats per minute, e.g. bpm(128).')
+const tempoFrom = (tempo: unknown): number => inRange(RANGES.tempo, tempo, { setting: 'bpm', example: 'bpm(128)' })
 
 const seedFrom = (seed: unknown): number =>
   Number.isSafeInteger(seed) && Number(seed) >= 0 ? Number(seed) : refuse('seed needs a whole number of 0 or more', 'Write e.g. seed(42).')

@@ -95,6 +95,10 @@ export const INSTRUMENTS = {
   'rhodes':        { family: 'keys', gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
   'bass-303':      { family: 'bass', gain: 0.7, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 }, octave: 2, single: true },
   'sax':           { family: 'other', gain: 0.8, kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 }, single: true },
+  'bowed':         { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.06, decay: 0.15, release: 0.2 } },
+  'blown':         { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.04, decay: 0.15, release: 0.1 }, octave: 4 },
+  'stringmachine': { family: 'keys', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.25, decay: 0.3, release: 0.6 } },
+  'rain':          { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.002, decay: 0.2, release: 0.3 }, octave: 5 },
   'pluck':         { family: 'lead', gain: 0.27, kind: 'plucked', pattern: MELODY },
   'karplus':       { family: 'other', gain: 0.25, kind: 'plucked', pattern: MELODY },
   'guitar':        { family: 'other', gain: 0.25, kind: 'plucked', pattern: MELODY },
@@ -136,7 +140,7 @@ const WITH_FILTER: ReadonlySet<string> = new Set([
 export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
 
 /** Instruments that sound brighter when they are played harder. */
-const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano'])
+const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano', 'bowed', 'blown'])
 
 /**
  * Whether an instrument changes its sound with the velocity of a note. The others only change how loud it is.
