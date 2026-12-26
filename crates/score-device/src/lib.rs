@@ -71,6 +71,17 @@ impl Playing {
     pub fn finish(self) {
         sleep(self.delay + HELD_BY_DEVICE);
     }
+
+    /// Frames the device has taken since the start, see [`Watch::heard`].
+    #[must_use]
+    pub fn heard(&self) -> u64 {
+        self.watch.heard()
+    }
+
+    /// Fade the sound out for good, see [`Watch::fade_out`]. It is silent when [`Playing::finish`] returns.
+    pub fn fade_out(&self) {
+        self.watch.fade_out();
+    }
 }
 
 /// Whether a device that said this plays no more.

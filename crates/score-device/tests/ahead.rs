@@ -195,6 +195,53 @@ fn it_stops_when_nobody_takes_the_sound_any_more() {
 }
 
 #[test]
+fn it_counts_what_the_device_has_taken_and_not_what_is_worked_out() {
+    let (_feed, stage) = playing();
+    let (early, watch) = ahead(stage, RATE, AHEAD).unwrap();
+    let mut early = begun(early);
+    assert!(early.ready() > 1_000);
+    assert_eq!(watch.heard(), 0);
+    early.fill(&mut [0.0_f32; 2 * 1_000], 2);
+    assert!(wait_until(|| watch.heard() == 1_000));
+    // Silence that was put in for frames that were not ready is not counted.
+    early.fill(&mut vec![0.0_f32; 2 * RATE as usize], 2);
+    assert!(watch.missing() > 0);
+    sleep(Duration::from_millis(20));
+    assert_eq!(watch.heard(), 1_000 + u64::from(RATE) - watch.missing());
+}
+
+#[test]
+fn it_fades_out_without_a_jump_and_stays_silent() {
+    let listen = |fades: bool| {
+        let (_feed, stage) = playing();
+        let (early, watch) = ahead(stage, RATE, Duration::from_millis(20)).unwrap();
+        let mut early = begun(early);
+        if fades {
+            watch.fade_out();
+        }
+        let mut heard = Vec::new();
+        while heard.len() < 2 * 9_600 {
+            assert!(wait_until(|| early.ready() >= 64));
+            let mut block = [0.0_f32; 2 * 64];
+            early.fill(&mut block, 2);
+            heard.extend(block);
+        }
+        heard
+    };
+    let (full, faded) = (listen(false), listen(true));
+    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    // What was worked out before is untouched: 20 ms, less one block that did not fit any more.
+    let kept = 2 * (960 - 256);
+    assert_eq!(faded[..kept], full[..kept]);
+    // Two blocks later at most it has begun, and 20 ms after that it is over.
+    let over = 2 * (960 + 2 * 256 + 960);
+    assert!(loudest(&full[over..]) > 0.1);
+    assert_eq!(loudest(&faded[over..]), 0.0);
+    let is_softer = faded.iter().zip(&full).all(|(a, b)| a.abs() <= b.abs());
+    assert!(is_softer);
+}
+
+#[test]
 fn it_waits_for_a_bar_that_is_late() {
     // A bar lasts 0.4 s, and there is room for a second.
     let (mut feed, stage) = player(bar_at(0, 600), RATE);

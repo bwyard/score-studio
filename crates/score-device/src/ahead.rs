@@ -10,7 +10,7 @@ use rayon::{ThreadPoolBuildError, ThreadPoolBuilder};
 use rtrb::{Consumer, Producer, RingBuffer};
 use score_engine::{Frame, Player, write_frame};
 use std::ops::RangeInclusive;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 use std::thread::{available_parallelism, sleep, spawn};
 use std::time::{Duration, Instant};
@@ -27,6 +27,8 @@ const REST: Duration = Duration::from_millis(2);
 const LAST_CALL: Duration = Duration::from_millis(40);
 /// Windows puts no more than 32 threads of a program before those of others, and the audio thread has to be one of them.
 const MOST_WORKERS: usize = 24;
+/// How long a sound takes to fade out. Shorter clicks, longer is a button that answers late.
+const FADE: Duration = Duration::from_millis(20);
 /// Gaps are not worth more than one line each second.
 const QUIET: Duration = Duration::from_secs(1);
 
@@ -56,6 +58,10 @@ struct Signs {
     missing: AtomicU64,
     /// The most frames the device has asked for at once, after the first time.
     asked: AtomicUsize,
+    /// Frames the device has taken. Counted by the thread that works, from the room there is.
+    heard: AtomicU64,
+    /// Somebody wants the sound to end.
+    fading: AtomicBool,
 }
 
 /// The audio thread's side: frames that are ready.
@@ -95,10 +101,17 @@ pub fn ahead(
 ) -> Result<(Ahead, Watch), ThreadPoolBuildError> {
     let frames_in = move |time: Duration| time.as_millis() as usize * sample_rate as usize / 1_000;
     let room = frames_in(delay).max(2 * usize::from(BLOCK));
-    let (mut frames, ready) = RingBuffer::new(room);
+    let (frames, ready) = RingBuffer::new(room);
     let signs = Arc::new(Signs::default());
     let working = Arc::new(());
-    let mut player = player;
+    let mut work = Work {
+        player,
+        frames,
+        made: 0,
+        fade: None,
+        fade_length: u16::try_from(frames_in(FADE)).unwrap_or(u16::MAX).max(1),
+        signs: Arc::clone(&signs),
+    };
     let cores = available_parallelism().map_or(1, usize::from);
     let workers = ThreadPoolBuilder::new()
         .num_threads(cores.min(MOST_WORKERS))
@@ -116,14 +129,17 @@ pub fn ahead(
         when: None,
     };
     // The device starts with sound, not with a gap. A bar that is not there yet can still come.
-    workers.install(|| while !player.needs_bar() && work(&mut player, &mut frames) {});
+    workers.install(|| while !work.player.needs_bar() && work.block() {});
     let asked = Arc::clone(&signs);
     let keep_ahead = move || {
-        while !frames.is_abandoned() {
+        while !work.frames.is_abandoned() {
             let asked = asked.asked.load(Ordering::Relaxed);
-            let can_wait = room - frames.slots() > last_call(frames_in(LAST_CALL), asked, room);
-            let is_waiting = can_wait && player.needs_bar();
-            if is_waiting || !work(&mut player, &mut frames) {
+            let left = room - work.frames.slots();
+            let taken = work.made - left as u64;
+            work.signs.heard.store(taken, Ordering::Relaxed);
+            let can_wait = left > last_call(frames_in(LAST_CALL), asked, room);
+            let is_waiting = can_wait && work.player.needs_bar();
+            if is_waiting || !work.block() {
                 sleep(REST);
             }
         }
@@ -144,18 +160,47 @@ fn last_call(least: usize, asked: usize, room: usize) -> usize {
     least.max(2 * asked).min(room / 2)
 }
 
-/// Work out one more block, up to the next bar line, if there is room for it.
-fn work(player: &mut Player, frames: &mut Producer<Frame>) -> bool {
-    if frames.slots() < BLOCK.into() {
-        return false;
+/// What the thread that works holds.
+struct Work {
+    player: Player,
+    frames: Producer<Frame>,
+    /// Frames worked out since the start.
+    made: u64,
+    /// Frames of the fade that are left, once it has begun.
+    fade: Option<u16>,
+    fade_length: u16,
+    signs: Arc<Signs>,
+}
+
+impl Work {
+    /// Work out one more block, up to the next bar line, if there is room for it.
+    fn block(&mut self) -> bool {
+        if self.frames.slots() < BLOCK.into() {
+            return false;
+        }
+        let mut block = [0.0; 2 * BLOCK as usize];
+        let count = self.player.fill_to_bar_line_on_all_cores(&mut block, 2);
+        let (frames, _) = block.as_chunks_mut::<2>();
+        if self.signs.fading.load(Ordering::Relaxed) {
+            self.fade(frames);
+        }
+        let Ok(chunk) = self.frames.write_chunk_uninit(count) else {
+            return false;
+        };
+        chunk.fill_from_iter(frames.iter().copied().take(count));
+        self.made += count as u64;
+        true
     }
-    let mut block = [0.0; 2 * BLOCK as usize];
-    let count = player.fill_to_bar_line_on_all_cores(&mut block, 2);
-    let Ok(chunk) = frames.write_chunk_uninit(count) else {
-        return false;
-    };
-    chunk.fill_from_iter(block.as_chunks::<2>().0.iter().copied().take(count));
-    true
+
+    fn fade(&mut self, frames: &mut [Frame]) {
+        let mut left = self.fade.unwrap_or(self.fade_length);
+        for frame in frames {
+            let gain = f32::from(left) / f32::from(self.fade_length);
+            *frame = frame.map(|sample| sample * gain);
+            left = left.saturating_sub(1);
+        }
+        self.fade = Some(left);
+    }
 }
 
 impl Ahead {
@@ -211,6 +256,18 @@ impl Watch {
     #[must_use]
     pub fn missing(&self) -> u64 {
         self.signs.missing.load(Ordering::Relaxed)
+    }
+
+    /// Frames the device has taken since the start. What is heard now: a bar that started at sample 480 is heard once
+    /// this is more than 480.
+    #[must_use]
+    pub fn heard(&self) -> u64 {
+        self.signs.heard.load(Ordering::Relaxed)
+    }
+
+    /// Fade the sound out in 20 ms, for good. What is already worked out is heard before it.
+    pub fn fade_out(&self) {
+        self.signs.fading.store(true, Ordering::Relaxed);
     }
 
     /// What went wrong since the last call, to show to somebody.

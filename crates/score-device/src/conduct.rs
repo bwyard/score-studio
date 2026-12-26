@@ -20,7 +20,8 @@ pub trait Output {
 /// Play bar plans, one line of JSON each.
 ///
 /// A bar can be sent again to change it, as long as it has not started. Writes one line of JSON to
-/// `bar_lines` for every bar line passed. When the input ends, plays what is left and stops.
+/// `bar_lines` for every bar line passed: the bar, whether it repeats an older one, the revision that plays, as
+/// numbered by `Feed::send`, and the sample at which it starts. When the input ends, plays what is left and stops.
 ///
 /// A plan that cannot be played is explained in `problems`, and the last good bar plays again.
 /// `load` reads a sound file at a sample rate, or says why it cannot. Each file is read once, before
@@ -121,8 +122,16 @@ fn send(
 fn report(feed: &mut Feed, bar_lines: &mut impl Write) -> Result<Option<Played>, Failure> {
     let mut latest = None;
     while let Some(played) = feed.next_played() {
-        let Played { bar, repeated, .. } = played;
-        writeln!(bar_lines, r#"{{"bar":{bar},"repeated":{repeated}}}"#)?;
+        let Played {
+            bar,
+            revision,
+            repeated,
+            sample,
+        } = played;
+        writeln!(
+            bar_lines,
+            r#"{{"bar":{bar},"repeated":{repeated},"revision":{revision},"sample":{sample}}}"#
+        )?;
         latest = Some(played);
     }
     bar_lines.flush()?;

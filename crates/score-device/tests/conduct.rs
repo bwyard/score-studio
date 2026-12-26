@@ -82,8 +82,15 @@ fn play_with(
 fn plays_every_bar_rings_out_and_stops() {
     let (result, bar_lines, problems) = play(&[plan(0, "{}"), plan(1, "{}"), plan(2, "{}")]);
     result.unwrap();
-    let expected = [(1, false), (2, false), (3, false), (4, true)]
-        .map(|(bar, repeated)| format!("{{\"bar\":{bar},\"repeated\":{repeated}}}\n"));
+    // A bar lasts 0.4 s, which is 3200 samples.
+    let expected = [(1, false, 1), (2, false, 2), (3, false, 3), (4, true, 3)].map(
+        |(bar, repeated, revision)| {
+            let sample = bar * 3_200;
+            format!(
+                "{{\"bar\":{bar},\"repeated\":{repeated},\"revision\":{revision},\"sample\":{sample}}}\n"
+            )
+        },
+    );
     assert!(bar_lines.starts_with(&expected.concat()), "{bar_lines}");
     assert_eq!(problems, "");
 }
@@ -102,7 +109,7 @@ fn keeps_playing_after_a_bar_it_cannot_read() {
     ]);
     result.unwrap();
     assert!(
-        bar_lines.contains(r#"{"bar":2,"repeated":false}"#),
+        bar_lines.contains(r#"{"bar":2,"repeated":false,"#),
         "{bar_lines}"
     );
     assert_eq!(problems.lines().count(), 2, "each problem once: {problems}");
