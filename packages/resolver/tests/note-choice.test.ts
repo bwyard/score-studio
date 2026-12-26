@@ -45,8 +45,7 @@ describe('notes with rests between them', () => {
     expect(beats(Synth().notes([220, 0, 330, 392])).slice(0, 3)).toEqual([0, 0.5, 0.75])
   })
 
-  it.each(MELODIES)('stays the same melody when .mapNotes() gives back what it got: %s %s %s', (...melody) => {
-    const notes = melody.filter(note => note !== undefined)
+  it.each(MELODIES)('stays the same melody when .mapNotes() gives back what it got: %s %s %s', (...notes) => {
     for (const part of [Synth().notes(notes), Synth().notes(notes).rev(), Synth().notes(notes).pattern([1, 1, 0, 1])]) {
       expect(timed(part.mapNotes(same => same))).toEqual(timed(part))
     }

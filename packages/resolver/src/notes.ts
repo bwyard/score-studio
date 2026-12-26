@@ -137,8 +137,9 @@ const pitchedNotes = (pitched: Pitched): ReadonlyArray<NotePlan> => {
   const { moment } = playing
   const notes = notesOf(part, moment)
   if (isEmptied(part, notes)) return []
+  const isStep = areSteps(part, notes)
   return hitsInBar(part, sourceOf(part, notes, pattern), moment).flatMap(hit => {
-    const note = noteForHit(part, hit, notes, areSteps(part, notes))
+    const note = noteForHit(part, hit, notes, isStep)
     if (note !== undefined && !isHit(note)) return []
     return withPitches(playing.piece, voiceOf(pitched, moment), hit.place, note)
       .flatMap(pitch => plan(playing, hit, { ...pitch, ...lengthIn(pitched, hit, moment) }))
@@ -264,9 +265,10 @@ const soundsOf = (track: SourceTrack, { part }: Piece, { part: lead, notes, take
   if (instrument.kind === 'drone' && !isPhrase(lead._pattern)) return () => notes[0] === undefined || isHit(notes[0])
   const usual = [...usualHits(instrument)]
   const isDrum = instrument.kind === 'drum'
+  const isStep = !isDrum && areSteps(lead, notes)
   const source = isDrum ? patternOf(lead, usual) : sourceOf(lead, notes, usual)
   return isOneOf(hitsInBar(part, source, moment).filter(hit => {
-    const note = noteForHit(lead, hit, notes, !isDrum && areSteps(lead, notes))
+    const note = noteForHit(lead, hit, notes, isStep)
     return note === undefined || isHit(note)
   }))
 }
