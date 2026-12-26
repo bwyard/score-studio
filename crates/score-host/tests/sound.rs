@@ -1,0 +1,330 @@
+//! Plays through a made-up device. Nothing here makes a sound.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failure here is a failed test"
+)]
+
+use score_device::{Failure, Output};
+use score_engine::Player;
+use score_host::{Device, EngineEvent, Opened, Stage, open_silent};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// A bar lasts 0.4 s.
+fn plan(bar: u64) -> String {
+    plan_with(
+        bar,
+        r#"{"id":"kick-1","instrument":"kick909","muted":false,"params":{},"effects":[],"notes":[{"beat":0}]}"#,
+    )
+}
+
+fn plan_with(bar: u64, track: &str) -> String {
+    format!(r#"{{"version":1,"bar":{bar},"bpm":600,"beatsPerBar":4,"seed":1,"tracks":[{track}]}}"#)
+}
+
+fn sample(path: &str) -> String {
+    format!(
+        r#"{{"id":"sample-1","instrument":"sample","muted":false,"params":{{"path":{path:?}}},"effects":[],"notes":[{{"beat":0}}]}}"#
+    )
+}
+
+const LONG: Duration = Duration::from_secs(10);
+
+fn play(stage: &Stage, take: u32, lines: Vec<String>) -> Receiver<EngineEvent> {
+    let (send, events) = channel();
+    stage.play(take, lines, move |event| {
+        let _ = send.send(event);
+    });
+    events
+}
+
+fn next(events: &Receiver<EngineEvent>) -> EngineEvent {
+    events.recv_timeout(LONG).unwrap()
+}
+
+/// Events up to one that is wanted.
+fn until(events: &Receiver<EngineEvent>, is_it: impl Fn(&EngineEvent) -> bool) -> Vec<EngineEvent> {
+    let mut seen = Vec::new();
+    loop {
+        seen.push(next(events));
+        if seen.last().is_some_and(&is_it) {
+            return seen;
+        }
+    }
+}
+
+fn is_heard(event: &EngineEvent, wanted: u64) -> bool {
+    matches!(event, EngineEvent::Heard { bar, .. } if *bar == wanted)
+}
+
+fn ended(events: &Receiver<EngineEvent>) -> Option<String> {
+    match until(events, |event| matches!(event, EngineEvent::Ended { .. })).pop() {
+        Some(EngineEvent::Ended { reason }) => reason,
+        _ => panic!("it does not end"),
+    }
+}
+
+#[test]
+fn says_which_line_is_heard_after_it_was_worked_out() {
+    let stage = Stage::new(open_silent);
+    let events = play(&stage, 1, vec![plan(0), plan(1), plan(2)]);
+    let seen = until(&events, |event| is_heard(event, 2));
+    let heard: Vec<_> = seen
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::Heard {
+                bar,
+                line,
+                repeated,
+            } => Some((*bar, *line, *repeated)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heard, [(0, 0, false), (1, 1, false), (2, 2, false)]);
+    let place = |is_it: &dyn Fn(&EngineEvent) -> bool| seen.iter().position(is_it).unwrap();
+    let worked_out = place(&|event| matches!(event, EngineEvent::Bar { bar: 1 }));
+    assert!(worked_out < place(&|event| is_heard(event, 1)));
+    stage.silence();
+}
+
+#[test]
+fn a_bar_is_heard_when_it_is_time_and_not_before() {
+    let stage = Stage::new(open_silent);
+    let events = play(&stage, 1, vec![plan(0), plan(1), plan(2)]);
+    until(&events, |event| is_heard(event, 0));
+    let started = Instant::now();
+    until(&events, |event| is_heard(event, 2));
+    let passed = started.elapsed();
+    // Two bars. A busy computer can only make it later.
+    assert!(passed > Duration::from_millis(740), "{passed:?}");
+    stage.silence();
+}
+
+#[test]
+fn an_edit_is_heard_at_the_next_bar_and_a_song_without_more_bars_repeats() {
+    let stage = Stage::new(open_silent);
+    let events = play(&stage, 1, vec![plan(0), plan(1)]);
+    until(&events, |event| is_heard(event, 0));
+    stage.send(1, vec![plan(1)]);
+    let seen = until(&events, |event| is_heard(event, 2));
+    let heard = |bar: u64, line: u64, repeated: bool| {
+        seen.iter().any(|event| {
+            matches!(event, EngineEvent::Heard { bar: b, line: l, repeated: r } if (*b, *l, *r) == (bar, line, repeated))
+        })
+    };
+    assert!(heard(1, 2, false), "{seen:?}");
+    assert!(heard(2, 2, true), "{seen:?}");
+    stage.silence();
+}
+
+#[test]
+fn stopping_ends_it_without_a_complaint() {
+    for silences in [false, true] {
+        let stage = Stage::new(open_silent);
+        let events = play(&stage, 1, vec![plan(0)]);
+        until(&events, |event| is_heard(event, 0));
+        if silences {
+            stage.silence();
+        } else {
+            stage.stop();
+        }
+        assert_eq!(ended(&events), None);
+        // Twice does nothing more.
+        stage.stop();
+        stage.silence();
+    }
+}
+
+#[test]
+fn lines_of_a_song_that_was_replaced_are_dropped() {
+    let stage = Stage::new(open_silent);
+    let first = play(&stage, 1, vec![plan(0), plan(1)]);
+    until(&first, |event| is_heard(event, 0));
+    let second = play(&stage, 2, vec![plan(0), plan(1)]);
+    assert_eq!(ended(&first), None);
+    stage.send(1, vec!["this is no bar".into()]);
+    stage.send(2, vec![plan(2)]);
+    let seen = until(&second, |event| is_heard(event, 2));
+    assert!(
+        !seen.iter().any(
+            |event| matches!(event, EngineEvent::Said { text } if text.contains("Bar not played"))
+        ),
+        "{seen:?}"
+    );
+    stage.silence();
+}
+
+#[test]
+fn says_what_it_leaves_out_and_that_a_line_is_no_bar() {
+    let stage = Stage::new(open_silent);
+    let track = r#"{"id":"kick-1","instrument":"kick909","muted":false,"params":{"tone":3},"effects":[],"notes":[]}"#;
+    let events = play(&stage, 1, vec![plan_with(0, track), "nonsense".into()]);
+    let seen = until(
+        &events,
+        |event| matches!(event, EngineEvent::Said { text } if text.starts_with("Bar not played")),
+    );
+    assert!(seen.iter().any(
+        |event| matches!(event, EngineEvent::Said { text } if text.contains("'tone' does nothing"))
+    ));
+    stage.silence();
+}
+
+#[test]
+fn a_first_bar_that_cannot_be_played_ends_it_with_the_reason() {
+    let stage = Stage::new(open_silent);
+    let reason = ended(&play(&stage, 1, vec!["nonsense".into()])).unwrap();
+    assert!(reason.starts_with("not a bar plan"), "{reason}");
+}
+
+#[test]
+fn a_computer_without_speakers_is_explained() {
+    let stage = Stage::new(|| Err("no audio output device found".into()));
+    let reason = ended(&play(&stage, 1, vec![plan(0)]));
+    assert_eq!(reason.as_deref(), Some("no audio output device found"));
+}
+
+#[test]
+fn sound_files_come_from_this_computer_and_from_the_folder_of_the_song() {
+    let stage = Stage::new(open_silent);
+    for (path, expected) in [
+        ("//far/away.wav", "on another computer"),
+        (r"\\far\away.wav", "on another computer"),
+        ("clap.wav", "Save the song first"),
+    ] {
+        let events = play(&stage, 1, vec![plan_with(0, &sample(path))]);
+        let seen = until(&events, |event| matches!(event, EngineEvent::Said { .. }));
+        let Some(EngineEvent::Said { text }) = seen.last() else {
+            panic!("nothing was said");
+        };
+        assert!(text.contains(expected), "{text}");
+        stage.silence();
+    }
+}
+
+/// A device that can be pulled out, and that remembers what was done with it.
+struct Pulled {
+    player: Player,
+    heard: u64,
+    log: Arc<Log>,
+}
+
+#[derive(Default)]
+struct Log {
+    is_gone: AtomicBool,
+    fades: AtomicU64,
+    dropped: AtomicBool,
+}
+
+impl Output for Pulled {
+    fn check(&mut self) -> Result<Vec<String>, Failure> {
+        if self.log.is_gone.load(Ordering::Relaxed) {
+            return Err("the audio device is gone".into());
+        }
+        let mut block = [0.0; 2 * 512];
+        self.player.fill(&mut block, 2);
+        self.heard += 512;
+        Ok(Vec::new())
+    }
+}
+
+impl Device for Pulled {
+    fn heard(&self) -> u64 {
+        self.heard
+    }
+
+    fn fade_out(&self) {
+        self.log.fades.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl Drop for Pulled {
+    fn drop(&mut self) {
+        self.log.dropped.store(true, Ordering::Relaxed);
+    }
+}
+
+fn pulled(log: &Arc<Log>) -> Stage {
+    let log = Arc::clone(log);
+    Stage::new(move || {
+        let log = Arc::clone(&log);
+        Ok(Opened {
+            sample_rate: 48_000,
+            start: Box::new(move |player| {
+                Ok(Box::new(Pulled {
+                    player,
+                    heard: 0,
+                    log,
+                }))
+            }),
+        })
+    })
+}
+
+#[test]
+fn a_device_that_disappears_ends_the_song_with_the_reason_and_another_can_start() {
+    let log = Arc::new(Log::default());
+    let stage = pulled(&log);
+    let events = play(&stage, 1, vec![plan(0)]);
+    until(&events, |event| is_heard(event, 0));
+    log.is_gone.store(true, Ordering::Relaxed);
+    assert_eq!(ended(&events).as_deref(), Some("the audio device is gone"));
+    assert!(log.dropped.load(Ordering::Relaxed));
+
+    log.is_gone.store(false, Ordering::Relaxed);
+    let again = play(&stage, 2, vec![plan(0)]);
+    until(&again, |event| is_heard(event, 0));
+    stage.silence();
+    assert_eq!(ended(&again), None);
+}
+
+#[test]
+fn stopping_fades_once_and_silence_takes_the_device_away_at_once() {
+    let log = Arc::new(Log::default());
+    let stage = pulled(&log);
+    let events = play(&stage, 1, vec![plan(0)]);
+    until(&events, |event| is_heard(event, 0));
+    stage.stop();
+    assert_eq!(ended(&events), None);
+    assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+
+    log.dropped.store(false, Ordering::Relaxed);
+    let events = play(&stage, 2, vec![plan(0)]);
+    until(&events, |event| is_heard(event, 0));
+    stage.silence();
+    // Not a moment later: this is for somebody whose ears hurt.
+    assert!(log.dropped.load(Ordering::Relaxed));
+    assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn silence_does_not_wait_for_a_device_that_is_slow_to_start() {
+    let (go, wait) = channel::<()>();
+    let wait = Mutex::new(wait);
+    let log = Arc::new(Log::default());
+    let kept = Arc::clone(&log);
+    let wait = Arc::new(wait);
+    let stage = Stage::new(move || {
+        let (log, wait) = (Arc::clone(&kept), Arc::clone(&wait));
+        Ok(Opened {
+            sample_rate: 48_000,
+            start: Box::new(move |player| {
+                wait.lock().unwrap().recv_timeout(LONG)?;
+                Ok(Box::new(Pulled {
+                    player,
+                    heard: 0,
+                    log,
+                }))
+            }),
+        })
+    });
+    let events = play(&stage, 1, vec![plan(0)]);
+    stage.silence();
+    go.send(()).unwrap();
+    assert_eq!(ended(&events), None);
+    assert!(log.dropped.load(Ordering::Relaxed), "it never got to play");
+}

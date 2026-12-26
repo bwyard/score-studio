@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the window may ask for. Songs run in a frame without an address, which is not part of it.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-play",
+    "allow-send",
+    "allow-stop",
+    "allow-silence",
+    "allow-open-song",
+    "allow-save-song",
+    "allow-new-song",
+    "allow-keep-work",
+    "allow-last-session",
+    "core:webview:allow-set-webview-zoom"
+  ]
+}
