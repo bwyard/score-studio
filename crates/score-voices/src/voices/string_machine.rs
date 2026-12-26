@@ -16,6 +16,7 @@ use crate::sound::Frame;
 use prime_osc::{AdsrParams, AdsrState, adsr_curve_step, lfo_sine, saw_step};
 use prime_random::prng_next;
 use prime_signal::SvfState;
+use std::f32::consts::TAU;
 
 /// How often the ensemble swings in a second, and how far that bends the pitch, as a share of it.
 const SWINGS: [(f64, f32); 2] = [(0.625, 0.0046), (6.0, 0.0029)];
@@ -65,25 +66,15 @@ impl StringMachineSettings {
     }
 }
 
-/// How much faster a late copy runs at a time in the song, and how many seconds late that has made it.
-fn swing(time: f64, place: f32) -> (f32, f32) {
+/// How many seconds late a copy is at a time in the song. It runs faster while that gets less, and slower while it grows.
+fn late(time: f64, place: f32) -> f32 {
     SWINGS
         .iter()
-        .fold((1.0, 0.0), |(ratio, late), (rate, bend)| {
+        .map(|(rate, bend)| {
             let turn = (narrow((time * rate).fract()) + place).fract();
-            let round = std::f32::consts::TAU * narrow(*rate);
-            (
-                ratio - bend * lfo_sine((turn + 0.25).fract()),
-                late + bend / round * lfo_sine(turn),
-            )
+            bend / (TAU * narrow(*rate)) * lfo_sine(turn)
         })
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Copied {
-    /// Of the saw an octave below the note. The others are in step with it.
-    phase: f32,
-    ratio: Line,
+        .sum()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,8 +84,11 @@ pub struct StringMachine {
     pub age: u32,
     /// Seconds into the round of the swings when the note starts.
     began: f64,
-    /// The note itself, and its two late copies.
-    copies: [Copied; 3],
+    /// Of the saw an octave below the note. The others are in step with it.
+    phase: f32,
+    /// How far each late copy is behind, in waves of that saw. It comes from the time alone, so the copies never drift away
+    /// from the note.
+    behind: [Line; 2],
     registers: [Line; 3],
     /// Levels of the note and of a late copy.
     dry: Line,
@@ -108,30 +102,14 @@ pub struct StringMachine {
 
 impl StringMachine {
     pub fn start(settings: StringMachineSettings, note: Note) -> Self {
-        let hz = note.frequency.unwrap_or(220.0);
-        let began = note.time.rem_euclid(AROUND);
-        let (draw, _) = prng_next(note.seed);
-        let copy = |place: f32, ahead: f32| {
-            let (ratio, late) = swing(began, place);
-            Copied {
-                phase: (draw + ahead - (hz * note.bend / 2.0 * late).fract()).rem_euclid(1.0),
-                ratio: Line::at(ratio),
-            }
-        };
-        let itself = Copied {
-            phase: draw,
-            ratio: Line::at(1.0),
-        };
+        let (phase, _) = prng_next(note.seed);
         Self {
             settings,
-            hz,
+            hz: note.frequency.unwrap_or(220.0),
             age: 0,
-            began,
-            copies: [
-                itself,
-                copy(0.0, AHEAD / 2.0),
-                copy(APART, 1.0 - AHEAD / 2.0),
-            ],
+            began: note.time.rem_euclid(AROUND),
+            phase,
+            behind: [Line::default(); 2],
             registers: [Line::default(); 3],
             dry: Line::default(),
             late: Line::default(),
@@ -154,9 +132,17 @@ impl StringMachine {
                 line.towards(target)
             }
         };
-        let after = f64::from(self.age.saturating_add(EVERY)) / f64::from(sample_rate);
-        for (copy, place) in self.copies.iter_mut().skip(1).zip([0.0, APART]) {
-            copy.ratio = copy.ratio.towards(swing(self.began + after, place).0);
+        let seconds = |age: u32| f64::from(age) / f64::from(sample_rate);
+        let (now, then) = (seconds(self.age), seconds(self.age.saturating_add(EVERY)));
+        let places = [(0.0, AHEAD), (APART, -AHEAD)];
+        for (behind, (place, ahead)) in self.behind.iter_mut().zip(places) {
+            let waves = |time: f64| hz / 2.0 * late(self.began + time, place) - ahead / 2.0;
+            let from = if is_first {
+                Line::at(waves(now))
+            } else {
+                *behind
+            };
+            *behind = from.towards(waves(then));
         }
         let all = settings
             .registers
@@ -201,20 +187,26 @@ impl StringMachine {
             self.look_ahead(hz, sample_rate, motion);
         }
         let registers = self.registers;
-        let [itself, first, second] = self.copies.each_mut().map(|copy| {
-            let low = hz / 2.0 * copy.ratio.now();
+        let step = hz / 2.0 / sample_rate;
+        let saws = |phase: f32, step: f32| {
             let (mut sum, mut times) = (0.0, 1.0);
             for register in registers {
                 if register.now() > 0.0 {
-                    let phase = (copy.phase * times).fract();
-                    sum += register.now() * saw_step(phase, low * times, sample_rate).0;
+                    let phase = phase * times;
+                    let phase = phase - phase.floor();
+                    sum +=
+                        register.now() * saw_step(phase, step * times * sample_rate, sample_rate).0;
                 }
                 times *= 2.0;
             }
-            copy.phase = (copy.phase + low / sample_rate).fract();
-            copy.ratio = copy.ratio.next();
             sum
-        });
+        };
+        let itself = saws(self.phase, step);
+        let [first, second] = self
+            .behind
+            .map(|behind| saws(self.phase - behind.now(), step - behind.step()));
+        self.phase = (self.phase + step).fract();
+        self.behind = self.behind.map(Line::next);
         let (dry, late, opening) = (self.dry.now(), self.late.now(), self.opening.now());
         let sides = [
             itself * dry + (first + ACROSS * second) * late,
@@ -243,28 +235,104 @@ impl StringMachine {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Voice;
     use super::*;
+    use serde_json::json;
+
+    const RATE: f32 = 48_000.0;
+
+    fn start(hz: f32, bend: f32, time: f64) -> StringMachine {
+        let params = json!({ "ensemble": 1, "envelope": { "attack": 0, "sustain": 1 } });
+        let settings =
+            StringMachineSettings::read(Params::new(params.as_object().expect("settings")));
+        StringMachine::start(
+            settings,
+            Note {
+                frequency: Some(hz),
+                bend,
+                gate: u32::MAX,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 7,
+                time,
+            },
+        )
+    }
+
+    fn heard(voice: &mut StringMachine, motion: Motion, samples: u32) -> Vec<Frame> {
+        (0..samples)
+            .map(|_| voice.step(RATE, motion).expect("a held note"))
+            .collect()
+    }
+
+    fn at(time: f64) -> Vec<Frame> {
+        heard(&mut start(220.0, 1.0, time), Motion::STILL, 4_800)
+    }
 
     #[test]
-    fn a_late_copy_bends_as_fast_as_it_gets_later() {
-        for place in [0.0, APART] {
-            for n in 0..800_u32 {
-                let time = f64::from(n) / 100.0;
-                let late = |time: f64| f64::from(swing(time, place).1);
-                let slope = (late(time + 0.001) - late(time - 0.001)) / 0.002;
-                let ratio = f64::from(swing(time, place).0);
-                assert!((ratio - (1.0 - slope)).abs() < 1e-4, "{time}: {ratio}");
+    fn the_ensemble_is_where_the_song_is_and_comes_around_after_8_seconds() {
+        for time in [0.0, 1.25, 5.5] {
+            assert_eq!(at(time), at(time + 8.0), "{time} s");
+            for later in [1.0, 4.0, 7.0] {
+                assert_ne!(at(time), at(time + later), "{time} s and {later} more");
             }
         }
     }
 
     #[test]
-    fn the_ensemble_comes_around() {
-        for time in [0.0, 0.3, 1.7, 7.9] {
-            let [now, then] = [time, time + 96.0].map(|time| swing(time, 0.0));
-            assert!((now.0 - then.0).abs() < 1e-6 && (now.1 - then.1).abs() < 1e-8);
+    fn a_moved_note_starts_as_the_one_it_is_moved_to() {
+        let up = Motion {
+            pitch: 2.0,
+            ..Motion::STILL
+        };
+        assert_eq!(
+            heard(&mut start(220.0, 2.0, 1.25), up, 4_800),
+            heard(&mut start(440.0, 1.0, 1.25), Motion::STILL, 4_800)
+        );
+    }
+
+    /// The place of a copy comes from the time alone, so nothing adds up while a key is held.
+    #[test]
+    fn the_copies_are_as_late_after_hours_as_at_first() {
+        for (began, age) in [
+            (0.0, 48_000 * 60),
+            (3.3, u32::MAX - 15),
+            (7.0, (1 << 31) + 160),
+        ] {
+            let mut voice = Voice::StringMachine(start(55.0, 1.0, began));
+            if let Voice::StringMachine(voice) = &mut voice {
+                heard(voice, Motion::STILL, 16);
+                voice.age = age;
+            }
+            voice.hold(RATE);
+            let Voice::StringMachine(mut voice) = voice else {
+                panic!("another voice");
+            };
+            heard(&mut voice, Motion::STILL, 16);
+            let time = began + f64::from(age / 16 + 1) * 16.0 / f64::from(RATE);
+            for ((behind, place), ahead) in
+                voice.behind.iter().zip([0.0, APART]).zip([AHEAD, -AHEAD])
+            {
+                let wanted = 27.5 * late(time, place) - ahead / 2.0;
+                assert!(
+                    (behind.now() - wanted).abs() < 1e-5,
+                    "{age}: {behind:?}, not {wanted}"
+                );
+            }
         }
-        // The copies are never bent the same way by as much.
-        assert!((swing(0.0, 0.0).0 - swing(0.0, APART).0).abs() > 0.005);
+    }
+
+    #[test]
+    fn a_copy_bends_by_at_most_13_cents() {
+        for place in [0.0, APART] {
+            let most = (0..8_000_u32)
+                .map(|n| f64::from(n) / 1_000.0)
+                .map(|time| {
+                    f64::from(late(time + 0.001, place) - late(time - 0.001, place)) / 0.002
+                })
+                .fold(0.0, |most: f64, bend| most.max(bend.abs()));
+            assert!((0.007..0.0076).contains(&most), "{most}");
+        }
     }
 }

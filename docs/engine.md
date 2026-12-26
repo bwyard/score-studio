@@ -75,7 +75,7 @@ A note played harder is brighter on the FM instruments: `touch` is the power of 
 `stringmachine` is built like the string keyboards of the 1970s, but is no copy of one:
 
 - **The registers** `cello`, `viola` and `violin` are saws an octave below the note, at it and an octave above. As in a machine that divides one clock, they are always in step.
-- **The ensemble** of such a machine is a set of delays that get longer and shorter, one swing slow (0.625 a second) and one fast (6 a second). A saw that is late is the same saw at another place in its wave. So nothing is kept: each late copy is a saw that runs up to 13 cents faster or slower, and comes back.
+- **The ensemble** of such a machine is a set of delays that get longer and shorter, one swing slow (0.625 a second) and one fast (6 a second). A saw that is late is the same saw at another place in its wave. So nothing is kept: each late copy is a saw that runs up to 13 cents faster or slower, and comes back. How late it is comes from the time alone, so it never drifts away from the note, however long that is held.
 - **The swings follow the time in the song**, not that of the note, so a whole chord shimmers together, and a song that starts in the middle is where it would have been. Played by hand, they start with each note.
 
 `ensemble` can move. The movement is multiplied with the setting, as with `pressure`.

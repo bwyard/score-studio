@@ -145,47 +145,66 @@ fn high_notes_bring_no_false_low_ones() {
     }
 }
 
-#[test]
-fn the_same_note_again_is_as_loud_and_as_deep_as_before() {
+/// How much the level at the pitch and the whole level of a short note differ when it is played 8 times, in dB.
+fn spread(instrument: &str, params: Value, hz: f64) -> [f64; 2] {
     let decibels = |values: Vec<f64>| {
         let most = values.iter().copied().fold(0.0, f64::max);
         let least = values.iter().copied().fold(f64::MAX, f64::min);
         20.0 * (most / least).log10()
     };
+    let notes: Vec<Value> = (0..8)
+        .map(|n| json!({ "beat": f64::from(n) / 2.0, "frequency": hz, "seconds": 0.2 }))
+        .collect();
+    let engine = Engine::new(
+        bar(&plan(0, vec![track("a", instrument, params, json!(notes))])),
+        SAMPLE_RATE,
+    );
+    let heard: Vec<f32> = frames(engine, at(2.0))
+        .0
+        .iter()
+        .map(|[left, right]| f32::midpoint(*left, *right))
+        .collect();
+    let hits: Vec<&[f32]> = heard.chunks(at(0.25)).map(|hit| &hit[..at(0.2)]).collect();
+    [
+        decibels(hits.iter().map(|hit| level(hit, hz as f32)).collect()),
+        decibels(hits.iter().map(|hit| f64::from(loudness(hit))).collect()),
+    ]
+}
+
+#[test]
+fn the_same_note_again_is_as_loud_and_as_deep_as_before() {
     let instruments = PITCHED.iter().filter(|name| **name != "wavetable");
     for instrument in instruments {
         for hz in [55.0, 110.0, 440.0] {
-            let notes: Vec<Value> = (0..8)
-                .map(|n| json!({ "beat": f64::from(n) / 2.0, "frequency": hz, "seconds": 0.2 }))
-                .collect();
             let params = match *instrument {
                 "hammond" => json!({}),
                 "pluck" | "karplus" | "guitar" | "acoustic-guitar" | "bass-guitar" | "clavinet"
                 | "piano" => {
                     json!({ "envelope": { "release": 0.01 } })
                 }
-                // Its ensemble is there to change the sound from one moment to the next.
+                // Its ensemble is there to change the sound from one moment to the next. It has a test of its own.
                 "stringmachine" => {
                     json!({ "ensemble": 0, "envelope": { "attack": 0.005, "release": 0.01 } })
                 }
                 _ => json!({ "envelope": { "attack": 0.005, "release": 0.01 } }),
             };
-            let engine = Engine::new(
-                bar(&plan(0, vec![track("a", instrument, params, json!(notes))])),
-                SAMPLE_RATE,
-            );
-            let heard: Vec<f32> = frames(engine, at(2.0))
-                .0
-                .iter()
-                .map(|[left, right]| f32::midpoint(*left, *right))
-                .collect();
-            let hits: Vec<&[f32]> = heard.chunks(at(0.25)).map(|hit| &hit[..at(0.2)]).collect();
-            let lowest = decibels(hits.iter().map(|hit| level(hit, hz)).collect());
-            let whole = decibels(hits.iter().map(|hit| f64::from(loudness(hit))).collect());
+            let [lowest, whole] = spread(instrument, params, hz);
             assert!(
                 lowest < 3.0 && whole < 3.0,
                 "{instrument} at {hz} Hz: {lowest} dB, {whole} dB"
             );
+        }
+    }
+}
+
+#[test]
+fn an_ensemble_changes_the_level_of_a_note_only_so_much() {
+    for ensemble in [0.8, 1.0] {
+        for hz in [55.0, 110.0, 440.0] {
+            let params =
+                json!({ "ensemble": ensemble, "envelope": { "attack": 0.005, "release": 0.01 } });
+            let [_, whole] = spread("stringmachine", params, hz);
+            assert!(whole < 7.0, "{ensemble} at {hz} Hz: {whole} dB");
         }
     }
 }

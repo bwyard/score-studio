@@ -312,9 +312,77 @@ fn it_starts_ends_and_is_cut_without_a_click() {
     }
 }
 
-/// The swings are at the same place again when a key is held for hours, and a note is the same however often it is played.
 #[test]
 fn the_same_key_and_seed_give_the_same_samples() {
     let play = || hear(&mut press(&set(&[]), 220.0, RATE), 1.0, RATE);
     assert_eq!(play(), play());
+}
+
+/// The swings are at the same place every 8 seconds.
+#[test]
+fn a_key_that_is_held_for_minutes_keeps_its_low_end() {
+    for hz in [55.0, 220.0] {
+        let mut note = press(&set(&[("ensemble", 1.0)]), hz, RATE);
+        hear(&mut note, 4.0, RATE);
+        let mut low = || {
+            let sound = left(&hear(&mut note, 0.5, RATE));
+            decibels(wave(&sound, 0, hz.into(), RATE).0 as f32)
+        };
+        let first = low();
+        // Half a second each, so the last one is 176 seconds after the first.
+        let later = (0..352).map(|_| low()).last().expect("many");
+        assert!(
+            (first - later).abs() < 0.1,
+            "{hz} Hz: {first} and {later} dB"
+        );
+    }
+}
+
+#[test]
+fn an_ensemble_goes_on_moving() {
+    let mut note = press(&set(&[("ensemble", 1.0)]), 440.0, RATE);
+    hear(&mut note, 5.0, RATE);
+    let sound = left(&hear(&mut note, 3.0, RATE));
+    let levels: Vec<f32> = sound.chunks(2_400).map(loudness).collect();
+    let most = levels.iter().copied().fold(0.0, f32::max);
+    let least = levels.iter().copied().fold(f32::MAX, f32::min);
+    assert!(decibels(most / least) > 2.0, "{levels:?}");
+}
+
+#[test]
+fn a_register_falls_silent_towards_the_highest_pitch() {
+    let level = |register: &str, hz: f32| {
+        let only =
+            ["cello", "viola", "violin"].map(|name| (name, f32::from(u8::from(name == register))));
+        let mut note = press(
+            &set(&[&only[..], &[("brightness", 1.0)]].concat()),
+            hz,
+            RATE,
+        );
+        hear(&mut note, 0.5, RATE);
+        loudness(&left(&hear(&mut note, 0.1, RATE)))
+    };
+    assert!(level("viola", 15_000.0) > 0.01);
+    assert!(level("viola", 19_000.0) < 0.4 * level("viola", 15_000.0));
+    assert!(level("viola", 20_000.0) < 1e-6);
+    assert!(level("violin", 10_000.0) < 1e-6 && level("violin", 7_500.0) > 0.01);
+}
+
+#[test]
+fn a_knob_turns_an_ensemble_down_but_never_above_all_of_it() {
+    let play = |detune: f32| {
+        let key = Key {
+            hz: Some(220.0),
+            velocity: 1.0,
+            seed: 7,
+        };
+        let knobs = Knobs {
+            detune,
+            ..Knobs::default()
+        };
+        let mut note = LiveNote::start(&set(&[("ensemble", 1.0)]), key, knobs, RATE);
+        hear(&mut note, 1.0, RATE)
+    };
+    assert_eq!(play(1.0), play(4.0));
+    assert_ne!(play(1.0), play(0.5));
 }
