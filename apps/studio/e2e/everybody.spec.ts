@@ -65,6 +65,33 @@ const states: Readonly<Record<string, (studio: Studio) => Promise<void>>> = {
     await studio.page.keyboard.press('Control+n')
     await expect(studio.page.getByRole('dialog')).toBeVisible()
   },
+  'words to write': async studio => {
+    await studio.play()
+    await studio.nextBar()
+    await studio.add('bass(\'a2\')')
+    await studio.page.keyboard.type('.c')
+    await expect(studio.page.getByRole('listbox')).toBeVisible()
+    await studio.page.keyboard.press('ArrowDown')
+    await expect(studio.page.getByText('Low is dark, high is open.')).toBeVisible()
+  },
+  'what a word does': async studio => {
+    await studio.write("kick('x*4').vol(.5)")
+    await studio.page.keyboard.press('ArrowLeft')
+    await studio.page.keyboard.press('F2')
+    await expect(studio.page.getByRole('button', { name: 'Read more' })).toBeVisible()
+  },
+  'the guide': async studio => {
+    await studio.play()
+    await studio.nextBar()
+    await studio.page.getByRole('button', { name: 'Guide', exact: true }).click()
+    await expect(studio.page.getByRole('searchbox')).toBeFocused()
+  },
+  'a word in the guide': async studio => {
+    await studio.page.getByRole('button', { name: 'Guide', exact: true }).click()
+    await studio.page.keyboard.type('filter')
+    await studio.page.getByRole('complementary').getByRole('button', { name: /^\.cut / }).first().click()
+    await studio.page.getByText('More about it').click()
+  },
   'finding a word': async studio => {
     await studio.page.keyboard.press('Control+f')
     await expect(studio.page.getByPlaceholder('Find')).toBeVisible()

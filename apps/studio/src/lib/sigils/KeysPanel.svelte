@@ -9,6 +9,7 @@
   const main = $derived(isMac ? 'Cmd' : 'Ctrl')
   /** These come with the editor. */
   const inEditor = $derived([
+    { about: 'Suggest words', ways: [['Ctrl', 'Space']] },
     { about: 'Leave the editor', ways: [['Tab']] },
     { about: 'Move a line in', ways: [[main, ']']] },
     { about: 'Put // in front of a line, or take it away', ways: [[main, '/']] },

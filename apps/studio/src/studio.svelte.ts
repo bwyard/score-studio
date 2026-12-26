@@ -8,6 +8,8 @@ import { tick } from 'svelte'
 import { createSongEditor } from './editor/editor.js'
 import type { SongEditor } from './editor/editor.js'
 import type { SongHelp } from './editor/help.js'
+import { createGuide } from './guide/guide.svelte.js'
+import type { Guide } from './guide/guide.svelte.js'
 import { EXAMPLES, newSong } from './examples.js'
 import { soonAfter } from './keeper.js'
 import type { Outside } from './outside.js'
@@ -18,6 +20,7 @@ import type { Sounding } from './sounding.svelte.js'
 /** What the parts of the window show and do. */
 export type Studio = {
   readonly editor: SongEditor
+  readonly guide: Guide
   readonly desk: Desk
   readonly status: Status
   readonly sounding: Sounding
@@ -136,8 +139,10 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
       tellDesk({ type: 'edited' })
       check.soon()
     },
+    onmore: id => { guide.open(id) },
     ...(help === undefined ? {} : { help }),
   })
+  const guide = createGuide(editor)
   const sounding = followSound(editor.light)
 
   const fetchFrom: { readonly [From in Destination['from']]: (to: Extract<Destination, { readonly from: From }>) => Promise<OpenedSong | undefined> } = {
@@ -217,10 +222,13 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     save: () => { tellDesk({ type: 'saves', as: 'here' }) },
     saveAs: () => { tellDesk({ type: 'saves', as: 'another' }) },
     keys: () => { tellDesk({ type: 'shows', panel: 'keys' }) },
+    explain: editor.explain,
+    guide: () => { guide.open() },
   }
 
   return {
     editor,
+    guide,
     sounding,
     get desk() { return desk },
     get status() { return status },

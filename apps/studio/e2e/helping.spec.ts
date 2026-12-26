@@ -1,0 +1,145 @@
+import type { Locator } from '@playwright/test'
+import { expect, test } from './window.ts'
+import type { Studio } from './window.ts'
+
+const list = ({ page }: Studio): Locator => page.getByRole('listbox')
+const guide = ({ page }: Studio): Locator => page.getByRole('complementary', { name: 'Guide' })
+const guideButton = ({ page }: Studio): Locator => page.getByRole('button', { name: 'Guide', exact: true })
+const lastLine = ({ code }: Studio): Locator => code.locator('.cm-line').last()
+
+test('Enter is a new line until somebody goes to a word of the list', async ({ studio }) => {
+  const { page } = studio
+  await studio.write('')
+  await page.keyboard.type('kic')
+  await expect(list(studio)).toBeVisible()
+  await expect(list(studio).getByRole('option', { selected: true })).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(studio.code.locator('.cm-line')).toHaveText(['kic', ''])
+
+  await page.keyboard.type('kic')
+  await expect(list(studio)).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(list(studio).getByRole('option', { selected: true })).toContainText('kick')
+  await page.keyboard.press('Enter')
+  await expect(lastLine(studio)).toHaveText(/^kick\(.*\)$/)
+  await expect(list(studio)).toBeHidden()
+})
+
+test('a screen reader follows the list from the code', async ({ studio }) => {
+  const { page } = studio
+  await studio.write('')
+  await page.keyboard.type('kic')
+  await expect(studio.code).toHaveAttribute('aria-controls', (await list(studio).getAttribute('id'))!)
+  await expect(page.locator('.cm-announced')).toHaveText(/^\d+ suggestions?$/)
+  await page.keyboard.press('ArrowDown')
+  const id = await list(studio).getByRole('option', { selected: true }).getAttribute('id')
+  await expect(studio.code).toHaveAttribute('aria-activedescendant', id!)
+})
+
+test('the arrow keys reach the end of a list that scrolls', async ({ studio }) => {
+  const { page } = studio
+  await page.setViewportSize({ width: 720, height: 390 })
+  await studio.write("bass('a2').")
+  await page.keyboard.press('Control+Space')
+  const last = list(studio).getByRole('option').last()
+  await expect(last).toBeVisible()
+  await expect(last).not.toBeInViewport()
+  await page.keyboard.press('ArrowUp')
+  await expect(last).toHaveAttribute('aria-selected', 'true')
+  await expect(last).toBeInViewport()
+})
+
+test('Escape closes the list and keeps what was typed', async ({ studio }) => {
+  await studio.write('')
+  await studio.page.keyboard.type('sna')
+  await expect(list(studio)).toBeVisible()
+  await studio.page.keyboard.press('Escape')
+  await expect(list(studio)).toBeHidden()
+  await expect(lastLine(studio)).toHaveText('sna')
+})
+
+test('a word is imported in a song with imports', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("import { Song } from '@score/dsl'\nexport default Song({ tracks: [] })\nconst part = ")
+  await page.keyboard.type('Snar')
+  await expect(list(studio)).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(studio.code.locator('.cm-line').first()).toHaveText("import { Song, Snare } from '@score/dsl'")
+  await expect(lastLine(studio)).toHaveText(/^const part = Snare\(/)
+})
+
+test('the list never covers Run and Stop', async ({ studio }) => {
+  for (const [width, height] of [[390, 844], [720, 390], [1440, 900]] as const) {
+    await studio.page.setViewportSize({ width, height })
+    await studio.write('\n'.repeat(40))
+    await studio.page.keyboard.type("bass('a2').c")
+    await expect(list(studio)).toBeVisible()
+    await studio.page.keyboard.press('ArrowDown')
+    const box = await list(studio).boundingBox()
+    const run = await studio.page.getByRole('button', { name: 'Play' }).boundingBox()
+    expect(box!.y + box!.height).toBeLessThanOrEqual(run!.y)
+    await studio.page.keyboard.press('Escape')
+  }
+})
+
+test('pointing at a word tells what it does, and the guide has the rest', async ({ studio }) => {
+  await studio.code.getByText('synth').first().hover()
+  const more = studio.page.getByRole('button', { name: 'Read more' })
+  await expect(studio.page.getByText('A plain synth with a saw wave.')).toBeVisible()
+  await more.click()
+  await expect(guide(studio).getByRole('heading', { name: 'synth' })).toBeFocused()
+})
+
+test('F2 tells and says what the word by the cursor does', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("kick('x*4').degrade(.3)")
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('F2')
+  await expect(page.getByRole('button', { name: 'Read more' })).toBeVisible()
+  await expect(page.locator('.cm-announced')).toContainText('.degrade')
+  await expect(studio.code).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Read more' })).toBeHidden()
+})
+
+test('the guide is closed at first, and a key and a button open it', async ({ studio }) => {
+  const { page } = studio
+  await expect(guide(studio)).toBeHidden()
+  await page.keyboard.press('Shift+F2')
+  await expect(guide(studio)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(guide(studio)).toBeHidden()
+  await expect(studio.code).toBeFocused()
+  await guideButton(studio).click()
+  await expect(guide(studio)).toBeVisible()
+  await expect(guideButton(studio)).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Close the guide' }).click()
+  await expect(studio.code).toBeFocused()
+})
+
+test('a word that somebody searched goes in where the cursor is', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("kick('x*4')")
+  await guideButton(studio).click()
+  await page.getByRole('searchbox').fill('louder')
+  await expect(guide(studio).getByRole('status')).toHaveText(/^\d+ found$/)
+  await guide(studio).getByRole('button', { name: /^\.vol / }).click()
+  await expect(guide(studio)).toContainText('Set how loud it is.')
+  await guide(studio).getByRole('button', { name: 'Insert .vol' }).click()
+  await expect(lastLine(studio)).toHaveText(/^kick\('x\*4'\)\.vol\(/)
+  await expect(studio.code).toBeFocused()
+})
+
+test('an example goes on a line of its own, and plays', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("kick('x*4')")
+  await guideButton(studio).click()
+  await page.getByRole('searchbox').fill('cut')
+  await guide(studio).getByRole('button', { name: /^\.cut / }).click()
+  await guide(studio).getByRole('button', { name: /^Insert bass/ }).first().click()
+  await expect(studio.code.locator('.cm-line')).toHaveText(["kick('x*4')", /^bass\(/])
+  await studio.play()
+  await studio.nextBar()
+  await expect(studio.tracks).toContainText('bass')
+})
