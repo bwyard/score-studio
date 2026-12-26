@@ -69,3 +69,29 @@ export const switchTrack = (code: string, action: Switch, name: string, isOn: bo
  */
 export const withChanges = (text: string, changes: ReadonlyArray<TextChange>): string =>
   changes.reduceRight((sofar, { from, to, insert }) => sofar.slice(0, from) + insert + sofar.slice(to), text)
+
+const sameFrom = (a: string, b: string): number => {
+  const differs = a.split('').findIndex((_, i) => a[i] !== b[i])
+  return differs === -1 ? Math.min(a.length, b.length) : Math.min(differs, b.length)
+}
+
+const backwards = (text: string): string => text.split('').reverse().join('')
+
+/**
+ * Find what makes one text out of another: the piece between what they start with and what they end with.
+ *
+ * @param text - The text.
+ * @param wanted - What it should be.
+ * @returns What to change. Nothing when they are the same.
+ *
+ * @example
+ * ```ts
+ * changeBetween('vol(.8)', 'vol(.5)') // → [{ from: 5, to: 6, insert: '5' }]
+ * ```
+ */
+export const changeBetween = (text: string, wanted: string): ReadonlyArray<TextChange> => {
+  if (text === wanted) return []
+  const start = sameFrom(text, wanted)
+  const end = sameFrom(backwards(text.slice(start)), backwards(wanted.slice(start)))
+  return [{ from: start, to: text.length - end, insert: wanted.slice(start, wanted.length - end) }]
+}

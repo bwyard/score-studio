@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { hasSwitches, switched, switchTrack, withChanges } from '../src/index.js'
+import { changeBetween, hasSwitches, switched, switchTrack, withChanges } from '../src/index.js'
 import type { Switch } from '../src/index.js'
 import { newRoom } from './rooms.js'
 
@@ -46,10 +46,10 @@ describe('muting and soloing in the code', () => {
     expect(hasSwitches("// about import\nkick('import')")).toBe(true)
   })
 
-  it('leaves a song as it was after it is turned on and off, and does nothing twice', () => {
+  it('leaves a song as it was after it is turned on and off, and does nothing twice', async () => {
     const line = fc.constantFrom("kick('x')", "mute('hat')", "solo('bass kick2')", '// words', 'broken(', '')
     const songs = fc.array(line, { maxLength: 8 }).map(lines => `${lines.join('\n')}\n`)
-    fc.assert(fc.property(songs, fc.constantFrom<Switch>('mute', 'solo'), (song, action) => {
+    await fc.assert(fc.property(songs, fc.constantFrom<Switch>('mute', 'solo'), (song, action) => {
       const on = flip(song, action, 'kick', true)
       expect(switched(on, action).has('kick')).toBe(true)
       expect(flip(on, action, 'kick', true)).toBe(on)
@@ -61,5 +61,21 @@ describe('muting and soloing in the code', () => {
     const code = flip("kick('x*4')\nhat('x*8')\n", 'mute', 'hat', true)
     const { bars } = await newRoom().ask({ type: 'start', song: { code } })
     expect(bars[0]?.score.tracks.map(({ name, silent }) => [name, silent])).toEqual([['kick', false], ['hat', true]])
+  })
+})
+
+describe('the change between two texts', () => {
+  it('is only the piece that differs', () => {
+    expect(changeBetween('vol(.8)', 'vol(.5)')).toEqual([{ from: 5, to: 6, insert: '5' }])
+    expect(changeBetween('x x', 'x x x')).toEqual([{ from: 3, to: 3, insert: ' x' }])
+    expect(changeBetween('same', 'same')).toEqual([])
+  })
+
+  it('makes the one out of the other, whatever is in them', async () => {
+    const text = fc.string({ unit: fc.constantFrom('a', 'b', ' ', '\n', '🎹', 'é'), maxLength: 12 })
+    await fc.assert(fc.property(text, text, text, text, (start, one, other, end) => {
+      const [before, after] = [start + one + end, start + other + end]
+      expect(withChanges(before, changeBetween(before, after))).toBe(after)
+    }))
   })
 })

@@ -131,3 +131,24 @@ export const intentOf = ({ row, cell }: Spot): Intent => {
   const to = firstOf(cell?.written) ?? row.track.nameAt
   return to === undefined ? { is: 'nothing' } : { is: 'go', to }
 }
+
+/**
+ * The steps of a row that something starts on.
+ *
+ * @param row - The row.
+ * @returns Sixteenths, counted from 0.
+ */
+export const hitsOf = ({ cells }: Row): ReadonlyArray<number> => cells.map(({ step }) => step)
+
+/**
+ * A row with other hits, for steps that somebody clicked and that are not heard yet.
+ *
+ * @param row - The row.
+ * @param hits - Sixteenths, counted from 0.
+ * @returns The row. What it had already stays as it was.
+ */
+export const withHits = (row: Row, hits: ReadonlyArray<number>): Row => ({
+  ...row,
+  cells: [...hits].sort((a, b) => a - b).map(step => row.cells.find(cell => cell.step === step)
+    ?? { track: row.track.id, beat: step / STEPS_PER_BEAT, step, span: HIT, level: 1, written: { is: 'nowhere' } }),
+})

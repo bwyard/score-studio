@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heldOver, intentOf, rowsOf, spotAt } from '../src/index.js'
+import { heldOver, HIT, hitsOf, intentOf, rowsOf, spotAt, withHits } from '../src/index.js'
 import type { Score, ScoreTrack } from '../src/index.js'
 import { newRoom } from './rooms.js'
 
@@ -86,5 +86,21 @@ describe('a note that is longer than its bar', () => {
 
   it('is not shown when nobody hears it', () => {
     expect(heldOver(scoreWith(track([{ beat: 2, length: 9 }], { silent: true }))).size).toBe(0)
+  })
+})
+
+describe('steps that somebody clicked', () => {
+  const row = rowWith([{ beat: 0, level: 0.5 }, { beat: 2, length: 1 }])
+
+  it('are in the row, and what it had already stays as it was', () => {
+    const clicked = withHits(row, [12, 8, 0])
+    expect(hitsOf(clicked)).toEqual([0, 8, 12])
+    expect(clicked.cells.slice(0, 2)).toEqual(row.cells)
+    expect(clicked.cells[2]).toEqual({ track: 'a', beat: 3, step: 12, span: HIT, level: 1, written: { is: 'nowhere' } })
+  })
+
+  it('can take everything out, and change nothing', () => {
+    expect(withHits(row, []).cells).toEqual([])
+    expect(withHits(row, hitsOf(row))).toEqual(row)
   })
 })
