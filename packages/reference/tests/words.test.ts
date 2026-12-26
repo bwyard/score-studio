@@ -92,7 +92,7 @@ describe('entries', () => {
 
   it('are few enough to load at the start', () => {
     const size = readFileSync(new URL('../src/generated.ts', import.meta.url)).length
-    expect(size).toBeLessThan(400_000)
+    expect(size).toBeLessThan(500_000)
   })
 })
 

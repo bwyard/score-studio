@@ -17,7 +17,7 @@ import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
-  Bass808Props, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
+  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -678,6 +678,36 @@ export const SyncLead = (pitch?: string | SyncLeadProps): ChainablePart =>
  */
 export const Piano = (pitch?: string | PianoProps): ChainablePart =>
   createPart({ instrumentType: 'piano', ...pitched(pitch) })
+
+/**
+ * A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)
+ * Bowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)
+ * ```
+ */
+export const Bowed = (pitch?: string | BowedProps): ChainablePart =>
+  createPart({ instrumentType: 'bowed', ...pitched(pitch) })
+
+/**
+ * A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.
+ *
+ * @param pitch - Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Blown('d5@2 a4 f5').breath(0.7).air(0.6)
+ * Blown('d3 - a3 -').sound('clarinet').breath(0.2)
+ * ```
+ */
+export const Blown = (pitch?: string | BlownProps): ChainablePart =>
+  createPart({ instrumentType: 'blown', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.

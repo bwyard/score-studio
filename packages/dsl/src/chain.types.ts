@@ -1023,7 +1023,8 @@ export type SoundMethods<T> = {
 
 /**
  * Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
- * where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune and drive multiply.
+ * where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure and
+ * breath multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
  */
 export type MovementMethods<T> = {
   /**

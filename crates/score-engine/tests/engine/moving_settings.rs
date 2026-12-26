@@ -64,6 +64,18 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "drive": 4 }),
         ),
         (
+            "bowed",
+            "drive",
+            json!({ "pressure": 0.8 }),
+            json!({ "pressure": 0.4 }),
+        ),
+        (
+            "blown",
+            "drive",
+            json!({ "breath": 0.8 }),
+            json!({ "breath": 0.4 }),
+        ),
+        (
             "bass-303",
             "resonance",
             json!({ "resonance": 20 }),
