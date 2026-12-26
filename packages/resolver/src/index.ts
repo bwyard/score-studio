@@ -14,9 +14,11 @@ import { settle } from './time.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
+export { originOf } from './notes.js'
 export { chanceFrom } from './random.js'
 export type { Chance } from './random.js'
 export { startsAfter } from './starts.js'
+export type { Origin } from './steps.js'
 export type { Starts } from './starts.js'
 export { unheard } from './unheard.js'
 

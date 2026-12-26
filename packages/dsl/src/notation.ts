@@ -17,6 +17,33 @@ export type PhraseEvent = {
 /** A pattern written as text, once it has been read. It loops after `bars`. */
 export type Phrase = { readonly bars: number; readonly events: ReadonlyArray<PhraseEvent> }
 
+/** The characters of a text that something came from. */
+export type TextPlace = { readonly text: string; readonly from: number; readonly to: number }
+
+/** Where events were written. Beside them, because an event is data and two of them that sound the same are the same. */
+const written = new WeakMap<PhraseEvent, TextPlace>()
+
+/**
+ * Find what a person wrote to get an event, to show it while it sounds.
+ *
+ * @param event - An event of a phrase.
+ * @returns The text and the characters in it, or `undefined` when it was not written as text.
+ *
+ * @example
+ * ```ts
+ * placeInText(readPhrase('x ~ a2').events[1]) // → { text: 'x ~ a2', from: 4, to: 6 }
+ * ```
+ */
+export const placeInText = (event: PhraseEvent): TextPlace | undefined => written.get(event)
+
+const writtenAt = (event: PhraseEvent, place: TextPlace | undefined): PhraseEvent => {
+  if (place !== undefined) written.set(event, place)
+  return event
+}
+
+/** The same event with something else about it. It was still written in the same place. */
+const changed = (event: PhraseEvent, change: Partial<PhraseEvent>): PhraseEvent => writtenAt({ ...event, ...change }, placeInText(event))
+
 const MOST_EVENTS = 4096
 const MOST_BARS = 256
 const MOST_REPEATS = 64
@@ -44,7 +71,8 @@ const commonMultiple = (a: number, b: number): number => a / commonDivisor(a, b)
 const periodOf = (pieces: ReadonlyArray<Piece>): number => pieces.reduce((period, piece) => commonMultiple(period, piece.period), 1)
 
 const rest: Piece = { period: 1, play: () => [] }
-const sound = (value: number | string): Piece => ({ period: 1, play: (_bar, { at, length }) => [{ at, length, value }] })
+const sound = (value: number | string, place: TextPlace): Piece =>
+  ({ period: 1, play: (_bar, { at, length }) => [writtenAt({ at, length, value }, place)] })
 
 const inOrder = (items: ReadonlyArray<Item>): Piece => {
   const total = items.reduce((sum, { weight }) => sum + weight, 0)
@@ -74,14 +102,15 @@ const repeated = (times: number, piece: Piece): Piece => ({
 
 const sometimes = (chance: number, piece: Piece): Piece => ({
   ...piece,
-  play: (bar, span) => piece.play(bar, span).map(event => ({ ...event, chance: chance * (event.chance ?? 1) })),
+  play: (bar, span) => piece.play(bar, span).map(event => changed(event, { chance: chance * (event.chance ?? 1) })),
 })
 
 // ── Reading ───────────────────────────────────────────────────────────────────
 
 /** An open bracket, with the layers before the last comma and the items after it. */
 type Frame = { readonly open: '' | '[' | '<'; readonly layers: ReadonlyArray<Piece>; readonly items: ReadonlyArray<Item> }
-type Reading = { readonly frame: Frame; readonly outer: ReadonlyArray<Frame> }
+/** `place` is where the token is that is being read. */
+type Reading = { readonly frame: Frame; readonly outer: ReadonlyArray<Frame>; readonly place: TextPlace }
 
 const TOKEN = /\s+|\||[[\]<>,]|[*@!][\d.]+|\?[\d.]*|\([^)]*\)|[^\s[\]<>,*@!?()|]+|./g
 const MARKS = /^[xX10\-.~_]+$/
@@ -104,19 +133,25 @@ const longer = (reading: Reading, token: string, by: (weight: number) => number)
 
 const HITS = /[xX1]/
 const addMark = (reading: Reading, mark: string): Reading =>
-  mark === '_' ? longer(reading, '_', weight => weight + 1) : append(reading, { piece: HITS.test(mark) ? sound(1) : rest, weight: 1 })
+  mark === '_' ? longer(reading, '_', weight => weight + 1) : append(reading, { piece: HITS.test(mark) ? sound(1, reading.place) : rest, weight: 1 })
+
+/** Each mark in a row has a place of its own. */
+const addRow = (reading: Reading, marks: string): Reading => {
+  const { text, from } = reading.place
+  return Array.from(marks).reduce((sofar, mark, i) => addMark({ ...sofar, place: { text, from: from + i, to: from + i + 1 } }, mark), reading)
+}
 
 const addMarks = (reading: Reading, marks: string): Reading => {
   // Between < and > a row of hits is one turn.
-  if (reading.frame.open !== '<' || marks.length === 1) return Array.from(marks).reduce(addMark, reading)
-  const { frame } = Array.from(marks).reduce(addMark, { frame: newFrame('['), outer: [] })
+  if (reading.frame.open !== '<' || marks.length === 1) return addRow(reading, marks)
+  const { frame } = addRow({ frame: newFrame('['), outer: [], place: reading.place }, marks)
   return append(reading, { piece: inOrder(frame.items), weight: 1 })
 }
 
 const addWord = (reading: Reading, word: string): Reading => {
   if (MARKS.test(word)) return addMarks(reading, word)
   if (/^r$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
-  return append(reading, { piece: sound(noteName(word) ?? chordName(word) ?? refuse(`"${word}" is not a step`, word)), weight: 1 })
+  return append(reading, { piece: sound(noteName(word) ?? chordName(word) ?? refuse(`"${word}" is not a step`, word), reading.place), weight: 1 })
 }
 
 const chordName = (word: string): string | undefined =>
@@ -133,7 +168,7 @@ const hasSteps = (text: string): boolean => {
 }
 
 const addStep = (reading: Reading, word: string): Reading =>
-  WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word))), weight: 1 }) : addWord(reading, word)
+  WHOLE.test(word) ? append(reading, { piece: sound(String(Number(word)), reading.place), weight: 1 }) : addWord(reading, word)
 
 /** Finish what is between two commas. */
 const layerOf = ({ open, items }: Frame): Piece => {
@@ -146,7 +181,7 @@ const close = (reading: Reading, token: string): Reading => {
   const parent = outer[0]
   if (parent === undefined) return refuse(`"${token}" closes nothing`, token)
   if (CLOSES[frame.open] !== token) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}", not "${token}"`, token)
-  return append({ frame: parent, outer: outer.slice(1) }, { piece: together([...frame.layers, layerOf(frame)]), weight: 1 })
+  return append({ ...reading, frame: parent, outer: outer.slice(1) }, { piece: together([...frame.layers, layerOf(frame)]), weight: 1 })
 }
 
 const nextLayer = (reading: Reading): Reading => {
@@ -181,8 +216,8 @@ const chanceIn = (token: string): number => {
 type Read = (reading: Reading, token: string) => Reading
 
 const READERS: Readonly<Record<string, Read>> = {
-  '[': ({ frame, outer }) => ({ frame: newFrame('['), outer: [frame, ...outer] }),
-  '<': ({ frame, outer }) => ({ frame: newFrame('<'), outer: [frame, ...outer] }),
+  '[': ({ frame, outer, place }) => ({ frame: newFrame('['), outer: [frame, ...outer], place }),
+  '<': ({ frame, outer, place }) => ({ frame: newFrame('<'), outer: [frame, ...outer], place }),
   ']': close,
   '>': close,
   ',': nextLayer,
@@ -206,7 +241,10 @@ const lengthOf = (piece: Piece, text: string): number =>
   piece.period <= MOST_BARS ? piece.period : refuse(`"${text}" takes too many bars before it repeats`, text)
 
 const readText = (text: string, read: Read): Phrase => {
-  const { frame, outer } = (text.match(TOKEN) ?? []).reduce<Reading>(read, { frame: newFrame(''), outer: [] })
+  const nowhere: TextPlace = { text, from: 0, to: 0 }
+  const { frame, outer } = Array.from(text.matchAll(TOKEN)).reduce<Reading>(
+    (reading, { 0: token, index }) => read({ ...reading, place: { text, from: index, to: index + token.length } }, token),
+    { frame: newFrame(''), outer: [], place: nowhere })
   if (outer.length > 0) return refuse(`"${frame.open}" needs "${CLOSES[frame.open] ?? ''}"`, text)
   const piece = together([...frame.layers, layerOf(frame)])
   const bars = lengthOf(piece, text)
@@ -256,7 +294,7 @@ const addNumber = (reading: Reading, word: string): Reading => {
   if (word === '_') return longer(reading, word, weight => weight + 1)
   if (/^[~r]$/i.test(word)) return append(reading, { piece: rest, weight: 1 })
   const value = Number(word)
-  return append(reading, { piece: sound(Number.isFinite(value) ? value : refuse(`"${word}" is not a number`, word)), weight: 1 })
+  return append(reading, { piece: sound(Number.isFinite(value) ? value : refuse(`"${word}" is not a number`, word), reading.place), weight: 1 })
 }
 
 /**
@@ -281,7 +319,7 @@ export const readValues = (text: string): Phrase => {
 }
 
 const addSetting = (reading: Reading, word: string): Reading =>
-  /^[a-z]{2,}$/i.test(word) ? append(reading, { piece: sound(word), weight: 1 }) : addNumber(reading, word)
+  /^[a-z]{2,}$/i.test(word) ? append(reading, { piece: sound(word, reading.place), weight: 1 }) : addNumber(reading, word)
 
 /**
  * Read text for a setting of an instrument, which can also have words. Otherwise the same as {@link readValues}.
@@ -332,13 +370,13 @@ const around = (at: number, total: number): number => {
 /** Turn every bar round. A note starts where it used to end, so it stays on its beat. */
 export const reversedPhrase = ({ bars, events }: Phrase): Phrase => phraseOf(bars, events.map(event => {
   const bar = Math.floor(event.at / STEPS_PER_BAR) * STEPS_PER_BAR
-  return { ...event, at: bar + around(bar - event.at - event.length, STEPS_PER_BAR) }
+  return changed(event, { at: bar + around(bar - event.at - event.length, STEPS_PER_BAR) })
 }))
 
 /** Forwards, then backwards. */
 export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => {
   const total = bars * STEPS_PER_BAR
-  return phraseOf(2 * bars, [...events, ...events.map(event => ({ ...event, at: total + around(-event.at - event.length, total) }))])
+  return phraseOf(2 * bars, [...events, ...events.map(event => changed(event, { at: total + around(-event.at - event.length, total) }))])
 }
 
 /**
@@ -356,7 +394,7 @@ export const mirroredPhrase = ({ bars, events }: Phrase): Phrase => {
 export const shiftedPhrase = (phrase: Phrase, by: number): Phrase => {
   const { bars, events } = phrase
   const total = bars * STEPS_PER_BAR
-  return phraseOf(bars, events.map(event => ({ ...event, at: around(event.at + by, total) })))
+  return phraseOf(bars, events.map(event => changed(event, { at: around(event.at + by, total) })))
 }
 
 /** Hits where nothing started, in 16ths. */
@@ -380,7 +418,7 @@ export const namesIn = ({ events }: Phrase): ReadonlyArray<string> =>
  * onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
  * ```
  */
-export const onlyHits = (phrase: Phrase): Phrase => ({ bars: phrase.bars, events: phrase.events.map(event => ({ ...event, value: 1 })) })
+export const onlyHits = (phrase: Phrase): Phrase => ({ bars: phrase.bars, events: phrase.events.map(event => changed(event, { value: 1 })) })
 
 /** The most steps in a bar that a list can have. */
 const FINEST = 192

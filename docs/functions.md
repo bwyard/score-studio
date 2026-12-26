@@ -434,6 +434,18 @@ Returns: A phrase without pitches.
 onlyHits(readPhrase('a2 c3')).events.map(({ value }) => value)  // → [1, 1]
 ```
 
+### `placeInText(event)`
+
+Find what a person wrote to get an event, to show it while it sounds.
+
+- `event`: An event of a phrase.
+
+Returns: The text and the characters in it, or `undefined` when it was not written as text.
+
+```js
+placeInText(readPhrase('x ~ a2').events[1]) // → { text: 'x ~ a2', from: 4, to: 6 }
+```
+
 ### `readPhrase(text)`
 
 Read a pattern written as text. It fills one bar, however many steps it has.
