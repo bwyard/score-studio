@@ -1,6 +1,6 @@
 [package]
 name = "score-effects"
-description = "Reverb, echo, chorus, flanger, phaser, distortion and a limiter that can be turned while they play"
+description = "Reverb, echo, chorus, flanger, phaser, distortion, a limiter and grains that can be turned while they play"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 prime-osc.workspace = true
+prime-random.workspace = true
 
 [lints]
 workspace = true

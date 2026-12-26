@@ -2,7 +2,8 @@
 
 use score_effects::{
     Chorus, ChorusSettings, Curve, Distortion, DistortionSettings, Echo, EchoSettings, Flanger,
-    FlangerSettings, Limiter, LimiterSettings, Phaser, PhaserSettings, Reverb, ReverbSettings,
+    FlangerSettings, Grains, GrainsSettings, Limiter, LimiterSettings, Phaser, PhaserSettings,
+    Reverb, ReverbSettings,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -42,6 +43,7 @@ fn turning_every_setting_never_allocates_or_frees() {
     let mut chorus = Chorus::new(ChorusSettings::default(), 48_000.0);
     let mut flanger = Flanger::new(FlangerSettings::default(), 48_000.0);
     let mut phaser = Phaser::new(PhaserSettings::default(), 48_000.0);
+    let mut grains = Grains::new(GrainsSettings::default(), 4.0, 1, 48_000.0);
     let before = CALLS.with(Cell::get);
     assert!(before > 0, "nothing is counted");
     for n in 0..20_000_u16 {
@@ -87,7 +89,6 @@ fn turning_every_setting_never_allocates_or_frees() {
             stages: 12.0 * x,
             feedback: x,
         };
-        reverb.step(echo.step([x; 2], echoes), room);
         distortion.step([x; 2], bent);
         limiter.step([x; 2], limits);
         phaser.step([x; 2], phaser_settings);
@@ -96,6 +97,17 @@ fn turning_every_setting_never_allocates_or_frees() {
         flanger.step_at([x; 2], flanger_settings, f64::from(x));
         chorus.step([x; 2], chorus_settings);
         chorus.step_at([x; 2], chorus_settings, f64::from(x));
+        let pieces = GrainsSettings {
+            amount: x,
+            time: 9.0 * x,
+            size: 0.5 * x,
+            density: 16.0 * x,
+            pitch: 48.0 * x - 24.0,
+            scatter: x,
+            spread: x,
+            freeze: n % 3_000 > 2_000,
+        };
+        reverb.step(echo.step(grains.step([x; 2], pieces), echoes), room);
         if n % 1_000 == 0 {
             reverb.silence();
             echo.silence();
@@ -111,6 +123,8 @@ fn turning_every_setting_never_allocates_or_frees() {
             phaser.jump_to(phaser_settings);
             flanger.jump_to(flanger_settings);
             chorus.jump_to(chorus_settings);
+            grains.silence();
+            grains.jump_to(pieces);
         }
     }
     assert_eq!(CALLS.with(Cell::get), before);

@@ -1,9 +1,23 @@
-//! Effects, one stereo frame at a time: [`Reverb`], [`Echo`], [`Chorus`], [`Flanger`], [`Phaser`], [`Distortion`] and
-//! [`Limiter`].
+//! Effects, one stereo frame at a time: [`Reverb`], [`Echo`], [`Chorus`], [`Flanger`], [`Phaser`], [`Distortion`],
+//! [`Limiter`] and [`Grains`].
 //!
 //! An effect takes all of its memory in `new`. After that nothing allocates, so `step` can run on an audio thread. The
 //! settings are given with every frame, and a changed one glides to its new value instead of
 //! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//!
+//! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled when
+//! it begins.
+//!
+//! ```
+//! use score_effects::{Grains, GrainsSettings};
+//!
+//! let cloud = GrainsSettings { pitch: 12.0, density: 8.0, ..GrainsSettings::default() };
+//! let mut grains = Grains::new(cloud, 4.0, 1, 48_000.0);
+//! let playing = grains.step([0.5; 2], cloud);
+//! // From here on it plays on from what it has heard.
+//! let held = grains.step([0.0; 2], GrainsSettings { freeze: true, ..cloud });
+//! # assert!(playing[0] > 0.0 && held[0].is_finite());
+//! ```
 //!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
@@ -69,6 +83,7 @@ mod distortion;
 mod echo;
 mod flanger;
 mod glide;
+mod grains;
 mod limiter;
 mod past;
 mod phaser;
@@ -81,6 +96,7 @@ pub use chorus::{Chorus, ChorusSettings};
 pub use distortion::{Curve, Distortion, DistortionSettings};
 pub use echo::{Echo, EchoSettings, beats};
 pub use flanger::{Flanger, FlangerSettings};
+pub use grains::{Grains, GrainsSettings};
 pub use limiter::{Limiter, LimiterSettings};
 pub use past::Past;
 pub use phaser::{Phaser, PhaserSettings};
