@@ -206,26 +206,29 @@ fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
     let flanger = |params: Value| json!({ "effect": "flanger", "params": params });
     let phaser = |params: Value| json!({ "effect": "phaser", "params": params });
     let ceiling = |level: i8| json!({ "effect": "limiter", "params": { "ceiling": level } });
-    let turns = [
+    // These bend the tone more, or make it louder, once they are turned. They are compared with that too.
+    let bending = [
         (warm(0.1), warm(0.9)),
-        (warm(0.9), warm(0.1)),
-        (ceiling(-30), ceiling(-40)),
         (ceiling(-40), ceiling(-30)),
-        (phaser(json!({ "mix": 0 })), phaser(json!({ "mix": 0.5 }))),
         (
             phaser(json!({})),
             phaser(json!({ "rate": 2, "depth": 0.9, "stages": 9, "feedback": 0.8 })),
         ),
-        (flanger(json!({ "mix": 0 })), flanger(json!({ "mix": 0.5 }))),
         (
             flanger(json!({})),
             flanger(json!({ "rate": 2, "depth": 0.9, "feedback": 0.8 })),
         ),
-        (chorus(json!({ "mix": 0 })), chorus(json!({ "mix": 0.5 }))),
         (
             chorus(json!({})),
             chorus(json!({ "rate": 3, "depth": 0.9, "voices": 4 })),
         ),
+    ];
+    let plain = [
+        (warm(0.9), warm(0.1)),
+        (ceiling(-30), ceiling(-40)),
+        (phaser(json!({ "mix": 0 })), phaser(json!({ "mix": 0.5 }))),
+        (flanger(json!({ "mix": 0 })), flanger(json!({ "mix": 0.5 }))),
+        (chorus(json!({ "mix": 0 })), chorus(json!({ "mix": 0.5 }))),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.7, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.31, 0.2, 0.2)),
         (delay(0.5, 0.2, 0.2), delay(0.5, 0.2, 0.6)),
@@ -236,13 +239,18 @@ fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
             reverb(json!({ "size": 0.8, "decay": 2 })),
         ),
     ];
-    for (before, after) in turns {
-        // One long note, which plays on over the bar line.
+    let turns = bending
+        .map(|turn| (turn, true))
+        .into_iter()
+        .chain(plain.map(|turn| (turn, false)));
+    for ((before, after), is_bending) in turns {
+        // One long note, which plays on over the bar line. There it is near the top of a wave, where a jump of its
+        // level shows.
         let held = |notes: Value, effect: &Value| {
             let params = json!({ "wave": "sine", "envelope": { "attack": 0.1, "sustain": 1 } });
             with_effects("a", params, notes, json!([effect]))
         };
-        let note = json!([{ "beat": 0, "frequency": 220, "seconds": 3.8 }]);
+        let note = json!([{ "beat": 0, "frequency": 220.1, "seconds": 3.8 }]);
         let heard = song(vec![
             vec![held(note, &before)],
             vec![held(json!([]), &after)],
@@ -252,10 +260,12 @@ fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
                 most.max((x[2] - 2.0 * x[1] + x[0]).abs())
             })
         };
-        // An effect may bend the tone by itself, before the turn or after it.
-        let still = bend(&heard[at(1.5)..at(1.99)]).max(bend(&heard[at(2.8)..at(3.3)]));
+        let mut still = bend(&heard[at(1.5)..at(1.99)]);
+        if is_bending {
+            still = still.max(bend(&heard[at(2.8)..at(3.3)]));
+        }
         let change = bend(&heard[at(1.99)..at(2.3)]) / still;
-        assert!(change < 3.0, "{change} from {before} to {after}");
+        assert!(change < 2.0, "{change} from {before} to {after}");
     }
 }
 
