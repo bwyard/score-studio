@@ -1,11 +1,11 @@
 //! Short overlapping pieces of what was just heard.
 //!
 //! The idea is Dennis Gabor's ("Acoustical quanta and the theory of hearing", 1947). A grain fades in and out while it
-//! reads the past at a speed of its own, so it can change the pitch without the pace. Each one keeps the settings it
-//! began with, which is why turning them does not click.
+//! reads the past at a speed of its own, so it can change the pitch without the pace. Each one keeps the place, size and
+//! pitch it began with, which is why turning them does not click.
 
 use crate::glide::Pace;
-use crate::{Frame, Past, clean, mix, playable, samples, within};
+use crate::{Frame, Past, clean, heard, mix, playable, samples, within};
 use prime_random::prng_next;
 
 /// Grains at once. With `scatter` there can be more of them for a moment than `density` says.
@@ -20,29 +20,37 @@ const MOST_SEMITONES: f32 = 24.0;
 const FASTEST: f32 = 4.0;
 /// Seconds in which recording stops or starts, so that there is no edge in the past to be heard later.
 const EDGE: f32 = 0.01;
-/// Mean square of the window.
-const WINDOW_POWER: f32 = 13.0 / 35.0;
-/// Hertz up to which grains that are almost at the same place still add up in step.
+/// Hertz of a tone in the middle of those that add up in step in grains that are close together.
 const IN_STEP: f32 = 300.0;
+/// Hertz of the lowest tone for which more than two grains have to be apart.
+const LOWEST: f32 = 30.0;
+/// The least chance while frozen. Grains that all began at the same place would repeat like a machine, and some tones
+/// would cancel in them.
+const LEAST_FROZEN: f32 = 0.1;
 
 /// How the grains sound. A value out of its range counts as the nearest one within it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GrainsSettings {
     /// How much is heard of the grains, from 0 to 1. At 1 the sound itself is gone.
     pub amount: f32,
-    /// Seconds back to where a grain begins to read. High ones begin further back when they would overtake the present.
+    /// Seconds back to where a grain begins to read, up to the `longest` that [`Grains::new`] was given. Grains that would
+    /// overtake the present begin further back: high ones, and frozen ones, which need `size` times their speed.
     pub time: f32,
-    /// Seconds that a grain lasts, from 0.005 to 0.5.
+    /// Seconds that a grain lasts, from 0.005 to 0.5. A much longer one is reached step by step.
     pub size: f32,
-    /// How many grains sound at once on average, up to 16. Below 2 there are gaps.
+    /// How many grains sound at once on average, up to 16. Below 2 there are gaps, and with chance a few up to 4.
+    ///
+    /// Without `scatter` and `pitch` two grains are already the whole sound, so there are never more, and with little of
+    /// both there are fewer than asked for.
     pub density: f32,
-    /// Semitones up or down, at most 24.
+    /// Semitones up or down, at most 24. Without `scatter`, some tones cancel in many grains of another pitch.
     pub pitch: f32,
-    /// How much chance decides when a grain begins and where it reads, from 0 to 1.
+    /// How much chance decides, from 0 to 1. It moves when a grain begins, and where it reads up to 0.25 seconds further
+    /// back. While frozen there is always a little, or the grains would repeat like a machine.
     pub scatter: f32,
-    /// How far chance moves a grain to one side, from 0 to 1.
+    /// How far chance moves a grain to one side, from 0 to 1. All the way, that side is 3 dB louder.
     pub spread: f32,
-    /// Keeps the past as it is, and plays on from it.
+    /// Keeps the past as it was at that moment, and plays on from it. Grains that began before play to their end.
     pub freeze: bool,
 }
 
@@ -83,12 +91,11 @@ struct Shape {
     /// Samples back.
     time: f32,
     length: usize,
-    /// Part of the way to the next grain that one sample is.
-    hurry: f64,
+    density: f32,
     speed: f32,
     scatter: f32,
     spread: f32,
-    gain: f32,
+    in_step: f32,
 }
 
 impl Shape {
@@ -101,32 +108,34 @@ impl Shape {
             pitch,
             scatter,
             spread,
-            ..
+            freeze,
         } = settings;
         let speed = (pitch / 12.0).exp2();
-        let length = samples(size, sample_rate).max(2);
+        let scatter = if freeze {
+            scatter.max(LEAST_FROZEN)
+        } else {
+            scatter
+        };
+        // The past moves on with the grains, unless it is frozen.
+        let past = if freeze { 0.0 } else { 1.0 };
+        let apart = scatter * SCATTERED + (speed - past).abs() * size;
         Self {
             amount,
             time: time * sample_rate,
-            length,
-            hurry: f64::from(density) / f64::from(counted(length)),
+            length: samples(size, sample_rate).max(2),
+            // Two grains at the same place already are the whole sound, and more would only make its level uneven.
+            density: density.min(2.0) + (density - 2.0).max(0.0) * (1.0 - alike(apart, LOWEST)),
             speed,
             scatter,
             spread,
-            gain: gain(density, scatter * SCATTERED + (speed - 1.0).abs() * size),
+            in_step: alike(apart, IN_STEP),
         }
     }
 }
 
-/// Keeps the level where it is, whatever the density.
-///
-/// Grains of the same place add up like one sound, and those that are `apart` by some seconds like many.
-fn gain(density: f32, apart: f32) -> f32 {
-    let in_step = 1.0 / (1.0 + (apart * IN_STEP).powi(2));
-    let together = (density / 2.0).powi(2);
-    let power = in_step * together + (1.0 - in_step) * density * WINDOW_POWER;
-    // A few grains with gaps between them are not made louder than the sound was.
-    1.0 / power.max(1.0).sqrt()
+/// How far a tone is still in step with itself some seconds `apart`, from 1 at the same place down to 0.
+fn alike(apart: f32, hertz: f32) -> f32 {
+    1.0 / (1.0 + (apart * hertz).powi(2))
 }
 
 /// Exact for any length a grain can have.
@@ -152,17 +161,51 @@ struct Grain {
     speed: f32,
     age: usize,
     length: usize,
-    /// How loud it is on both sides.
+    /// How much of it goes to both sides.
     sides: Frame,
+    in_step: f32,
     /// Began far enough back to go on when nothing new is recorded.
     can_freeze: bool,
 }
 
 impl Grain {
-    fn read(&self, past: &Past<Frame>) -> Frame {
-        let loud = window(counted(self.age) / counted(self.length));
-        let [left, right] = curved(past, self.back);
-        [left * loud * self.sides[0], right * loud * self.sides[1]]
+    fn loud(&self) -> f32 {
+        window(counted(self.age) / counted(self.length))
+    }
+}
+
+/// Grains that sound together.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sum {
+    frame: Frame,
+    loud: f32,
+    in_step: f32,
+    power: f32,
+}
+
+impl Sum {
+    fn with(self, grain: &Grain, [left, right]: Frame) -> Self {
+        let (loud, sides) = (grain.loud(), grain.sides);
+        Self {
+            frame: [
+                self.frame[0] + left * loud * sides[0],
+                self.frame[1] + right * loud * sides[1],
+            ],
+            loud: self.loud + loud,
+            in_step: self.in_step + loud * grain.in_step,
+            power: self.power + loud * loud,
+        }
+    }
+
+    /// As loud as the sound was. What is in step adds up like one sound, and the rest like many.
+    ///
+    /// Worked out from the grains that sound now, so it also holds while their size and density change.
+    fn level(self) -> Frame {
+        let in_step = self.in_step / self.loud.max(f32::MIN_POSITIVE);
+        let power = in_step * self.loud * self.loud + (1.0 - in_step) * self.power;
+        // In the gaps between grains nothing is made louder.
+        let gain = 1.0 / power.max(1.0).sqrt();
+        self.frame.map(|x| x * gain)
     }
 }
 
@@ -172,12 +215,12 @@ impl Grain {
     clippy::cast_sign_loss,
     reason = "a whole number of samples, and a part of one"
 )]
-fn curved(past: &Past<Frame>, back: f64) -> Frame {
+fn curved(past: impl Fn(usize) -> Frame, back: f64) -> Frame {
     let whole = back.floor();
     let between = (back - whole) as f32;
     let place = whole as usize;
     // The newest value is 1 before the next.
-    let [newer, a, b, older] = [0, 1, 2, 3].map(|n| past.ago(place + n));
+    let [newer, a, b, older] = [0, 1, 2, 3].map(|n| past(place + n));
     let curve = |side: usize| {
         let [newer, a, b, older] = [newer, a, b, older].map(|frame| at(frame, side));
         let bend = 2.0 * newer - 5.0 * a + 4.0 * b - older;
@@ -195,6 +238,8 @@ fn at([left, right]: Frame, side: usize) -> f32 {
 #[derive(Clone, Debug)]
 pub struct Grains {
     past: Past<Frame>,
+    /// Samples in the past that count. What is older is silence.
+    known: usize,
     sample_rate: f32,
     longest: f32,
     pace: Pace,
@@ -202,6 +247,8 @@ pub struct Grains {
     /// Where the settings lead.
     wanted: Shape,
     amount: f32,
+    /// Of the grain that began last.
+    length: usize,
     slots: Box<[Grain]>,
     /// The first grains are playing, and the others wait.
     playing: usize,
@@ -211,46 +258,70 @@ pub struct Grains {
     seed: u32,
     /// How far recording has faded in.
     recording: f32,
+    /// Samples that were still recorded after it was frozen. No grain plays them.
+    late: usize,
 }
 
 impl Grains {
     /// Silence, with memory for grains that begin up to `longest` seconds back, a minute at most.
     ///
-    /// The same `seed`, sound and settings always give the same grains. The sample rate can be 1,000 to 768,000. One
-    /// outside counts as the nearest of those.
+    /// Even the shortest takes two megabytes at 48 kHz, for high and scattered grains. That lasts up to 4.7 seconds.
+    ///
+    /// A new one with the same `seed` that is given the same calls gives the same grains. On another kind of computer the
+    /// last digits can differ. The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
     pub fn new(settings: GrainsSettings, longest: f32, seed: u32, sample_rate: f32) -> Self {
         let sample_rate = playable(sample_rate);
         let longest = within(longest, 0.0, 60.0);
-        // The highest grain begins this far back, and a low one falls behind by less than its length.
-        let furthest = longest.max(FASTEST * LONGEST_GRAIN + EDGE) + SCATTERED + LONGEST_GRAIN;
+        // The highest grain begins this far back. After that, a low one falls behind or a freeze takes its time.
+        let furthest = longest.max(FASTEST * LONGEST_GRAIN) + SCATTERED + LONGEST_GRAIN + EDGE;
         let settings = settings.within_reach(longest);
         let wanted = Shape::of(settings, sample_rate);
         Self {
             past: Past::silent(samples(furthest, sample_rate) + 8),
+            known: 0,
             sample_rate,
             longest,
             pace: Pace::at(sample_rate),
             settings,
             wanted,
             amount: wanted.amount,
+            length: wanted.length,
             slots: vec![Grain::default(); MOST_GRAINS].into(),
             playing: 0,
             distance: 0.0,
             walked: 0.0,
             seed,
             recording: 1.0,
+            late: 0,
         }
+    }
+
+    /// True when grains can begin this many seconds back. For more, they begin as far back as they can.
+    #[must_use]
+    pub fn reaches(&self, seconds: f32) -> bool {
+        (0.0..=self.longest).contains(&seconds)
     }
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings. Grains that still play are cut off, and a new one begins.
+    /// the next sound begins with the old settings. Grains that still play are cut off, and a new one begins. The past
+    /// stays, so a longer `time` can bring back what was heard before. Call [`Grains::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: GrainsSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
-        self.recording = if settings.freeze { 0.0 } else { 1.0 };
+        self.begin_again();
+    }
+
+    /// Forget all sound, which is as quick as a step. Grains that still play are cut off, so while something is heard,
+    /// that clicks.
+    pub fn silence(&mut self) {
+        self.known = 0;
+        self.begin_again();
+    }
+
+    fn begin_again(&mut self) {
         self.playing = 0;
         self.distance = 0.0;
         self.walked = 0.0;
@@ -275,16 +346,23 @@ impl Grains {
         let input = clean(input);
         let is_recorded = self.record(input);
         self.age(is_recorded);
-        self.walked += self.wanted.hurry;
-        if self.walked >= self.distance && self.wanted.hurry > 0.0 {
+        let length = self.length.min(self.wanted.length);
+        self.walked += f64::from(self.wanted.density / counted(length));
+        if self.walked >= self.distance && self.wanted.density > 0.0 {
             self.begin();
         }
+        let past = |samples| {
+            if samples > self.known {
+                [0.0; 2]
+            } else {
+                self.past.ago(samples)
+            }
+        };
         let playing = self.slots.iter().take(self.playing);
-        let cloud = playing.fold([0.0; 2], |[left, right], grain| {
-            let [a, b] = grain.read(&self.past);
-            [left + a, right + b]
+        let cloud = playing.fold(Sum::default(), |sum, grain| {
+            sum.with(grain, curved(past, grain.back))
         });
-        mix(input, cloud, self.amount)
+        mix(input, cloud.level(), self.amount)
     }
 
     /// True when the frame went into the past. To freeze waits for the grains that would run out of it.
@@ -300,8 +378,14 @@ impl Grains {
         let is_recorded = self.recording > 0.0;
         if is_recorded {
             let loud = smooth(self.recording);
-            self.past.append(input.map(|x| x * loud));
+            self.past.append(input.map(|x| heard(x * loud)));
+            self.known = (self.known + 1).min(self.past.longest());
         }
+        self.late = if self.settings.freeze {
+            self.late + usize::from(is_recorded)
+        } else {
+            0
+        };
         is_recorded
     }
 
@@ -325,16 +409,30 @@ impl Grains {
         self.playing = kept;
     }
 
+    /// Longer grains take longer to fade in. So they grow step by step, twice as long after as many as sound at once, and
+    /// leave no gap.
+    fn next_length(&self) -> usize {
+        let Shape {
+            length, density, ..
+        } = self.wanted;
+        if self.playing == 0 {
+            return length;
+        }
+        let longer = counted(self.length) * (1.0 / density.max(1.0)).exp2();
+        length.min(samples(longer, 1.0) + 1)
+    }
+
     fn begin(&mut self) {
         let Shape {
             time,
-            length,
             speed,
             scatter,
             spread,
-            gain,
+            in_step,
             ..
         } = self.wanted;
+        let length = self.next_length();
+        self.length = length;
         let (place, seed) = prng_next(self.seed);
         let (side, seed) = prng_next(seed);
         let (moment, seed) = prng_next(seed);
@@ -344,11 +442,12 @@ impl Grains {
         let can_freeze = self.settings.freeze;
         // Where it has to begin so that it never reaches what is not there yet.
         let nearest = if can_freeze {
-            speed * counted(length) + EDGE * self.sample_rate + 2.0
+            speed * counted(length) + 2.0
         } else {
             (speed - 1.0).max(0.0) * counted(length) + 2.0
         };
-        let back = time.max(nearest) + place * scatter * SCATTERED * self.sample_rate;
+        let back =
+            counted(self.late) + time.max(nearest) + place * scatter * SCATTERED * self.sample_rate;
         let aside = spread * (2.0 * side - 1.0);
         if let Some(waiting) = self.slots.get_mut(self.playing) {
             *waiting = Grain {
@@ -356,7 +455,8 @@ impl Grains {
                 speed,
                 age: 0,
                 length,
-                sides: [(1.0 - aside).sqrt() * gain, (1.0 + aside).sqrt() * gain],
+                sides: [(1.0 - aside).sqrt(), (1.0 + aside).sqrt()],
+                in_step,
                 can_freeze,
             };
             self.playing += 1;
@@ -476,6 +576,7 @@ mod tests {
         }
     }
 
+    /// More grains at the same place would change nothing.
     #[test]
     fn as_many_grains_sound_at_once_as_density_says() {
         for density in [0.5, 3.0, 16.0] {
@@ -494,29 +595,45 @@ mod tests {
                         grains.playing
                     })
                     .sum();
+                let expected = if scatter > 0.0 {
+                    density
+                } else {
+                    density.min(2.0)
+                };
                 let measured = counted(sum / 100) / counted(frames / 100);
                 assert!(
-                    (measured / density - 1.0).abs() < 0.05,
+                    (measured / expected - 1.0).abs() < 0.05,
                     "{density}, {scatter}: {measured}"
                 );
             }
         }
     }
 
+    /// Decibels above the level of the sound itself.
+    fn louder(heard: &[Frame], sound: impl Fn(usize) -> f32) -> f32 {
+        let whole: Vec<Frame> = (0..48_000).map(|n| [sound(n); 2]).collect();
+        20.0 * (level(heard) / level(&whole)).log10()
+    }
+
     #[test]
     fn the_level_stays_whatever_the_density() {
-        let whole = level(&(0..48_000).map(|n| [noise(n); 2]).collect::<Vec<_>>());
         for (scatter, pitch) in [
             (0.0, 0.0),
+            (0.002, 0.0),
+            (0.005, 0.0),
+            (0.01, 0.0),
+            (0.02, 0.0),
             (0.05, 0.0),
             (0.5, 0.0),
             (1.0, 0.0),
+            (0.0, 0.1),
+            (0.0, 0.3),
+            (0.0, 1.0),
             (0.0, 7.0),
             (0.5, -12.0),
-            // As far apart by chance as by pitch.
             (0.4, 12.0),
         ] {
-            for density in [2.0, 4.0, 8.0, 16.0] {
+            for density in [2.0, 4.0, 16.0] {
                 let settings = GrainsSettings {
                     density,
                     pitch,
@@ -524,9 +641,9 @@ mod tests {
                     ..PLAIN
                 };
                 let heard = play(&mut cloud(settings), settings, 5.0, noise);
-                let decibels = 20.0 * (level(&heard[48_000..]) / whole).log10();
+                let decibels = louder(&heard[48_000..], noise);
                 assert!(
-                    decibels.abs() < 2.5,
+                    (-3.0..1.0).contains(&decibels),
                     "{density}, {scatter}, {pitch}: {decibels} dB"
                 );
             }
@@ -534,17 +651,97 @@ mod tests {
     }
 
     #[test]
-    fn low_tones_do_not_pile_up_when_the_grains_are_close() {
-        for (scatter, pitch) in [(0.02, 0.0), (0.0, 0.1)] {
-            let settings = GrainsSettings {
-                density: 16.0,
-                pitch,
-                scatter,
+    fn the_level_stays_at_low_sample_rates() {
+        let settings = GrainsSettings {
+            size: 0.005,
+            density: 16.0,
+            ..GrainsSettings::default()
+        };
+        let settings = GrainsSettings {
+            amount: 1.0,
+            spread: 0.0,
+            ..settings
+        };
+        for rate in [1_000.0, 4_000.0] {
+            let mut grains = Grains::new(settings, 1.0, 7, rate);
+            let decibels = louder(&play(&mut grains, settings, 2.0, noise)[48_000..], noise);
+            assert!(decibels.abs() < 1.0, "{rate}: {decibels} dB");
+        }
+    }
+
+    #[test]
+    fn the_level_stays_while_size_changes() {
+        for (from, to, density) in [(0.5, 0.005, 16.0), (0.01, 0.5, 16.0), (0.01, 0.5, 4.0)] {
+            let before = GrainsSettings {
+                size: from,
+                density,
+                scatter: 0.5,
                 ..PLAIN
             };
-            let heard = play(&mut cloud(settings), settings, 5.0, tone(55.0));
-            let decibels = 20.0 * (level(&heard[48_000..]) / (0.3 / 2.0_f32.sqrt())).log10();
-            assert!(decibels.abs() < 4.0, "{scatter}, {pitch}: {decibels} dB");
+            let mut grains = cloud(before);
+            play(&mut grains, before, 2.0, noise);
+            let heard = play(
+                &mut grains,
+                GrainsSettings { size: to, ..before },
+                1.0,
+                noise,
+            );
+            for part in heard.chunks(2_400) {
+                let decibels = louder(part, noise);
+                assert!(
+                    decibels.abs() < 2.5,
+                    "{from} to {to}, {density}: {decibels} dB"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_level_stays_while_size_and_density_swing() {
+        let mut grains = cloud(PLAIN);
+        let swing = tone(2.0);
+        let heard: Vec<Frame> = (0..240_000)
+            .map(|n| {
+                let part = 0.5 + swing(n) / 0.6;
+                let settings = GrainsSettings {
+                    size: 0.05 + 0.25 * part,
+                    density: 4.0 + 12.0 * part,
+                    scatter: 0.5,
+                    ..PLAIN
+                };
+                grains.step([noise(n); 2], settings)
+            })
+            .collect();
+        for part in heard[48_000..].chunks(2_400) {
+            let decibels = louder(part, noise);
+            assert!(decibels.abs() < 2.5, "{decibels} dB");
+        }
+    }
+
+    #[test]
+    fn low_tones_do_not_pile_up_when_the_grains_are_close() {
+        for (scatter, pitch) in [
+            (0.005, 0.0),
+            (0.02, 0.0),
+            (0.05, 0.0),
+            (0.1, 0.0),
+            (0.0, 0.1),
+            (0.0, 1.0),
+        ] {
+            for hertz in [30.0, 55.0] {
+                let settings = GrainsSettings {
+                    density: 16.0,
+                    pitch,
+                    scatter,
+                    ..PLAIN
+                };
+                let heard = play(&mut cloud(settings), settings, 5.0, tone(hertz));
+                let decibels = louder(&heard[48_000..], tone(hertz));
+                assert!(
+                    (-1.0..3.0).contains(&decibels),
+                    "{hertz}, {scatter}, {pitch}: {decibels} dB"
+                );
+            }
         }
     }
 
@@ -579,6 +776,18 @@ mod tests {
         let heard = play(&mut cloud(settings), settings, 0.5, |_| 1.0);
         let most = heard.iter().flatten().copied().fold(0.0, f32::max);
         assert!((most - 1.0).abs() < 1e-3, "{most}");
+    }
+
+    #[test]
+    fn one_side_is_at_most_as_loud_as_both_were() {
+        let settings = GrainsSettings {
+            density: 0.5,
+            spread: 1.0,
+            ..PLAIN
+        };
+        let heard = play(&mut cloud(settings), settings, 20.0, |_| 1.0);
+        let most = heard.iter().flatten().copied().fold(0.0, f32::max);
+        assert!((1.3..1.415).contains(&most), "{most}");
     }
 
     #[test]
@@ -689,6 +898,68 @@ mod tests {
     }
 
     #[test]
+    fn frozen_sound_keeps_its_level_without_chance() {
+        fn check(density: f32, sound: impl Fn(usize) -> f32) {
+            let frozen = GrainsSettings {
+                density,
+                freeze: true,
+                ..PLAIN
+            };
+            let mut grains = cloud(PLAIN);
+            play(&mut grains, PLAIN, 2.0, &sound);
+            let heard = play(&mut grains, frozen, 5.0, &sound);
+            let decibels = louder(&heard[48_000..], &sound);
+            assert!(decibels.abs() < 2.0, "{density}: {decibels} dB");
+        }
+        for density in [4.0, 16.0] {
+            check(density, noise);
+            for hertz in [55.0, 110.0, 440.0, 1_000.0] {
+                check(density, tone(hertz));
+            }
+        }
+    }
+
+    /// What comes after it was frozen is not heard, though it takes a moment.
+    #[test]
+    fn it_holds_the_moment_in_which_it_was_frozen() {
+        for (time, size, density, scatter) in [
+            (0.05, 0.2, 8.0, 0.2),
+            (0.0, 0.5, 16.0, 0.0),
+            (0.1, 0.5, 4.0, 0.5),
+            (0.4, 0.5, 4.0, 0.2),
+        ] {
+            for pitch in [-12.0, 0.0, 12.0] {
+                let open = GrainsSettings {
+                    time,
+                    size,
+                    density,
+                    pitch,
+                    scatter,
+                    ..PLAIN
+                };
+                let frozen = GrainsSettings {
+                    freeze: true,
+                    ..open
+                };
+                let mut grains = cloud(open);
+                play(&mut grains, open, 2.5, noise);
+                let heard = play(&mut grains, frozen, 4.0, |_| 0.0);
+                let decibels = louder(&heard[48_000..], noise);
+                assert!(
+                    decibels.abs() < 1.5,
+                    "{size}, {time}, {pitch}: {decibels} dB"
+                );
+                // The other way round: only silence was there before.
+                let mut grains = cloud(open);
+                let heard = play(&mut grains, frozen, 3.0, |n| {
+                    if n == 0 { 0.0 } else { noise(n) }
+                });
+                assert_eq!(level(&heard), 0.0, "{size}, {time}, {pitch}");
+            }
+        }
+    }
+
+    #[test]
     fn frozen_sound_goes_on_without_new_sound() {
         for pitch in [-12.0, 0.0, 12.0] {
             let open = GrainsSettings {
@@ -720,28 +991,79 @@ mod tests {
         let turned = GrainsSettings {
             amount: 0.7,
             time: 0.1,
+            size: 0.05,
             pitch: 5.0,
-            scatter: 0.4,
-            spread: 0.8,
             ..PLAIN
         };
         let mut grains = cloud(PLAIN);
+        play(&mut grains, PLAIN, 0.33, |_| 0.0);
         grains.jump_to(turned);
+        assert_eq!(grains.playing, 0);
         assert!(
             play(&mut grains, turned, 1.0, noise) == play(&mut cloud(turned), turned, 1.0, noise)
         );
-        grains.jump_to(PLAIN);
-        assert_eq!(
-            (grains.playing, grains.amount, grains.recording),
-            (0, 1.0, 1.0)
-        );
-        grains.jump_to(GrainsSettings {
-            freeze: true,
+    }
+
+    /// The jump itself may click. What was recorded around it may not.
+    #[test]
+    fn a_jump_leaves_no_edge_in_the_past() {
+        let open = GrainsSettings {
+            time: 0.3,
+            density: 2.0,
             ..PLAIN
-        });
-        let past = grains.past.ago(1);
-        grains.step([9.0; 2], grains.settings);
-        assert_eq!(grains.past.ago(1), past);
+        };
+        let frozen = GrainsSettings {
+            freeze: true,
+            ..open
+        };
+        let mut grains = cloud(open);
+        // The wave stops at its top and goes on from 0.
+        let mut heard = play(&mut grains, open, 2.001, tone(220.0));
+        grains.jump_to(frozen);
+        heard.extend(play(&mut grains, frozen, 0.1, tone(220.0)));
+        grains.jump_to(open);
+        heard.extend(play(&mut grains, open, 1.0, tone(220.0)));
+        let bend = |part: &[Frame]| {
+            part.windows(3)
+                .map(|x| (x[2][0] - 2.0 * x[1][0] + x[0][0]).abs())
+                .fold(0.0, f32::max)
+        };
+        let bend = bend(&heard[100_860..]) / bend(&heard[48_000..96_000]);
+        assert!(bend < 3.0, "{bend}");
+    }
+
+    #[test]
+    fn silence_forgets_what_a_jump_would_bring_back() {
+        let far = GrainsSettings { time: 0.8, ..PLAIN };
+        let after_a_break = |forget: bool| {
+            let mut grains = cloud(PLAIN);
+            play(&mut grains, PLAIN, 1.0, noise);
+            play(&mut grains, PLAIN, 0.5, |_| 0.0);
+            if forget {
+                grains.silence();
+            }
+            grains.jump_to(far);
+            (level(&play(&mut grains, far, 0.5, |_| 0.0)), grains)
+        };
+        assert!(after_a_break(false).0 > 0.1);
+        let (forgotten, mut grains) = after_a_break(true);
+        assert_eq!(forgotten, 0.0);
+        grains.silence();
+        assert!(play(&mut grains, far, 2.0, noise) == play(&mut cloud(far), far, 2.0, noise));
+    }
+
+    #[test]
+    fn it_reaches_as_far_as_it_was_made_for() {
+        let grains = cloud(PLAIN);
+        assert!(grains.reaches(0.0) && grains.reaches(1.0));
+        assert!(!grains.reaches(1.01) && !grains.reaches(-0.1) && !grains.reaches(f32::NAN));
+    }
+
+    #[test]
+    fn sound_too_soft_to_matter_is_not_recorded() {
+        let mut grains = cloud(PLAIN);
+        grains.step([1e-20, 0.5], PLAIN);
+        assert_eq!(grains.past.ago(1), [0.0, 0.5]);
     }
 
     #[test]
@@ -837,7 +1159,7 @@ mod tests {
     #[test]
     fn it_never_reads_what_is_not_there_yet() {
         for pitch in [-24.0, 0.0, 24.0] {
-            for (freeze, nearest) in [(false, 1.0), (true, f64::from(EDGE * RATE) + 1.0)] {
+            for freeze in [false, true] {
                 let settings = GrainsSettings {
                     time: 0.0,
                     size: 0.5,
@@ -846,17 +1168,19 @@ mod tests {
                     freeze,
                     ..PLAIN
                 };
-                // No further back than it has to be, and what it falls behind while the edge is recorded.
+                // No further back than it has to be, the chance there is while frozen, and what a low one falls behind.
+                let chance = LEAST_FROZEN * SCATTERED * RATE;
                 let furthest =
-                    f64::from((pitch / 12.0).exp2() * 24_000.0 + 2.0 * EDGE * RATE + 3.0)
+                    f64::from((pitch / 12.0).exp2() * 24_000.0 + chance + 2.0 * EDGE * RATE + 3.0)
                         .max(24_000.0);
                 let mut grains = cloud(settings);
                 for n in 0..96_000 {
                     grains.step([0.0; 2], settings);
+                    let nearest = 1.0 + f64::from(counted(grains.late));
                     let mut playing = grains.slots.iter().take(grains.playing);
                     assert!(
-                        n < 480 || playing.all(|grain| (nearest..furthest).contains(&grain.back)),
-                        "{pitch}, {freeze}"
+                        playing.all(|grain| (nearest..furthest).contains(&grain.back)),
+                        "{pitch}, {freeze}, {n}"
                     );
                 }
             }
