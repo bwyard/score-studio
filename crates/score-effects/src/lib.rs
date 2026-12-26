@@ -5,8 +5,8 @@
 //! settings are given with every frame, and a changed one glides to its new value instead of
 //! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
-//! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled when
-//! it begins.
+//! [`Grains`] plays short overlapping pieces of the recent sound. Place, size, pitch and chance of a piece are settled
+//! when it begins.
 //!
 //! ```
 //! use score_effects::{Grains, GrainsSettings};
@@ -50,8 +50,9 @@
 //! They usually go in the order of this table. Distortion comes first, because it would smear echoes, and the limiter
 //! last.
 //!
-//! Full level is 1. Below it there is room for several effects: chorus, flanger and phaser make a held tone up to 6 dB
-//! louder. Distortion makes quiet sounds louder by what `drive` says, and long echoes and rooms add up what is held.
+//! Full level is 1. Below it there is room for several effects: chorus, flanger and phaser make a held tone up to 6.5
+//! dB louder. With much feedback, the sweep of a flanger or a phaser swells by up to 14 dB for a moment when it crosses
+//! a tone. Distortion makes quiet sounds louder by what `drive` says, and long echoes and rooms add up what is held.
 //! Only a limiter at the end keeps all of that below full level.
 //!
 //! Chorus, flanger and phaser move by a clock of their own. In a song they can go by its time instead, so that they
@@ -84,6 +85,7 @@ mod echo;
 mod flanger;
 mod glide;
 mod grains;
+mod hold;
 mod limiter;
 mod past;
 mod phaser;
@@ -160,9 +162,12 @@ fn samples(seconds: f32, sample_rate: f32) -> usize {
     (seconds * sample_rate).round() as usize
 }
 
-/// How much of a sound may enter a loop with this feedback for it to add up to twice the sound at most.
+/// How much of a sound may enter a loop with this feedback, so that sound with many pitches comes out as loud as it
+/// does at a feedback of a half.
+///
+/// The passes of such a sound add up like chance: to 1 / (1 - feedback²) times the power.
 fn tame(feedback: f32) -> f32 {
-    (2.0 * (1.0 - feedback)).min(1.0)
+    ((1.0 - feedback * feedback) / 0.75).sqrt().min(1.0)
 }
 
 /// From `dry` at 0 to `wet` at 1.

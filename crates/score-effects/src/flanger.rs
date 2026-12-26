@@ -1,6 +1,7 @@
 //! Flanger.
 
 use crate::glide::{Fade, Pace};
+use crate::hold::Hold;
 use crate::sweep::{Clock, FASTEST, height, turn};
 use crate::{Frame, Past, clean, heard, mix, playable, samples, tame, within};
 use prime_osc::lfo_triangle;
@@ -19,7 +20,7 @@ pub struct FlangerSettings {
     /// How far it sweeps, from 0 to 1. While it is turned, the pitch bends for a moment.
     pub depth: f32,
     /// How much of the copy goes in again, from 0 to 0.95. More rings more, like a pipe. Past a half the sound that
-    /// goes in is turned down, so that the loop stays below twice its level.
+    /// goes in is turned down a little, so that music stays about as loud.
     pub feedback: f32,
 }
 
@@ -69,6 +70,7 @@ pub struct Flanger {
     depth: f32,
     feedback: f32,
     rate: Fade<f32>,
+    hold: Hold,
 }
 
 impl Flanger {
@@ -95,14 +97,16 @@ impl Flanger {
             depth: wanted.depth,
             feedback: wanted.feedback,
             rate: Fade::still(wanted.rate),
+            hold: Hold::at(sample_rate),
         }
     }
 
-    /// As loud as the feedback makes it: up to 20 times the sound (26 dB) at a feedback of 0.95. Songs count on this
-    /// level.
+    /// As loud as the feedback makes it: a tone up to 20 times as loud (26 dB) at a feedback of 0.95. Songs count on
+    /// this level.
     ///
-    /// Without it, what enters the loop gets softer as `feedback` goes past a half, so that nothing comes out more than
-    /// twice as loud at most.
+    /// Without it, less enters the loop as `feedback` goes past a half. A chord stays about as loud as at a half, and a
+    /// held tone gets about twice as loud at most. Only while a sweep crosses a tone it swells for a moment, up to 4
+    /// times (12 dB).
     #[must_use]
     pub fn at_full_level(self) -> Self {
         Self {
@@ -127,9 +131,12 @@ impl Flanger {
 
     /// Forget all sound, which is as quick as a step. While something is heard, that clicks. The clock of
     /// [`Flanger::step`] starts over.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         self.clock.place = 0.0;
         self.past.silence();
+        self.hold.silence();
     }
 
     /// Note where these settings lead.
@@ -167,16 +174,16 @@ impl Flanger {
         self.feedback = self.pace.toward(self.feedback, self.wanted.feedback);
         let input = clean(input);
         let copy = turn.hear_frame(|turn| self.copy(*turn));
-        let level = if self.is_tame {
-            tame(self.feedback)
+        let (level, share) = if self.is_tame {
+            (tame(self.feedback), self.hold.next(input, copy))
         } else {
-            1.0
+            (1.0, 1.0)
         };
         self.past.append([
             heard(input[0] * level + copy[0] * self.feedback),
             heard(input[1] * level + copy[1] * self.feedback),
         ]);
-        mix(input, copy, self.amount)
+        mix(input, copy.map(|x| x * share), self.amount)
     }
 
     fn copy(&self, turn: f32) -> Frame {
@@ -437,51 +444,5 @@ mod tests {
             .collect();
         let (low, high) = pitches(&heard[1_000..]);
         assert!(low > 437.0 && high < 443.0, "{low} to {high} Hz");
-    }
-
-    #[test]
-    fn probe_pitch() {
-        for (from, by) in [
-            (0.5, 0.1),
-            (0.25, 0.1),
-            (0.25, 0.25),
-            (0.25, 0.01),
-            (0.25, 0.003),
-            (0.25, 0.03),
-            (0.8, 0.05),
-            (1.0, 0.5),
-        ] {
-            for step in [false, true] {
-                let mut flanger = Flanger::new(FlangerSettings { rate: from, ..WET }, RATE);
-                flanger.play_until(600.0);
-                let heard: Vec<f32> = (0_u16..48_000)
-                    .map(|n| {
-                        let tone =
-                            (std::f32::consts::TAU * (f32::from(n) * 440.0 / RATE).fract()).sin();
-                        let part = f32::from(n) / 48_000.0;
-                        let part = if step {
-                            (part * 10.0).floor() / 10.0
-                        } else {
-                            part
-                        };
-                        flanger.step(
-                            [tone; 2],
-                            FlangerSettings {
-                                rate: from + by * part,
-                                ..WET
-                            },
-                        )[0]
-                    })
-                    .collect();
-                println!(
-                    "PITCH {from} {by} {step} {:?} level {}",
-                    pitches(&heard[1_000..]),
-                    heard[1000..]
-                        .chunks(110)
-                        .map(|c| c.iter().fold(0.0_f32, |m, x| m.max(x.abs())))
-                        .fold(9.0_f32, f32::min)
-                );
-            }
-        }
     }
 }

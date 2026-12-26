@@ -111,9 +111,10 @@ fn assert_most(gain: f32, limit: f32) {
     assert!(gain < limit && gain > limit - 2.0, "{gain} dB, not {limit}");
 }
 
+/// A held tone gets twice as loud. The rest is the swell of a sweep.
 #[test]
-fn a_flanger_makes_a_tone_twice_as_loud_at_most() {
-    assert_most(flanger(false), 6.1);
+fn a_flanger_makes_a_tone_four_times_as_loud_at_most() {
+    assert_most(flanger(false), 12.0);
 }
 
 #[test]
@@ -122,8 +123,8 @@ fn a_flanger_for_songs_keeps_its_full_level() {
 }
 
 #[test]
-fn a_phaser_makes_a_tone_twice_as_loud_at_most() {
-    assert_most(phaser(false), 6.5);
+fn a_phaser_makes_a_tone_five_times_as_loud_at_most() {
+    assert_most(phaser(false), 14.0);
 }
 
 #[test]
@@ -218,15 +219,21 @@ fn echoes_can_add_up_to_20_times_a_tone() {
 
 /// A tone that fits the length of the echoes adds up far more than others.
 #[test]
-fn a_reverb_can_add_up_to_60_times_a_tone_that_fits_the_room() {
-    for (length, seconds, limit) in [(2.0, 4.0, 14.0), (30.0, 40.0, 37.0)] {
+fn a_reverb_can_add_up_to_160_times_a_tone_that_fits_the_room() {
+    let half = ReverbSettings::default().size;
+    for (size, length, seconds, limit) in [
+        (half, 2.0, 4.0, 14.0),
+        (half, 30.0, 40.0, 38.5),
+        (0.0, 30.0, 40.0, 44.1),
+    ] {
         let settings = ReverbSettings {
             amount: 1.0,
             length,
+            size,
             brightness: 1.0,
             ..ReverbSettings::default()
         };
-        let gain = louder_at(&[227.56, 230.81], seconds, 0.1, || {
+        let gain = louder_at(&[227.56, 230.78, 250.0], seconds, 0.1, || {
             let mut reverb = Reverb::new(settings, RATE);
             Box::new(move |input| reverb.step(input, settings))
         });

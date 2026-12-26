@@ -1,6 +1,7 @@
 //! Phaser.
 
 use crate::glide::{Fade, Pace};
+use crate::hold::Hold;
 use crate::sweep::{Clock, FASTEST, height, turn};
 use crate::{Frame, clean, heard, mix, playable, tame, within};
 use prime_osc::lfo_sine;
@@ -10,8 +11,6 @@ const PLACE: (f32, f32) = (200.0, 4.0);
 const FEWEST_STAGES: f32 = 2.0;
 const MOST_STAGES: usize = 12;
 const MOST_FEEDBACK: f32 = 0.95;
-/// Seconds in which most of a peak is forgotten.
-const RECENT: f32 = 0.3;
 
 /// How the phaser sounds. A value out of its range counts as the nearest one within it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,7 +24,7 @@ pub struct PhaserSettings {
     /// How many filters there are in a row, from 2 to 12. Every two of them make a notch. Rounded to a whole number.
     pub stages: f32,
     /// How much of the turned sound goes in again, from 0 to 0.95. More makes it sharper. Past a half the sound that
-    /// goes in is turned down, so that the loop stays below twice its level.
+    /// goes in is turned down a little, so that music stays about as loud.
     pub feedback: f32,
 }
 
@@ -86,10 +85,8 @@ pub struct Phaser {
     stages: Fade<usize>,
     /// What each stage remembers.
     charges: [Frame; MOST_STAGES],
-    /// The loudest that came in lately, and how much of that is left one sample later.
-    recent: f32,
-    hold: f32,
-    /// What came out last.
+    hold: Hold,
+    /// What came out of the last stage.
     last: Frame,
 }
 
@@ -112,17 +109,17 @@ impl Phaser {
             rate: Fade::still(wanted.rate),
             stages: Fade::still(wanted.stages),
             charges: Default::default(),
-            recent: 0.0,
-            hold: (-1.0 / (RECENT * sample_rate)).exp(),
+            hold: Hold::at(sample_rate),
             last: [0.0; 2],
         }
     }
 
-    /// As loud as the feedback makes it: up to 20 times the sound (26 dB) at a feedback of 0.95. Songs count on this
-    /// level.
+    /// As loud as the feedback makes it: a tone up to 20 times as loud (26 dB) at a feedback of 0.95. Songs count on
+    /// this level.
     ///
-    /// Without it, what enters the loop gets softer as `feedback` goes past a half, and nothing comes out more than
-    /// twice as loud as what came in lately.
+    /// Without it, less enters the loop as `feedback` goes past a half. A chord stays about as loud as at a half, and a
+    /// held tone gets about twice as loud at most. Only while a sweep crosses a tone it swells for a moment, up to 5
+    /// times (14 dB).
     #[must_use]
     pub fn at_full_level(self) -> Self {
         Self {
@@ -148,11 +145,13 @@ impl Phaser {
 
     /// Forget all sound, which is as quick as a step. While something is heard, that clicks. The clock of
     /// [`Phaser::step`] starts over.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         self.clock.place = 0.0;
         self.charges = Default::default();
         self.last = [0.0; 2];
-        self.recent = 0.0;
+        self.hold.silence();
     }
 
     /// Note where these settings lead.
@@ -220,15 +219,13 @@ impl Phaser {
         self.last = self
             .stages
             .hear_frame(|stages| after.get(stages - 1).copied().unwrap_or_default());
-        if self.is_tame {
-            // Filters that sweep fast push a sound together, which makes it louder without any feedback.
-            self.recent = heard(self.recent * self.hold)
-                .max(input[0].abs())
-                .max(input[1].abs());
-            let most = 2.0 * self.recent;
-            self.last = self.last.map(|x| x.clamp(-most, most));
-        }
-        mix(input, self.last, self.amount)
+        // Filters that sweep fast push a sound together, which makes it louder without any feedback.
+        let share = if self.is_tame {
+            self.hold.next(input, self.last)
+        } else {
+            1.0
+        };
+        mix(input, self.last.map(|x| x * share), self.amount)
     }
 
     /// How far each stage turns the phase at this moment.
@@ -517,7 +514,12 @@ mod tests {
 
     #[test]
     fn less_goes_in_when_much_goes_in_again_unless_the_full_level_is_wanted() {
-        for (feedback, share) in [(0.0, 1.0), (0.5, 1.0), (0.8, 0.4), (0.95, 0.1)] {
+        for (feedback, share) in [
+            (0.0, 1.0),
+            (0.5, 1.0),
+            (0.8, 0.692_820_3),
+            (0.95, 0.360_555_13),
+        ] {
             let settings = PhaserSettings { feedback, ..PLAIN };
             let phaser = || Phaser::new(settings, RATE);
             let tame = phaser().step([0.5, -0.3], settings);
