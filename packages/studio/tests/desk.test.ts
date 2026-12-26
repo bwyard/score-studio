@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { atDesk, openDesk } from '../src/index.js'
+import type { Desk, DeskEvent } from '../src/index.js'
+
+const FIRST = { name: 'new-song.js', text: "kick('x*4')" }
+const FILE = { name: 'set.js', folder: '/songs', text: 'from the file' }
+const fresh = openDesk(undefined, FIRST)
+const after = (desk: Desk, ...events: ReadonlyArray<DeskEvent>): Desk => events.reduce((now, event) => atDesk(now, event)[0], desk)
+const effectsOf = (desk: Desk, event: DeskEvent) => atDesk(desk, event)[1]
+const EDITED: DeskEvent = { type: 'edited', isUnsaved: true }
+
+describe('starting', () => {
+  it('shows a song to somebody who was never here', () => {
+    expect(fresh).toEqual({ song: FIRST, isUnsaved: false, opened: 0 })
+  })
+
+  it('opens the last file as it is', () => {
+    expect(openDesk({ song: FILE }, FIRST)).toEqual({ song: FILE, saved: FILE.text, isUnsaved: false, opened: 0 })
+  })
+
+  it('brings unsaved work back, and says so', () => {
+    const back = openDesk({ song: { ...FILE, text: 'more' }, saved: 'from the file' }, FIRST)
+    expect(back).toMatchObject({ saved: 'from the file', isUnsaved: true, notice: { text: 'Your unsaved changes to set.js are back.' } })
+    expect(openDesk({ song: FIRST }, FIRST)).toMatchObject({ isUnsaved: true })
+  })
+})
+
+describe('going to another song', () => {
+  it('goes at once when everything is saved', () => {
+    expect(effectsOf(fresh, { type: 'goes', to: { from: 'file' } })).toEqual([{ type: 'fetch', to: { from: 'file' } }])
+  })
+
+  it('asks first when something is not saved', () => {
+    const asked = after(fresh, EDITED, { type: 'goes', to: { from: 'new' } })
+    expect(asked.panel).toEqual({ is: 'leaving', to: { from: 'new' } })
+    expect(effectsOf(asked, { type: 'leaves', how: 'discard' })).toEqual([{ type: 'fetch', to: { from: 'new' } }])
+    expect(effectsOf(asked, { type: 'leaves', how: 'save' })).toEqual([{ type: 'save', as: 'here', to: { from: 'new' } }])
+    expect(after(asked, { type: 'closes' })).toMatchObject({ isUnsaved: true, song: FIRST })
+    expect(after(asked, { type: 'closes' }).panel).toBeUndefined()
+  })
+
+  it('goes on after the song is saved', () => {
+    expect(effectsOf(after(fresh, EDITED), { type: 'saved', song: FILE, to: { from: 'new' } })).toEqual([{ type: 'fetch', to: { from: 'new' } }])
+  })
+
+  it('has nothing to answer when nobody asked', () => {
+    expect(atDesk(fresh, { type: 'leaves', how: 'save' })).toEqual([fresh, []])
+  })
+
+  it('gives the editor another song, and knows whether it is a file', () => {
+    expect(after(fresh, { type: 'opened', song: FILE, isFile: true })).toEqual({ song: FILE, saved: FILE.text, isUnsaved: false, opened: 1 })
+    expect(after(fresh, { type: 'opened', song: FIRST, isFile: false }).saved).toBeUndefined()
+  })
+})
+
+describe('saving', () => {
+  it('takes the mark away and says it', () => {
+    const saved = after(fresh, EDITED, { type: 'saved', song: FILE })
+    expect(saved).toMatchObject({ isUnsaved: false, saved: FILE.text, notice: { kind: 'done', text: 'Saved set.js.' } })
+    expect(saved.opened).toBe(0)
+  })
+
+  it('keeps the mark when it fails, and says why', () => {
+    const failed = after(fresh, EDITED, { type: 'saves', as: 'here' }, { type: 'failed', text: 'The disk is full.' })
+    expect(failed).toMatchObject({ isUnsaved: true, notice: { kind: 'problem', text: 'The disk is full.' } })
+    expect(effectsOf(fresh, { type: 'saves', as: 'another' })).toEqual([{ type: 'save', as: 'another' }])
+  })
+})
+
+it('shows one panel at a time', () => {
+  expect(after(fresh, { type: 'shows', panel: 'keys' }, { type: 'shows', panel: 'examples' }).panel).toEqual({ is: 'examples' })
+})
