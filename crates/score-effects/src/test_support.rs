@@ -33,7 +33,8 @@ pub fn sharpest_sweep(rate: f32, mut step: impl FnMut(Frame, bool, u16, f64) -> 
     let second = rate as usize;
     let heard: Vec<f32> = (0..4 * second)
         .map(|n| {
-            let tone = 0.3 * ((n as f32 * 220.0 / rate).fract() * TAU).sin();
+            // The turn comes near the top of a wave. Where the wave is 0, a jump of its level would not show.
+            let tone = 0.3 * (((n as f32 * 220.0 / rate).fract() + 0.2) * TAU).sin();
             let seconds = n as f64 / f64::from(rate);
             step([tone; 2], n >= 2 * second, (n % 60_000) as u16, seconds)[0]
         })
