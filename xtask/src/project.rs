@@ -1,7 +1,7 @@
 //! What differs between projects made from the template: which crates get mutation and semver checks,
 //! and which ignored integration tests need real hardware.
 
-pub const MUTATION_PACKAGES: &[&str] = &["score-engine", "score-plan"];
+pub const MUTATION_PACKAGES: &[&str] = &["score-effects", "score-engine", "score-plan"];
 
 pub const SEMVER_PACKAGES: &[&str] = &[];
 

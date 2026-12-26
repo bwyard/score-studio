@@ -1026,6 +1026,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "score-effects"
+version = "0.0.1"
+
+[[package]]
 name = "score-engine"
 version = "0.0.1"
 dependencies = [
@@ -1035,6 +1039,7 @@ dependencies = [
  "proptest",
  "rayon",
  "rtrb",
+ "score-effects",
  "score-plan",
  "serde",
  "serde_json",
