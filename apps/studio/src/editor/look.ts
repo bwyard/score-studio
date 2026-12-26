@@ -44,7 +44,9 @@ const theme = EditorView.theme({
   '.cm-searchMatch': { backgroundColor: 'transparent', outline: '1px solid var(--color-input)' },
   '.cm-searchMatch.cm-searchMatch-selected': { outline: '2px solid var(--color-foreground)' },
   '.cm-tooltip': { color: 'var(--color-popover-foreground)', backgroundColor: 'var(--color-popover)', border: '1px solid var(--color-border)', borderRadius: '4px' },
-  '.cm-tooltip.cm-tooltip-autocomplete > ul': { minWidth: 'min(18rem, 100vw - 1rem)', maxWidth: 'min(26rem, 100vw - 1rem)', maxHeight: 'min(15rem, 40vh)', padding: '0.25rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.875rem' },
+  // The editor makes it lower where there is less room, and then the list has to scroll.
+  '.cm-tooltip.cm-tooltip-autocomplete': { display: 'flex', flexDirection: 'column' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { minHeight: '0', minWidth: 'min(18rem, 100vw - 1rem)', maxWidth: 'min(26rem, 100vw - 1rem)', maxHeight: 'min(15rem, 40vh)', padding: '0.25rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.875rem' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { display: 'flex', alignItems: 'baseline', gap: '0.75rem', padding: '0.2rem 0.75rem', lineHeight: '1.25rem' },
   '.cm-tooltip-autocomplete .cm-completionLabel': { flexShrink: '0', color: 'var(--color-code-call)' },
   '.cm-tooltip-autocomplete .cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700' },

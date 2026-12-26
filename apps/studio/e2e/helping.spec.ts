@@ -203,7 +203,7 @@ test('details never cover the list, however small the window is', async ({ studi
   await studio.play()
   await studio.nextBar()
   await studio.add("bass('a2')")
-  for (const [width, height] of [[360, 420], [360, 640], [390, 844], [720, 390], [1440, 900]] as const) {
+  for (const [width, height] of [[360, 380], [360, 420], [360, 640], [390, 844], [720, 390], [1440, 900]] as const) {
     await page.setViewportSize({ width, height })
     await studio.code.focus()
     await page.keyboard.press('ControlOrMeta+End')
@@ -217,6 +217,7 @@ test('details never cover the list, however small the window is', async ({ studi
     const isApart = details === null || details.y + details.height <= words!.y + 2 || details.y >= words!.y + words!.height - 2
       || details.x >= words!.x + words!.width - 2 || details.x + details.width <= words!.x + 2
     expect(isApart, String(width) + ' by ' + String(height)).toBe(true)
+    expect(details?.height ?? 60).toBeGreaterThanOrEqual(60)
     await page.keyboard.press('Escape')
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Backspace')
