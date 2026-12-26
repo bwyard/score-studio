@@ -1,7 +1,8 @@
 //! The sound does not depend on how the work is divided.
 
-use crate::common::{SAMPLE_RATE, bar, everything, play_bar};
+use crate::common::{SAMPLE_RATE, bar, everything, frames, plan, play_bar, track};
 use score_engine::{Engine, Frame, player};
+use serde_json::json;
 
 const BARS: u64 = 4;
 
@@ -117,4 +118,36 @@ fn it_plays_on_a_small_stack() {
         thread.expect("a thread").join().expect("the last bar"),
         BARS
     );
+}
+
+/// Its ensemble follows the time in the song, so it is the same whether the song came from the start or not.
+#[test]
+fn a_string_machine_is_the_same_in_a_song_that_starts_in_the_middle() {
+    let chord = |number| {
+        let notes = [220.0, 261.63, 329.63]
+            .map(|hz| json!({ "beat": 0, "seconds": 0.8, "frequency": hz, "pitch": 5 }));
+        let settings = json!({ "ensemble": 1, "cello": 0.5 });
+        bar(&plan(
+            number,
+            vec![track("a", "stringmachine", settings, json!(notes))],
+        ))
+    };
+    let start = Engine::new(chord(0), SAMPLE_RATE);
+    let (sounds, _) = (1..4).fold((Vec::new(), start), |(mut sounds, engine), number| {
+        let (_, engine) = frames(engine, 96_000);
+        let (engine, _) = engine.next_bar(Some(chord(number)));
+        sounds.push(frames(engine.clone(), 96_000).0);
+        (sounds, engine)
+    });
+    for (number, sound) in (1..).zip(&sounds) {
+        let mut own = Engine::new(chord(number), SAMPLE_RATE);
+        let mut block = vec![[0.0; 2]; 441];
+        let mut heard = Vec::new();
+        while heard.len() < 96_000 {
+            own = own.render_on_all_cores(&mut block);
+            heard.extend_from_slice(&block);
+        }
+        assert_same(&heard[..96_000], sound, "from its own bar");
+    }
+    assert!(sounds[0] != sounds[1], "the ensemble has moved on");
 }

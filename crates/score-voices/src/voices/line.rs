@@ -38,6 +38,12 @@ impl Line {
     pub fn now(self) -> f32 {
         self.now
     }
+
+    /// How far it goes in one sample.
+    #[inline]
+    pub fn step(self) -> f32 {
+        self.step
+    }
 }
 
 #[cfg(test)]

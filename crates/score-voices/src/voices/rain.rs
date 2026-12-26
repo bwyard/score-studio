@@ -166,8 +166,6 @@ pub struct Rain {
     drop: f32,
     level: AdsrState,
     gain: Line,
-    /// Whether the filter knob turns the brightness. In a song, a filter that moves is the one behind the rain.
-    pub by_hand: bool,
     pub age: u32,
     pub gate: u32,
 }
@@ -194,7 +192,6 @@ impl Rain {
             drop: 1.0,
             level: AdsrState::IDLE,
             gain: Line::at(0.0),
-            by_hand: false,
             age: 0,
             gate: note.gate,
         }
@@ -212,8 +209,7 @@ impl Rain {
         self.drop = (1.0 + CROWDED * rate * settings.ringing()).sqrt().recip();
         self.spread = (settings.spread * motion.detune).clamp(0.0, 1.0);
 
-        let turned = if self.by_hand { motion.filter } else { 1.0 };
-        let cutoff = moved(self.hz * motion.pitch, settings.open() * turned);
+        let cutoff = moved(self.hz * motion.pitch, settings.open() * motion.filter);
         let opening = 1.0 - (-TAU * cutoff / sample_rate).exp();
         if self.age == 0 {
             self.lands = 1.0 - left(LANDS, sample_rate);

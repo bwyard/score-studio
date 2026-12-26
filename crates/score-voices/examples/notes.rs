@@ -12,9 +12,23 @@ const RATE: u16 = 48_000;
 const SECONDS: u16 = 10;
 /// Samples worked out in one go.
 const BLOCK: u16 = 128;
-const USUAL: [&str; 15] = [
-    "synth", "supersaw", "pad", "bass-303", "piano", "guitar", "rhodes", "trumpet", "hammond",
-    "fmsynth", "fm6", "noise", "bowed", "blown", "rain",
+const USUAL: [&str; 16] = [
+    "synth",
+    "supersaw",
+    "pad",
+    "bass-303",
+    "piano",
+    "guitar",
+    "rhodes",
+    "trumpet",
+    "hammond",
+    "fmsynth",
+    "fm6",
+    "noise",
+    "bowed",
+    "blown",
+    "rain",
+    "stringmachine",
 ];
 
 /// The time on the clock that `count` held notes take, as a share of the time they last: on average, in all but one of 100

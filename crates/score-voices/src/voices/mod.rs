@@ -28,6 +28,7 @@ mod snare;
 mod snare909;
 mod stack;
 mod strike;
+mod string_machine;
 mod synth;
 mod theremin;
 mod waveguide;
@@ -63,6 +64,7 @@ use skin::{Skin, SkinSettings};
 use snare::{Snare, SnareSettings};
 use snare909::{Snare909, Snare909Settings};
 use stack::{Stack, StackSettings};
+use string_machine::{StringMachine, StringMachineSettings};
 use synth::{Synth, SynthSettings};
 use theremin::{Theremin, ThereminSettings};
 
@@ -70,7 +72,7 @@ use theremin::{Theremin, ThereminSettings};
 pub const MOST_NOTES: u32 = 16;
 
 /// Every instrument that plays notes by itself.
-pub const NAMES: [&str; 58] = [
+pub const NAMES: [&str; 59] = [
     "acoustic-guitar",
     "arp",
     "bass-303",
@@ -117,6 +119,7 @@ pub const NAMES: [&str; 58] = [
     "snare",
     "snare909",
     "stab",
+    "stringmachine",
     "subsynth",
     "supersaw",
     "synclead",
@@ -205,6 +208,8 @@ pub enum Instrument {
     Pickup(PickupSettings),
     /// Pads, supersaws, stabs: oscillators a little out of tune through one filter.
     Stack(StackSettings),
+    /// Saws an octave apart through an ensemble.
+    StringMachine(StringMachineSettings),
     Fm(FmSettings),
     /// Six operators in one of 32 layouts.
     Fm6(Fm6Settings),
@@ -232,6 +237,7 @@ impl Instrument {
             "cowbell808" => Ok(Self::Cowbell808(Cowbell808Settings::read(params))),
             "arp" => Ok(Self::Synth(SynthSettings::arp(params))),
             "subsynth" => Ok(Self::Stack(StackSettings::subsynth(params))),
+            "stringmachine" => Ok(Self::StringMachine(StringMachineSettings::read(params))),
             "hammond" => Ok(Self::Organ),
             "donk" => Ok(Self::Fm6(Fm6Settings::donk(params))),
             "bass808" => Ok(Self::Bass808(Bass808Settings::read(params))),
@@ -276,6 +282,7 @@ impl Instrument {
             Self::Hihat(_)
             | Self::Synth(_)
             | Self::Stack(_)
+            | Self::StringMachine(_)
             | Self::Fm(_)
             | Self::Fm6(_)
             | Self::Noise(_)
@@ -308,6 +315,7 @@ impl Instrument {
                 settings.level.attack + settings.level.decay
             }
             Self::Stack(settings) => settings.level.attack + settings.level.decay,
+            Self::StringMachine(settings) => settings.level.attack + settings.level.decay,
             Self::Fm(settings) => settings.level.attack + settings.level.decay,
             Self::Fm6(settings) => settings.level.attack + settings.level.decay,
             Self::Bass808(settings) => settings.level.attack + settings.level.decay,
@@ -383,7 +391,8 @@ impl Instrument {
         }
     }
 
-    /// True when it has a filter that can move.
+    /// True when it has a filter that a song can move. The others may follow a filter too, but only one that is turned by
+    /// hand.
     #[must_use]
     pub fn has_filter(&self) -> bool {
         match self {
@@ -404,6 +413,7 @@ impl Instrument {
             | Self::Sample(_) => 1,
             // Room for a chord while the one before it rings out.
             Self::Synth(_)
+            | Self::StringMachine(_)
             | Self::Stack(_)
             | Self::Fm(_)
             | Self::Fm6(_)
@@ -435,6 +445,9 @@ impl Instrument {
             Self::Clap909(settings) => Voice::Clap909(Clap909::start(*settings, note.seed)),
             Self::Cowbell808(settings) => Voice::Cowbell808(Cowbell808::start(*settings)),
             Self::Stack(settings) => Voice::Stack(Stack::start(*settings, note)),
+            Self::StringMachine(settings) => {
+                Voice::StringMachine(StringMachine::start(*settings, note))
+            }
             Self::Fm(settings) => Voice::Fm(Fm::start(*settings, note)),
             Self::Fm6(settings) => Voice::Fm6(Fm6::start(*settings, note)),
             Self::Bass808(settings) => Voice::Bass808(Bass808::start(*settings, note)),
@@ -475,6 +488,7 @@ pub enum Voice {
     Clap909(Clap909),
     Cowbell808(Cowbell808),
     Stack(Stack),
+    StringMachine(StringMachine),
     Fm(Fm),
     Fm6(Fm6),
     Bass808(Bass808),
@@ -512,6 +526,10 @@ impl Voice {
             Self::Clap909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Cowbell808(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Stack(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
+            Self::StringMachine(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                (sound.unwrap_or_default(), sound.is_some())
+            }
             Self::Fm(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Fm6(voice) => {
                 let sound = voice.step(sample_rate, motion);
@@ -566,6 +584,7 @@ impl Voice {
             Self::Organ(voice) => voice.gate = 0,
             Self::Rain(voice) => voice.gate = 0,
             Self::Stack(voice) => voice.gate = 0,
+            Self::StringMachine(voice) => voice.gate = 0,
             Self::Synth(voice) => voice.gate = 0,
             Self::Theremin(voice) => voice.gate = 0,
             // These fade by how long ago it was.
@@ -594,7 +613,6 @@ impl Voice {
                 voice.look_less(whole(f64::from(LOOKING * sample_rate)), part_of(seed));
             }
             Self::Piano(voice) => voice.comes_back = true,
-            Self::Rain(voice) => voice.by_hand = true,
             _ => {}
         }
     }
@@ -613,6 +631,7 @@ impl Voice {
             Self::Noise(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Rain(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Stack(voice) => (Some(&mut voice.age), &mut voice.gate),
+            Self::StringMachine(voice) => (Some(&mut voice.age), &mut voice.gate),
             Self::Sample(voice) if !voice.is_let_go() => {
                 voice.age = wound_back(voice.age, sample_rate);
                 return;
@@ -863,6 +882,7 @@ mod tests {
             "pad",
             "wobble",
             "stab",
+            "stringmachine",
             "wavetable",
             "bass-303",
             "sax",
@@ -1067,11 +1087,11 @@ mod tests {
             "fm6",
             "noise",
             "supersaw",
+            "stringmachine",
             "wavetable",
             "rain",
         ] {
-            let sustained =
-                json!({ "sound": "organ", "envelope": { "sustain": 1.0 }, "wave": "sine" });
+            let sustained = json!({ "sound": "organ", "envelope": { "sustain": 1.0, "release": 0.3 }, "wave": "sine" });
             let note = Note {
                 frequency: Some(220.0),
                 bend: 1.0,
@@ -1101,6 +1121,7 @@ mod tests {
                 Voice::Noise(voice) => (voice.age, voice.gate) = (OLD, 1),
                 Voice::Rain(voice) => (voice.age, voice.gate) = (OLD, 1),
                 Voice::Stack(voice) => (voice.age, voice.gate) = (OLD, 1),
+                Voice::StringMachine(voice) => (voice.age, voice.gate) = (OLD, 1),
                 _ => {}
             }
             voice.hold(RATE);

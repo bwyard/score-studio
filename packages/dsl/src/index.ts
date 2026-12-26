@@ -4,7 +4,7 @@ export { Track } from './track.js'
 export { Bus } from './bus.js'
 export { Sequence } from './sequence.js'
 export { Kick, Snare, HiHat, Kick808, Kick909, Hihat808, HihatOpen808, Snare909, Clap909, Cowbell808, Hihat909, HihatOpen909, Crash, Ride, Tom, Conga, Rimshot, Shaker, Tambourine, KickHardstyle, KickHardcore } from './percussion.js'
-export { Synth, Sample, Theremin, Sax, Arp, Bass303, SubSynth, FMSynth, FM6, Reese, Bass808, Donk, Noise, Hoover, SyncLead, Piano, Bowed, Blown, Rain, Pad, Pluck, Stab, Rhodes, Wurlitzer, Hammond, Clavinet, DX7Lead, WavetableSynth, SuperSaw, WobbleBass, KarplusSynth, Guitar, AcousticGuitar, BassGuitar, Trumpet, Trombone, FrenchHorn, Flugelhorn } from './melodic.js'
+export { Synth, Sample, Theremin, Sax, Arp, Bass303, SubSynth, FMSynth, FM6, Reese, Bass808, Donk, Noise, Hoover, SyncLead, Piano, Bowed, Blown, Rain, StringMachine, Pad, Pluck, Stab, Rhodes, Wurlitzer, Hammond, Clavinet, DX7Lead, WavetableSynth, SuperSaw, WobbleBass, KarplusSynth, Guitar, AcousticGuitar, BassGuitar, Trumpet, Trombone, FrenchHorn, Flugelhorn } from './melodic.js'
 export type { Bass303Part, FM6Part, FMSynthPart, SubSynthPart } from './melodic.js'
 export { chord, readChord, readKey, scale, progression, pitchClasses, Scale, Progression, SCALE_NAMES, CHORD_TYPES } from './theory.js'
 export type { ChordName } from './theory.js'
@@ -95,6 +95,7 @@ export type {
   BowedProps,
   BlownProps,
   RainProps,
+  StringMachineProps,
   SyncLeadProps,
   ReeseProps,
   FMSynthDSLProps,

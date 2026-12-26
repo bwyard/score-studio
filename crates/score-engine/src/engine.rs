@@ -160,6 +160,8 @@ fn height(note: Note, instrument: &Instrument) -> Option<f32> {
 #[derive(Clone, Copy, Debug)]
 struct Sounding {
     voice: Voice,
+    /// Whether a filter that moves is its own. Else it is the one behind it, and the voice stays as bright as it was set.
+    has_filter: bool,
     /// Counts up with every note of the track.
     order: u32,
     /// The sample it started or glided at.
@@ -180,7 +182,11 @@ impl Sounding {
             self.touch = self.touch.towards(self.next_touch, most);
         }
         let motion = Motion {
-            filter: motion.filter * self.touch.filter,
+            filter: if self.has_filter {
+                motion.filter * self.touch.filter
+            } else {
+                1.0
+            },
             pitch: motion.pitch * narrow(self.bend.now),
             ..motion
         };
@@ -462,6 +468,7 @@ impl Slot {
         if let Some(place) = oldest {
             *place = Some(Sounding {
                 voice,
+                has_filter: instrument.has_filter(),
                 order,
                 since: now.sample,
                 level: 1.0,

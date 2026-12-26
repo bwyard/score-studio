@@ -13,7 +13,7 @@ pub struct Motion {
     pub resonance: f32,
     /// Multiplies how far one sine bends another.
     pub index: f32,
-    /// Multiplies how far oscillators are out of tune, and how far apart drops of rain are.
+    /// Multiplies how far oscillators are out of tune, how far apart drops of rain are, and the ensemble of a string machine.
     pub detune: f32,
     /// Multiplies how hard a drum is pressed, and how dense rain is.
     pub drive: f32,

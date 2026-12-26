@@ -1235,6 +1235,46 @@ export type BlownProps = Melodic & {
   readonly envelope?: Envelope
 }
 
+/** Options of {@link StringMachine}. */
+export type StringMachineProps = Melodic & {
+  /**
+   * How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0
+   */
+  readonly cello?: number
+  /**
+   * How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.
+   *
+   * @defaultValue 1
+   */
+  readonly viola?: number
+  /**
+   * How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly violin?: number
+  /**
+   * How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.8
+   */
+  readonly ensemble?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.25, decay: 0.3, sustain: 0.9, release: 0.6 }`
+   */
+  readonly envelope?: Envelope
+}
+
 /** Options of {@link Rain}. */
 export type RainProps = Melodic & {
   /**
@@ -1335,7 +1375,7 @@ export type InstrumentDescriptor = {
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | Hihat909Props | HihatOpen909Props | CrashProps | RideProps | TomProps | CongaProps | RimshotProps | ShakerProps | TambourineProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
-    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | RainProps
+    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | RainProps | StringMachineProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string
