@@ -48,6 +48,7 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
 | `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
+| `pnpm mutants:reference` | After changing completion, help or search |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
