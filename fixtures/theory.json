@@ -1,0 +1,700 @@
+{
+  "chords": [
+    {
+      "endings": [
+        "",
+        "maj"
+      ],
+      "name": "major",
+      "steps": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "endings": [
+        "m",
+        "min"
+      ],
+      "name": "minor",
+      "steps": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "endings": [
+        "dim"
+      ],
+      "name": "diminished",
+      "steps": [
+        0,
+        3,
+        6
+      ]
+    },
+    {
+      "endings": [
+        "aug"
+      ],
+      "name": "augmented",
+      "steps": [
+        0,
+        4,
+        8
+      ]
+    },
+    {
+      "endings": [
+        "sus2"
+      ],
+      "name": "sus2",
+      "steps": [
+        0,
+        2,
+        7
+      ]
+    },
+    {
+      "endings": [
+        "sus4"
+      ],
+      "name": "sus4",
+      "steps": [
+        0,
+        5,
+        7
+      ]
+    },
+    {
+      "endings": [
+        "maj7"
+      ],
+      "name": "major7",
+      "steps": [
+        0,
+        4,
+        7,
+        11
+      ]
+    },
+    {
+      "endings": [
+        "m7",
+        "min7"
+      ],
+      "name": "minor7",
+      "steps": [
+        0,
+        3,
+        7,
+        10
+      ]
+    },
+    {
+      "endings": [
+        "dom7"
+      ],
+      "name": "dominant7",
+      "steps": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "endings": [
+        "m7b5"
+      ],
+      "name": "halfDim7",
+      "steps": [
+        0,
+        3,
+        6,
+        10
+      ]
+    },
+    {
+      "endings": [
+        "dim7"
+      ],
+      "name": "dim7",
+      "steps": [
+        0,
+        3,
+        6,
+        9
+      ]
+    },
+    {
+      "endings": [
+        "mmaj7"
+      ],
+      "name": "minMaj7",
+      "steps": [
+        0,
+        3,
+        7,
+        11
+      ]
+    },
+    {
+      "endings": [
+        "maj9"
+      ],
+      "name": "major9",
+      "steps": [
+        0,
+        4,
+        7,
+        11,
+        14
+      ]
+    },
+    {
+      "endings": [
+        "m9",
+        "min9"
+      ],
+      "name": "minor9",
+      "steps": [
+        0,
+        3,
+        7,
+        10,
+        14
+      ]
+    },
+    {
+      "endings": [
+        "dom9"
+      ],
+      "name": "dominant9",
+      "steps": [
+        0,
+        4,
+        7,
+        10,
+        14
+      ]
+    },
+    {
+      "endings": [
+        "add9"
+      ],
+      "name": "add9",
+      "steps": [
+        0,
+        4,
+        7,
+        14
+      ]
+    },
+    {
+      "endings": [
+        "m11"
+      ],
+      "name": "minor11",
+      "steps": [
+        0,
+        3,
+        7,
+        10,
+        14,
+        17
+      ]
+    },
+    {
+      "endings": [
+        "maj13"
+      ],
+      "name": "major13",
+      "steps": [
+        0,
+        4,
+        7,
+        11,
+        14,
+        21
+      ]
+    }
+  ],
+  "notes": [
+    "C",
+    "C#",
+    "D",
+    "D#",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "G#",
+    "A",
+    "A#",
+    "B"
+  ],
+  "read": {
+    "chords": [
+      {
+        "name": "major",
+        "root": 0,
+        "text": "c"
+      },
+      {
+        "name": "major",
+        "root": 0,
+        "text": "C"
+      },
+      {
+        "name": "minor",
+        "root": 9,
+        "text": "am"
+      },
+      {
+        "name": "major7",
+        "root": 6,
+        "text": "f#maj7"
+      },
+      {
+        "name": "halfDim7",
+        "root": 10,
+        "text": "Bbm7b5"
+      },
+      {
+        "name": "major",
+        "root": 10,
+        "text": "bb"
+      },
+      {
+        "name": "major",
+        "root": 11,
+        "text": "b"
+      },
+      {
+        "name": "minor",
+        "root": 11,
+        "text": "bm"
+      },
+      {
+        "name": "major",
+        "root": 11,
+        "text": "cb"
+      },
+      {
+        "name": "diminished",
+        "root": 8,
+        "text": "abdim"
+      },
+      {
+        "name": "sus4",
+        "root": 7,
+        "text": "gsus4"
+      },
+      {
+        "name": "dominant7",
+        "root": 4,
+        "text": "edom7"
+      },
+      {
+        "name": "minMaj7",
+        "root": 2,
+        "text": "dmmaj7"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "a2"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "c7"
+      },
+      {
+        "name": "major",
+        "root": 9,
+        "text": "a"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "h"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": ""
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "cM"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "c m"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "am7 "
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "cx"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "#"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "f##"
+      }
+    ],
+    "keys": [
+      {
+        "name": "natural minor",
+        "root": 9,
+        "text": "a minor"
+      },
+      {
+        "name": "natural minor",
+        "root": 9,
+        "text": "am"
+      },
+      {
+        "name": "major",
+        "root": 3,
+        "text": "eb"
+      },
+      {
+        "name": "dorian",
+        "root": 6,
+        "text": "f# dorian"
+      },
+      {
+        "name": "major",
+        "root": 0,
+        "text": "  c   Major  "
+      },
+      {
+        "name": "minor pentatonic",
+        "root": 10,
+        "text": "Bb minor pentatonic"
+      },
+      {
+        "name": "major",
+        "root": 11,
+        "text": "b"
+      },
+      {
+        "name": "natural minor",
+        "root": 10,
+        "text": "bbm"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "c4"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "h minor"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": ""
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "a nope"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "aminor"
+      },
+      {
+        "name": "in",
+        "root": 2,
+        "text": "d in"
+      },
+      {
+        "name": null,
+        "root": null,
+        "text": "am minor"
+      }
+    ]
+  },
+  "scales": [
+    {
+      "aliases": [],
+      "name": "major",
+      "steps": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "aliases": [
+        "minor"
+      ],
+      "name": "natural minor",
+      "steps": [
+        0,
+        2,
+        3,
+        5,
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "harmonic minor",
+      "steps": [
+        0,
+        2,
+        3,
+        5,
+        7,
+        8,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "melodic minor",
+      "steps": [
+        0,
+        2,
+        3,
+        5,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "dorian",
+      "steps": [
+        0,
+        2,
+        3,
+        5,
+        7,
+        9,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "phrygian",
+      "steps": [
+        0,
+        1,
+        3,
+        5,
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "lydian",
+      "steps": [
+        0,
+        2,
+        4,
+        6,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "mixolydian",
+      "steps": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "locrian",
+      "steps": [
+        0,
+        1,
+        3,
+        5,
+        6,
+        8,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "phrygian dominant",
+      "steps": [
+        0,
+        1,
+        4,
+        5,
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "aliases": [
+        "pentatonic"
+      ],
+      "name": "major pentatonic",
+      "steps": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "minor pentatonic",
+      "steps": [
+        0,
+        3,
+        5,
+        7,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "blues",
+      "steps": [
+        0,
+        3,
+        5,
+        6,
+        7,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "whole tone",
+      "steps": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "diminished",
+      "steps": [
+        0,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "chromatic",
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "hungarian minor",
+      "steps": [
+        0,
+        2,
+        3,
+        6,
+        7,
+        8,
+        11
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "in",
+      "steps": [
+        0,
+        1,
+        5,
+        7,
+        8
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "insen",
+      "steps": [
+        0,
+        1,
+        5,
+        7,
+        10
+      ]
+    },
+    {
+      "aliases": [],
+      "name": "yo",
+      "steps": [
+        0,
+        2,
+        5,
+        7,
+        9
+      ]
+    }
+  ]
+}

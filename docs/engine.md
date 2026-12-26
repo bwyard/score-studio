@@ -24,6 +24,10 @@ app thread                    all cores        audio thread, may not allocate or
 - **When the device is gone, playing stops** and says so. When only the default device changes, Windows plays on through the old one and says so. macOS and PipeWire move to the new one.
 - `Feed::next_played` reports every bar line, when it is worked out. That log and the bars that were sent reproduce a live set sample for sample.
 
+## Notes, scales and chords
+
+`crates/score-theory` reads their names and knows what is in them: `read_note`, `read_key`, `read_chord`, and for a scale the nearest note, a step and the chord on a step. The song language does not keep its own list. A test writes the tables to `fixtures/theory.json` with `SCORE_UPDATE=1`, and `pnpm generate` makes the TypeScript from that file. The same file holds names that both sides have to read the same way.
+
 ## Instruments
 
 The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set and from where to where, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.

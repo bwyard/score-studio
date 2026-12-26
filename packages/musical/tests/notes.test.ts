@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { NOTE_TO_MIDI, noteToHz, noteNameToHz } from '../src/notes.js'
 
 describe('NOTE_TO_MIDI', () => {
+  it('has Cb below its C and B# above its B', () => {
+    expect([NOTE_TO_MIDI['Cb4'], NOTE_TO_MIDI['B#4']]).toEqual([59, 72])
+  })
+
   it('A4 maps to 69', () => {
     expect(NOTE_TO_MIDI['A4']).toBe(69)
   })

@@ -8,11 +8,9 @@ import { createOUProcess } from '@score/math'
 import type { PatternFn, PatternInput } from '@score/pattern'
 import { resolvePattern } from '@score/pattern'
 import { noteName } from './notes.js'
+import { NOTE_NAMES } from './theory.generated.js'
 
 // ── Note transpose helper ─────────────────────────────────────────────────────
-
-/** Note letters in semitone order, sharps preferred. */
-const CHROMATIC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
 
 /**
  * Convert a note name to MIDI number (C4 = 60).
@@ -34,7 +32,7 @@ const noteToMidi = (note: string): number => {
 const midiToNote = (midi: number): string => {
   const octave = Math.floor(midi / 12) - 1
   const semitone = ((midi % 12) + 12) % 12
-  return `${CHROMATIC[semitone] ?? 'C'}${String(octave)}`
+  return `${NOTE_NAMES[semitone] ?? 'C'}${String(octave)}`
 }
 
 /**

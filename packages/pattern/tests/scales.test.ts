@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import tables from '../../../fixtures/theory.json'
 import { scaleNotes, chordNotes } from '../src/scales.js'
 
 describe('scaleNotes', () => {
@@ -42,5 +43,24 @@ describe('chordNotes', () => {
   it('chordNotes("Dm", 3) returns correct minor triad', () => {
     // D minor: D F A
     expect(chordNotes('Dm', 3)).toEqual(['D3', 'F3', 'A3'])
+  })
+})
+
+it('starts on the B below for Cb and on the C above for B#', () => {
+  expect([scaleNotes('Cb', 4)[0], chordNotes('Cb', 4)[0], scaleNotes('B#', 4)[0], chordNotes('B#', 4)[0]]).toEqual(['B3', 'B3', 'C5', 'C5'])
+})
+
+describe('every root', () => {
+  const sharps = tables.notes.map((name, place) => [name, place] as const)
+  const flats = [['Db', 1], ['Eb', 3], ['Gb', 6], ['Ab', 8], ['Bb', 10], ['Cb', 11], ['Fb', 4], ['E#', 5], ['B#', 0]] as const
+  const placeOf = (note: string) => ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].indexOf(note.replace(/\d+$/, ''))
+  const stepsOf = (name: string) => tables.scales.find(one => one.name === name)?.steps ?? []
+
+  it.each([...sharps, ...flats])('%s has the scales of the engine and the right chords', (root, place) => {
+    const from = (steps: ReadonlyArray<number>) => steps.map(step => (place + step) % 12)
+    expect(scaleNotes(root).map(placeOf)).toEqual(from(stepsOf('major')))
+    expect(scaleNotes(`${root}m`).map(placeOf)).toEqual(from(stepsOf('natural minor')))
+    expect(chordNotes(root).map(placeOf)).toEqual(from([0, 4, 7]))
+    expect(chordNotes(`${root}m`).map(placeOf)).toEqual(from([0, 3, 7]))
   })
 })
