@@ -25,9 +25,9 @@ pub struct Cowbell808Settings {
 impl Cowbell808Settings {
     pub fn read(params: Params) -> Self {
         Self {
-            tone: params.number("tone", 100.0..=20_000.0).unwrap_or(BAND.0),
-            q: params.number("q", 0.1..=30.0).unwrap_or(BAND.1),
-            fade: params.seconds("decay").unwrap_or(0.55) / 5.0,
+            tone: params.number_or("tone", 100.0..=20_000.0, BAND.0),
+            q: params.number_or("q", 0.1..=30.0, BAND.1),
+            fade: params.seconds_or("decay", 0.55) / 5.0,
         }
     }
 }

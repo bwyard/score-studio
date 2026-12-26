@@ -166,12 +166,11 @@ impl CymbalSettings {
         };
         let bell = (name == "ride")
             .then_some(params)
-            .and_then(|params| params.number("bell", 0.0..=1.0))
-            .unwrap_or(0.5);
+            .map_or(0.5, |params| params.number_or("bell", 0.0..=1.0, 0.5));
         Some(Self {
             metal,
             fade: Strike {
-                length: params.seconds("decay").unwrap_or(metal.fade.length),
+                length: params.seconds_or("decay", metal.fade.length),
                 ..metal.fade
             },
             tones: 2.0 * bell * metal.level,

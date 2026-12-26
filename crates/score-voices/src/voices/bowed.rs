@@ -59,7 +59,7 @@ pub struct BowedSettings {
 
 impl BowedSettings {
     pub fn read(params: Params) -> Self {
-        let share = |name: &str, usual: f32| params.number(name, 0.0..=1.0).unwrap_or(usual);
+        let share = |name: &str, usual: f32| params.number_or(name, 0.0..=1.0, usual);
         let sounds = [
             ("violin", 1.0),
             ("viola", 0.75),
@@ -77,7 +77,7 @@ impl BowedSettings {
             position: share("position", 0.4),
             brightness: share("brightness", 0.5),
             touch: share("touch", 0.5),
-            body: params.one_of("sound", &sounds).unwrap_or(1.0),
+            body: params.one_of_or("sound", &sounds, 1.0),
         }
     }
 }

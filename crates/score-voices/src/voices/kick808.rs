@@ -43,16 +43,16 @@ impl Kick808Settings {
         drive: f32,
     ) -> Self {
         Self {
-            start_hz: params.number("startFreq", 0.0..=20_000.0).unwrap_or(start),
-            end_hz: params.number("endFreq", 0.0..=20_000.0).unwrap_or(end),
-            pitch_fall: params.seconds("pitchFall").unwrap_or(fall),
+            start_hz: params.number_or("startFreq", 0.0..=20_000.0, start),
+            end_hz: params.number_or("endFreq", 0.0..=20_000.0, end),
+            pitch_fall: params.seconds_or("pitchFall", fall),
             body: Strike {
                 attack: 0.0005,
                 hold: 0.0,
-                length: params.seconds("decay").unwrap_or(length),
+                length: params.seconds_or("decay", length),
                 bend,
             },
-            drive: params.number("drive", 0.0..=50.0).unwrap_or(drive),
+            drive: params.number_or("drive", 0.0..=50.0, drive),
         }
     }
 }

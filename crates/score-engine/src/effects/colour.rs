@@ -11,7 +11,7 @@ pub struct Crusher {
 
 impl Crusher {
     pub fn read(params: Params) -> Self {
-        let bits = params.number("bits", 1.0..=32.0).unwrap_or(8.0);
+        let bits = params.number_or("bits", 1.0..=32.0, 8.0);
         Self {
             // The full range is 2, from -1 to 1.
             step: (1.0 - bits.round()).exp2(),
@@ -32,7 +32,7 @@ impl Width {
     pub const REACH: f32 = 0.013;
 
     pub fn read(params: Params) -> Self {
-        Self(params.number("width", 0.0..=2.0).unwrap_or(1.0))
+        Self(params.number_or("width", 0.0..=2.0, 1.0))
     }
 
     /// `late` is the sound a moment ago. A track that is the same on both sides has no width to grow, so above 1 a

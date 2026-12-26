@@ -527,7 +527,7 @@ fn pitch(note: &NotePlan, instrument: &Instrument) -> (Option<f32>, f32) {
 /// `.glide()` for all instruments that do not slide in a way of their own.
 fn glide(params: Params, instrument: Instrument) -> f32 {
     if instrument.can_bend() && !instrument.slides_by_itself() {
-        params.seconds("glide").unwrap_or(0.0)
+        params.seconds_or("glide", 0.0)
     } else {
         0.0
     }
@@ -614,9 +614,7 @@ fn read_track(track: &TrackPlan, usual: Manner, duck: Option<Duck>, sample_rate:
     let params = Params::new(&track.params);
     let gain = match track.gain {
         Some(gain) => narrow(gain).clamp(0.0, MOST_GAIN),
-        None => params
-            .number("gain", 0.0..=4.0)
-            .unwrap_or(usual.instrument.default_gain()),
+        None => params.number_or("gain", 0.0..=4.0, usual.instrument.default_gain()),
     };
     let gain = if track.muted { 0.0 } else { gain };
     let place = narrow(track.pan.unwrap_or(0.0));

@@ -37,7 +37,7 @@ pub fn fade(params: Params, always_open: bool) -> Strike {
     Strike {
         attack: 0.001,
         hold: 0.0,
-        length: params.seconds("decay").unwrap_or(length),
+        length: params.seconds_or("decay", length),
         bend,
     }
 }

@@ -37,7 +37,7 @@ fn pace(seconds: f32, sample_rate: f32) -> f32 {
 
 /// The pace of a setting in seconds.
 fn read_pace(params: Params, name: &str, usual: f32, sample_rate: f32) -> f32 {
-    pace(params.number(name, 0.0..=5.0).unwrap_or(usual), sample_rate)
+    pace(params.number_or(name, 0.0..=5.0, usual), sample_rate)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,12 +54,12 @@ pub struct Compressor {
 impl Compressor {
     pub fn read(params: Params, sample_rate: f32) -> Self {
         Self {
-            threshold: params.number("threshold", FLOOR..=0.0).unwrap_or(-24.0),
-            strength: 1.0 - 1.0 / params.number("ratio", 1.0..=100.0).unwrap_or(4.0),
-            knee: params.number("knee", 0.0..=40.0).unwrap_or(6.0),
+            threshold: params.number_or("threshold", FLOOR..=0.0, -24.0),
+            strength: 1.0 - 1.0 / params.number_or("ratio", 1.0..=100.0, 4.0),
+            knee: params.number_or("knee", 0.0..=40.0, 6.0),
             attack: read_pace(params, "attack", 0.003, sample_rate),
             release: read_pace(params, "release", 0.25, sample_rate),
-            makeup: ratio(params.number("makeup", 0.0..=40.0).unwrap_or(0.0)),
+            makeup: ratio(params.number_or("makeup", 0.0..=40.0, 0.0)),
         }
     }
 
@@ -92,8 +92,8 @@ impl Compressor {
 pub fn limiter(params: Params) -> LimiterSettings {
     LimiterSettings {
         amount: 1.0,
-        ceiling: params.number("ceiling", -60.0..=0.0).unwrap_or(-0.3),
-        release: params.number("release", 0.0..=5.0).unwrap_or(0.1),
+        ceiling: params.number_or("ceiling", -60.0..=0.0, -0.3),
+        release: params.number_or("release", 0.0..=5.0, 0.1),
     }
 }
 
@@ -117,8 +117,8 @@ pub struct Opening {
 impl Gate {
     pub fn read(params: Params, sample_rate: f32) -> Self {
         Self {
-            threshold: params.number("threshold", FLOOR..=0.0).unwrap_or(-40.0),
-            slope: params.number("ratio", 1.0..=100.0).unwrap_or(10.0) - 1.0,
+            threshold: params.number_or("threshold", FLOOR..=0.0, -40.0),
+            slope: params.number_or("ratio", 1.0..=100.0, 10.0) - 1.0,
             attack: read_pace(params, "attack", 0.001, sample_rate),
             release: read_pace(params, "release", 0.05, sample_rate),
             hold: 1.0 - pace(PEAK_SECONDS, sample_rate),

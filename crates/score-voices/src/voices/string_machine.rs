@@ -47,7 +47,7 @@ pub struct StringMachineSettings {
 
 impl StringMachineSettings {
     pub fn read(params: Params) -> Self {
-        let share = |name: &str, usual: f32| params.number(name, 0.0..=1.0).unwrap_or(usual);
+        let share = |name: &str, usual: f32| params.number_or(name, 0.0..=1.0, usual);
         Self {
             level: params.group("envelope").envelope(AdsrParams {
                 attack: 0.25,

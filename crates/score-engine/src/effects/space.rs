@@ -9,27 +9,22 @@ const MOST_FEEDBACK: f32 = 0.95;
 pub fn echo(params: Params, amount: f32) -> EchoSettings {
     EchoSettings {
         amount,
-        time: params.number("time", 0.0..=LONGEST_DELAY).unwrap_or(0.25),
-        repeats: params
-            .number("feedback", 0.0..=MOST_FEEDBACK)
-            .unwrap_or(0.3),
+        time: params.number_or("time", 0.0..=LONGEST_DELAY, 0.25),
+        repeats: params.number_or("feedback", 0.0..=MOST_FEEDBACK, 0.3),
     }
 }
 
 pub fn room(params: Params, amount: f32) -> ReverbSettings {
     let size = params
-        .number("size", 0.0..=1.0)
-        .or_else(|| params.number("roomSize", 0.0..=1.0))
-        .unwrap_or(0.5);
+        .number_like("size", 0.0..=1.0, 0.5)
+        .unwrap_or_else(|| params.number_or("roomSize", 0.0..=1.0, 0.5));
     ReverbSettings {
         amount,
         // Without a time, a larger room rings for longer.
-        length: params
-            .number("decay", 0.05..=30.0)
-            .unwrap_or(0.4 + 3.2 * size),
-        brightness: 1.0 - params.number("damp", 0.0..=1.0).unwrap_or(0.4),
+        length: params.number_or("decay", 0.05..=30.0, 0.4 + 3.2 * size),
+        brightness: 1.0 - params.number_or("damp", 0.0..=1.0, 0.4),
         size,
-        wait: params.number("preDelay", 0.0..=0.5).unwrap_or(0.0),
+        wait: params.number_or("preDelay", 0.0..=0.5, 0.0),
     }
 }
 

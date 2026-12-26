@@ -76,10 +76,8 @@ fn reach(seconds: f32, sample_rate: f32) -> usize {
 impl Settings {
     pub fn read(name: &str, params: Params, sample_rate: f32) -> Option<Self> {
         let wet = |usual: f32| {
-            let share = params.number("mix", 0.0..=1.0);
-            share
-                .or_else(|| params.number("wet", 0.0..=1.0))
-                .unwrap_or(usual)
+            let share = params.number_like("mix", 0.0..=1.0, usual);
+            share.unwrap_or_else(|| params.number_or("wet", 0.0..=1.0, usual))
         };
         Some(match name {
             "distortion" => Self::Distortion(distortion::distortion(params, wet(0.5))),

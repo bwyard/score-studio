@@ -10,7 +10,30 @@ use std::ops::RangeInclusive;
 pub type Asked = RefCell<BTreeSet<String>>;
 
 /// What each setting can be, by its full name.
-pub type Takes = RefCell<BTreeMap<String, Accepts>>;
+pub type Takes = RefCell<BTreeMap<String, Listed>>;
+
+/// What a setting can be, and what it is when a song says nothing.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Listed {
+    /// What it can be.
+    pub accepts: Accepts,
+    /// What it is when nobody sets it. None when that cannot be said as a number or a word: then the instrument decides,
+    /// such as a `sample` without a `decay`, which goes on at its level.
+    pub usual: Option<Usual>,
+}
+
+/// What a setting is when nobody sets it.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Usual {
+    /// A number.
+    Number(f32),
+    /// One of the words.
+    Word(String),
+    /// On or off.
+    Switch(bool),
+}
 
 /// What a setting can be.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +41,10 @@ pub type Takes = RefCell<BTreeMap<String, Accepts>>;
 pub enum Accepts {
     /// A number from the first to the last. One outside counts as the nearest of those.
     Number(RangeInclusive<f32>),
+    /// A whole number from the first to the last. One in between counts as the nearest.
+    Whole(RangeInclusive<f32>),
+    /// One of these numbers. One in between counts as the one below it.
+    Numbers(Vec<f32>),
     /// One of these words.
     Words(Vec<String>),
     /// On or off.
@@ -30,6 +57,16 @@ impl fmt::Display for Accepts {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Number(range) => write!(f, "a number from {} to {}", range.start(), range.end()),
+            Self::Whole(range) => write!(
+                f,
+                "a whole number from {} to {}",
+                range.start(),
+                range.end()
+            ),
+            Self::Numbers(numbers) => {
+                let numbers: Vec<String> = numbers.iter().map(f32::to_string).collect();
+                write!(f, "{}", numbers.join(" or "))
+            }
             Self::Words(words) => write!(f, "'{}'", words.join("' or '")),
             Self::Switch => write!(f, "true or false"),
             Self::Group => write!(f, "a group, whose settings have a dot in their name"),
@@ -96,11 +133,15 @@ impl<'a> Params<'a> {
         path.join(".")
     }
 
-    fn list(self, name: &str, what: impl FnOnce() -> Accepts) {
+    fn list(self, name: &str, usual: Option<Usual>, what: impl FnOnce() -> Accepts) {
         if let Some(takes) = self.takes {
-            takes
-                .borrow_mut()
-                .insert(self.path(name, self.outer), what());
+            takes.borrow_mut().insert(
+                self.path(name, self.outer),
+                Listed {
+                    accepts: what(),
+                    usual,
+                },
+            );
         }
     }
 
@@ -131,22 +172,70 @@ impl<'a> Params<'a> {
     }
 
     /// A number kept within `range`, or `None` when the song does not set it.
+    #[must_use]
     pub fn number(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
-        self.list(name, || Accepts::Number(range.clone()));
+        self.ranged(name, None, range)
+    }
+
+    /// The same, for a setting that is as if it were `usual` when it is not set.
+    #[must_use]
+    pub fn number_like(self, name: &str, range: RangeInclusive<f32>, usual: f32) -> Option<f32> {
+        self.ranged(name, Some(usual), range)
+    }
+
+    /// A number kept within `range`, or `usual` when the song does not set it.
+    #[must_use]
+    pub fn number_or(self, name: &str, range: RangeInclusive<f32>, usual: f32) -> f32 {
+        self.ranged(name, Some(usual), range).unwrap_or(usual)
+    }
+
+    fn ranged(self, name: &str, usual: Option<f32>, range: RangeInclusive<f32>) -> Option<f32> {
+        self.list(name, usual.map(Usual::Number), || {
+            Accepts::Number(range.clone())
+        });
+        self.kept(name, range)
+    }
+
+    fn kept(self, name: &str, range: RangeInclusive<f32>) -> Option<f32> {
         let value = self.get(name, Value::as_f64)?;
         Some(narrow(value).clamp(*range.start(), *range.end()))
+    }
+
+    /// A number that is meant to be whole. The caller rounds it.
+    #[must_use]
+    pub fn whole_or(self, name: &str, range: RangeInclusive<f32>, usual: f32) -> f32 {
+        self.list(name, Some(Usual::Number(usual)), || {
+            Accepts::Whole(range.clone())
+        });
+        self.kept(name, range).unwrap_or(usual)
+    }
+
+    /// The highest of `choices`, which go up, that is not above the number of the song.
+    #[must_use]
+    pub fn number_of(self, name: &str, choices: &[f32], usual: f32) -> f32 {
+        self.list(name, Some(Usual::Number(usual)), || {
+            Accepts::Numbers(choices.to_vec())
+        });
+        self.get(name, Value::as_f64).map_or(usual, |value| {
+            let below = choices
+                .iter()
+                .rev()
+                .find(|choice| f64::from(**choice) <= value);
+            below.or(choices.first()).copied().unwrap_or(usual)
+        })
     }
 
     /// True when it is on.
     #[must_use]
     pub fn flag(self, name: &str) -> bool {
-        self.choice(name).unwrap_or(false)
+        self.choice_or(name, false)
     }
 
-    /// On or off, or `None` when the song does not say.
-    pub fn choice(self, name: &str) -> Option<bool> {
-        self.list(name, || Accepts::Switch);
-        self.get(name, Value::as_bool)
+    /// On or off, or `usual` when the song does not say.
+    #[must_use]
+    pub fn choice_or(self, name: &str, usual: bool) -> bool {
+        self.list(name, Some(Usual::Switch(usual)), || Accepts::Switch);
+        self.get(name, Value::as_bool).unwrap_or(usual)
     }
 
     /// A setting that is a text.
@@ -154,9 +243,14 @@ impl<'a> Params<'a> {
         self.get(name, Value::as_str)
     }
 
-    /// The choice a word stands for.
-    pub fn one_of<T: Copy>(self, name: &str, choices: &[(&str, T)]) -> Option<T> {
-        self.list(name, || {
+    /// The choice a word stands for, or `usual` when the song names none of them.
+    #[must_use]
+    pub fn one_of_or<T: Copy + PartialEq>(self, name: &str, choices: &[(&str, T)], usual: T) -> T {
+        let word = choices
+            .iter()
+            .find(|(_, choice)| *choice == usual)
+            .map(|(word, _)| Usual::Word((*word).into()));
+        self.list(name, word, || {
             Accepts::Words(choices.iter().map(|(word, _)| (*word).into()).collect())
         });
         self.get(name, |value| {
@@ -164,6 +258,7 @@ impl<'a> Params<'a> {
             let (_, choice) = choices.iter().find(|(choice, _)| *choice == word)?;
             Some(*choice)
         })
+        .unwrap_or(usual)
     }
 
     /// A time, up to a minute.
@@ -172,10 +267,16 @@ impl<'a> Params<'a> {
         self.number(name, 0.0..=60.0)
     }
 
+    /// A time, or `usual` when the song does not give one.
+    #[must_use]
+    pub fn seconds_or(self, name: &str, usual: f32) -> f32 {
+        self.number_or(name, 0.0..=60.0, usual)
+    }
+
     /// The settings inside a setting.
     #[must_use]
     pub fn group(self, name: &'a str) -> Self {
-        self.list(name, || Accepts::Group);
+        self.list(name, None, || Accepts::Group);
         Self {
             values: self.get(name, Value::as_object),
             group: Some(name),
@@ -188,10 +289,10 @@ impl<'a> Params<'a> {
     #[must_use]
     pub fn envelope(self, default: AdsrParams) -> AdsrParams {
         AdsrParams {
-            attack: self.seconds("attack").unwrap_or(default.attack),
-            decay: self.seconds("decay").unwrap_or(default.decay),
-            sustain: self.number("sustain", 0.0..=1.0).unwrap_or(default.sustain),
-            release: self.seconds("release").unwrap_or(default.release),
+            attack: self.seconds_or("attack", default.attack),
+            decay: self.seconds_or("decay", default.decay),
+            sustain: self.number_or("sustain", 0.0..=1.0, default.sustain),
+            release: self.seconds_or("release", default.release),
         }
     }
 }
