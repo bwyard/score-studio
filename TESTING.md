@@ -12,7 +12,7 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A dropout, because the engine is too slow | `cargo run --release -p score-engine --example load`. By hand, see below |
 | A click after an edit | `bars.rs`, `effects.rs` |
 | An instrument or effect that does not do what its settings say | `voices.rs`, `basic_voices.rs`, `effects.rs`, and the tests in each file of `src/effects` |
-| A note played by hand that clicks, hurts, never ends or is lost | `crates/score-voices/src/live/tests.rs` plays every instrument, turns every knob to its ends and makes calls in random order. `audio_thread.rs` in the same crate counts allocations |
+| A note played by hand that clicks, hurts, never ends or is lost | `crates/score-voices/src/live/tests.rs` plays every instrument, turns every knob to its ends and makes calls in random order. `stack.rs` in the same crate plays them all on a small stack, and `audio_thread.rs` counts allocations |
 | Sound that gets lost, doubled or late on its way through a bus | `buses.rs` in the engine, `buses.test.ts` in the resolver |
 | A drum that no longer sounds like its machine | `real_drums.rs` compares it with numbers measured from recordings |
 | An instrument whose tone changes without anybody meaning it | `timbres.rs` compares ten frequency bands of every instrument, from the front of a note to its end, with `fixtures/timbres.json` |
@@ -49,11 +49,12 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
 | `pnpm mutants` | After changing the resolver. The first time takes about half an hour, and after that only what changed is tried |
+| `pnpm mutants:reference` | After changing completion, help or search |
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
 
-CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
+CI runs these too, all but `pnpm mutants:reference`, which takes several minutes: run that yourself. Once a week it fuzzes for half an hour and mutates everything.
 
 When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test engine commands::`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 

@@ -17,7 +17,7 @@ import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
-  Bass808Props, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
+  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -81,7 +81,7 @@ export interface SubSynthPart extends PartDescriptor, ChainMethods<SubSynthPart>
   /**
    * Set how far apart the outermost waves are tuned.
    *
-   * @param cents - Hundredths of a semitone. 8 without it.
+   * @param cents - Hundredths of a semitone, from 0 to 1200. 8 without it.
    * @example `sub('a2').unison(2).detune(15)`
    */
   readonly detune: (cents: Movable) => SubSynthPart
@@ -121,14 +121,14 @@ export interface FMSynthPart extends PartDescriptor, ChainMethods<FMSynthPart> {
   /**
    * Set how much higher the modulating oscillator is than the one you hear.
    *
-   * @param n - Whole numbers sound like a string or an organ, others like metal. 1.273 without it.
+   * @param n - From 0 to 32. Whole numbers sound like a string or an organ, others like metal. 1.273 without it.
    * @example `fm('a3').ratio(2)`
    */
   readonly ratio: (n: Values) => FMSynthPart
   /**
    * Set how bright the sound is.
    *
-   * @param n - 0 is a plain sine, 10 is harsh. 3 without it.
+   * @param n - From 0 to 40. 0 is a plain sine, 10 is harsh. 3 without it.
    * @example `fm('a3').modIndex(6)`
    */
   readonly modIndex: (n: Movable) => FMSynthPart
@@ -231,7 +231,7 @@ export interface FM6Part extends PartDescriptor, ChainMethods<FM6Part>, Operator
   /**
    * Change one of the six waves. Each option also has a command, such as `.op2Ratio(14)`.
    *
-   * @param number - Which one, from 1 to 6.
+   * @param number - Which one: a whole number from 1 to 6.
    * @param options - Any of `ratio`, `detune`, `fixed`, `level`, `attack`, `decay`, `sustain`, `release` and `wave`.
    * @example `fm6('c4 e4').op(2, { ratio: 3, level: .6 })`
    */
@@ -274,14 +274,14 @@ export interface Bass303Part extends PartDescriptor, ChainMethods<Bass303Part> {
   /**
    * Set where the filter starts to take away highs.
    *
-   * @param freq - In Hz. 400 without it.
+   * @param freq - In Hz, from 20 to 20000. 400 without it.
    * @example `bass('a2 - - a2').cutoff(800)`
    */
   readonly cutoff: (freq: number) => Bass303Part
   /**
    * Set cutoff and resonance together.
    *
-   * @param freq - The cutoff in Hz.
+   * @param freq - The cutoff in Hz, from 20 to 20000.
    * @param q - The resonance, from 0.1 to 30. It stays as it was without it.
    * @example `bass('a2 - - a2').filter(800, 15)`
    */
@@ -678,6 +678,36 @@ export const SyncLead = (pitch?: string | SyncLeadProps): ChainablePart =>
  */
 export const Piano = (pitch?: string | PianoProps): ChainablePart =>
   createPart({ instrumentType: 'piano', ...pitched(pitch) })
+
+/**
+ * A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)
+ * Bowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)
+ * ```
+ */
+export const Bowed = (pitch?: string | BowedProps): ChainablePart =>
+  createPart({ instrumentType: 'bowed', ...pitched(pitch) })
+
+/**
+ * A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.
+ *
+ * @param pitch - Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Blown('d5@2 a4 f5').breath(0.7).air(0.6)
+ * Blown('d3 - a3 -').sound('clarinet').breath(0.2)
+ * ```
+ */
+export const Blown = (pitch?: string | BlownProps): ChainablePart =>
+  createPart({ instrumentType: 'blown', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.

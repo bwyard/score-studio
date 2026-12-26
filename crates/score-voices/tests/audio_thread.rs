@@ -65,6 +65,9 @@ fn a_note_starts_turns_and_ends_without_allocating() {
                     pitch: 3.0,
                     filter: 1.0,
                     resonance: 4.0,
+                    drive: 2.0,
+                    position: -0.5,
+                    air: 3.0,
                     level: 4.0,
                     bar: 0.5,
                     ..Knobs::default()

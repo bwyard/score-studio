@@ -12,7 +12,7 @@ use std::{
     thread,
 };
 
-/// Tracks to compare.
+/// Tracks to compare, or lists of them that play together.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 #[derive(Default)]
@@ -35,9 +35,12 @@ const SECONDS: f32 = 1.25;
 
 type Heard = Result<Rc<Vec<[f32; 2]>>, String>;
 
-/// How a track starts, or what the engine does not know about it.
+/// How a track starts, or several together, or what the engine does not know about it.
 fn play(track: &Value) -> Heard {
-    let plan = score_plan::read_plan(&plan(0, vec![track.clone()]).to_string())
+    let tracks = track
+        .as_array()
+        .map_or_else(|| vec![track.clone()], Clone::clone);
+    let plan = score_plan::read_plan(&plan(0, tracks).to_string())
         .map_err(|problem| problem.to_string())?;
     let prepared = prepare(&plan, SAMPLE_RATE, sounds()).map_err(|problem| problem.to_string())?;
     if let Some(skipped) = prepared.skipped.first() {
