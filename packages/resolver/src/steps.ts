@@ -154,6 +154,17 @@ export type Shift = { readonly level: number; readonly pan: number; readonly vel
 /** What the track has while the notes make the difference, where that is not what its part says. */
 type Held = { readonly volume?: number; readonly pan?: number }
 
+/** Notes and rests that a part takes in turn. */
+export type Notes = ReadonlyArray<StepValue>
+
+/** A part that a layer goes along with, and the notes it has in this bar. */
+export type Lead = {
+  readonly part: PartDescriptor
+  readonly notes: Notes
+  /** Whether it takes its notes one after another, on each hit since the start of the song. */
+  readonly takesTurns: boolean
+}
+
 /** A piece of a bar, in 16ths from the bar line, and the part as it plays there. */
 export type Piece = {
   readonly from: number
@@ -167,6 +178,8 @@ export type Piece = {
   readonly bend: (place: number) => number
   /** The same for every piece of a bar. */
   readonly held: Held
+  /** For a layer without a rhythm of its own: it only sounds where all of these do. */
+  readonly leads: ReadonlyArray<Lead>
 }
 
 const NO_SHIFT = (): Shift => ({ level: 1, pan: 0, velocity: 1 })
@@ -197,7 +210,7 @@ const carried = (main: PartDescriptor, parts: ReadonlyArray<PartDescriptor>): { 
 /** The pieces that `.chunk()` cuts a bar into, with its changes where they are in this bar. */
 export const piecesOf = (part: PartDescriptor, moment: Moment): ReadonlyArray<Piece> => {
   const { _chunks: chunks = [] } = part
-  if (chunks.length === 0) return [{ from: 0, to: STEPS_PER_BAR, part, silent: false, shift: NO_SHIFT, bend: NO_BEND, held: {} }]
+  if (chunks.length === 0) return [{ from: 0, to: STEPS_PER_BAR, part, silent: false, shift: NO_SHIFT, bend: NO_BEND, held: {}, leads: [] }]
   const windows = chunks.map(({ n, change }, index) => {
     const edge = (piece: number): number => tidy(piece * STEPS_PER_BAR / n)
     return { from: edge(moment.bar % n), to: edge(moment.bar % n + 1), change, path: `chunk-${String(index)}` }
@@ -211,7 +224,7 @@ export const piecesOf = (part: PartDescriptor, moment: Moment): ReadonlyArray<Pi
     const { held, shiftOf } = carried(part, parts)
     return parts.map((changed, i) => {
       const shift = shiftOf(changed)
-      return { from: edges[i] ?? 0, to: edges[i + 1] ?? STEPS_PER_BAR, part: changed, silent: changed._mute === true && part._mute !== true, shift: () => shift, bend: NO_BEND, held }
+      return { from: edges[i] ?? 0, to: edges[i + 1] ?? STEPS_PER_BAR, part: changed, silent: changed._mute === true && part._mute !== true, shift: () => shift, bend: NO_BEND, held, leads: [] }
     })
   })
 }

@@ -361,7 +361,8 @@ const arpFields = (given: string | (string | number)[] | ArpDSLProps = []): Part
  */
 export const Arp = (notes: string | (string | number)[] | ArpDSLProps): ChainablePart => {
   const fields = arpFields(notes)
-  if (fields._notes?.some(note => !isRest(note)) === true) return createPart({ instrumentType: 'arp', ...fields })
+  const { _notes: given } = fields
+  if (Array.isArray(given) && !given.every(isRest)) return createPart({ instrumentType: 'arp', ...fields })
   const problem = typeof notes === 'string' ? `there are no notes in "${notes}"` : 'it has no notes'
   throw ScoreError(`arp — ${problem}. ${ARP_FIX}`, { received: notes, fix: ARP_FIX, docs: '' })
 }

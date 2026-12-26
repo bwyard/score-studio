@@ -44,6 +44,7 @@ describe('an arp without notes', () => {
     ['no options',            () => Arp({} as never)],
     ['an empty list in them', () => Arp({ notes: [] })],
     ['nothing',               () => Arp(undefined as never)],
+    ['text in the options',   () => Arp({ notes: 'c4 e4' as never })],
     ['only rests',            () => Arp(['-', '~', 0])],
     ['only rests in text',    () => Arp('~ ~')],
     ['only hits in text',     () => Arp('x x')],
