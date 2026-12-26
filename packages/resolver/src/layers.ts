@@ -256,8 +256,15 @@ export const layerOf = (whole: Behaviour, { key, layer: fallback, momentAt }: La
 /** Whether a layer is there in a bar. */
 export const isThere = (whole: Behaviour, key: string, bar: number): boolean => layerIn(whole.at(bar), key) !== undefined
 
-/** Whether a layer takes the notes of a chord one after another, because the whole does. */
-export const followsArpeggio = (layer: PartDescriptor, whole: PartDescriptor): boolean => sharesNotes(layer) && kindOf(whole) === 'arpeggio'
+/** Whether a part takes the notes of a chord one after another. */
+export const isArpeggio = (part: PartDescriptor): boolean => kindOf(part) === 'arpeggio'
+
+/**
+ * How a layer goes along with a part that takes its notes in turn: with its notes, or with only its rhythm. Which hits
+ * are rests then depends on notes that the layer does not have.
+ */
+export const goesAlong = (layer: PartDescriptor): 'notes' | 'rhythm' | undefined =>
+  sharesNotes(layer) ? 'notes' : isFollowing(layer) ? 'rhythm' : undefined
 
 /** Whether a layer leaves out the same notes as the whole: when it plays along, and when it is a copy. */
 export const sharesChances = (layer: PartDescriptor): boolean => isFollowing(layer) || layer._isCopy === true
