@@ -113,6 +113,15 @@ test('a click on a step puts the cursor on its note, also after somebody typed',
   await expect(studio.code).toContainText("?hat('x' + ' ~')")
 })
 
+test('the guide leaves room for the steps', async ({ studio }) => {
+  const { page } = studio
+  await studio.play()
+  await studio.nextBar()
+  await page.getByRole('button', { name: 'Guide', exact: true }).click()
+  await expect(page.getByRole('searchbox')).toBeInViewport()
+  for (const row of await studio.tracks.getByRole('listitem').all()) await expect(row).toBeInViewport({ ratio: 1 })
+})
+
 test('a sound has one colour, in the code and in its row', async ({ studio }) => {
   await studio.write("bpm(60)\nkick('x ~ ~ ~')\nlow = bass('a2 ~ ~ ~')\n")
   await studio.play()

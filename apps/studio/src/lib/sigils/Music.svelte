@@ -22,7 +22,7 @@
   {#if layout.isSingle}<PanelTabs tabs={[['steps', 'Steps'], ['guide', 'Guide']]} {shown} onpick={pick} />{/if}
   <div id="panel" class="flex min-h-0 flex-1 flex-col" {...(layout.isSingle ? { role: 'tabpanel', 'aria-label': shown === 'guide' ? 'Guide' : 'Steps' } : {})}>
     {#if hasSteps}
-      <div class={['grid min-h-0', guide.isOpen ? 'max-h-[45%] border-b border-border' : 'flex-1']}>
+      <div class={['grid min-h-0', guide.isOpen ? 'border-b border-border' : 'flex-1', guide.isOpen && sounding.bar && 'h-[45%] shrink-0']}>
         {#if sounding.bar === undefined}
           <p class="px-4 py-3 text-sm text-muted-foreground">Press Play, and every track shows here what it plays.</p>
         {:else}
