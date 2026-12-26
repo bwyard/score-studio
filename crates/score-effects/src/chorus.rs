@@ -202,6 +202,14 @@ mod tests {
         assert_copies(&copies(WET, 7.25, 0), &[(432, one), (720, one)]);
         let half = ChorusSettings { depth: 0.5, ..WET };
         assert_copies(&copies(half, 7.25, 0), &[(504, one), (648, one)]);
+        // A twelfth of a turn in, two of three voices are half way up and one is at its lowest.
+        let three = ChorusSettings { voices: 3.0, ..WET };
+        let third = 3.0_f32.sqrt().recip();
+        assert_copies(
+            &copies(three, 1.0 / 12.0, 0),
+            &[(432, third), (648, 2.0 * third)],
+        );
+        assert_copies(&copies(three, 0.0, 1), &[(504, 2.0 * third), (720, third)]);
         let four = ChorusSettings { voices: 4.4, ..WET };
         assert_copies(&copies(four, 0.0, 0), &[(432, 0.5), (576, 1.0), (720, 0.5)]);
     }
