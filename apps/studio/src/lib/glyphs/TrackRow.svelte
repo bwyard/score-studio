@@ -34,7 +34,7 @@
   <span class="w-24 truncate text-sm text-muted-foreground group-data-[sounding=true]:text-foreground lg:w-28" title={track.name}>{track.name}</span>
   <span class="sr-only">{words}</span>
   <span class={['relative h-6 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/50', track.silent && 'opacity-40']} aria-hidden="true">
-    <svg class="absolute inset-0 size-full translate-x-0.5" viewBox="0 0 {beats} 1" preserveAspectRatio="none">
+    <svg class="absolute inset-0 size-full translate-x-0.5 overflow-visible" viewBox="0 0 {beats} 1" preserveAspectRatio="none">
       <path d={lines} class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" />
       <path
         d={ticks}

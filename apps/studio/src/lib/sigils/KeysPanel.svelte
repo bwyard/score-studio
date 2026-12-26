@@ -18,7 +18,7 @@
   const all = $derived([...SHORTCUTS.map(({ action, about }) => ({ about, keys: keysOf(action, isMac) })), ...inEditor])
 </script>
 
-<Panel title="Keys" description="They work everywhere in the window." {onclose}>
+<Panel title="Keys" description="Those down to F1 work everywhere in the window, the others in the code." {onclose}>
   <dl class="flex flex-col divide-y divide-border">
     {#each all as { about, keys } (about)}
       <div class="flex items-center justify-between gap-4 py-2">
