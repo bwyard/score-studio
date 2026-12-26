@@ -45,7 +45,7 @@ describe.each<readonly [string, Ask]>([['completions', completionsAt], ['help', 
     expect(long / short).toBeLessThan(MOST)
   })
 
-  it.each<readonly [name: string, piece: string, end?: string]>([['steps without a space', 'x'], ['one long word before another', 'x', ' x'], ['notes', 'a2 '], ['marks', '*4'], ['open brackets', '['], ['numbers', '1']])('takes as many times longer for a long text of %s', (_text, piece, end = '') => {
+  it.each([['steps without a space', 'x', ''], ['one long word before another', 'x', ' x'], ['notes', 'a2 ', ''], ['marks', '*4', ''], ['open brackets', '[', ''], ['numbers', '1', '']])('takes as many times longer for a long text of %s', (_text, piece, end) => {
     const [short, long] = [8000, 32_000].map(length => middleOf(Array.from({ length: 5 }, (_, index) => {
       const code = `${' '.repeat(index)}\nkick('${piece.repeat(length / piece.length)}${end}`
       return timeOf(ask, code)
