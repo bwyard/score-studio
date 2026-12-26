@@ -286,9 +286,9 @@ impl Grains {
         let longest = within(longest, 0.0, 60.0);
         // The highest grain begins this far back. A freeze may have to wait for a whole grain, and when it is let go, a
         // low grain that began then falls behind.
-        let waited = LONGEST_GRAIN + EDGE;
+        let to_freeze = LONGEST_GRAIN + EDGE;
         let behind = (1.0 - 1.0 / FASTEST) * LONGEST_GRAIN;
-        let furthest = longest.max(FASTEST * LONGEST_GRAIN) + SCATTERED + waited + behind;
+        let furthest = longest.max(FASTEST * LONGEST_GRAIN) + SCATTERED + to_freeze + behind;
         let settings = settings.within_reach(longest);
         let wanted = Shape::of(settings, sample_rate);
         Self {
@@ -335,7 +335,8 @@ impl Grains {
     /// While frozen, nothing is heard after this until `freeze` is let go.
     pub fn silence(&mut self) {
         // A wave can be at 0 for a moment.
-        if [1, 2].iter().any(|n| self.past.ago(*n) != [0.0; 2]) {
+        let mut last = [1, 2].into_iter().flat_map(|n| self.past.ago(n));
+        if last.any(|x| x.abs() > 0.0) {
             self.recording = 0.0;
         }
         self.known = 0;
@@ -1349,7 +1350,7 @@ mod tests {
         let made = |longest| Grains::new(open, longest, 7, rate);
         let memory = |longest| made(longest).past.longest();
         // The most seconds that still fit in the same memory.
-        let longest = (0..)
+        let longest = (0..9_999)
             .map(|n: u16| 2.0 + f32::from(n) / 1_000.0)
             .take_while(|longest| memory(*longest) == memory(2.0))
             .last()
