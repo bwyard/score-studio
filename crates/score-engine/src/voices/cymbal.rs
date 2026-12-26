@@ -266,3 +266,42 @@ fn sines<const N: usize>(
         })
         .sum()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn settings(name: &str, params: &serde_json::Value) -> CymbalSettings {
+        CymbalSettings::read(name, Params::new(params.as_object().expect("settings")))
+            .expect("a cymbal")
+    }
+
+    #[test]
+    fn only_a_ride_has_a_bell() {
+        for (name, same) in [("ride", false), ("crash", true), ("shaker", true)] {
+            let [plain, bell] =
+                [json!({}), json!({ "bell": 1 })].map(|given| settings(name, &given));
+            assert_eq!(plain == bell, same, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_tone_that_is_too_high_to_be_heard_is_silent() {
+        for (pitch, silent) in [(1.0, false), (2.0, true)] {
+            let motion = Motion {
+                pitch,
+                ..Motion::STILL
+            };
+            let tone = sines(&mut [0.1], &[(12_000.0, 1.0)], 48_000.0, motion);
+            assert_eq!(tone.abs() <= 0.0, silent, "{pitch} times 12 kHz: {tone}");
+        }
+    }
+
+    #[test]
+    fn no_two_hits_start_at_the_same_place_in_their_first_tone() {
+        let ride = settings("ride", &json!({}));
+        let [[first, ..], [second, ..]] = [1, 2].map(|seed| Cymbal::start(ride, seed).ringing);
+        assert!((first - second).abs() > 1e-6, "{first} and {second}");
+    }
+}
