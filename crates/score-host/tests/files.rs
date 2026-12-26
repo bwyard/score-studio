@@ -121,7 +121,10 @@ fn keeps_the_line_ends_of_the_file() {
 /// A file from two hours ago, or from now.
 fn left_behind(path: &std::path::Path, bytes: &[u8], is_old: bool) {
     fs::write(path, bytes).unwrap();
-    let hours = if is_old { 2 } else { 0 };
+    made_before(path, if is_old { 2 } else { 0 });
+}
+
+fn made_before(path: &std::path::Path, hours: u64) {
     let then = std::time::SystemTime::now() - std::time::Duration::from_secs(hours * 60 * 60);
     fs::File::options()
         .write(true)
@@ -162,6 +165,13 @@ fn clears_away_what_a_crash_left_and_nothing_of_anybody_else() {
         away.to_str().unwrap().as_bytes(),
         true,
     );
+    let lost = desk.path("no such disk").join(".score-lost.saving");
+    left_behind(
+        &notes.join(".score-lost.saving"),
+        lost.to_str().unwrap().as_bytes(),
+        true,
+    );
+    made_before(&notes.join(".score-lost.saving"), 91 * 24);
     let own = desk.path("app").join(".score-kept.saving");
     left_behind(&own, b"half", true);
 
