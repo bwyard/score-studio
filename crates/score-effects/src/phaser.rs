@@ -109,7 +109,7 @@ impl Phaser {
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. The sound in it stays. Call [`Phaser::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: PhaserSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
@@ -117,6 +117,12 @@ impl Phaser {
         self.feedback = self.wanted.feedback;
         self.rate = Fade::still(self.wanted.rate);
         self.stages = Fade::still(self.wanted.stages);
+    }
+
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    pub fn silence(&mut self) {
+        self.charges = Default::default();
+        self.last = [0.0; 2];
     }
 
     /// Note where these settings lead.
@@ -403,5 +409,20 @@ mod tests {
     fn stages_that_come_back_bring_no_old_sound() {
         let loudest = [after_a_rest(|_, _| {}), after_a_rest(Phaser::jump_to)];
         assert_eq!(loudest, [0.0; 2]);
+    }
+
+    #[test]
+    fn after_silence_it_is_as_good_as_new() {
+        let settings = ON;
+        let mut used = Phaser::new(settings, RATE);
+        for (_, input) in sound(30_000) {
+            used.step(input, settings, 0.3);
+        }
+        used.silence();
+        let mut new = Phaser::new(settings, RATE);
+        for (n, input) in sound(20_000) {
+            let heard = used.step(input, settings, 0.3);
+            assert_eq!(heard, new.step(input, settings, 0.3), "{n}");
+        }
     }
 }

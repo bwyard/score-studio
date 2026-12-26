@@ -96,13 +96,18 @@ impl Flanger {
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. The sound in it stays. Call [`Flanger::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: FlangerSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
         self.depth = self.wanted.depth;
         self.feedback = self.wanted.feedback;
         self.rate = Fade::still(self.wanted.rate);
+    }
+
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    pub fn silence(&mut self) {
+        self.past.silence();
     }
 
     /// Note where these settings lead.
@@ -306,6 +311,21 @@ mod tests {
             }
             let after = (0..400_000).map(|_| flanger.step([0.0; 2], HALF, 0.25));
             assert_eq!(after.last(), Some([0.0; 2]));
+        }
+    }
+
+    #[test]
+    fn after_silence_it_is_as_good_as_new() {
+        let settings = HALF;
+        let mut used = Flanger::new(settings, RATE);
+        for (_, input) in sound(30_000) {
+            used.step(input, settings, 0.3);
+        }
+        used.silence();
+        let mut new = Flanger::new(settings, RATE);
+        for (n, input) in sound(20_000) {
+            let heard = used.step(input, settings, 0.3);
+            assert_eq!(heard, new.step(input, settings, 0.3), "{n}");
         }
     }
 }

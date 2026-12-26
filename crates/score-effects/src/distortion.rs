@@ -95,12 +95,17 @@ impl Distortion {
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. The sound in it stays. Call [`Distortion::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: DistortionSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
         self.drive = self.wanted.drive;
         self.curve = Fade::still(self.wanted.curve);
+    }
+
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    pub fn silence(&mut self) {
+        self.before = [0.0; 2];
     }
 
     /// Note where these settings lead.
@@ -224,7 +229,7 @@ impl Bend {
 mod tests {
     use super::*;
     use crate::LOUDEST;
-    use crate::test_support::{RATE, sharpest_turn};
+    use crate::test_support::{RATE, sharpest_turn, sound};
 
     fn assert_close(a: f64, b: f64, what: &str) {
         assert!((a - b).abs() < 1e-6, "{what}: {a} is not {b}");
@@ -479,6 +484,21 @@ mod tests {
                 }
                 assert_eq!(distortion.step([0.0; 2], settings), [0.0; 2]);
             }
+        }
+    }
+
+    #[test]
+    fn after_silence_it_is_as_good_as_new() {
+        let settings = HARD;
+        let mut used = Distortion::new(settings, RATE);
+        for (_, input) in sound(30_000) {
+            used.step(input, settings);
+        }
+        used.silence();
+        let mut new = Distortion::new(settings, RATE);
+        for (n, input) in sound(20_000) {
+            let heard = used.step(input, settings);
+            assert_eq!(heard, new.step(input, settings), "{n}");
         }
     }
 }

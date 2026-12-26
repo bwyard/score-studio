@@ -94,6 +94,13 @@ fn turning_every_setting_never_allocates_or_frees() {
         flanger.step([x; 2], flanger_settings, f64::from(x));
         chorus.step([x; 2], chorus_settings, f64::from(x));
         if n % 1_000 == 0 {
+            reverb.silence();
+            echo.silence();
+            distortion.silence();
+            limiter.silence();
+            chorus.silence();
+            flanger.silence();
+            phaser.silence();
             reverb.jump_to(room);
             echo.jump_to(echoes);
             distortion.jump_to(bent);

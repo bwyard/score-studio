@@ -103,12 +103,17 @@ impl Echo {
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. The sound in it stays. Call [`Echo::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: EchoSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
         self.repeats = self.wanted.repeats;
         self.length = Fade::still(self.wanted.length);
+    }
+
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks.
+    pub fn silence(&mut self) {
+        self.past.silence();
     }
 
     /// Note where these settings lead.
@@ -142,7 +147,7 @@ impl Echo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{RATE, sharpest_bend};
+    use crate::test_support::{RATE, sharpest_bend, sound};
 
     const ALL_WET: EchoSettings = EchoSettings {
         amount: 1.0,
@@ -306,5 +311,20 @@ mod tests {
         let mut echo = Echo::new(ALL_WET, 0.1, RATE);
         let heard = answer(&mut echo, ALL_WET, 48_000);
         assert!(heard[47_000..].iter().all(|frame| *frame == [0.0; 2]));
+    }
+
+    #[test]
+    fn after_silence_it_is_as_good_as_new() {
+        let settings = ALL_WET;
+        let mut used = Echo::new(settings, 1.0, RATE);
+        for (_, input) in sound(30_000) {
+            used.step(input, settings);
+        }
+        used.silence();
+        let mut new = Echo::new(settings, 1.0, RATE);
+        for (n, input) in sound(20_000) {
+            let heard = used.step(input, settings);
+            assert_eq!(heard, new.step(input, settings), "{n}");
+        }
     }
 }

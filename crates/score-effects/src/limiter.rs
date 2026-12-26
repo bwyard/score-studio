@@ -92,11 +92,16 @@ impl Limiter {
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. The sound in it stays. Call [`Limiter::silence`] too if it should not.
     pub fn jump_to(&mut self, settings: LimiterSettings) {
         self.want(settings);
         self.amount = self.wanted.amount;
         self.ceiling = self.wanted.ceiling;
+    }
+
+    /// Forget all sound, which is as quick as a step. While something is heard, that clicks. Nothing is turned down any more.
+    pub fn silence(&mut self) {
+        self.taken = 0.0;
     }
 
     /// Note where these settings lead.
@@ -130,7 +135,7 @@ impl Limiter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{RATE, sharpest_turn};
+    use crate::test_support::{RATE, sharpest_turn, sound};
 
     /// A ceiling of a tenth of full level.
     const LOW: LimiterSettings = LimiterSettings {
@@ -303,5 +308,20 @@ mod tests {
             limiter.step([0.0; 2], LOW);
         }
         assert_eq!(limiter.taken, 0.0);
+    }
+
+    #[test]
+    fn after_silence_it_is_as_good_as_new() {
+        let settings = LOW;
+        let mut used = Limiter::new(settings, RATE);
+        for (_, input) in sound(30_000) {
+            used.step(input, settings);
+        }
+        used.silence();
+        let mut new = Limiter::new(settings, RATE);
+        for (n, input) in sound(20_000) {
+            let heard = used.step(input, settings);
+            assert_eq!(heard, new.step(input, settings), "{n}");
+        }
     }
 }
