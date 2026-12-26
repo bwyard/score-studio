@@ -8,7 +8,7 @@
 //!
 //! The controls are named after those of Rings by Mutable Instruments (Emilie Gillet). The formulas are other ones.
 
-use crate::glide::Pace;
+use crate::glide::{Pace, has_arrived};
 use crate::{Frame, clean, heard, mix, playable, within};
 use std::f64::consts::PI;
 
@@ -21,7 +21,6 @@ const STRIDE: u8 = 32;
 const HIGHEST: [f64; 2] = [0.42, 0.47];
 /// How far odd modes lean to the left and even ones to the right.
 const LEAN: f64 = 0.4;
-const LOUDEST: f32 = 16.0;
 
 type Lane = [f32; TOGETHER];
 
@@ -56,6 +55,19 @@ impl Default for ResonatorSettings {
     }
 }
 
+impl ResonatorSettings {
+    fn within_reach(self) -> Self {
+        Self {
+            amount: within(self.amount, 0.0, 1.0),
+            pitch: within(self.pitch, 20.0, 12_000.0),
+            structure: within(self.structure, 0.0, 1.0),
+            brightness: within(self.brightness, 0.0, 1.0),
+            length: within(self.length, 0.05, 30.0),
+            position: within(self.position, 0.0, 1.0),
+        }
+    }
+}
+
 /// The settings on their way. Pitch and length are in octaves, so that they glide as evenly as they are heard.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Turned {
@@ -69,11 +81,11 @@ struct Turned {
 impl Turned {
     fn of(settings: ResonatorSettings) -> Self {
         Self {
-            pitch: within(settings.pitch, 20.0, 12_000.0).log2(),
-            structure: within(settings.structure, 0.0, 1.0),
-            brightness: within(settings.brightness, 0.0, 1.0),
-            length: within(settings.length, 0.05, 30.0).log2(),
-            position: within(settings.position, 0.0, 1.0),
+            pitch: settings.pitch.log2(),
+            structure: settings.structure,
+            brightness: settings.brightness,
+            length: settings.length.log2(),
+            position: settings.position,
         }
     }
 
@@ -127,6 +139,8 @@ struct Mode {
     turn: f64,
     left_over: f64,
     level: f64,
+    /// How much of it fits below half the sample rate.
+    audible: f64,
     is_odd: bool,
 }
 
@@ -143,11 +157,11 @@ impl Mode {
         // Overtones lose their energy faster, with the square of their pitch when nothing is bright.
         let seconds = f64::from(turned.length).exp2() / ratio.powf(2.0 * dull);
         let [fading, gone] = HIGHEST;
-        let audible = ((gone - share) / (gone - fading)).clamp(0.0, 1.0);
         Self {
             turn: 2.0 * PI * share.min(gone),
             left_over: 10.0_f64.powf(-3.0 / (seconds * sample_rate)),
-            level: (PI * n * (0.01 + 0.49 * position)).sin() * ratio.powf(-dull) * audible,
+            level: (PI * n * (0.01 + 0.49 * position)).sin() * ratio.powf(-dull),
+            audible: ((gone - share) / (gone - fading)).clamp(0.0, 1.0),
             is_odd: number % 2 == 1,
         }
     }
@@ -207,6 +221,7 @@ fn times(a: Lane, b: Lane) -> Lane {
 pub struct Resonator {
     sample_rate: f32,
     pace: Pace,
+    /// All within their ranges.
     settings: ResonatorSettings,
     amount: f32,
     wanted: Turned,
@@ -219,16 +234,19 @@ pub struct Resonator {
 impl Resonator {
     /// A silent body with this many modes, rounded up to a multiple of 8, and 64 at most. More modes sound richer when
     /// the pitch is low, and take more time to work out.
+    ///
+    /// The sample rate can be 1,000 to 768,000. One outside counts as the nearest of those.
     #[must_use]
     pub fn new(settings: ResonatorSettings, modes: usize, sample_rate: f32) -> Self {
         let sample_rate = playable(sample_rate);
+        let settings = settings.within_reach();
         let turned = Turned::of(settings);
         let banks = modes.clamp(1, MOST_MODES).div_ceil(TOGETHER);
         let mut body = Self {
             sample_rate,
             pace: Pace::at(sample_rate),
             settings,
-            amount: within(settings.amount, 0.0, 1.0),
+            amount: settings.amount,
             wanted: turned,
             turned,
             banks: vec![Bank::default(); banks].into(),
@@ -243,8 +261,21 @@ impl Resonator {
     pub fn strike(&mut self, level: f32) {
         let level = within(level, 0.0, 1.0);
         for across in self.banks.iter_mut().flat_map(|bank| &mut bank.across) {
-            *across = (*across + level).min(LOUDEST);
+            *across += level;
         }
+    }
+
+    /// Take these settings at once, without gliding. While something is heard, that clicks.
+    ///
+    /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
+    /// the next sound begins with the old settings.
+    pub fn jump_to(&mut self, settings: ResonatorSettings) {
+        self.want(settings);
+        self.amount = self.settings.amount;
+        self.turned = self.wanted;
+        self.until_next = 0;
+        self.shape();
+        self.arrive();
     }
 
     /// The next frame. The body is one, so both sides of a sound enter it together.
@@ -252,10 +283,10 @@ impl Resonator {
     /// A tone that the body is tuned to builds up. Beyond half of full level the body is pressed together softly, so it
     /// never gets louder than full level.
     pub fn step(&mut self, input: Frame, settings: ResonatorSettings) -> Frame {
-        self.turn(settings);
+        self.want(settings);
+        self.turn();
         let input = clean(input);
-        let [left, right] = input.map(|x| x.clamp(-LOUDEST, LOUDEST));
-        let entering = f32::midpoint(left, right);
+        let entering = f32::midpoint(input[0], input[1]);
         let mut sides = [[0.0; TOGETHER]; 2];
         for bank in &mut self.banks {
             bank.step(entering, &mut sides);
@@ -264,14 +295,32 @@ impl Resonator {
         mix(input, body, self.amount)
     }
 
-    /// Bring everything one sample closer to the settings.
-    fn turn(&mut self, settings: ResonatorSettings) {
-        if self.settings != settings {
-            self.settings = settings;
-            self.wanted = Turned::of(settings);
+    /// Note where these settings lead.
+    fn want(&mut self, settings: ResonatorSettings) {
+        if self.settings == settings {
+            return;
         }
-        let amount = within(settings.amount, 0.0, 1.0);
-        self.amount = self.pace.toward(self.amount, amount);
+        let settings = settings.within_reach();
+        let octaves = |now: f32, before: f32, known: f32| {
+            if has_arrived(before, now) {
+                known
+            } else {
+                now.log2()
+            }
+        };
+        self.wanted = Turned {
+            pitch: octaves(settings.pitch, self.settings.pitch, self.wanted.pitch),
+            structure: settings.structure,
+            brightness: settings.brightness,
+            length: octaves(settings.length, self.settings.length, self.wanted.length),
+            position: settings.position,
+        };
+        self.settings = settings;
+    }
+
+    /// Bring everything one sample closer to the settings.
+    fn turn(&mut self) {
+        self.amount = self.pace.toward(self.amount, self.settings.amount);
         if self.until_next == 0 {
             if self.turned == self.wanted {
                 return;
@@ -328,8 +377,10 @@ impl Resonator {
                     turn,
                     left_over,
                     level,
+                    audible,
                     is_odd,
                 } = mode(number);
+                let level = level * audible;
                 energy += level * level * (1.0 + LEAN * LEAN);
                 let lean = if is_odd { LEAN } else { -LEAN };
                 *across = narrow(turn.cos() * left_over);
@@ -339,8 +390,9 @@ impl Resonator {
                 *right = narrow(level * (1.0 - lean));
             }
         }
-        // All modes together are as loud whatever the settings.
-        let usual = narrow(energy.sqrt().recip());
+        // All modes together are as loud whatever the settings, but one that is fading out is not made up for.
+        let lowest = mode(1).level.powi(2) * (1.0 + LEAN * LEAN);
+        let usual = narrow(energy.max(lowest).sqrt().recip());
         for bank in &mut self.banks {
             let Shape { left, right, .. } = &mut bank.wanted;
             for level in left.iter_mut().chain(right) {
@@ -639,13 +691,19 @@ mod tests {
 
     #[test]
     fn no_more_energy_rings_than_came_in_however_it_is_turned() {
+        for sample_rate in [8_000.0, RATE, 192_000.0] {
+            energy_only_falls(sample_rate);
+        }
+    }
+
+    fn energy_only_falls(sample_rate: f32) {
         let mut noise = noise();
-        let mut body = Resonator::new(WET, 16, RATE);
+        let mut body = Resonator::new(WET, 16, sample_rate);
         let mut came_in = 0.0_f64;
         for n in 0..96_000 {
             let mut knob = || noise().abs();
             let settings = ResonatorSettings {
-                pitch: 20.0 + 5_000.0 * knob(),
+                pitch: 20.0 + 12_000.0 * knob(),
                 structure: knob(),
                 brightness: knob(),
                 length: 30.0 * knob(),
@@ -654,7 +712,8 @@ mod tests {
             };
             let input = if n < 24_000 { noise() } else { 0.0 };
             came_in += f64::from(input).powi(2);
-            body.step([input; 2], settings);
+            let frame = body.step([input; 2], settings);
+            assert!(frame.iter().all(|x| x.abs() <= 1.0), "{frame:?} after {n}");
             for bank in &body.banks {
                 for (across, up) in bank.across.iter().zip(&bank.up) {
                     let rings = f64::from(*across).powi(2) + f64::from(*up).powi(2);
@@ -818,6 +877,152 @@ mod tests {
             during > before && during < 2.0 * before,
             "{during} against {before}"
         );
+    }
+
+    /// A pitch that moves without a pause, as from a wheel or an envelope.
+    #[test]
+    fn settings_changed_on_every_sample_do_not_click() {
+        for sample_rate in [8_000.0_f32, RATE, 192_000.0] {
+            let at = |n: u16| ResonatorSettings {
+                amount: 0.3,
+                // The tone keeps its share of the sample rate, and so does the body.
+                pitch: (150.0 + 0.4 * f32::from(n % 101)) * sample_rate / RATE,
+                structure: 0.3 + 0.001 * f32::from(n % 97),
+                brightness: 0.4 + 0.001 * f32::from(n % 89),
+                length: 1.0 + 0.01 * f32::from(n % 83),
+                position: 0.3 + 0.001 * f32::from(n % 79),
+            };
+            let mut body = Resonator::new(at(0), 32, sample_rate);
+            let mut n = 0_u16;
+            let bend = sharpest_bend(|input, is_turned| {
+                n = n.wrapping_add(u16::from(is_turned));
+                body.step(input, at(n))
+            });
+            assert!(bend < 3.0, "{bend} at {sample_rate}");
+        }
+    }
+
+    /// The same in one sample for a body that is turned as for one that began that way.
+    #[test]
+    fn it_jumps_to_settings_without_a_glide() {
+        let turned = ResonatorSettings {
+            amount: 0.7,
+            pitch: 97.0,
+            structure: 0.9,
+            brightness: 0.2,
+            length: 29.0,
+            position: 0.8,
+        };
+        for steps_before in [0, 7] {
+            let mut body = Resonator::new(WET, 16, RATE);
+            // In the middle of a glide to somewhere else, too.
+            for _ in 0..steps_before {
+                body.step(
+                    [0.0; 2],
+                    ResonatorSettings {
+                        pitch: 900.0,
+                        ..WET
+                    },
+                );
+            }
+            body.jump_to(turned);
+            body.strike(0.1);
+            assert!(ring(&mut body, turned, 4_800) == struck(turned, 16, 4_800));
+        }
+    }
+
+    #[test]
+    fn a_setting_that_is_no_number_is_not_a_change() {
+        let odd = ResonatorSettings {
+            pitch: f32::NAN,
+            length: f32::INFINITY,
+            ..WET
+        };
+        let mut body = Resonator::new(odd, 8, RATE);
+        body.step([0.0; 2], odd);
+        assert_eq!(body.until_next, 0);
+        assert_eq!(
+            body.settings,
+            ResonatorSettings {
+                pitch: 20.0,
+                length: 30.0,
+                ..WET
+            }
+        );
+    }
+
+    #[test]
+    fn only_what_shapes_the_modes_has_them_worked_out_anew() {
+        let mut body = Resonator::new(WET, 8, RATE);
+        body.step([0.0; 2], ResonatorSettings { amount: 0.5, ..WET });
+        assert_eq!(body.until_next, 0);
+        body.step(
+            [0.0; 2],
+            ResonatorSettings {
+                position: 0.5,
+                ..WET
+            },
+        );
+        assert_eq!(body.until_next, STRIDE - 1);
+    }
+
+    #[test]
+    fn a_pitch_above_the_sample_rate_is_silent_and_comes_back() {
+        let high = ResonatorSettings {
+            pitch: 12_000.0,
+            ..WET
+        };
+        let low = ResonatorSettings {
+            pitch: 440.0,
+            ..WET
+        };
+        let mut body = Resonator::new(high, 16, 8_000.0);
+        body.strike(1.0);
+        assert!(ring(&mut body, high, 4_000).iter().all(|x| *x == 0.0));
+        ring(&mut body, low, 4_000);
+        body.strike(0.5);
+        let loud = ring(&mut body, low, 4_000)
+            .iter()
+            .fold(0.0, |most: f64, x| most.max(x.abs()));
+        assert!(loud > 0.1, "{loud}");
+    }
+
+    #[test]
+    fn the_lowest_mode_fades_out_as_it_gets_too_high() {
+        let loud = |pitch: f32| {
+            let settings = ResonatorSettings {
+                pitch,
+                length: 30.0,
+                ..WET
+            };
+            let mut body = Resonator::new(settings, 8, 20_000.0);
+            body.strike(0.1);
+            ring(&mut body, settings, 2_000)
+                .iter()
+                .map(|x| x * x)
+                .sum::<f64>()
+                .sqrt()
+        };
+        // 0.42 of the sample rate is heard in full, and 0.445 at half its level.
+        let half = loud(8_900.0) / loud(8_400.0);
+        assert!((half - 0.5).abs() < 0.01, "{half}");
+    }
+
+    #[test]
+    fn no_sound_or_hit_is_too_loud_to_recover_from() {
+        let settings = ResonatorSettings {
+            length: 0.05,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 8, RATE);
+        for _ in 0..20_000 {
+            body.strike(f32::MAX);
+            let frame = body.step([f32::MAX; 2], settings);
+            assert!(frame.iter().all(|x| x.abs() <= 1.0), "{frame:?}");
+        }
+        assert_eq!(ring(&mut body, settings, 48_000).last(), Some(&0.0));
+        body.strike(0.1);
+        assert!(ring(&mut body, settings, 4_800) == struck(settings, 8, 4_800));
     }
 
     /// A body that was turned to its settings is the same as one that began with them.

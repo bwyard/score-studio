@@ -1,8 +1,8 @@
-//! Reverb and echo, one stereo frame at a time.
+//! Reverb, echo and a body that rings, one stereo frame at a time.
 //!
-//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`] and [`Echo::step`] can
-//! run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
-//! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
+//! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`], [`Echo::step`] and
+//! [`Resonator::step`] can run on an audio thread. The settings are given with every frame, and a changed one glides to
+//! its new value instead of clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
