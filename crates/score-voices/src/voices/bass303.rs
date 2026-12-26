@@ -121,6 +121,7 @@ impl Bass303 {
         })
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let dt = 1.0 / sample_rate;

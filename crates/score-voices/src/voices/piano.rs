@@ -184,6 +184,7 @@ impl Piano {
     }
 
     /// The next sample, or nothing when the note is over.
+    #[inline]
     pub fn step(&mut self, sample_rate: f32, motion: Motion) -> Option<Frame> {
         let place = self.age as usize % TOGETHER;
         if place == 0 {

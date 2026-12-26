@@ -180,6 +180,7 @@ impl Fm {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let hz = moved(self.hz, motion.pitch);
         let now = if self.age.is_multiple_of(EVERY) {

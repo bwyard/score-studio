@@ -70,6 +70,7 @@ impl Wave {
     }
 
     /// The wave at some place on its way, in seconds.
+    #[inline]
     pub fn at(self, age: f32) -> Self {
         if self == Self::Gapped {
             return Self::Gap(0.5 + 0.38 * lfo_sine((age * GAPS).fract()));
@@ -101,6 +102,7 @@ impl Wave {
             .unwrap_or(Self::Saw)
     }
 
+    #[inline]
     pub fn step(self, phase: f32, hz: f32, sample_rate: f32) -> (f32, f32) {
         match self {
             Self::Mixed(mixed) => {
@@ -208,6 +210,7 @@ impl Filter {
     }
 
     /// The same filter with `times` the resonance.
+    #[inline]
     pub fn resonating(self, times: f32) -> Self {
         Self {
             q: match self.keep {
@@ -228,11 +231,13 @@ impl Filter {
     }
 
     /// How far a filter at `hz` is open, for [`Self::step_open`].
+    #[inline]
     pub fn opening(hz: f32, sample_rate: f32) -> f32 {
         (std::f32::consts::PI * (hz / sample_rate).min(0.49)).tan()
     }
 
     /// The same as [`Self::step`], with the slow half of the sum done before.
+    #[inline]
     pub fn step_open(&self, state: SvfState, input: f32, opening: f32) -> (f32, SvfState) {
         let damping = 1.0 / self.q.max(0.01);
         let input = input * self.share();
@@ -251,6 +256,7 @@ impl Filter {
         (kept, next)
     }
 
+    #[inline]
     pub fn step(&self, state: SvfState, input: f32, hz: f32, sample_rate: f32) -> (f32, SvfState) {
         let (out, state) = svf_step(state, input * self.share(), hz, self.q, sample_rate);
         let kept = match self.keep {
@@ -346,6 +352,7 @@ impl Synth {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let (tone, phase) =

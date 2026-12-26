@@ -105,6 +105,7 @@ impl Plucked {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let hz = moved(self.hz, motion.pitch);
         let age = approximate(self.age) / sample_rate;
@@ -165,6 +166,7 @@ impl Organ {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let hz = moved(self.hz, motion.pitch) / 2.0;
         let room = room(hz, sample_rate);

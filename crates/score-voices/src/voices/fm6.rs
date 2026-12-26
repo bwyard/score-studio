@@ -548,6 +548,7 @@ impl Fm6 {
     }
 
     /// The next sample, or nothing when the note is over.
+    #[inline]
     pub fn step(&mut self, sample_rate: f32, motion: Motion) -> Option<f32> {
         if self.age.is_multiple_of(EVERY) {
             if self.age > 0 && has_ended(&self.level) {

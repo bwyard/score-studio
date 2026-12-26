@@ -59,6 +59,7 @@ impl Bass808 {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let (gain, level) = if self.age.is_multiple_of(EVERY) {

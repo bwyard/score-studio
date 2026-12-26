@@ -60,6 +60,7 @@ impl Hihat808 {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let level = self.settings.level;
         let age = approximate(self.age) / sample_rate;

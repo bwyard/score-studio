@@ -115,6 +115,7 @@ impl Skin {
         }
     }
 
+    #[inline]
     pub fn step(mut self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let SkinSettings { drum, fade, .. } = self.settings;
         let age = approximate(self.age) / sample_rate;

@@ -385,6 +385,7 @@ impl Voice {
     ///
     /// Most voices still take themselves and return the next one. Only the result is written back in
     /// place, because moving it in and out of this type costs up to a third of the sound itself.
+    #[inline]
     pub fn advance(&mut self, sample_rate: f32, motion: Motion) -> (Frame, bool) {
         match self {
             Self::Kick(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -560,6 +561,7 @@ fn moved(hz: f32, ratio: f32) -> f32 {
 
 /// A resonance with `times` the decibels.
 #[must_use]
+#[inline]
 pub fn louder(q: f32, times: f32) -> f32 {
     // Most filters stay as they are, and a power costs a lot.
     if (times - 1.0).abs() < f32::EPSILON {

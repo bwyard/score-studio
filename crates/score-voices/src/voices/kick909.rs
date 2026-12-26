@@ -64,6 +64,7 @@ impl Kick909 {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let settings = &self.settings;
         let age = approximate(self.age) / sample_rate;

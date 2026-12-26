@@ -13,6 +13,7 @@ pub struct Line {
 }
 
 impl Line {
+    #[inline]
     pub fn at(now: f32) -> Self {
         Self { now, step: 0.0 }
     }
@@ -25,6 +26,7 @@ impl Line {
         }
     }
 
+    #[inline]
     pub fn next(self) -> Self {
         Self {
             now: self.now + self.step,
@@ -32,6 +34,7 @@ impl Line {
         }
     }
 
+    #[inline]
     pub fn now(self) -> f32 {
         self.now
     }

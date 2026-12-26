@@ -61,6 +61,7 @@ impl Band {
         (band, seed)
     }
 
+    #[inline]
     pub fn step(self, input: f32, sample_rate: f32, motion: Motion) -> (f32, Self) {
         let centre = tuned(self.centre, motion);
         let (out, state) = svf_step(self.state, input, centre, self.q, sample_rate);
@@ -93,6 +94,7 @@ impl Hihat {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (f32, Option<Self>) {
         let (hiss, noise) = white_noise(self.noise);
         let filtered = self.bands.map(|band| band.step(hiss, sample_rate, motion));

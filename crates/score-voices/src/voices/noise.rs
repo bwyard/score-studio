@@ -89,6 +89,7 @@ impl Noise {
         }
     }
 
+    #[inline]
     pub fn step(self, sample_rate: f32, motion: Motion) -> (Frame, Option<Self>) {
         let now = if self.age.is_multiple_of(EVERY) {
             if self.age > 0 && has_ended(&self.level) {
