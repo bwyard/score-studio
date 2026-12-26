@@ -104,8 +104,15 @@ const drumNotes = (playing: Playing, instrument: InstrumentEntry, pattern: Sourc
   })
 }
 
-/** A note name in the pattern wins, then `.notes()`, then a pitch in Hz. A plain 1 only marks a hit. */
-const noteForHit = (part: PartDescriptor, { value, order }: Hit, notes: Notes): StepValue | undefined => {
+/** Whether the notes are the pattern, one per step. */
+const areSteps = ({ _pattern: pattern }: PartDescriptor, notes: Notes): boolean => pattern === undefined && notes.length > 0
+
+/**
+ * A note name in the pattern wins, then `.notes()`, then a pitch in Hz. A plain 1 only marks a hit. Where the notes are
+ * the steps, a hit is its own note, unless `.apply()` put a number there.
+ */
+const noteForHit = (part: PartDescriptor, { value, order }: Hit, notes: Notes, isStep: boolean): StepValue | undefined => {
+  if (isStep && (typeof value === 'string' || part._applyFn === undefined)) return value === 1 ? undefined : value
   if (typeof value === 'string' && part._mapNotesFn === undefined) return value
   const note = notes[order % notes.length]
   // A plain hit between note names has no pitch of its own.
@@ -122,9 +129,8 @@ const lengthIn = ({ part, lengthOf }: Pitched, { place, length, beats }: Hit, { 
     : { seconds: length / beats.length * 60 / bpm }
 }
 
-/** With notes and no pattern, the notes are the pattern: one per step. */
-const sourceOf = ({ _pattern: pattern }: PartDescriptor, notes: Notes, usual: Source): Source =>
-  pattern as Source | undefined ?? (notes.length > 0 ? [...notes] : usual)
+const sourceOf = (part: PartDescriptor, notes: Notes, usual: Source): Source =>
+  areSteps(part, notes) ? [...notes] : part._pattern as Source | undefined ?? usual
 
 const pitchedNotes = (pitched: Pitched): ReadonlyArray<NotePlan> => {
   const { playing, part, pattern } = pitched
@@ -132,7 +138,7 @@ const pitchedNotes = (pitched: Pitched): ReadonlyArray<NotePlan> => {
   const notes = notesOf(part, moment)
   if (isEmptied(part, notes)) return []
   return hitsInBar(part, sourceOf(part, notes, pattern), moment).flatMap(hit => {
-    const note = noteForHit(part, hit, notes)
+    const note = noteForHit(part, hit, notes, areSteps(part, notes))
     if (note !== undefined && !isHit(note)) return []
     return withPitches(playing.piece, voiceOf(pitched, moment), hit.place, note)
       .flatMap(pitch => plan(playing, hit, { ...pitch, ...lengthIn(pitched, hit, moment) }))
@@ -257,9 +263,10 @@ const soundsOf = (track: SourceTrack, { part }: Piece, { part: lead, notes, take
   }
   if (instrument.kind === 'drone' && !isPhrase(lead._pattern)) return () => notes[0] === undefined || isHit(notes[0])
   const usual = [...usualHits(instrument)]
-  const source = instrument.kind === 'drum' ? patternOf(lead, usual) : sourceOf(lead, notes, usual)
+  const isDrum = instrument.kind === 'drum'
+  const source = isDrum ? patternOf(lead, usual) : sourceOf(lead, notes, usual)
   return isOneOf(hitsInBar(part, source, moment).filter(hit => {
-    const note = noteForHit(lead, hit, notes)
+    const note = noteForHit(lead, hit, notes, !isDrum && areSteps(lead, notes))
     return note === undefined || isHit(note)
   }))
 }
