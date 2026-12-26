@@ -28,8 +28,6 @@ export type Stage = {
 /** Everything that has to be known, besides the song, to go on with a performance somewhere else. Plain data. */
 export type Continuation = Omit<LiveSession, 'song' | 'writtenSeed'> & {
   readonly seed: number
-  /** The swells and fade-ins of the song, for an edit. */
-  readonly rises: ReadonlyArray<string>
   readonly writtenSeed?: number
   readonly usedChance: boolean
 }
@@ -212,7 +210,7 @@ export const takeOver = async (stage: Stage, from: Continuation): Promise<Perfor
  * @throws When the song cannot be read.
  */
 export const resume = async (stage: Stage, from: Continuation): Promise<Performance> => {
-  const { seed, usedChance, writtenSeed: written, rises: _rises, ...rest } = from
+  const { seed, usedChance, writtenSeed: written, ...rest } = from
   const { song } = await stage.load(seed)
   const { begin: _, ...performance } = playing(stage, { ...rest, writtenSeed: written, song: { ...song, seed } }, usedChance)
   return performance

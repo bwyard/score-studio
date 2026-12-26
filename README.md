@@ -93,7 +93,7 @@ pnpm studio
 
 This builds and opens Score Studio: the code, Play, and what each track does. `Ctrl+Enter` plays an edit from the next bar, `Ctrl+.` stops, and `Ctrl+Shift+.` is silent at once. While the system asks for a file, the window gets no keys, so stop the music before that if you may need to. The steps light up as you hear them. `M` and `S` next to a track write `mute` and `solo` in the song. Unsaved work is there again after a crash. `F1` shows every key.
 
-A song in the window can use everything a song on the command line can, except its own modules, TypeScript and Node. It runs where it cannot reach files or the network. Sound files are read from the drives of this computer. A folder that is opened by its network name, as `\\server\music`, never gives a sound, so give it a drive letter or copy the files. With `SCORE_OUTPUT=silent` the app plays without a sound device.
+A song in the window can use everything a song on the command line can, except its own modules, TypeScript and Node. It runs where it cannot reach files or the network. Each edit starts it in a new place, so what a song keeps on `globalThis` is gone after an edit, while `pnpm play` still has it. Sound files are read from the drives of this computer. A folder that is opened by its network name, as `\\server\music`, never gives a sound, so give it a drive letter or copy the files. With `SCORE_OUTPUT=silent` the app plays without a sound device.
 
 It needs [what Tauri needs](https://tauri.app/start/prerequisites/).
 

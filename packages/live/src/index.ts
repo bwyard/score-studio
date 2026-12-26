@@ -1,6 +1,6 @@
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
-import { resolveBar, risesIn, startsFrom } from '@score/resolver'
+import { resolveBar, resolveFirstBar, risesIn, startsFrom } from '@score/resolver'
 import type { Starts } from '@score/resolver'
 
 /** Bars kept ready after the one playing. */
@@ -14,6 +14,8 @@ export type LiveSession = {
   readonly writtenSeed: number | undefined
   /** Where the swells and fade-ins count from that were added while it played. */
   readonly starts: Starts
+  /** The swells and fade-ins it has. Worked out once for each version, because that runs functions of the song. */
+  readonly rises: ReadonlyArray<string>
   /** The bar playing now. */
   readonly bar: number
   /** The first bar that has not been sent to the engine. */
@@ -29,11 +31,7 @@ export type LiveUpdate = {
 type Playing = Omit<LiveSession, 'nextUnsent'>
 
 /** What an edit has to know about the version before it. Plain data, so that version need not be there. */
-export type Before = Pick<LiveSession, 'writtenSeed' | 'starts' | 'bar'> & {
-  readonly seed: number
-  /** The swells and fade-ins it has. */
-  readonly rises: ReadonlyArray<string>
-}
+export type Before = Pick<LiveSession, 'writtenSeed' | 'starts' | 'rises' | 'bar'> & { readonly seed: number }
 
 /**
  * Tell what the next version has to know about this one.
@@ -41,8 +39,8 @@ export type Before = Pick<LiveSession, 'writtenSeed' | 'starts' | 'bar'> & {
  * @param session - The session so far.
  * @returns Plain data, for {@link songReplaced}.
  */
-export const beforeEdit = ({ song, writtenSeed, starts, bar }: LiveSession): Before =>
-  ({ seed: song.seed, writtenSeed, starts, bar, rises: risesIn(song) })
+export const beforeEdit = ({ song, writtenSeed, starts, rises, bar }: LiveSession): Before =>
+  ({ seed: song.seed, writtenSeed, starts, rises, bar })
 
 const sendFrom = (playing: Playing, first: number): LiveUpdate => {
   const end = playing.bar + BARS_AHEAD + 1
@@ -72,8 +70,12 @@ export const writtenSeed = ({ seed, autoSeed }: SongDefinition): number | undefi
  * plans.map(plan => plan.bar) // → [0, 1, 2]
  * ```
  */
-export const startLive = (song: SongDefinition, seed: number = song.seed): LiveUpdate =>
-  sendFrom({ song: { ...song, seed }, writtenSeed: writtenSeed(song), starts: {}, bar: 0 }, 0)
+export const startLive = (song: SongDefinition, seed: number = song.seed): LiveUpdate => {
+  const playing = { ...song, seed }
+  const { plan, rises } = resolveFirstBar(playing)
+  const { session, plans } = sendFrom({ song: playing, writtenSeed: writtenSeed(song), starts: {}, rises, bar: 0 }, 1)
+  return { session, plans: [plan, ...plans] }
+}
 
 /**
  * Tell the session that the engine has started a bar.
@@ -112,10 +114,13 @@ export const seedAfterEdit = (before: Pick<Before, 'seed' | 'writtenSeed'>, edit
  * @returns The next session and the bars to send again.
  * @throws When the edit cannot be played.
  */
-export const songReplaced = (before: Before, edit: SongDefinition, seed: number = seedAfterEdit(before, edit)): LiveUpdate =>
-  sendFrom({
-    song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: before.bar, starts: startsFrom(before, edit, before.bar + 1),
-  }, before.bar + 1)
+export const songReplaced = (before: Before, edit: SongDefinition, seed: number = seedAfterEdit(before, edit)): LiveUpdate => {
+  const rises = risesIn(edit)
+  const next = before.bar + 1
+  return sendFrom({
+    song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: before.bar, rises, starts: startsFrom(before, rises, next),
+  }, next)
+}
 
 /**
  * Change the song. The edit is heard from the next bar line.

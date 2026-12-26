@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Bass303, Clap909, Kick909, Song } from '@score/dsl'
 import type { ChainablePart, SongDefinition } from '@score/dsl'
 import { resolveBar } from '@score/resolver'
-import { barStarted, BARS_AHEAD, seedChanged, songEdited, startLive } from '../src/index.js'
+import { barStarted, BARS_AHEAD, beforeEdit, seedChanged, songEdited, startLive } from '../src/index.js'
 
 const songOf = (part: ChainablePart, seed?: number): SongDefinition =>
   ({ ...Song(120, [part]), ...(seed === undefined ? {} : { seed, autoSeed: undefined }) } as SongDefinition)
@@ -36,6 +36,34 @@ describe('a live song', () => {
     const crowded = songOf(Kick909(4).every(8, kick => kick.layer(...Array.from({ length: 130 }, () => Clap909(1)))), 1)
     expect(() => songEdited(session, crowded)).toThrow(/132 tracks, and the engine plays at most 128/)
     expect(barStarted(session, 1).plans).toEqual([resolveBar(song(4, 1), 3)])
+  })
+
+  it('runs the functions of a song once for each bar', () => {
+    const runs = { first: 0, second: 0 }
+    const counting = (name: keyof typeof runs): SongDefinition => songOf(Kick909(4).apply(pattern => {
+      runs[name] += 1
+      return pattern
+    }), 1)
+    const { session } = startLive(counting('first'))
+    expect(runs.first).toBe(3)
+    const second = barStarted(session, 1).session
+    expect(runs.first).toBe(4)
+    expect(() => songEdited(second, throwsFrom(2))).toThrow('broken pattern')
+    barStarted(songEdited(second, counting('second')).session, 2)
+    expect(runs).toEqual({ first: 4, second: 3 })
+  })
+
+  it('does not run the functions of the version before an edit', () => {
+    const runs = { count: 0 }
+    const { session } = startLive(songOf(Kick909(4).every(2, kick => {
+      runs.count += 1
+      return kick.volume(0.5)
+    }), 1))
+    const before = runs.count
+    expect(before).toBeGreaterThan(0)
+    beforeEdit(session)
+    songEdited(session, song(3, 1))
+    expect(runs.count).toBe(before)
   })
 
   it('sends the bars still to come again after an edit', () => {

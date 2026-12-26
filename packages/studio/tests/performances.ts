@@ -32,6 +32,13 @@ synth('${note}*8').apply(steps => {
 })
 `
 
+/** Its functions remember how often they ran, so one run too many is heard. */
+const everySecondBar = (hits: string): string => `bpm(120)
+const s = { n: 0 }
+kick('${hits}').every(2, p => { s.n += 1; return p.vol((s.n % 7) / 10) })
+hat('x*8').sometimes(p => { s.n += 1; return p.vol((s.n % 5) / 10) })
+`
+
 /** Songs that change while they play. */
 const edited: ReadonlyArray<Case> = [
   { ...newSong!, name: 'a live song, edited twice', steps: [
@@ -47,6 +54,10 @@ const edited: ReadonlyArray<Case> = [
   ] },
   { name: 'a live song that remembers its last bar, edited', code: remembering('a2'), steps: [
     { bar: 1 }, { bar: 2 }, { bar: 3 }, { code: remembering('c3') }, { bar: 4 }, { bar: 5 },
+  ] },
+  { name: 'a song that counts in .every() and .sometimes()', code: everySecondBar('x*4'), steps: [
+    { bar: 1 }, { bar: 2 }, { bar: 3 }, { code: everySecondBar('x*3').replace('hat(', 'hatt(') }, { bar: 4 }, { bar: 5 },
+    { code: everySecondBar('x*3') }, { bar: 6 }, { bar: 7 }, { bar: 8 },
   ] },
 ]
 

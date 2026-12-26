@@ -1,7 +1,7 @@
 import type { PartDescriptor, SongDefinition } from '@score/dsl'
 import { sharedMovements } from './layers.js'
 import { sourceTracks } from './tracks.js'
-import type { Line } from './tracks.js'
+import type { Line, SourceTrack } from './tracks.js'
 
 /**
  * The bar in which each rise of a song was added while the song was playing. A rise is a swell, a ramp or a fade-in.
@@ -50,31 +50,34 @@ export const originsOf = (line: Line, look: Look, kindOf: (movement: Movement) =
 export const rampKind = ({ param, source }: Movement): string | undefined =>
   source.source === 'ramp' && !source.params.loop ? param : undefined
 
-/**
- * Name every rise of a song.
- *
- * @param song - The song.
- * @returns The names, for {@link startsFrom}.
- */
-export const risesIn = (song: SongDefinition): ReadonlyArray<string> => [...new Set(sourceTracks(song, 0).flatMap(track => [
+/** Name every rise of the tracks of a song in bar 0. */
+export const risesOf = (tracks: ReadonlyArray<SourceTrack>): ReadonlyArray<string> => [...new Set(tracks.flatMap(track => [
   ...(track.written._fadeInBars === undefined ? [] : [fadeInKey(track.moment.track)]),
   ...originsOf(track, ({ written }) => written, rampKind).flatMap(origin => origin === undefined ? [] : [origin.key]),
 ]))]
 
 /**
- * Work out what {@link startsAfter} does, without the song before the edit.
+ * Name every rise of a song. This runs the functions of the song, so ask once for each version.
+ *
+ * @param song - The song.
+ * @returns The names, for {@link startsFrom}.
+ */
+export const risesIn = (song: SongDefinition): ReadonlyArray<string> => risesOf(sourceTracks(song, 0))
+
+/**
+ * Work out what {@link startsAfter} does from the rises alone.
  *
  * @param before - The rises of the song so far, from {@link risesIn}, and its starts.
- * @param edit - The new version of the song.
+ * @param rises - The rises of the new version.
  * @param bar - The first bar that plays the edit.
  * @returns The starts to give to `resolveBar`.
  */
 export const startsFrom = (
-  { rises, starts }: { readonly rises: ReadonlyArray<string>; readonly starts: Starts }, edit: SongDefinition, bar: number,
+  before: { readonly rises: ReadonlyArray<string>; readonly starts: Starts }, rises: ReadonlyArray<string>, bar: number,
 ): Starts => {
-  const known = new Set(rises)
-  return Object.fromEntries(risesIn(edit).flatMap(key => {
-    const start = known.has(key) ? starts[key] : bar
+  const known = new Set(before.rises)
+  return Object.fromEntries(rises.flatMap(key => {
+    const start = known.has(key) ? before.starts[key] : bar
     return start === undefined ? [] : [[key, start]]
   }))
 }
@@ -96,4 +99,4 @@ export const startsFrom = (
  */
 export const startsAfter = (
   { song, starts }: { readonly song: SongDefinition; readonly starts: Starts }, edit: SongDefinition, bar: number,
-): Starts => startsFrom({ rises: risesIn(song), starts }, edit, bar)
+): Starts => startsFrom({ rises: risesIn(song), starts }, risesIn(edit), bar)
