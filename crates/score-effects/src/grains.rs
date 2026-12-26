@@ -333,6 +333,8 @@ impl Grains {
     /// that clicks. Sound that goes on is recorded with a short fade.
     ///
     /// While frozen, nothing is heard after this until `freeze` is let go.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         // A wave can be at 0 for a moment.
         let mut last = [1, 2].into_iter().flat_map(|n| self.past.ago(n));

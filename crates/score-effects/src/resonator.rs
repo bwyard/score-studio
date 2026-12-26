@@ -533,8 +533,9 @@ impl Resonator {
         self.arrive();
     }
 
-    /// Stop all that rings at once, which clicks if it is still loud. A sound that is being sent through goes on, and so
-    /// does a setting that is on its way.
+    /// Stop all that rings at once, which clicks if it is still loud. A sound that is being sent through goes on.
+    ///
+    /// Settings still glide. Call `jump_to` too for a fresh start.
     pub fn silence(&mut self) {
         for bank in &mut self.banks {
             bank.across = Lane::default();

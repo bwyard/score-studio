@@ -8,6 +8,8 @@ pub struct Past<T> {
     values: Box<[T]>,
     /// Samples since the start. A value lives at its time, modulo the length.
     now: usize,
+    /// How many values were added since it was silent.
+    known: usize,
 }
 
 impl<T: Copy + Default> Past<T> {
@@ -17,6 +19,7 @@ impl<T: Copy + Default> Past<T> {
         Self {
             values: vec![T::default(); (samples + 1).next_power_of_two()].into(),
             now: 0,
+            known: 0,
         }
     }
 
@@ -33,8 +36,16 @@ impl<T: Copy + Default> Past<T> {
     /// The value `samples` before the next one.
     #[must_use]
     pub fn ago(&self, samples: usize) -> T {
+        if samples > self.known {
+            return T::default();
+        }
         let place = self.at(self.now.wrapping_sub(samples));
         self.values.get(place).copied().unwrap_or_default()
+    }
+
+    /// Forget all values, however many there are, as quickly as adding one.
+    pub fn silence(&mut self) {
+        self.known = 0;
     }
 
     /// Add the next value.
@@ -44,6 +55,7 @@ impl<T: Copy + Default> Past<T> {
             *oldest = value;
         }
         self.now = self.now.wrapping_add(1);
+        self.known = self.known.saturating_add(1);
     }
 }
 
@@ -102,5 +114,22 @@ mod tests {
             [0.0, f32::INFINITY, f32::NAN].map(|far| past.between(far)[0]),
             [4.0, 2.0, 4.0]
         );
+    }
+
+    #[test]
+    fn a_silenced_past_knows_only_what_came_later() {
+        let mut past = Past::silent(7);
+        for n in 1..=20_u8 {
+            past.append(n);
+        }
+        past.silence();
+        assert!((1..=7).all(|n| past.ago(n) == 0));
+        past.append(21);
+        past.append(22);
+        assert_eq!([1, 2, 3, 7].map(|n| past.ago(n)), [22, 21, 0, 0]);
+        for n in 23..=40 {
+            past.append(n);
+        }
+        assert_eq!([1, 7].map(|n| past.ago(n)), [40, 34]);
     }
 }

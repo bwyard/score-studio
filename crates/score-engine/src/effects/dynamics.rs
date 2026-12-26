@@ -5,6 +5,7 @@
 
 use crate::params::Params;
 use crate::sound::Frame;
+use score_effects::LimiterSettings;
 
 /// Quieter than anyone can hear, in decibels.
 const FLOOR: f32 = -120.0;
@@ -88,31 +89,11 @@ impl Compressor {
     }
 }
 
-/// Never lets the sound past its ceiling. It adds no delay, so the track stays in time.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Limiter {
-    ceiling: f32,
-    release: f32,
-}
-
-impl Limiter {
-    pub fn read(params: Params, sample_rate: f32) -> Self {
-        Self {
-            ceiling: ratio(params.number("ceiling", -60.0..=0.0).unwrap_or(-0.3)),
-            release: read_pace(params, "release", 0.1, sample_rate),
-        }
-    }
-
-    /// `reduced` is how much of the level is being taken away, from 0 to 1.
-    pub fn step(self, reduced: f32, input: Frame) -> (Frame, f32) {
-        let level = loudest(input);
-        let wanted = if level > self.ceiling {
-            1.0 - self.ceiling / level
-        } else {
-            0.0
-        };
-        let reduced = wanted.max(reduced * (1.0 - self.release));
-        (input.map(|x| x * (1.0 - reduced)), reduced)
+pub fn limiter(params: Params) -> LimiterSettings {
+    LimiterSettings {
+        amount: 1.0,
+        ceiling: params.number("ceiling", -60.0..=0.0).unwrap_or(-0.3),
+        release: params.number("release", 0.0..=5.0).unwrap_or(0.1),
     }
 }
 
@@ -231,26 +212,19 @@ mod tests {
     }
 
     #[test]
-    fn a_limiter_never_passes_its_ceiling_and_lets_go_again() {
-        let limiter = read(
-            json!({ "ceiling": -6.0206, "release": 0.01 }),
-            Limiter::read,
-        );
-        let inputs = [0.2, 3.0, 0.7, -8.0, 0.5, 0.4];
-        let reduced = inputs.iter().fold(0.0, |reduced, input| {
-            let (frame, reduced) = limiter.step(reduced, [*input, 0.1]);
-            assert!(frame[0].abs() <= 0.5001, "{input} became {}", frame[0]);
-            reduced
-        });
-        let after = (0..10).fold(reduced, |reduced, _| limiter.step(reduced, [0.0; 2]).1);
-        assert_near(after / reduced, 0.368);
-        assert_eq!(limiter.step(0.0, [0.4, -0.45]).0, [0.4, -0.45]);
-    }
-
-    #[test]
     fn a_limiter_stops_just_below_full_level_unless_told_otherwise() {
-        let limiter = read(json!({}), Limiter::read);
-        assert_near(decibels(limiter.step(0.0, [2.0, 0.0]).0[0]), -0.3);
+        for (params, ceiling, release) in [
+            (json!({}), -0.3, 0.1),
+            (json!({ "ceiling": -6, "release": 0.5 }), -6.0, 0.5),
+        ] {
+            let expected = LimiterSettings {
+                amount: 1.0,
+                ceiling,
+                release,
+            };
+            let read = limiter(Params::new(params.as_object().expect("settings")));
+            assert_eq!(read, expected);
+        }
     }
 
     #[test]

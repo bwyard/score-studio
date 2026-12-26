@@ -7,16 +7,19 @@ mod filter;
 mod space;
 mod swirl;
 
-use crate::convert::{narrow, whole};
+use crate::convert::whole;
 use crate::params::Params;
 use crate::sound::Frame;
 use colour::{Crusher, Width};
-use distortion::Curve;
-use dynamics::{Compressor, Gate, Limiter, Opening};
+use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
-use score_effects::{Echo, EchoSettings, Past, Reverb, ReverbSettings};
+use score_effects::{
+    Chorus, ChorusSettings, Distortion, DistortionSettings, Echo, EchoSettings, Flanger,
+    FlangerSettings, Limiter, LimiterSettings, Past, Phaser, PhaserSettings, Reverb,
+    ReverbSettings,
+};
+use swirl::AutoPan;
 pub use swirl::Time;
-use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
 
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
@@ -25,10 +28,7 @@ const SMOOTHING: f32 = 0.005;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Settings {
-    Distortion {
-        curve: Curve,
-        wet: f32,
-    },
+    Distortion(DistortionSettings),
     Delay {
         echo: EchoSettings,
         samples: usize,
@@ -42,7 +42,7 @@ pub enum Settings {
     },
     Equaliser([Filter; 3]),
     Compressor(Compressor),
-    Limiter(Limiter),
+    Limiter(LimiterSettings),
     Gate(Gate),
     Crusher {
         crusher: Crusher,
@@ -53,19 +53,14 @@ pub enum Settings {
         samples: usize,
     },
     Chorus {
-        chorus: Chorus,
+        chorus: ChorusSettings,
         samples: usize,
-        wet: f32,
     },
     Flanger {
-        flanger: Flanger,
+        flanger: FlangerSettings,
         samples: usize,
-        wet: f32,
     },
-    Phaser {
-        phaser: Phaser,
-        wet: f32,
-    },
+    Phaser(PhaserSettings),
     AutoPan(AutoPan),
     Reverb {
         room: ReverbSettings,
@@ -87,14 +82,8 @@ impl Settings {
                 .unwrap_or(usual)
         };
         Some(match name {
-            "distortion" => Self::Distortion {
-                curve: Curve::read(params),
-                wet: wet(0.5),
-            },
-            "saturation" => Self::Distortion {
-                curve: Curve::warm(params.number("drive", 0.0..=1.0).unwrap_or(0.3)),
-                wet: wet(0.5),
-            },
+            "distortion" => Self::Distortion(distortion::distortion(params, wet(0.5))),
+            "saturation" => Self::Distortion(distortion::saturation(params, wet(0.5))),
             "delay" => {
                 let echo = space::echo(params, wet(0.5));
                 Self::Delay {
@@ -112,7 +101,7 @@ impl Settings {
             }
             "eq" => Self::Equaliser(Band::equaliser(params).map(|band| band.at(sample_rate))),
             "compressor" => Self::Compressor(Compressor::read(params, sample_rate)),
-            "limiter" => Self::Limiter(Limiter::read(params, sample_rate)),
+            "limiter" => Self::Limiter(dynamics::limiter(params)),
             "gate" => Self::Gate(Gate::read(params, sample_rate)),
             "bitcrusher" => Self::Crusher {
                 crusher: Crusher::read(params),
@@ -123,19 +112,14 @@ impl Settings {
                 samples: reach(Width::REACH, sample_rate),
             },
             "chorus" => Self::Chorus {
-                chorus: Chorus::read(params),
+                chorus: swirl::chorus(params, wet(0.5)),
                 samples: reach(Chorus::REACH, sample_rate),
-                wet: wet(0.5),
             },
             "flanger" => Self::Flanger {
-                flanger: Flanger::read(params),
+                flanger: swirl::flanger(params, wet(0.5)),
                 samples: reach(Flanger::REACH, sample_rate),
-                wet: wet(0.5),
             },
-            "phaser" => Self::Phaser {
-                phaser: Phaser::read(params),
-                wet: wet(0.5),
-            },
+            "phaser" => Self::Phaser(swirl::phaser(params, wet(0.5))),
             "autopan" => Self::AutoPan(AutoPan::read(params)),
             "reverb" => {
                 let room = space::room(params, wet(0.3));
@@ -170,17 +154,18 @@ impl Settings {
 #[derive(Clone, Debug)]
 enum Memory {
     Nothing,
-    Distortion {
-        before: [f64; 2],
-    },
-    Past(Past<Frame>),
+    Distortion(Distortion),
+    Width(Past<Frame>),
+    Flanger(Flanger),
+    Chorus(Chorus),
     Echo(Echo),
     Filter(Charge),
     Equaliser([Charge; 3]),
-    /// Decibels a compressor is taking away, or the share a limiter is.
+    /// Decibels a compressor is taking away.
     Taken(f32),
+    Limiter(Limiter),
     Gate(Opening),
-    Phaser(Box<Stages>),
+    Phaser(Box<Phaser>),
     Room(Box<Reverb>),
 }
 
@@ -203,16 +188,23 @@ struct Effect {
 impl Effect {
     fn new(settings: Settings, sample_rate: f32) -> Self {
         let memory = match settings {
-            Settings::Distortion { .. } => Memory::Distortion { before: [0.0; 2] },
+            Settings::Distortion(settings) => {
+                Memory::Distortion(Distortion::new(settings, sample_rate))
+            }
             Settings::Delay { echo, .. } => Memory::Echo(Echo::new(echo, echo.time, sample_rate)),
-            Settings::Width { samples, .. }
-            | Settings::Chorus { samples, .. }
-            | Settings::Flanger { samples, .. } => Memory::Past(Past::silent(samples)),
+            Settings::Width { samples, .. } => Memory::Width(Past::silent(samples)),
+            Settings::Flanger { flanger, .. } => {
+                Memory::Flanger(Flanger::new(flanger, sample_rate).at_full_level())
+            }
+            Settings::Chorus { chorus, .. } => Memory::Chorus(Chorus::new(chorus, sample_rate)),
             Settings::Filter { .. } => Memory::Filter(Charge::default()),
             Settings::Equaliser(_) => Memory::Equaliser(Default::default()),
-            Settings::Compressor(_) | Settings::Limiter(_) => Memory::Taken(0.0),
+            Settings::Compressor(_) => Memory::Taken(0.0),
+            Settings::Limiter(settings) => Memory::Limiter(Limiter::new(settings, sample_rate)),
             Settings::Gate(_) => Memory::Gate(Opening::default()),
-            Settings::Phaser { .. } => Memory::Phaser(Box::default()),
+            Settings::Phaser(settings) => {
+                Memory::Phaser(Box::new(Phaser::new(settings, sample_rate).at_full_level()))
+            }
             Settings::Reverb { room, .. } => Memory::Room(Box::new(Reverb::new(room, sample_rate))),
             Settings::Crusher { .. } | Settings::AutoPan(_) => Memory::Nothing,
         };
@@ -230,13 +222,31 @@ impl Effect {
 
     /// True when it goes to these settings without a click by itself.
     fn glides_to(&self, settings: &Settings) -> bool {
-        matches!(self.memory, Memory::Echo(_) | Memory::Room(_)) && self.can_become(settings)
+        matches!(
+            self.memory,
+            Memory::Chorus(_)
+                | Memory::Distortion(_)
+                | Memory::Echo(_)
+                | Memory::Flanger(_)
+                | Memory::Limiter(_)
+                | Memory::Phaser(_)
+                | Memory::Room(_)
+        ) && self.can_become(settings)
     }
 
     /// Take its settings at once. Only for when nothing is heard.
     fn jump(&mut self) {
         match (&mut self.memory, &self.settings) {
+            (Memory::Distortion(memory), Settings::Distortion(settings)) => {
+                memory.jump_to(*settings);
+            }
+            (Memory::Chorus(memory), Settings::Chorus { chorus, .. }) => memory.jump_to(*chorus),
             (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
+            (Memory::Flanger(memory), Settings::Flanger { flanger, .. }) => {
+                memory.jump_to(*flanger);
+            }
+            (Memory::Limiter(memory), Settings::Limiter(settings)) => memory.jump_to(*settings),
+            (Memory::Phaser(memory), Settings::Phaser(settings)) => memory.jump_to(*settings),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
             _ => {}
         }
@@ -245,27 +255,8 @@ impl Effect {
     /// The next frame. Works in place: an effect is too large to be moved for every sample.
     fn step(&mut self, input: Frame, moment: Moment) -> Frame {
         let Self { settings, memory } = self;
-        match memory {
-            Memory::Past(past) => look_back(settings, past, input, moment.time),
-            memory => pass_through(settings, memory, input, moment),
-        }
+        play(settings, memory, input, moment)
     }
-}
-
-/// Effects that mix the sound with its own past.
-fn look_back(settings: &Settings, past: &mut Past<Frame>, input: Frame, time: Time) -> Frame {
-    let fed_back = |echo, feedback| both(input, echo, |x, echo| x + echo * feedback);
-    let (output, next) = match settings {
-        Settings::Flanger { flanger, wet, .. } => {
-            let echo = flanger.at(past, time);
-            (mix(input, echo, *wet), fed_back(echo, flanger.feedback))
-        }
-        Settings::Chorus { chorus, wet, .. } => (mix(input, chorus.at(past, time), *wet), input),
-        Settings::Width { width, samples } => (width.at(input, past.ago(samples - 1)), input),
-        _ => (input, input),
-    };
-    past.append(next);
-    output
 }
 
 /// Put the new state in its place, and pass the sound on.
@@ -274,8 +265,8 @@ fn keep<State>(place: &mut State, (output, next): (Frame, State)) -> Frame {
     output
 }
 
-/// All other effects.
-fn pass_through(
+/// The next frame of an effect with these settings.
+fn play(
     settings: &Settings,
     memory: &mut Memory,
     input: Frame,
@@ -286,11 +277,8 @@ fn pass_through(
     }: Moment,
 ) -> Frame {
     match (settings, memory) {
-        (Settings::Distortion { curve, wet }, Memory::Distortion { before }) => {
-            let now = input.map(f64::from);
-            let bent = curve.between_frames(*before, now).map(narrow);
-            *before = now;
-            mix(input, bent, *wet)
+        (Settings::Distortion(settings), Memory::Distortion(memory)) => {
+            memory.step(input, *settings)
         }
         (Settings::Filter { band, still, moves }, Memory::Filter(charge)) => {
             let now = if *moves {
@@ -309,14 +297,21 @@ fn pass_through(
         (Settings::Compressor(compressor), Memory::Taken(taken)) => {
             keep(taken, compressor.step(*taken, input))
         }
-        (Settings::Limiter(limiter), Memory::Taken(taken)) => {
-            keep(taken, limiter.step(*taken, input))
-        }
+        (Settings::Limiter(settings), Memory::Limiter(memory)) => memory.step(input, *settings),
         (Settings::Gate(gate), Memory::Gate(opening)) => keep(opening, gate.step(*opening, input)),
-        (Settings::Phaser { phaser, wet }, Memory::Phaser(stages)) => {
-            let (output, next) = phaser.step(**stages, input, time);
-            **stages = next;
-            mix(input, output, *wet)
+        (Settings::Phaser(settings), Memory::Phaser(memory)) => {
+            memory.step_at(input, *settings, time.seconds())
+        }
+        (Settings::Chorus { chorus, .. }, Memory::Chorus(memory)) => {
+            memory.step_at(input, *chorus, time.seconds())
+        }
+        (Settings::Flanger { flanger, .. }, Memory::Flanger(memory)) => {
+            memory.step_at(input, *flanger, time.seconds())
+        }
+        (Settings::Width { width, samples }, Memory::Width(past)) => {
+            let output = width.at(input, past.ago(samples - 1));
+            past.append(input);
+            output
         }
         (Settings::Delay { echo, .. }, Memory::Echo(memory)) => memory.step(input, *echo),
         (Settings::Reverb { room, .. }, Memory::Room(memory)) => memory.step(input, *room),
@@ -504,10 +499,12 @@ mod tests {
         }
     }
 
-    fn clip(level: f64) -> Settings {
-        Settings::Distortion {
-            curve: Curve::Hard(level),
-            wet: 1.0,
+    /// Makes a sound that is opposite left and right this many times as loud, from the first sample on.
+    fn times(width: f32) -> Settings {
+        let params = serde_json::json!({ "width": width });
+        Settings::Width {
+            width: Width::read(Params::new(params.as_object().expect("settings"))),
+            samples: 1,
         }
     }
 
@@ -614,9 +611,9 @@ mod tests {
 
     #[test]
     fn an_edit_carries_on_from_the_last_sample_and_fades_into_the_new_sound() {
-        let edits = [vec![clip(1.0)], vec![], vec![delay(4)]];
+        let edits = [vec![times(1.0)], vec![], vec![delay(4)]];
         for settings in edits {
-            let (_, played) = listen(chain(&[clip(0.5)]), &[0.4; 9]);
+            let (_, played) = listen(chain(&[times(2.0)]), &[0.4; 9]);
             let steady = settings.first().map_or(0.4, |first| match first {
                 Settings::Delay { .. } => 0.0,
                 _ => 0.4,
@@ -664,7 +661,10 @@ mod tests {
         let (_, struck) = listen(edit(played, &[delay(7)]), &[1.0]);
         echoes_still_to_come(struck, 7);
 
-        let (_, struck) = listen(chain(&[clip(0.5)]), &[1.0]);
+        let (_, struck) = listen(
+            chain(&[Settings::Distortion(DistortionSettings::default())]),
+            &[1.0],
+        );
         let quiet = echoes_still_to_come(struck, 1);
         let (_, quiet) = listen(quiet, &[0.0; 3]);
         assert!(!quiet.is_ringing());

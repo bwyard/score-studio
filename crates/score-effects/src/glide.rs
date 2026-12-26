@@ -1,5 +1,7 @@
 //! How a changed setting gets to its new value.
 
+use crate::{Frame, mix};
+
 /// Seconds in which a level covers about two thirds of the way.
 const LEVEL: f32 = 0.02;
 /// Seconds to fade from one length to another.
@@ -72,9 +74,40 @@ impl<T: Copy + PartialEq> Fade<T> {
         }
     }
 
+    /// The same fade between other values.
+    pub fn map<U>(self, change: impl Fn(T) -> U) -> Fade<U> {
+        Fade {
+            from: change(self.from),
+            to: change(self.to),
+            share: self.share,
+        }
+    }
+
     /// True when it has nothing left to do.
     pub fn is_at(&self, wanted: T) -> bool {
         self.share >= 1.0 && self.to == wanted
+    }
+
+    /// As [`Fade::hear`], for left and right.
+    pub fn hear_frame(&self, at: impl Fn(&T) -> Frame) -> Frame {
+        let new = at(&self.to);
+        if self.share < 1.0 {
+            mix(at(&self.from), new, self.share)
+        } else {
+            new
+        }
+    }
+
+    /// The larger of the two it is between, or the one it is at.
+    pub fn most(&self) -> T
+    where
+        T: Ord,
+    {
+        if self.share < 1.0 {
+            self.from.max(self.to)
+        } else {
+            self.to
+        }
     }
 
     /// What is heard at these lengths.
@@ -114,6 +147,21 @@ mod tests {
             fade.toward(2, pace);
         }
         assert!(fade.is_at(2) && !fade.is_at(1));
+    }
+
+    #[test]
+    fn a_fade_needs_the_larger_one_until_it_has_ended() {
+        let pace = Pace::at(RATE);
+        let mut fade = Fade::still(7);
+        assert_eq!(fade.most(), 7);
+        fade.toward(3, pace);
+        assert_eq!(fade.most(), 7);
+        for _ in 0..2_401 {
+            fade.toward(3, pace);
+        }
+        assert_eq!(fade.most(), 3);
+        fade.toward(9, pace);
+        assert_eq!(fade.most(), 9);
     }
 
     #[test]
