@@ -21,6 +21,14 @@ const nextFor = (from: Trouble['from'], isPlaying: boolean): string => {
   return isPlaying ? 'The version before it plays on. Change the song and run it again.' : 'Change the song and press Play.'
 }
 
+/** Browsers say it in two ways, and neither says what to do. */
+const UNKNOWN = /^(?:([^ ]+) is not defined|Can't find variable: ([^ ]+))$/
+
+const plainly = (message: string): string => {
+  const found = UNKNOWN.exec(message)
+  return found === null ? message : `There is no ${found[1] ?? found[2] ?? ''}. Check how it is spelled.`
+}
+
 /**
  * Say what is wrong, what still works and what to do.
  *
@@ -29,7 +37,7 @@ const nextFor = (from: Trouble['from'], isPlaying: boolean): string => {
  * @returns The words.
  */
 export const explain = ({ from, message, line }: Trouble, isPlaying: boolean): Explained =>
-  ({ title: TITLES[from], message, ...(line === undefined ? {} : { line }), next: nextFor(from, isPlaying) })
+  ({ title: TITLES[from], message: plainly(message), ...(line === undefined ? {} : { line }), next: nextFor(from, isPlaying) })
 
 /**
  * Say a problem in one go, for somebody who hears the window instead of seeing it.

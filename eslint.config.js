@@ -37,5 +37,5 @@ export default tseslint.config(
   { files: ['apps/**', 'packages/{perform,studio,ui}/**'], rules: { 'no-restricted-syntax': ['error', ...only] } },
   // Songs can call rk4 directly, so its arguments stay as they are.
   { files: ['packages/math/src/rk4.ts'], rules: { 'max-params': 'off' } },
-  { ignores: ['**/dist/**', '**/coverage/**', '**/tests/**', '**/src/test/*.ts', '**/src-tauri/**', '**/*.config.ts', '**/*.js', '**/*.mjs'] },
+  { ignores: ['**/dist/**', '**/coverage/**', '**/tests/**', '**/e2e/**', '**/build/**', '**/src/test/*.ts', '**/src-tauri/**', '**/*.config.ts', '**/*.js', '**/*.mjs'] },
 )

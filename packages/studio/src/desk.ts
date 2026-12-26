@@ -16,7 +16,10 @@ export type Notice = { readonly kind: 'problem' | 'done'; readonly text: string 
 /** The song on the screen and its file. */
 export type Desk = {
   readonly song: OpenedSong
-  /** What the file says. Absent for a song that was never saved. */
+  /**
+   * The text that needs no saving: what the file says, or how a song without a file began. Absent for unsaved work that
+   * came back and has no file.
+   */
   readonly saved?: string
   readonly isUnsaved: boolean
   readonly panel?: Panel
@@ -26,11 +29,13 @@ export type Desk = {
 }
 
 export type DeskEvent =
-  | { readonly type: 'edited'; readonly isUnsaved: boolean }
+  | { readonly type: 'edited' }
+  /** Nobody typed for a moment, and this is the text. */
+  | { readonly type: 'rests'; readonly text: string }
   | { readonly type: 'goes'; readonly to: Destination }
   /** The answer to what should happen with the changes. */
   | { readonly type: 'leaves'; readonly how: 'save' | 'discard' }
-  | { readonly type: 'opened'; readonly song: OpenedSong; readonly isFile: boolean }
+  | { readonly type: 'opened'; readonly song: OpenedSong }
   | { readonly type: 'saves'; readonly as: 'here' | 'another' }
   /** `to` is where to go after it. */
   | { readonly type: 'saved'; readonly song: OpenedSong; readonly to?: Destination }
@@ -52,7 +57,7 @@ type Step = readonly [Desk, ReadonlyArray<DeskEffect>]
  * @returns The desk. Unsaved work is back, and it says so.
  */
 export const openDesk = (session: LastSession | undefined, first: OpenedSong): Desk => {
-  if (session === undefined) return { song: first, isUnsaved: false, opened: 0 }
+  if (session === undefined) return { song: first, saved: first.text, isUnsaved: false, opened: 0 }
   const { song, saved } = session
   const isFile = song.folder !== undefined
   const isKept = !isFile || saved !== undefined
@@ -68,6 +73,9 @@ export const openDesk = (session: LastSession | undefined, first: OpenedSong): D
 /** Everything but what lies over it and what was said about it. */
 const plain = ({ song, saved, isUnsaved, opened }: Desk): Desk => ({ song, isUnsaved, opened, ...(saved === undefined ? {} : { saved }) })
 
+/** `Saved` is no longer so after an edit. */
+const withoutNews = (desk: Desk): Desk => desk.notice?.kind === 'done' ? { ...plain(desk), ...(desk.panel === undefined ? {} : { panel: desk.panel }) } : desk
+
 const leave = (desk: Desk, to: Destination): Step =>
   desk.isUnsaved ? [{ ...plain(desk), panel: { is: 'leaving', to } }, []] : [plain(desk), [{ type: 'fetch', to }]]
 
@@ -80,10 +88,11 @@ const answerLeaving = (desk: Desk, how: 'save' | 'discard'): Step => {
 type On = { readonly [Type in DeskEvent['type']]: (desk: Desk, event: Extract<DeskEvent, { readonly type: Type }>) => Step }
 
 const ON: On = {
-  edited: (desk, { isUnsaved }) => [desk.isUnsaved === isUnsaved ? desk : { ...desk, isUnsaved }, []],
+  edited: desk => [desk.isUnsaved && desk.notice?.kind !== 'done' ? desk : { ...withoutNews(desk), isUnsaved: true }, []],
+  rests: (desk, { text }) => [desk.isUnsaved === (text !== desk.saved) ? desk : { ...desk, isUnsaved: text !== desk.saved }, []],
   goes: (desk, { to }) => leave(desk, to),
   leaves: (desk, { how }) => answerLeaving(desk, how),
-  opened: ({ opened }, { song, isFile }) => [{ song, isUnsaved: false, opened: opened + 1, ...(isFile ? { saved: song.text } : {}) }, []],
+  opened: ({ opened }, { song }) => [{ song, saved: song.text, isUnsaved: false, opened: opened + 1 }, []],
   saves: (desk, { as }) => [plain(desk), [{ type: 'save', as }]],
   saved: (desk, { song, to }) => [
     { ...plain(desk), song, saved: song.text, isUnsaved: false, notice: { kind: 'done', text: `Saved ${song.name}.` } },

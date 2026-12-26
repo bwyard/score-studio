@@ -7,11 +7,11 @@ const FILE = { name: 'set.js', folder: '/songs', text: 'from the file' }
 const fresh = openDesk(undefined, FIRST)
 const after = (desk: Desk, ...events: ReadonlyArray<DeskEvent>): Desk => events.reduce((now, event) => atDesk(now, event)[0], desk)
 const effectsOf = (desk: Desk, event: DeskEvent) => atDesk(desk, event)[1]
-const EDITED: DeskEvent = { type: 'edited', isUnsaved: true }
+const EDITED: DeskEvent = { type: 'edited' }
 
 describe('starting', () => {
   it('shows a song to somebody who was never here', () => {
-    expect(fresh).toEqual({ song: FIRST, isUnsaved: false, opened: 0 })
+    expect(fresh).toEqual({ song: FIRST, saved: FIRST.text, isUnsaved: false, opened: 0 })
   })
 
   it('opens the last file as it is', () => {
@@ -47,9 +47,27 @@ describe('going to another song', () => {
     expect(atDesk(fresh, { type: 'leaves', how: 'save' })).toEqual([fresh, []])
   })
 
-  it('gives the editor another song, and knows whether it is a file', () => {
-    expect(after(fresh, { type: 'opened', song: FILE, isFile: true })).toEqual({ song: FILE, saved: FILE.text, isUnsaved: false, opened: 1 })
-    expect(after(fresh, { type: 'opened', song: FIRST, isFile: false }).saved).toBeUndefined()
+  it('gives the editor another song', () => {
+    expect(after(fresh, EDITED, { type: 'opened', song: FILE })).toEqual({ song: FILE, saved: FILE.text, isUnsaved: false, opened: 1 })
+  })
+})
+
+describe('the mark of unsaved work', () => {
+  const rests = (text: string): DeskEvent => ({ type: 'rests', text })
+
+  it('is there from the first letter, and goes when the text is as it was', () => {
+    expect(after(fresh, EDITED)).toMatchObject({ isUnsaved: true })
+    expect(after(fresh, EDITED, rests('more'))).toMatchObject({ isUnsaved: true })
+    expect(after(fresh, EDITED, rests(FIRST.text))).toMatchObject({ isUnsaved: false })
+  })
+
+  it('stays on work that came back without a file, because only that has it', () => {
+    expect(after(openDesk({ song: FIRST }, FIRST), EDITED, rests(FIRST.text))).toMatchObject({ isUnsaved: true })
+  })
+
+  it('takes the word that it is saved away, but not a problem', () => {
+    expect(after(fresh, { type: 'saved', song: FILE }, EDITED).notice).toBeUndefined()
+    expect(after(fresh, { type: 'failed', text: 'The disk is full.' }, EDITED).notice?.text).toBe('The disk is full.')
   })
 })
 

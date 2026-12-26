@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readRoomMessage } from '../src/index.js'
 import type { Answer, Place, SongCode } from '../src/index.js'
-import { newRoom } from './performed.js'
+import { newRoom } from './rooms.js'
 import { exampleSongs } from './songs.js'
 
 const start = (code: string, folder?: string): Promise<Answer> =>

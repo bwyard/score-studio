@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readRoomMessage, SHORTCUTS, spoken } from '../src/index.js'
+import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpenedSong, readRoomMessage, SHORTCUTS, spoken } from '../src/index.js'
 import type { Pressed } from '../src/index.js'
 
 const press = (key: string, more: Partial<Pressed> = {}): Pressed =>
@@ -38,8 +38,9 @@ describe('words', () => {
   it('says what still works and what to do', () => {
     const mistake = { from: 'edit', message: 'kik is not defined', line: 3 } as const
     expect(explain(mistake, true)).toMatchObject({ line: 3, next: expect.stringContaining('plays on') as string })
+    expect(explain({ ...mistake, message: "Can't find variable: kik" }, true).message).toBe(explain(mistake, true).message)
     expect(explain(mistake, false).next).toContain('press Play')
-    expect(spoken(explain(mistake, false))).toBe('This version does not play. Line 3: kik is not defined. Change the song and press Play.')
+    expect(spoken(explain(mistake, false))).toBe('This version does not play. Line 3: There is no kik. Check how it is spelled. Change the song and press Play.')
     expect(spoken(explain({ from: 'sound', message: 'the device is gone.' }, false))).toBe('The sound stopped. the device is gone. Press Play to start again.')
     expect(explain({ from: 'song', message: 'x' }, true).next).toContain('repeats')
   })
@@ -55,5 +56,7 @@ describe('what comes over a border', () => {
     expect(readEngineEvent({ type: 'heard', bar: -1, line: 0, repeated: false })).toBeUndefined()
     expect(readLastSession({ song: { name: 'a', text: '' } })).toBeDefined()
     expect(readLastSession(null)).toBeUndefined()
+    expect(readOpenedSong({ name: 'a.js', text: '' })).toBeDefined()
+    expect(readOpenedSong(null)).toBeUndefined()
   })
 })

@@ -2,7 +2,7 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { hasSwitches, switched, switchTrack, withChanges } from '../src/index.js'
 import type { Switch } from '../src/index.js'
-import { newRoom } from './performed.js'
+import { newRoom } from './rooms.js'
 
 const flip = (code: string, action: Switch, name: string, isOn: boolean): string => withChanges(code, switchTrack(code, action, name, isOn))
 

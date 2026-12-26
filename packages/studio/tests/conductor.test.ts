@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { conduct, leftOut, SILENT } from '../src/index.js'
+import { conduct, leftOut, newestOf, SILENT, statusOf } from '../src/index.js'
 import type { Answer, Show, ShowEffect, ShowEvent } from '../src/index.js'
 
 type Run = { readonly show: Show; readonly effects: ReadonlyArray<ShowEffect> }
@@ -258,5 +258,26 @@ describe('whatever happens', () => {
         expect(stage.sent.every(({ line }) => line < stage.count)).toBe(true)
       })
     }), { numRuns: 300 })
+  })
+})
+
+describe('what the window says about it', () => {
+  it('has one state at a time', () => {
+    const words = (...events: ReadonlyArray<ShowEvent>) => statusOf(play(...events).show)
+    expect(words()).toEqual({ is: 'stopped', text: 'Stopped' })
+    expect(words(run(1)).is).toBe('opening')
+    expect(words(...PLAYING)).toEqual({ is: 'playing', text: 'Playing' })
+    expect(words(...TRYING).is).toBe('trying')
+    const edited = [...TRYING, answer(3, 4, [2, 3], { from: 2 })]
+    expect(words(...edited)).toEqual({ is: 'waiting', text: 'The edit plays from bar 3' })
+    expect(words(...edited, heard(2, 3)).is).toBe('playing')
+  })
+
+  it('knows the newest version that was not refused', () => {
+    const newest = (...events: ReadonlyArray<ShowEvent>) => newestOf(play(...events).show)?.version
+    expect(newest()).toBeUndefined()
+    expect(newest(run(1))).toBe(1)
+    expect(newest(...TRYING)).toBe(2)
+    expect(newest(...TRYING, failed(3, 4, 'no'))).toBe(1)
   })
 })

@@ -3,7 +3,7 @@ import type { Schema } from '@cfworker/json-schema'
 import { songRoomSchema } from './generated/song-room.js'
 import type { RoomMessage } from './generated/song-room.js'
 import { studioEngineSchema } from './generated/studio-engine.js'
-import type { EngineEvent, LastSession } from './generated/studio-engine.js'
+import type { EngineEvent, LastSession, OpenedSong } from './generated/studio-engine.js'
 
 /** A check for a schema, or for one of its definitions. */
 const checkFor = (schema: Schema, name?: string): ((value: unknown) => boolean) => {
@@ -13,6 +13,7 @@ const checkFor = (schema: Schema, name?: string): ((value: unknown) => boolean) 
 
 const isRoomMessage = checkFor(songRoomSchema)
 const isEngineEvent = checkFor(studioEngineSchema, 'EngineEvent')
+const isOpenedSong = checkFor(studioEngineSchema, 'OpenedSong')
 const isLastSession = checkFor(studioEngineSchema, 'LastSession')
 
 /**
@@ -30,6 +31,14 @@ export const readRoomMessage = (value: unknown): RoomMessage | undefined => isRo
  * @returns The event, or `undefined` when it is not one.
  */
 export const readEngineEvent = (value: unknown): EngineEvent | undefined => isEngineEvent(value) ? value as EngineEvent : undefined
+
+/**
+ * Check a song that was opened or saved.
+ *
+ * @param value - What arrived.
+ * @returns The song, or `undefined` when it is not one.
+ */
+export const readOpenedSong = (value: unknown): OpenedSong | undefined => isOpenedSong(value) ? value as OpenedSong : undefined
 
 /**
  * Check the song that was on the screen the last time.

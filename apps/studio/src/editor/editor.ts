@@ -1,0 +1,107 @@
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { javascriptLanguage } from '@codemirror/lang-javascript'
+import { bracketMatching, indentOnInput } from '@codemirror/language'
+import { search, searchKeymap } from '@codemirror/search'
+import { EditorState } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
+import type { Place, TextChange } from '@score/studio'
+import { songHelp } from './help.js'
+import type { SongHelp } from './help.js'
+import { look } from './look.js'
+import { light, marks, pointOut } from './marks.js'
+import { asVersion, lineNow, markVersion, varied, versions } from './versions.js'
+import type { Variation } from './versions.js'
+
+export type SongEditor = {
+  /** Put the editor in an element. Gives what takes it out again. */
+  readonly mount: (element: HTMLElement) => () => void
+  readonly text: () => string
+  /** Show another song. Nothing of the one before it can be undone or lights up any more. */
+  readonly open: (text: string) => void
+  /** Remember the text as a version, so that its places can be found while somebody types on. Gives that text. */
+  readonly mark: (version: number) => string
+  /** Change the text, and make the same change to a version that plays. */
+  readonly vary: (changes: ReadonlyArray<TextChange>, variation: Variation) => void
+  readonly light: (version: number, places: ReadonlyArray<Place>) => void
+  /** Mark the line with a mistake, or no line. */
+  readonly pointOut: (version: number, line: number | undefined) => void
+  /** Scroll to a line of a version, and leave the cursor where it is. */
+  readonly reveal: (version: number, line: number) => void
+  /** Put the cursor on a line of a version. */
+  readonly goTo: (version: number, line: number) => void
+  readonly focus: () => void
+}
+
+export type SongEditorOptions = {
+  readonly text: string
+  /** What a screen reader calls the editor. */
+  readonly label: string
+  readonly onedit: () => void
+  readonly help?: SongHelp
+}
+
+/** Tab is not here, because it leaves the editor. */
+const keys = keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap])
+
+const extensionsFor = ({ label, onedit, help }: SongEditorOptions): Extension => [
+  lineNumbers(), highlightActiveLineGutter(), history(), indentOnInput(), bracketMatching(), closeBrackets(), search(), keys,
+  javascriptLanguage, look, versions, marks,
+  EditorView.lineWrapping,
+  EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
+  EditorView.updateListener.of(({ docChanged, transactions }) => {
+    if (docChanged && transactions.length > 0) onedit()
+  }),
+  ...(help === undefined ? [] : [songHelp(help)]),
+]
+
+/**
+ * Make an editor for songs.
+ *
+ * It lives in a shadow root, because there it needs no inline styles, which the policy of the window forbids.
+ *
+ * BOUNDARY — it owns a part of the page.
+ *
+ * @param options - The text, and what to tell.
+ * @returns What can be done with it.
+ */
+export const createSongEditor = (options: SongEditorOptions): SongEditor => {
+  const extensions = extensionsFor(options)
+  const stateOf = (doc: string): EditorState => EditorState.create({ doc, extensions })
+  const host = document.createElement('div')
+  host.className = 'h-full'
+  const root = host.attachShadow({ mode: 'open' })
+  const view = new EditorView({ state: stateOf(options.text), root, parent: root })
+  return {
+    mount: element => {
+      element.append(host)
+      view.requestMeasure()
+      return () => { host.remove() }
+    },
+    text: () => view.state.doc.toString(),
+    open: text => { view.setState(stateOf(text)) },
+    mark: version => {
+      const known = asVersion(view.state, version)
+      view.dispatch({ effects: markVersion.of(known) })
+      return known.doc.toString()
+    },
+    vary: (changes, variation) => {
+      const known = varied(view.state, variation, changes)
+      view.dispatch({ changes: [...changes] })
+      if (known !== undefined) view.dispatch({ effects: markVersion.of(known) })
+    },
+    light: (version, places) => { view.dispatch({ effects: light.of({ version, places }) }) },
+    pointOut: (version, line) => { view.dispatch({ effects: pointOut.of(line === undefined ? 'nothing' : { version, line }) }) },
+    reveal: (version, line) => {
+      const at = lineNow(view.state, version, line)
+      if (at !== undefined) view.dispatch({ effects: EditorView.scrollIntoView(at, { yMargin: 40 }) })
+    },
+    goTo: (version, line) => {
+      const at = lineNow(view.state, version, line)
+      if (at !== undefined) view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
+      view.focus()
+    },
+    focus: () => { view.focus() },
+  }
+}

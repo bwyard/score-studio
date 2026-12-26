@@ -1,0 +1,236 @@
+import {
+  atDesk, conduct, explain, hasSwitches, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, withChanges,
+} from '@score/studio'
+import type {
+  Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, Status, Switch, Trouble, Version,
+} from '@score/studio'
+import { tick } from 'svelte'
+import { createSongEditor } from './editor/editor.js'
+import type { SongEditor } from './editor/editor.js'
+import type { SongHelp } from './editor/help.js'
+import { EXAMPLES, newSong } from './examples.js'
+import { soonAfter } from './keeper.js'
+import type { Outside } from './outside.js'
+import type { RoomEvent, Rooms } from './room/rooms.js'
+import { followSound } from './sounding.svelte.js'
+import type { Sounding } from './sounding.svelte.js'
+
+/** What the parts of the window show and do. */
+export type Studio = {
+  readonly editor: SongEditor
+  readonly desk: Desk
+  readonly status: Status
+  readonly sounding: Sounding
+  readonly problem: Explained | undefined
+  readonly leftOut: ReadonlyArray<string>
+  /** Whether the text is another one than the version that plays. */
+  readonly hasEdits: boolean
+  /** The tracks that each switch is on for, or `undefined` when the song on the screen has no such words or is not the one that plays. */
+  readonly switches: Readonly<Record<Switch, ReadonlySet<string>>> | undefined
+  /** For a screen reader, when something changed that somebody should know. */
+  readonly news: string
+  readonly act: (action: Action) => void
+  readonly tell: (event: DeskEvent) => void
+  readonly flip: (action: Switch, track: string) => void
+  /** Put the cursor where the problem is. */
+  readonly goToProblem: () => void
+  /** Keep unsaved work now, because the window may go. */
+  readonly keep: () => void
+}
+
+export type StudioParts = {
+  readonly outside: Outside
+  readonly roomsFor: (tell: (event: RoomEvent) => void) => Rooms
+  readonly session: LastSession | undefined
+  readonly help?: SongHelp
+}
+
+/** A screen reader only hears about what lasts, and an edit is told once. */
+const newsOf = (before: Status, now: Status): string | undefined => {
+  if (before.is === now.is || (before.is === 'waiting' && now.is === 'playing')) return undefined
+  return now.is === 'trying' || now.is === 'opening' ? '' : now.text
+}
+
+const heardIn = ({ stage }: Show): Heard | undefined => stage.is === 'playing' ? stage.heard : undefined
+
+const reasonOf = (error: unknown): string => typeof error === 'string' ? error : 'That did not work. Try it again.'
+
+/**
+ * Put the parts of the app together: what happens goes to the functions that decide, and what they ask for is done.
+ *
+ * BOUNDARY — it remembers how things are.
+ *
+ * @param parts - The app around the window, the rooms for songs, and what was open the last time.
+ * @returns What the window needs.
+ */
+export const createStudio = ({ outside, roomsFor, session, help }: StudioParts): Studio => {
+  const first = openDesk(session, newSong())
+  let show = $state.raw<Show>(SILENT)
+  let desk = $state.raw(first)
+  let hasEdits = $state(false)
+  let news = $state(first.notice?.text ?? '')
+  /** Which of the songs that were opened the newest version is from. */
+  let ranFrom = $state(0)
+  const counted = { versions: 0 }
+
+  // ── Playing ─────────────────────────────────────────────────────────────────
+
+  const rooms = roomsFor(event => { tellShow(event) })
+
+  const doShow: { readonly [Type in ShowEffect['type']]: (effect: Extract<ShowEffect, { readonly type: Type }>) => void } = {
+    ask: ({ room, asked, within }) => { rooms.ask(room, asked, within) },
+    dismiss: ({ room }) => { rooms.dismiss(room) },
+    play: ({ take, lines }) => { outside.play(take, lines, event => { tellShow({ type: 'engine', take, event }) }) },
+    send: ({ take, lines }) => { outside.send(take, lines) },
+    fade: outside.stop,
+    silence: outside.silence,
+  }
+
+  const status = $derived(statusOf(show))
+  const problem = $derived(show.trouble === undefined ? undefined : explain(show.trouble, show.stage.is === 'playing'))
+
+  const tellShow = (event: ShowEvent): void => {
+    const [before, was] = [show, status]
+    const [next, effects] = conduct(show, event)
+    show = next
+    effects.forEach(effect => { (doShow[effect.type] as (effect: ShowEffect) => void)(effect) })
+    if (heardIn(next) !== heardIn(before)) sounding.hear(heardIn(next))
+    if (next.trouble !== before.trouble) tellTrouble(next.trouble)
+    else news = newsOf(was, status) ?? news
+  }
+
+  const tellTrouble = (trouble: Trouble | undefined): void => {
+    editor.pointOut(trouble?.version ?? 0, trouble?.line)
+    if (problem !== undefined) news = spoken(problem)
+    if (trouble?.from === 'edit') void showMistake(trouble)
+  }
+
+  /** Once the problem is on the screen, because that leaves less room for the code. */
+  const showMistake = async ({ version = 0, line }: Trouble): Promise<void> => {
+    await tick()
+    if (line !== undefined) editor.reveal(version, line)
+  }
+
+  const run = (): void => {
+    const version = ++counted.versions
+    const { folder } = desk.song
+    ranFrom = desk.opened
+    hasEdits = false
+    tellShow({ type: 'run', song: { version, code: editor.mark(version), ...(folder === undefined ? {} : { folder }) } })
+  }
+
+  // ── The song and its file ───────────────────────────────────────────────────
+
+  const check = soonAfter(() => {
+    const text = editor.text()
+    tellDesk({ type: 'rests', text })
+    hasEdits = text !== newestOf(show)?.code
+    outside.keepWork(desk.song.name, desk.isUnsaved ? text : undefined).catch((error: unknown) => { tellDesk({ type: 'failed', text: reasonOf(error) }) })
+  })
+
+  const editor = createSongEditor({
+    text: first.song.text,
+    label: 'Song',
+    onedit: () => {
+      hasEdits = true
+      tellDesk({ type: 'edited' })
+      check.soon()
+    },
+    ...(help === undefined ? {} : { help }),
+  })
+  const sounding = followSound(editor.light)
+
+  const fetchFrom: { readonly [From in Destination['from']]: (to: Extract<Destination, { readonly from: From }>) => Promise<OpenedSong | undefined> } = {
+    file: outside.openSong,
+    new: async () => {
+      await outside.newSong()
+      return newSong()
+    },
+    example: async ({ name }) => {
+      await outside.newSong()
+      const example = EXAMPLES.find(one => one.name === name)
+      return example === undefined ? undefined : { name, text: example.text }
+    },
+  }
+
+  const doDesk: { readonly [Type in DeskEffect['type']]: (effect: Extract<DeskEffect, { readonly type: Type }>) => Promise<DeskEvent | undefined> } = {
+    fetch: async ({ to }) => {
+      const song = await (fetchFrom[to.from] as (to: Destination) => Promise<OpenedSong | undefined>)(to)
+      return song === undefined ? undefined : { type: 'opened', song }
+    },
+    save: async ({ as, to }) => {
+      const song = await outside.saveSong(editor.text(), desk.song.name, as === 'another')
+      return song === undefined ? undefined : { type: 'saved', song, ...(to === undefined ? {} : { to }) }
+    },
+  }
+
+  const doForDesk = async (effect: DeskEffect): Promise<void> => {
+    try {
+      const event = await (doDesk[effect.type] as (effect: DeskEffect) => Promise<DeskEvent | undefined>)(effect)
+      if (event !== undefined) tellDesk(event)
+    } catch (error) {
+      tellDesk({ type: 'failed', text: reasonOf(error) })
+    }
+  }
+
+  const tellDesk = (event: DeskEvent): void => {
+    const before = desk
+    const [next, effects] = atDesk(desk, event)
+    desk = next
+    if (next.opened !== before.opened) {
+      editor.open(next.song.text)
+      hasEdits = true
+      editor.focus()
+    }
+    if (next.notice !== undefined && next.notice !== before.notice) news = next.notice.text
+    // Somebody may have typed while the file was written.
+    if (event.type === 'saved') check.soon()
+    effects.forEach(effect => { void doForDesk(effect) })
+  }
+
+  // ── What somebody can do ────────────────────────────────────────────────────
+
+  const flipVersion = (newest: Version, action: Switch, track: string): void => {
+    const isOn = !switched(newest.code, action).has(track)
+    const changes = switchTrack(newest.code, action, track, isOn)
+    const [version, had] = [++counted.versions, hasEdits]
+    editor.vary(switchTrack(editor.text(), action, track, isOn), { from: newest.version, version, changes })
+    hasEdits = had
+    tellShow({ type: 'run', song: { ...newest, version, code: withChanges(newest.code, changes) } })
+  }
+
+  const newest = $derived(newestOf(show))
+  const switches = $derived(newest === undefined || ranFrom !== desk.opened || !hasSwitches(newest.code) ? undefined : {
+    mute: switched(newest.code, 'mute'),
+    solo: switched(newest.code, 'solo'),
+  })
+
+  const goTo = (to: Destination) => (): void => { tellDesk({ type: 'goes', to }) }
+  const actions: Readonly<Record<Action, () => void>> = {
+    run,
+    stop: () => { tellShow({ type: 'stop' }) },
+    panic: () => { tellShow({ type: 'panic' }) },
+    new: goTo({ from: 'new' }),
+    open: goTo({ from: 'file' }),
+    save: () => { tellDesk({ type: 'saves', as: 'here' }) },
+    saveAs: () => { tellDesk({ type: 'saves', as: 'another' }) },
+    keys: () => { tellDesk({ type: 'shows', panel: 'keys' }) },
+  }
+
+  return {
+    editor,
+    sounding,
+    get desk() { return desk },
+    get status() { return status },
+    get problem() { return problem },
+    get leftOut() { return leftOut(show) },
+    get hasEdits() { return hasEdits },
+    get switches() { return switches },
+    get news() { return news },
+    act: action => { actions[action]() },
+    tell: tellDesk,
+    flip: (action, track) => { if (newest !== undefined) flipVersion(newest, action, track) },
+    goToProblem: () => { if (show.trouble?.line !== undefined) editor.goTo(show.trouble.version ?? 0, show.trouble.line) },
+    keep: check.now,
+  }
+}

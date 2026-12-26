@@ -1,0 +1,80 @@
+import { expect, inWorld, test } from './window.ts'
+
+const litIn = (texts: ReadonlyArray<string>): string => texts.join(' ')
+
+test('lights up the steps that are heard, also after somebody typed above them', async ({ studio }) => {
+  await studio.write("bpm(60)\nkick('x ~ ~ ~')\nsynth('a2 ~ ~ ~')\n")
+  await studio.play()
+  await studio.page.keyboard.press('Shift+Tab')
+  await studio.code.focus()
+  await studio.page.keyboard.press('Control+Home')
+  await studio.page.keyboard.insertText('// a new line\n')
+  await expect(studio.code.locator('.cm-lit')).toHaveCount(0)
+
+  await studio.nextBar()
+
+  await expect.poll(async () => litIn(await studio.code.locator('.cm-lit').allTextContents())).toBe('x a2')
+  await expect(studio.code.locator('.cm-lit')).toHaveCount(0)
+})
+
+test('lights up nothing before it is heard', async ({ studio }) => {
+  await studio.play()
+  await expect(studio.code.locator('.cm-lit')).toHaveCount(0)
+})
+
+test.describe('for somebody who wants less motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+  test('lights a whole bar at once, and nothing moves', async ({ studio }) => {
+    await studio.write("bpm(60)\nkick('x ~ x ~')\n")
+    await studio.play()
+    await studio.nextBar()
+    await expect(studio.code.locator('.cm-lit')).toHaveCount(2)
+    expect(await studio.page.evaluate(() => document.getAnimations().length)).toBe(0)
+  })
+})
+
+test('mutes a track by writing it in the song, and takes it out again', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("bpm(120)\nkick('x*4')\nhat('x*8')\n")
+  await studio.play()
+  await studio.nextBar()
+  const mute = page.getByRole('button', { name: 'Mute hat' })
+
+  await mute.click()
+
+  await expect(studio.code).toContainText("mute('hat')")
+  await expect(mute).toHaveAttribute('aria-pressed', 'true')
+  await studio.expectWaiting()
+  await studio.nextBar()
+  await expect(studio.tracks.getByRole('listitem').filter({ hasText: 'hat' })).toContainText('silent')
+
+  await mute.click()
+  await expect(studio.code).not.toContainText('mute')
+  await expect(mute).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('solos a track without playing an edit that is not finished', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("bpm(120)\nkick('x*4')\nhat('x*8')\n")
+  await studio.play()
+  await studio.nextBar()
+  await studio.add("snare('x")
+
+  await page.getByRole('button', { name: 'Solo kick' }).click()
+
+  await expect(studio.status).toHaveText('The edit plays from bar 2')
+  await expect(studio.problem).toBeHidden()
+  await expect(studio.code).toContainText("solo('kick')")
+  await expect(studio.code).toContainText("snare('x")
+  expect((await inWorld(page, ({ calls }) => calls.filter(({ command }) => command === 'send').length))).toBeGreaterThan(0)
+})
+
+test('has no mute for a song with imports, which has no word for it', async ({ studio }) => {
+  await studio.pick('Examples…')
+  await studio.page.getByText('01-minimal-techno.js').click()
+  await studio.play()
+  await studio.nextBar()
+  await expect(studio.tracks).toBeVisible()
+  await expect(studio.tracks.getByRole('button')).toHaveCount(0)
+})

@@ -3,9 +3,13 @@
   import type { DropdownMenuContentProps } from 'bits-ui'
   import { tv } from 'tailwind-variants'
 
-  type Props = Omit<DropdownMenuContentProps, 'class' | 'child'> & { class?: string }
+  type Props = Omit<DropdownMenuContentProps, 'class' | 'child'> & {
+    class?: string
+    /** Keep the menu beside its button in the page, instead of at the end of it. */
+    inline?: boolean
+  }
 
-  let { ref = $bindable(null), class: className, sideOffset = 6, align = 'start', children, ...restProps }: Props = $props()
+  let { ref = $bindable(null), class: className, sideOffset = 6, align = 'start', inline = false, children, ...restProps }: Props = $props()
 
   const content = tv({
     base: [
@@ -15,7 +19,7 @@
   })
 </script>
 
-<DropdownMenuPrimitive.Portal>
+<DropdownMenuPrimitive.Portal disabled={inline}>
   <DropdownMenuPrimitive.Content
     bind:ref
     data-slot="dropdown-menu-content"
