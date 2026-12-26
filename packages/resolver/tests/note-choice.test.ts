@@ -1,4 +1,4 @@
-import { Arp, Bass303, Kick, Pluck, Sample, Song, SubSynth, Theremin } from '@score/dsl'
+import { Arp, Bass303, Kick, Pluck, Sample, Song, SubSynth, Synth, Theremin } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { resolveBar } from '../src/index.js'
@@ -30,6 +30,35 @@ describe('.mapNotes()', () => {
     const heard = bars.map(bar => pitches(part(), bar)[0])
     expect(new Set(heard)).toEqual(new Set([A2, E3]))
     expect(bars.map(bar => pitches(part(), bar)[0])).toEqual(heard)
+  })
+})
+
+describe('notes with rests between them', () => {
+  const MELODIES: ReadonlyArray<ReadonlyArray<string | number>> = [
+    ['a3', '-', 'e4', 'g4'], ['a3', 0, 'e4', 'g4'], ['~', 'a3', '-', '-', 'e4'], [220, 0, 330, 392], [220, '-', 'e4'], ['-', 1, 'a3'], ['am', '-', 'c4'],
+  ]
+  const timed = (part: ChainablePart) => notesOf(part).map(({ beat, frequency }) => [beat, frequency])
+
+  it('plays each note at its own place', () => {
+    expect(pitches(Synth().notes(['a3', '-', 'e4', 'g4'])).slice(0, 3)).toEqual([A3, E4, G4])
+    expect(pitches(Synth().notes([220, 0, 330, 392])).slice(0, 3)).toEqual([A3, E4, G4])
+    expect(beats(Synth().notes([220, 0, 330, 392])).slice(0, 3)).toEqual([0, 0.5, 0.75])
+  })
+
+  it.each(MELODIES)('stays the same melody when .mapNotes() gives back what it got: %s %s %s', (...notes) => {
+    for (const part of [Synth().notes(notes), Synth().notes(notes).rev(), Synth().notes(notes).pattern([1, 1, 0, 1])]) {
+      expect(timed(part.mapNotes(same => same))).toEqual(timed(part))
+    }
+  })
+
+  it('goes where .mapNotes() puts it, rests too', () => {
+    const part = Synth().notes(['a3', '-', 'e4', 'g4']).mapNotes(notes => [...notes].reverse())
+    expect(pitches(part).slice(0, 3)).toEqual([G4, E4, A3])
+    expect(beats(part).slice(0, 3)).toEqual([0, 0.25, 0.75])
+  })
+
+  it('still takes notes in turn for the hits that .apply() makes', () => {
+    expect(pitches(Synth().notes(['a3', 'c4', 'e4', 'g4']).apply(steps => steps.map(() => 1))).slice(0, 4)).toEqual([A3, C4, E4, G4])
   })
 })
 
