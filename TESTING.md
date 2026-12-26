@@ -28,8 +28,10 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Documentation that is missing, wrong or out of date | `docs.test.ts` runs every example, compares the pages with the code, and checks the defaults that the pages give as a value. `options.rs` plays the options that shape the sound with their defaults and at both ends of their ranges, and `fixtures/unmoved.json` lists the instruments on which a command does nothing. Whether a description in words is right, no test can tell |
 | A command the engine quietly ignores | `commands.rs` gives the engine every documented example. `fixtures/ignored.json` lists what it leaves out, and the pages say so |
 | TypeScript and Rust disagree about a plan | `plans.rs` reads every plan the resolver wrote |
+| A value that a command suddenly takes, or no longer takes | `told.test.ts` tries some 140 values on every check and compares with `fixtures/told.json` |
 | Music that stops after a mistake in an edit | `conduct.rs` |
 | An engine that gets a quarter slower, or no longer shares its work between cores | `tools/speed.mjs`, on every push |
+| Reading a song, completing or explaining it that gets slow in a long song | The `speed.test.ts` files, by themselves with `pnpm test:speed`, because they fail on a busy computer |
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
 | A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
 
@@ -53,6 +55,7 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask coverage` | To find code no test reaches |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
+| `pnpm test:speed` | After changing the resolver, completion or help. With nothing else running |
 
 CI runs these too, all but `pnpm mutants:reference`, which takes several minutes: run that yourself. Once a week it fuzzes for half an hour and mutates everything.
 

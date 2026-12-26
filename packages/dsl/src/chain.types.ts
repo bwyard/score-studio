@@ -212,6 +212,7 @@ export type ShortMethods<T> = {
    * @param what - Text, how many hits to spread evenly (a whole number of 0 or more), a list of 16ths, or a function `(step, bar, seed) => value`.
    * @example `kick().play('x x x [x x]')`
    * @example `bass().play('a2 ~ c3 [a2 e3]')`
+   * @example `arp('a3 ~ e4').play('x*8')`
    * @example `hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)`
    */
   readonly play:        (what: string | number | PatternInput<string | number> | (string | number)[]) => T
@@ -750,7 +751,7 @@ export type PitchMethods<T> = {
   /**
    * Change the list of notes with your own function. It runs in every bar.
    *
-   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest.
+   * @param change - Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest, also for layers that play along.
    * @example `synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)`
    */
   readonly mapNotes:    (change: (notes: (string | number)[], ctx: PatternCtx) => (string | number)[]) => T
@@ -875,7 +876,7 @@ export type SoundMethods<T> = {
   /**
    * Set how bright the noise of a snare or clap is, or the sound of a cowbell.
    *
-   * @param frequency - In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
+   * @param frequency - In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
    * @example `snare(2).tone(4000)`
    */
   readonly tone:        (frequency: Values) => T
@@ -1010,12 +1011,13 @@ export type SoundMethods<T> = {
    * then work on all of them together, wherever they are written.
    *
    * A layer that is given nothing to play plays the same notes, with `.octave()` and `.pitch()` counted from there, and
-   * the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. A function gets a
+   * the same filter unless it has its own. A drum or a sound file keeps the pitch it has by itself. One with only `.note()` or `.notes()` takes the rhythm. All of these are silent where the part is. One with a rhythm of its own, such as `clap('~ x')`, goes on. A function gets a
    * copy of the part as it is so far. Every layer takes one of the 128 tracks of a song, and so does the whole.
    *
    * @param layers - Other parts, or functions that change a copy of this one.
    * @example `supersaw('a3 c4 e4 c4').layer(sub().octave(-1))`
    * @example `kick909(4).layer(snare(2).volume(0.5))`
+   * @example `arp('a3 c4 e4').layer(clap('~ x ~ x'))`
    * @example `synth('a3 c4').layer(p => p.octave(1).pan(0.5))`
    */
   readonly layer:       (...layers: ReadonlyArray<PartDescriptor | ((copy: T) => PartDescriptor)>) => T

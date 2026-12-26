@@ -28,7 +28,7 @@ const givenTo = (name, long, seen) => {
   const given = {
     bus: [{ ...first, takes: ['text', 'track'] }],
     sample: [{ ...first, about: 'The file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.', takes: ['text'] }, { ...plays, about: 'Its hits as text. Once a bar without it.' }],
-    arp: [{ ...first, about: 'The notes as text, or a list of them.', takes: ['text', 'list'] }, { ...plays, about: 'Its rhythm as text. Its usual pattern without it.' }],
+    arp: [{ ...first, about: 'The notes as text, or a list of them. A rest takes a hit too.', takes: ['text', 'list'] }, { ...plays, about: 'Its rhythm as text. Its usual pattern without it.' }],
   }[name] ?? [plays]
   const options = name === 'bus' ? [] : [{ name: 'options', about: 'Its options, after what it plays.', isOptional: true, takes: ['options'] }]
   return [...given.map((setting, place) => compact({ ...setting, seen: seen(name, place) })), ...options]
