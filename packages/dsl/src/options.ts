@@ -1,96 +1,78 @@
-// What every instrument lets you set. `.set()`, the options after the notes in a live song and the commands named after
-// options are all made from this table. A test compares it with the comments in types.ts, which the pages are made from.
+// What every instrument lets a song set. `.set()`, the options after the notes in a live song and the commands named after
+// options are all made from this table. The ranges and words are those of the engine. A test compares them with the
+// comments in types.ts, which the pages are made from.
 
 import { ScoreError } from '@score/core'
 import type { ChainablePart, PartDescriptor } from './chain.types.js'
 import { forNotes, inTurn, isMovement, moving } from './setting.js'
 import { validateMovement } from './validators.js'
 import type { MovingSetting } from './validators.js'
+import { INSTRUMENT_SETTINGS } from './settings.generated.js'
+import type { Setting } from './settings.generated.js'
 
 /** Hi-hats that are another instrument when they are open. */
 export const OPENED: Readonly<Partial<Record<string, string>>> = { hihat808: 'hihatopen808', hihat909: 'hihatopen909' }
 const isOpened = (type: string): boolean => Object.values(OPENED).includes(type)
 
 /** A number, one of some words or numbers, or on and off. */
-export type Option =
-  | { readonly least: number; readonly most: number; readonly isWhole?: boolean }
-  | { readonly choices: ReadonlyArray<string | number | boolean> }
+export type Option = Setting
 
 type Options = Readonly<Record<string, Option>>
 
-const within = (least: number, most: number): Option => ({ least, most })
-const whole = (least: number, most: number): Option => ({ least, most, isWhole: true })
-const oneOf = (...choices: ReadonlyArray<string | number | boolean>): Option => ({ choices })
+/** Settings of the engine by name. The name of a group stands for all of it. */
+const settings = (type: string, ...names: ReadonlyArray<string>): Options => {
+  const all = Object.entries(INSTRUMENT_SETTINGS[type] ?? {})
+  return Object.fromEntries(names.flatMap(name => all.filter(([path]) => path === name || path.startsWith(`${name}.`))))
+}
 
-const SECONDS = within(0, 60)
-const SHARE = within(0, 1)
-const HZ = within(1, 20_000)
-const CENTS = within(0, 1200)
-const ON = oneOf(true, false)
-const WAVE = oneOf('sine', 'triangle', 'square', 'sawtooth')
-
-const envelope = (name: string): Options =>
-  ({ [`${name}.attack`]: SECONDS, [`${name}.decay`]: SECONDS, [`${name}.sustain`]: SHARE, [`${name}.release`]: SECONDS })
-
-const FALLING: Options = { startFreq: within(0, 20_000), endFreq: within(0, 20_000), pitchFall: SECONDS }
-/** Where a note starts, and how long it takes to get to its pitch. */
-const STARTING: Options = { pitchFrom: within(-48, 48), pitchFall: SECONDS }
-const DRIVEN: Options = { ...FALLING, drive: within(0, 50) }
-const FM: Options = { modRatio: within(0, 32), modIndex: within(0, 40), feedback: SHARE, touch: SHARE, ...envelope('modAdsr') }
-const operator = (name: string): Options => ({
-  [`${name}.ratio`]: within(0, 32), [`${name}.detune`]: within(-1200, 1200), [`${name}.fixed`]: within(0.1, 20_000),
-  [`${name}.level`]: SHARE, ...envelope(name), [`${name}.wave`]: oneOf('sine', 'half', 'full', 'triangle'),
-})
-const FILTER: Options = { 'filter.type': oneOf('lowpass', 'highpass', 'bandpass'), 'filter.Q': within(-30, 100) }
+const STARTING = ['pitchFrom', 'pitchFall']
+const FALLING = ['startFreq', 'endFreq', 'pitchFall']
+const FM = ['modRatio', 'modIndex', 'feedback', 'touch', 'modAdsr']
+/** For a band, the resonance is a ratio and goes further. */
+const FILTER: Options = { 'filter.Q': { least: -30, most: 100 } }
 
 /** By the type of instrument. What has a command of its own, such as the volume, is in `COMMANDS`. */
 export const OPTIONS: Readonly<Record<string, Options>> = {
-  'kick':          { 'synth.frequency': HZ, 'synth.pitchDrop': SECONDS },
-  'kick808':       DRIVEN,
-  'kick909':       { ...FALLING, clickLevel: within(0, 4), clickDecay: SECONDS },
-  'kickHardstyle': DRIVEN,
-  'kickHardcore':  DRIVEN,
+  'kick':          settings('kick', 'synth'),
+  'kick808':       settings('kick808', ...FALLING, 'drive'),
+  'kick909':       settings('kick909', ...FALLING, 'clickLevel', 'clickDecay'),
+  'kickHardstyle': settings('kickHardstyle', ...FALLING, 'drive'),
+  'kickHardcore':  settings('kickHardcore', ...FALLING, 'drive'),
   'snare':         {},
-  'snare909':      { toneDecay: SECONDS, noiseDecay: SECONDS, toneNoiseRatio: SHARE },
-  'hihat':         { open: ON },
-  'hihat808':      { open: ON },
-  'hihat909':      { open: ON },
-  'ride':          { bell: SHARE },
-  'tom':           STARTING,
-  'conga':         STARTING,
-  'cowbell808':    { q: within(0.1, 30) },
-  'sample':        { rate: within(0.01, 100), loop: ON, fit: within(1 / 16, 1024), keyLock: ON },
-  'synth':         { wave: WAVE, frequency: HZ, ...FILTER },
-  'subsynth':      { wave: WAVE, frequency: HZ, detune: CENTS, unison: oneOf(1, 2, 4), ...FILTER, 'filter.envDepth': within(0, 20_000), ...envelope('filter.adsr') },
-  'fmsynth':       { frequency: HZ, ...FM },
-  'dx7-lead':      FM,
-  'fm6':           {
-    sound: oneOf('epiano', 'bell', 'bass', 'organ', 'brass', 'pluck'), algorithm: whole(1, 32), modIndex: within(0, 40), feedback: within(0, 7), touch: SHARE,
-    ...STARTING,
-    ...operator('op1'), ...operator('op2'), ...operator('op3'), ...operator('op4'), ...operator('op5'), ...operator('op6'),
-  },
-  'bass-303':      {
-    wave: oneOf('sawtooth', 'square'), resonance: within(0, 30), envDepth: within(-20_000, 20_000), ...envelope('filterAdsr'),
-    accentAmount: within(1, 2),
-  },
-  'arp':           { mode: oneOf('up', 'down', 'pingpong', 'random'), rate: within(1, 10_000), wave: WAVE },
-  'theremin':      { vibratoRate: within(0, 100), vibratoDepth: within(0, 2000) },
-  'supersaw':      { detune: CENTS },
-  'pad':           { detune: CENTS },
-  'reese':         { detune: CENTS, sub: SHARE },
-  'bass808':       { ...STARTING, drive: within(0, 50) },
-  'donk':          { modIndex: within(0, 40), feedback: within(0, 7), touch: SHARE, ...STARTING },
-  'noise':         FILTER,
-  'hoover':        { detune: CENTS, sub: SHARE, ...STARTING },
-  'synclead':      { detune: CENTS, sync: within(1, 16), ...envelope('syncAdsr'), ...STARTING },
-  'piano':         { touch: SHARE },
-  'bowed':         { sound: oneOf('violin', 'viola', 'cello', 'bass'), pressure: SHARE, position: SHARE, brightness: SHARE, touch: SHARE },
-  'blown':         { sound: oneOf('flute', 'clarinet'), breath: SHARE, air: SHARE, brightness: SHARE, touch: SHARE },
-  'stringmachine': { cello: SHARE, viola: SHARE, violin: SHARE, ensemble: SHARE, brightness: SHARE },
-  'rain':          { density: SHARE, spread: SHARE, ring: SHARE, brightness: SHARE },
-  'stab':          { detune: CENTS },
-  'wobble':        { detune: CENTS },
-  'wavetable':     { detune: CENTS },
+  'snare909':      settings('snare909', 'toneDecay', 'noiseDecay', 'toneNoiseRatio'),
+  'hihat':         settings('hihat', 'open'),
+  'hihat808':      settings('hihat808', 'open'),
+  'hihat909':      settings('hihat909', 'open'),
+  'ride':          settings('ride', 'bell'),
+  'tom':           settings('tom', ...STARTING),
+  'conga':         settings('conga', ...STARTING),
+  'cowbell808':    settings('cowbell808', 'q'),
+  'sample':        settings('sample', 'rate', 'loop', 'fit', 'keyLock'),
+  'synth':         { ...settings('synth', 'wave', 'frequency', 'filter.type'), ...FILTER },
+  'subsynth':      { ...settings('subsynth', 'wave', 'frequency', 'detune', 'unison', 'filter.type'), ...FILTER, ...settings('subsynth', 'filter.envDepth', 'filter.adsr') },
+  'fmsynth':       settings('fmsynth', 'frequency', ...FM),
+  'dx7-lead':      settings('dx7-lead', ...FM),
+  'fm6':           settings('fm6', 'sound', 'algorithm', 'modIndex', 'feedback', 'touch', ...STARTING, 'op1', 'op2', 'op3', 'op4', 'op5', 'op6'),
+  'bass-303':      settings('bass-303', 'wave', 'resonance', 'envDepth', 'filterAdsr', 'accentAmount'),
+  // The engine gets the notes of an arp, and not how they are made.
+  'arp':           { mode: { choices: ['up', 'down', 'pingpong', 'random'] }, rate: { least: 1, most: 10_000 }, ...settings('arp', 'wave') },
+  'theremin':      settings('theremin', 'vibratoRate', 'vibratoDepth'),
+  'supersaw':      settings('supersaw', 'detune'),
+  'pad':           settings('pad', 'detune'),
+  'reese':         settings('reese', 'detune', 'sub'),
+  'bass808':       settings('bass808', ...STARTING, 'drive'),
+  'donk':          settings('donk', 'modIndex', 'feedback', 'touch', ...STARTING),
+  'noise':         { ...settings('noise', 'filter.type'), ...FILTER },
+  'hoover':        settings('hoover', 'detune', 'sub', ...STARTING),
+  'synclead':      settings('synclead', 'detune', 'sync', 'syncAdsr', ...STARTING),
+  'piano':         settings('piano', 'touch'),
+  'bowed':         settings('bowed', 'sound', 'pressure', 'position', 'brightness', 'touch'),
+  'blown':         settings('blown', 'sound', 'breath', 'air', 'brightness', 'touch'),
+  'stringmachine': settings('stringmachine', 'cello', 'viola', 'violin', 'ensemble', 'brightness'),
+  'rain':          settings('rain', 'density', 'spread', 'ring', 'brightness'),
+  'stab':          settings('stab', 'detune'),
+  'wobble':        settings('wobble', 'detune'),
+  'wavetable':     settings('wavetable', 'detune'),
 }
 
 /** Options that are another way to write a command. */

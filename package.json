@@ -21,7 +21,7 @@
     "mutants:reference": "stryker run stryker.reference.config.json",
     "play": "tsc -b && node tools/play.mjs",
     "render": "tsc -b && node tools/render.mjs",
-    "generate": "node tools/generate-types.mjs && node tools/generate-theory.mjs && tsc -b && node tools/generate-docs.mjs && node tools/generate-reference.mjs"
+    "generate": "node tools/generate-types.mjs && node tools/generate-theory.mjs && node tools/generate-settings.mjs && tsc -b && node tools/generate-docs.mjs && node tools/generate-reference.mjs"
   },
   "devDependencies": {
     "@score/core": "workspace:*",

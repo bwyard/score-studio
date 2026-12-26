@@ -42,7 +42,7 @@ impl Bass303Settings {
                 .group("envelope")
                 .envelope(params.group("ampAdsr").envelope(AMP)),
             filter: params.group("filterAdsr").envelope(FILTER),
-            square: params.one_of_or("wave", &[("square", true), ("sawtooth", false)], false),
+            square: params.one_of_or("wave", &[("sawtooth", false), ("square", true)], false),
             hz: params.number_or("frequency", 1.0..=20_000.0, DEFAULT_HZ),
             cutoff: params.number_or("cutoff", 1.0..=20_000.0, 400.0),
             q: resonance(params.number_or("resonance", 0.0..=30.0, 12.0)),

@@ -28,6 +28,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `crates/score-samples` | Reads sound files |
 | `crates/score-device` | Sends the sound to the speakers or to a file |
 | `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |
+| `schema/settings.json` | Everything that can be set on an instrument or effect: range or words, unit, and what it is when nobody sets it. The engine writes it, and the song language is generated from it |
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
 

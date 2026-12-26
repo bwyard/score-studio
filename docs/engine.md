@@ -28,9 +28,17 @@ app thread                    all cores        audio thread, may not allocate or
 
 `crates/score-theory` reads their names and knows what is in them: `read_note`, `read_key`, `read_chord`, and for a scale the nearest note, a step and the chord on a step. The song language does not keep its own list. A test writes the tables to `fixtures/theory.json` with `SCORE_UPDATE=1`, and `pnpm generate` makes the TypeScript from that file. The same file holds names that both sides have to read the same way.
 
+## The list of settings
+
+`Instrument::settings` and `effect_settings` say of every setting what it can be, its unit, and what it is when nobody sets it. They come from the same line of code that reads the setting to play it, so they cannot say something else than what sounds. A test sets everything to its usual value and checks that nothing changes.
+
+`schema/settings.json` is the same list for other languages. A test writes it with `SCORE_UPDATE=1`, and `pnpm generate` makes the ranges of the song language from it. A new setting has to become an option there, or a test asks why not.
+
+A few have no usual value, because no number stands for it: the `fixed` pitch of an operator, the `decay` of an electric piano, which is two lengths, the `Q` of a `filter`, and what a `sample` does with its end.
+
 ## Instruments
 
-The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set and from where to where, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.
+The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, `Instrument::settings` lists what can be set, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound. A held note can be turned further than a song goes, so it has bounds of its own: the resonance of a low-pass or high-pass filter stops at 30 dB, a note is held back while its filter rings at about twice its usual level, no note gets louder than 2.2, and a sound that goes by very fast is searched for a place to go on from at most 200 times a second. The sum of the notes still needs a limiter.
 
 `LiveNotes` plays many of them by their keys: `many` holds up to 64 at once, and `one` plays only the newest key and goes back to the one before it. It knows the sustain pedal, and turns the knobs of all notes or of one. When it is full, one note ends in 3 ms: the old one of the same key, else one that was let go, else one that is held, the least heard first. The sum is held back the same way as a note, to 2.2, and up to 1.85 it is the plain sum, so one key sounds exactly as a `LiveNote`. That is still above full level, which is 1: three keys of a `bass-303` get to about 2.2, and six of a `supersaw` to 1.9. So the program that plays it turns it down or limits it to 1. The engine does that for songs with a limit of its own, which other programs cannot call.
 
