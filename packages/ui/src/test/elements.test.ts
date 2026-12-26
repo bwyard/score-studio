@@ -24,7 +24,7 @@ describe('Button', () => {
   it('shows where the keyboard is', async () => {
     await render(Button, { children: words('Play') })
     const button = page.getByRole('button', { name: 'Play' })
-    const outline = (): string => getComputedStyle(button.element()).outlineColor
+    const outline = (): string => getComputedStyle(button.element()).outlineStyle
     const before = outline()
 
     await userEvent.tab()
@@ -44,7 +44,7 @@ describe('Input', () => {
     const oninput = vi.fn()
     await render(Input, { 'aria-label': 'Search', type: 'search', oninput })
     const field = page.getByRole('searchbox', { name: 'Search' })
-    const outline = (): string => getComputedStyle(field.element()).outlineColor
+    const outline = (): string => getComputedStyle(field.element()).outlineStyle
     const before = outline()
 
     await userEvent.tab()

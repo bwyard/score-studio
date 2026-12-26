@@ -5,7 +5,7 @@
     base: [
       'inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-input text-xs font-medium select-none',
       'text-muted-foreground hover:bg-muted hover:text-foreground',
-      'outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring',
+      'outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
       'aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background',
       'forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none',
     ],

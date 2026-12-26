@@ -38,7 +38,7 @@
         <button
           type="button"
           onclick={() => { guide.read(entry.id) }}
-          class="flex w-full flex-col rounded-md px-2 py-1.5 text-left [@media(max-height:32rem)]:py-1 outline-2 -outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring"
+          class="flex w-full flex-col rounded-md px-2 py-1.5 text-left [@media(max-height:32rem)]:py-1 -outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           <span class="text-code-call">{titleOf(entry)}</span>
           <span class="text-xs text-muted-foreground">{entry.what.replaceAll('`', '')}</span>

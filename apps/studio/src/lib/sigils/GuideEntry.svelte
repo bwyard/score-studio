@@ -54,7 +54,7 @@
   {/if}
   {#if entry.more !== undefined}
     <details>
-      <summary class="cursor-default rounded-sm outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring">More about it</summary>
+      <summary class="cursor-default rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">More about it</summary>
       <div class="flex flex-col gap-2 pt-2 text-muted-foreground"><Prose text={entry.more} /></div>
     </details>
   {/if}

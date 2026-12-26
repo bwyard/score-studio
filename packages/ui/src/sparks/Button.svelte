@@ -5,7 +5,7 @@
     base: [
       'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent',
       'text-sm font-medium select-none',
-      'outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring',
+      'outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
       'disabled:pointer-events-none disabled:opacity-50',
       '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
     ],

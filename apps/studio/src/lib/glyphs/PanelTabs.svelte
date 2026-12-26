@@ -36,7 +36,7 @@
       aria-controls={id === shown ? 'panel' : undefined}
       tabindex={id === shown ? 0 : -1}
       class={['h-9 border-b-2 border-transparent px-3 text-sm text-muted-foreground hover:text-foreground aria-selected:border-primary aria-selected:text-foreground',
-        'outline-2 -outline-offset-2 outline-transparent focus-visible:outline-ring']}
+        '-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring']}
       onclick={() => { onpick(id) }}
     >{name}</button>
   {/each}

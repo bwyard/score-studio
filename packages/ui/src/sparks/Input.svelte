@@ -6,7 +6,7 @@
     base: [
       'h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground',
       'placeholder:text-muted-foreground',
-      'outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring',
+      'outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
       'disabled:opacity-50',
     ],
   })

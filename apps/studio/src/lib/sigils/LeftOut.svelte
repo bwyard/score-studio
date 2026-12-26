@@ -7,7 +7,7 @@
 </script>
 
 <details class="text-sm">
-  <summary class="w-fit rounded-sm text-muted-foreground outline-2 outline-offset-2 outline-transparent hover:text-foreground focus-visible:outline-ring">{words}</summary>
+  <summary class="w-fit rounded-sm text-muted-foreground outline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{words}</summary>
   <ul class="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-6">
     {#each lines as line, i (i)}
       <li class="break-words">{line}</li>

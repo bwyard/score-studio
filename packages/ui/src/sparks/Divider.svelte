@@ -62,7 +62,7 @@
   aria-valuetext="{Math.round(value)}%"
   class={['group/divider relative flex w-6 cursor-col-resize touch-none items-center justify-center select-none',
     'before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-border hover:before:bg-input',
-    'outline-2 -outline-offset-2 outline-transparent focus-visible:outline-ring']}
+    '-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring']}
   {onkeydown}
   {onpointerdown}
   {onpointermove}
