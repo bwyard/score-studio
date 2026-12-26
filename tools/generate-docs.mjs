@@ -15,17 +15,17 @@ import { chanceFrom, resolveBar, unheard } from '@score/resolver'
 import ts from 'typescript'
 
 const root = new URL('../', import.meta.url)
-const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
+export const inRepo = path => fileURLToPath(new URL(path, root)).replaceAll('\\', '/')
 
 /** Everything a song can import, and the instruments of live songs. */
 export const SCOPE = { ...Object.fromEntries(Object.entries(dsl.LIVE_INSTRUMENTS).map(([name, { make }]) => [name, make])), ...effects, ...math, ...pattern, ...dsl }
 
-const COMMANDS = [
+export const COMMANDS = [
   ['Song', 'dsl', ['song', 'track', 'sections', 'bus']],
   ['Drums and samples', 'dsl', ['percussion']],
   ['Melodic instruments', 'dsl', ['melodic']],
 ]
-const FUNCTIONS = [
+export const FUNCTIONS = [
   ['Patterns', 'pattern', ['euclidean', 'transforms', 'types']],
   ['Notes, scales and chords', 'dsl', ['theory', 'notes', 'notation', 'modifiers']],
   ['Scale and chord notes', 'pattern', ['scales']],
@@ -43,6 +43,34 @@ const ONLY_LISTS = ['SCALE_NAMES', 'CHORD_TYPES']
 
 const literal = text => {
   try { return { value: Function(`return (${text})`)() } } catch { return undefined }
+}
+
+/** What a parameter can be given, for tools that help while someone types. */
+const kindOfType = (checker, type) => {
+  const name = type.aliasSymbol?.name ?? type.symbol?.name ?? ''
+  if (type.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Unknown | ts.TypeFlags.TypeParameter) || name === 'Phrase') return []
+  if (type.flags & ts.TypeFlags.NumberLike) return ['number']
+  if (type.flags & ts.TypeFlags.StringLike) return ['text']
+  if (type.flags & ts.TypeFlags.BooleanLike) return ['switch']
+  if (['Moving', 'ModulationDescriptor'].includes(name)) return ['movement']
+  if (['ChainablePart', 'PartDescriptor', 'AudioComponent'].includes(name)) return ['track']
+  if (name === 'Change') return ['change']
+  if (type.getCallSignatures().length > 0) return ['function']
+  return checker.isArrayType(type) ? ['list'] : ['options']
+}
+
+const typesIn = type => type.isUnion() ? type.types : [type]
+
+const takenBy = (checker, { valueDeclaration: node }) => {
+  const whole = node.type === undefined ? checker.getTypeAtLocation(node) : checker.getTypeFromTypeNode(node.type)
+  const type = node.dotDotDotToken === undefined ? whole : checker.getIndexTypeOfType(whole, ts.IndexKind.Number)
+  const all = typesIn(type)
+  return {
+    kinds: [...new Set(all.flatMap(one => kindOfType(checker, one)))],
+    isSetting: ['Movable', 'Values'].includes(type.aliasSymbol?.name),
+    choices: choicesOf(type),
+    inside: all.filter(one => kindOfType(checker, one)[0] === 'options' && !/(Props|Params)$/.test(one.aliasSymbol?.name ?? '')).flatMap(one => optionsIn(checker, one, node)).filter(({ name }) => !name.startsWith('_')),
+  }
 }
 
 const RANGE = /From (-?[\d.]+) to (-?[\d.]+)\./
@@ -107,6 +135,7 @@ const describe = (checker, name, symbol) => {
       name: parameter.name,
       optional: parameter.valueDeclaration.questionToken !== undefined || parameter.valueDeclaration.initializer !== undefined,
       rest: parameter.valueDeclaration.dotDotDotToken !== undefined,
+      ...takenBy(checker, parameter),
     })) ?? [],
     // Notes on what is pure are for people who change the code.
     summary: plain(target.getDocumentationComment(checker)).replace(/\n*BOUNDARY — [\s\S]*$/, ''),
@@ -242,7 +271,7 @@ const planOf = song => {
   }
 }
 
-const keyOf = (item, before) => `${item.isLive ? '' : before}${item.name}`
+export const keyOf = (item, before) => `${item.isLive ? '' : before}${item.name}`
 
 /** Effects have no part of their own, so they are put on one. */
 const asPart = item => item.file === 'descriptors' ? { ...item, examples: [`Kick({ effects: [${item.name}()] })`] } : item
@@ -261,7 +290,7 @@ export const examplePlans = comments => Object.fromEntries(everything(comments).
 const plansText = plans => `{\n${Object.entries(plans).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(',\n')}\n}\n`
 
 /** Commands that something along the way ignores. */
-const silentKeys = comments => {
+export const silentKeys = comments => {
   const ignored = JSON.parse(readFileSync(inRepo('fixtures/ignored.json'), 'utf8'))
   return new Set(everything(comments)
     .filter(([key, item]) => key in ignored || songsIn(item).some(song => planOf(song) === undefined || unheard(song).length > 0))
@@ -364,7 +393,7 @@ const trialsOf = (item, option) => {
   }
 }
 
-const isInstrument = ({ name, file }) => ['percussion', 'melodic'].includes(file) && /^[A-Z]/.test(name)
+export const isInstrument = ({ name, file }) => ['percussion', 'melodic'].includes(file) && /^[A-Z]/.test(name)
 
 /** The pitch an instrument has when nothing says so, written out. */
 const usualTrials = item => {
@@ -384,10 +413,10 @@ const callsIn = (node, name) => {
 
 const USUAL = /(`[^`]+`|-?\d[\d.]*) without (?:it|this line)/
 /** The default that an explanation gives, as `{ value }`. */
-const usualIn = about => literal(USUAL.exec(about)?.[1]?.replaceAll('`', '') ?? '')
+export const usualIn = about => literal(USUAL.exec(about)?.[1]?.replaceAll('`', '') ?? '')
 
 /** The first example, and what is around the call in it. */
-const placeOf = ({ name, examples: [example] }) => {
+export const placeOf = ({ name, examples: [example] }) => {
   // Another value gives another result than the example says.
   const source = ts.createSourceFile('example.js', example.replace(/\/\/ → .*/g, ''), ts.ScriptTarget.ESNext, true)
   const call = callsIn(source, name).at(-1)
@@ -443,11 +472,11 @@ const TRIED = {
 }
 /** What such a command needs on the part to be heard. */
 const BEFORE = { release: part => part.dur(0.05), glide: part => part.pitch('0 5 0 7') }
-const SAME_AS = { oct: 'octave', filter: 'cut', notes: 'note', scale: 'pitch', drift: 'vibrato' }
+export const SAME_AS = { oct: 'octave', filter: 'cut', notes: 'note', scale: 'pitch', drift: 'vibrato' }
 
 const kindOf = name => findInstrument(dsl.LIVE_INSTRUMENTS[name].make('a4').instrumentType).kind
-const played = Object.keys(dsl.LIVE_INSTRUMENTS).filter(name => name !== 'bus')
-const drums = played.filter(name => name !== 'sample' && kindOf(name) === 'drum')
+export const played = Object.keys(dsl.LIVE_INSTRUMENTS).filter(name => name !== 'bus')
+export const drums = played.filter(name => name !== 'sample' && kindOf(name) === 'drum')
 
 const PLAYING = {
   sample: () => dsl.LIVE_INSTRUMENTS.sample.make('tone.wav', 'x*4'),
@@ -463,7 +492,7 @@ const instrumentTrials = () => Object.fromEntries(played.map(name => [name, Obje
 const inWords = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
 /** When a command does work on an instrument that it changes nothing on at first. */
-const UNTIL = { decay: " On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`." }
+export const UNTIL = { decay: " On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`." }
 
 /** On which instruments a command changes something, when not on all. */
 const worksOn = command => {
@@ -537,14 +566,14 @@ const code = value => `\`${typeof value === 'string' ? `'${value}'` : String(val
 
 /** Options without a command of their own. */
 const WITHOUT_COMMAND = ['effects', 'path', 'gain', 'sequence']
-const commandOf = ({ name, choices }) => {
+export const commandOf = ({ name, choices }) => {
   const number = /^op([1-6])$/.exec(name)?.[1]
   if (number !== undefined) return `\`.op(${number}, …)\``
   return choices === undefined || WITHOUT_COMMAND.includes(name) ? '' : `\`.${dsl.commandFor(name)}()\``
 }
 
 /** Five of the six operators of an instrument have the options of the first. */
-const isAgain = ({ name }) => /^op[2-6]\./.test(name)
+export const isAgain = ({ name }) => /^op[2-6]\./.test(name)
 
 const optionTable = (options, isForInstrument) => {
   const row = (name, command, ...others) => `| ${[name, ...(isForInstrument ? [command] : []), ...others].join(' | ')} |`
@@ -566,7 +595,7 @@ const listed = ({ title, names }) => `${title}: ${names.map(name => `\`${name}\`
 const typeOf = ({ name }) => dsl[name]('a4').instrumentType
 
 /** What a live song calls an instrument. `Synth` has a name for each of its waves. */
-const liveNames = item => Object.entries(dsl.LIVE_INSTRUMENTS).filter(([, { make }]) => make('a4').instrumentType === typeOf(item)).map(([name]) => name)
+export const liveNames = item => Object.entries(dsl.LIVE_INSTRUMENTS).filter(([, { make }]) => make('a4').instrumentType === typeOf(item)).map(([name]) => name)
 
 const inFours = pattern => Array.from({ length: pattern.length / 4 }, (_, i) => pattern.slice(4 * i, 4 * i + 4).map(hit => hit ? 'x' : '-').join('')).join(' ')
 
@@ -627,7 +656,7 @@ const instrumentTable = functions => {
     .map(([name, { about, make }]) => `| \`${name}\` | ${about}${isPlanned(name) ? '. *Makes no sound yet*' : ''} | ${linkTo(long.get(make('a4').instrumentType))} |`)].join('\n')
 }
 
-const NOTATION = [
+export const NOTATION = [
   ['x ~ x ~', 'a hit, a rest, a hit, a rest. `-` and `.` are rests too, and hits can stand together: `x-x-`'],
   ['a2 c#3 eb3', 'notes, each a third of the bar'],
   ['am f c g', 'chords, moving to the next by small steps. `c` is major, `cm` minor, and `cmaj7`, `cm7`, `cdom7`, `csus4`, `cdim` and more work too. A bass or a horn plays the root'],

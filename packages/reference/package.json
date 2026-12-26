@@ -1,0 +1,18 @@
+{
+  "name": "@score/reference",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Every word of the language as data, with completion, help and search for editors.",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
+  }
+}

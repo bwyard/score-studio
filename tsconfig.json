@@ -33,6 +33,9 @@
     },
     {
       "path": "packages/play"
+    },
+    {
+      "path": "packages/reference"
     }
   ]
 }
