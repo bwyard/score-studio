@@ -388,9 +388,9 @@ dependencies = [
 
 [[package]]
 name = "glam"
-version = "0.32.1"
+version = "0.34.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f70749695b063ecbf6b62949ccccde2e733ec3ecbbd71d467dca4e5c6c97cca0"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
 
 [[package]]
 name = "hashbrown"
@@ -758,21 +758,26 @@ dependencies = [
 
 [[package]]
 name = "prime-osc"
-version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
+version = "1.2.0"
+source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
 
 [[package]]
 name = "prime-random"
-version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
+version = "1.2.0"
+source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
 
 [[package]]
 name = "prime-signal"
-version = "1.1.1"
-source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
+version = "1.2.0"
+source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
 dependencies = [
  "glam",
 ]
+
+[[package]]
+name = "prime-tempo"
+version = "1.2.0"
+source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
 
 [[package]]
 name = "proc-macro-crate"
@@ -1036,6 +1041,7 @@ dependencies = [
  "prime-osc",
  "prime-random",
  "prime-signal",
+ "prime-tempo",
  "proptest",
  "rayon",
  "rtrb",

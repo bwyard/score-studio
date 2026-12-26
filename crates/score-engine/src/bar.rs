@@ -5,6 +5,7 @@ use crate::motion::{Movement, ratio};
 use crate::params::{Asked, Params};
 use crate::sound::{Sound, Sounds};
 use crate::voices::{Instrument, Missing, Note};
+use prime_tempo::samples_per_beat;
 use score_plan::{BarPlan, EffectPlan, MovementSetting, NotePlan, TrackPlan};
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -453,7 +454,7 @@ struct Time {
 impl Time {
     fn of(plan: &BarPlan, sample_rate: u32) -> Self {
         let sample_rate = f64::from(sample_rate);
-        let beat = sample_rate * 60.0 / plan.bpm;
+        let beat = samples_per_beat(plan.bpm, sample_rate);
         Self {
             number: plan.bar,
             seed: hash(0, &plan.seed.to_le_bytes()),

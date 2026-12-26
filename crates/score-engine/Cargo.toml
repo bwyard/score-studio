@@ -12,6 +12,7 @@ rayon.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true
 prime-signal.workspace = true
+prime-tempo.workspace = true
 rtrb.workspace = true
 score-effects.workspace = true
 score-plan.workspace = true
