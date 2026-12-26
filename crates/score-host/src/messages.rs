@@ -13,4 +13,4 @@ mod generated {
 /// Cargo does not see that the macro reads this file, and would keep the old types after a change.
 const _: &str = include_str!("../../../schema/studio-engine.schema.json");
 
-pub use generated::{EngineEvent, KeptWork, LastSession, OpenedSong};
+pub use generated::{EngineEvent, KeptWork, LastSession, OpenedSong, Saving};

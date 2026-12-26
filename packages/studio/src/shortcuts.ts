@@ -6,8 +6,8 @@ export type Shortcut = {
   readonly action: Action
   readonly about: string
   readonly key: string
-  /** The place of the key on the keyboard, for one whose letter changes with Shift. */
-  readonly code?: string
+  /** What the key gives together with Shift, on the keyboards that have it there. */
+  readonly shifted?: ReadonlyArray<string>
   readonly shift?: true
   readonly alone?: true
 }
@@ -15,8 +15,8 @@ export type Shortcut = {
 /** Every key of the app, in the order they are explained. */
 export const SHORTCUTS: ReadonlyArray<Shortcut> = [
   { action: 'run', about: 'Play, or play the edit from the next bar', key: 'Enter' },
-  { action: 'stop', about: 'Stop, with a short fade', key: '.', code: 'Period' },
-  { action: 'panic', about: 'Silence at once', key: '.', code: 'Period', shift: true },
+  { action: 'stop', about: 'Stop, with a short fade', key: '.' },
+  { action: 'panic', about: 'Silence at once', key: '.', shift: true, shifted: ['>', ':'] },
   { action: 'open', about: 'Open a song', key: 'o' },
   { action: 'save', about: 'Save', key: 's' },
   { action: 'saveAs', about: 'Save as another file', key: 's', shift: true },
@@ -25,19 +25,19 @@ export const SHORTCUTS: ReadonlyArray<Shortcut> = [
 ]
 
 /** The parts of a keyboard event that count. */
-export type Pressed = Pick<KeyPress, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
+export type Pressed = Pick<KeyPress, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
 type KeyPress = {
   readonly key: string
-  readonly code: string
   readonly ctrlKey: boolean
   readonly metaKey: boolean
   readonly shiftKey: boolean
   readonly altKey: boolean
 }
 
-const isPressed = ({ key, code, ctrlKey, metaKey, shiftKey, altKey }: Pressed, isMac: boolean) => (shortcut: Shortcut): boolean => {
+const isPressed = ({ key, ctrlKey, metaKey, shiftKey, altKey }: Pressed, isMac: boolean) => (shortcut: Shortcut): boolean => {
   const [main, other] = isMac ? [metaKey, ctrlKey] : [ctrlKey, metaKey]
-  const isKey = shortcut.code === undefined ? key.toLowerCase() === shortcut.key.toLowerCase() : code === shortcut.code
+  // What the key says, and not where it is: that is another letter on another keyboard.
+  const isKey = [shortcut.key, ...shortcut.shifted ?? []].some(one => one.toLowerCase() === key.toLowerCase())
   return isKey && main === (shortcut.alone !== true) && !other && !altKey && shiftKey === (shortcut.shift === true)
 }
 

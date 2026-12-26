@@ -1,17 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpenedSong, readRoomMessage, SHORTCUTS, spoken } from '../src/index.js'
+import { actionFor, explain, keysOf, readEngineEvent, readLastSession, readOpenedSong, readRoomMessage, readSaving, SHORTCUTS, spoken } from '../src/index.js'
 import type { Pressed } from '../src/index.js'
 
 const press = (key: string, more: Partial<Pressed> = {}): Pressed =>
-  ({ key, code: '', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...more })
+  ({ key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...more })
 
 describe('keys', () => {
   it('finds what each key does', () => {
     expect(actionFor(press('Enter'), false)).toBe('run')
-    expect(actionFor(press('.', { code: 'Period' }), false)).toBe('stop')
-    expect(actionFor(press('>', { code: 'Period', shiftKey: true }), false)).toBe('panic')
+    expect(actionFor(press('.'), false)).toBe('stop')
     expect(actionFor(press('S', { shiftKey: true }), false)).toBe('saveAs')
     expect(actionFor(press('F1', { ctrlKey: false }), false)).toBe('keys')
+  })
+
+  it('goes by what is written on the key, on every keyboard', () => {
+    // An American, a German and a French one with Shift.
+    expect(['>', ':', '.'].map(key => actionFor(press(key, { shiftKey: true }), false))).toEqual(['panic', 'panic', 'panic'])
+    // On a Dvorak keyboard, v is where the American one has its dot.
+    const onDvorak = (key: string, shiftKey = false) => actionFor({ ...press(key, { shiftKey }), code: 'Period' } as Pressed, false)
+    expect([onDvorak('v'), onDvorak('V', true), onDvorak('v', true)]).toEqual([undefined, undefined, undefined])
+    expect(actionFor({ ...press('.'), code: 'KeyE' } as Pressed, false)).toBe('stop')
+    expect(actionFor(press('>'), false)).toBeUndefined()
   })
 
   it('leaves other keys to the editor', () => {
@@ -46,6 +55,46 @@ describe('words', () => {
   })
 })
 
+describe('what a song says of itself', () => {
+  type Change = (score: Record<string, unknown>, bar: Record<string, unknown>) => void
+  const track = { id: 'kick-1', name: 'kick', silent: false, notes: [{ beat: 0, places: [{ from: 1, to: 2 }] }] }
+  const answer = (change: Change = () => undefined, more: Record<string, unknown> = {}) => {
+    const score = { bar: 0, bpm: 120, beats: 4, tracks: [track, { ...track, id: 'hat-1' }] }
+    const bar = { plan: '{}', score }
+    change(score, bar)
+    return readRoomMessage({ type: 'answer', request: 1, bars: [bar], unheard: [], ...more })
+  }
+
+  it('is read when it is as long as a song can make it', () => {
+    expect(answer()).toBeDefined()
+    expect(answer(score => { score['beats'] = 1024 })).toBeDefined()
+  })
+
+  it.each<[string, Change]>([
+    ['beats without an end', score => { score['beats'] = 1e9 }],
+    ['a bar without an end', score => { score['bar'] = 1e300 }],
+    ['a note far away', score => { score['tracks'] = [{ ...track, notes: [{ beat: 1e9 }] }] }],
+    ['a place far away', score => { score['tracks'] = [{ ...track, nameAt: { from: 0, to: 1e12 } }] }],
+    ['the same track twice', score => { score['tracks'] = [track, track] }],
+    ['a name without an end', score => { score['tracks'] = [{ ...track, name: 'x'.repeat(1000) }] }],
+    ['a plan without an end', (_, bar) => { bar['plan'] = 'x'.repeat(5_000_000) }],
+  ])('is not believed with %s', (_, change) => {
+    expect(answer(change)).toBeUndefined()
+  })
+
+  it('is not believed with more than there can be, and that is seen at once', () => {
+    expect(answer(undefined, { now: 'x'.repeat(2_000_000) })).toBeUndefined()
+    expect(answer(undefined, { bars: Array.from({ length: 9 }, () => ({})) })).toBeUndefined()
+    const start = performance.now()
+    const round: unknown[] = []
+    round.push(round, round)
+    expect(readRoomMessage({ type: 'answer', request: 1, bars: round, unheard: [] })).toBeUndefined()
+    expect(readRoomMessage({ type: 'answer', request: 1, bars: Array.from({ length: 1_500_000 }, () => 1), unheard: [] })).toBeUndefined()
+    expect(readRoomMessage({ type: 'answer', request: 1, bars: new Uint8Array(100_000_000), unheard: [] })).toBeUndefined()
+    expect(performance.now() - start).toBeLessThan(3_000)
+  })
+})
+
 describe('what comes over a border', () => {
   it('is only believed when it has the right shape', () => {
     expect(readRoomMessage({ type: 'ready' })).toEqual({ type: 'ready' })
@@ -58,5 +107,8 @@ describe('what comes over a border', () => {
     expect(readLastSession(null)).toBeUndefined()
     expect(readOpenedSong({ name: 'a.js', text: '' })).toBeDefined()
     expect(readOpenedSong(null)).toBeUndefined()
+    expect(readSaving({ type: 'saved', song: { name: 'a.js', text: '' } })).toBeDefined()
+    expect(readSaving({ type: 'changed' })).toEqual({ type: 'changed' })
+    expect(readSaving({ type: 'saved' })).toBeUndefined()
   })
 })

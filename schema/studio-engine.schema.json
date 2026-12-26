@@ -8,7 +8,8 @@
   "properties": {
     "event": { "$ref": "#/definitions/EngineEvent" },
     "session": { "$ref": "#/definitions/LastSession" },
-    "kept": { "$ref": "#/definitions/KeptWork" }
+    "kept": { "$ref": "#/definitions/KeptWork" },
+    "saving": { "$ref": "#/definitions/Saving" }
   },
   "definitions": {
     "EngineEvent": {
@@ -83,6 +84,37 @@
         "saved": { "description": "What the file says, when the text has changes that are not in it. Absent for a song that was never saved.", "type": "string" }
       }
     },
+    "Saving": {
+      "description": "What came of saving a song.",
+      "oneOf": [
+        {
+          "title": "SongSaved",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "song"],
+          "properties": {
+            "type": { "type": "string", "enum": ["saved"] },
+            "song": { "$ref": "#/definitions/OpenedSong" }
+          }
+        },
+        {
+          "title": "FileChanged",
+          "description": "Another program wrote to the file since. Nothing was saved, and somebody has to say which version stays.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "type": "string", "enum": ["changed"] } }
+        },
+        {
+          "title": "SavingCancelled",
+          "description": "Somebody closed the dialog.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "type": "string", "enum": ["cancelled"] } }
+        }
+      ]
+    },
     "KeptWork": {
       "description": "The file that brings unsaved work back after a crash.",
       "type": "object",
@@ -92,6 +124,7 @@
         "version": { "type": "integer", "minimum": 1, "maximum": 1 },
         "path": { "description": "The song's file. Absent for a song that was never saved.", "type": "string" },
         "name": { "description": "What a song that was never saved is called.", "type": "string" },
+        "known": { "description": "Tells whether another program changed the file since.", "type": "string" },
         "text": { "description": "The unsaved text. Absent when everything is in the file.", "type": "string" }
       }
     }

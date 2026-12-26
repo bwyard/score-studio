@@ -22,6 +22,27 @@ const states: Readonly<Record<string, (studio: Studio) => Promise<void>>> = {
     await studio.run()
     await expect(studio.problem).toBeVisible()
   },
+  'a song with imports, which has no buttons in its tracks': async studio => {
+    await studio.pick('Examples…')
+    await studio.page.getByText('01-minimal-techno', { exact: true }).click()
+    await studio.play()
+    await studio.nextBar()
+    await expect(studio.tracks).toBeVisible()
+  },
+  'words about a button': async studio => {
+    await studio.play()
+    await studio.nextBar()
+    await studio.page.getByRole('button', { name: 'Mute kick' }).hover()
+    await expect(studio.page.getByText('Mute: Silence this track')).toBeVisible()
+  },
+  'a file that another program changed': async studio => {
+    await studio.choose({ name: 'set.js', folder: '/songs', text: "kick('x*4')" })
+    await studio.pick('Open…')
+    await studio.add('// mine')
+    await studio.page.evaluate(() => { window.world.changeFile() })
+    await studio.page.keyboard.press('Control+s')
+    await expect(studio.page.getByRole('dialog')).toBeVisible()
+  },
   'the menu': async studio => {
     await studio.page.getByRole('button', { name: /^Song menu/ }).click()
     await expect(studio.page.getByRole('menuitem', { name: 'New song' })).toBeVisible()
@@ -73,6 +94,35 @@ test('everything can be reached with the keyboard, and Tab leaves the code', asy
   await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(studio.status).toHaveText('Stopped')
+})
+
+test('the tracks of a song with imports scroll with the keyboard', async ({ studio }) => {
+  const { page } = studio
+  await page.setViewportSize({ width: 720, height: 390 })
+  await studio.write(`import { Song, Kick } from '@score/dsl'
+export default Song({ bpm: 120, tracks: Array.from({ length: 24 }, () => Kick(4)) })
+`)
+  await studio.play()
+  await studio.nextBar()
+  await studio.code.focus()
+  await page.keyboard.press('Tab')
+  await expect(studio.tracks).toBeFocused()
+  await expect(async () => {
+    await page.keyboard.press('PageDown')
+    await expect(studio.tracks.getByRole('listitem').last()).toBeInViewport({ timeout: 100 })
+  }).toPass({ timeout: 5_000 })
+})
+
+test('more than one track is in sight at 200%, also with a mistake', async ({ studio }) => {
+  await studio.page.setViewportSize({ width: 720, height: 390 })
+  await studio.play()
+  await studio.nextBar()
+  await studio.add('snar()\n')
+  await studio.run()
+  await expect(studio.problem).toBeVisible()
+  const rows = studio.tracks.getByRole('listitem')
+  await expect(rows.nth(0)).toBeInViewport({ ratio: 1 })
+  await expect(rows.nth(2)).toBeInViewport({ ratio: 1 })
 })
 
 test('a mistake is read out once, and not again with every letter', async ({ studio }) => {

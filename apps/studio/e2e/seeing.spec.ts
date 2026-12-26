@@ -72,7 +72,7 @@ test('solos a track without playing an edit that is not finished', async ({ stud
 
 test('has no mute for a song with imports, which has no word for it', async ({ studio }) => {
   await studio.pick('Examples…')
-  await studio.page.getByText('01-minimal-techno.js').click()
+  await studio.page.getByText('01-minimal-techno', { exact: true }).click()
   await studio.play()
   await studio.nextBar()
   await expect(studio.tracks).toBeVisible()

@@ -15,6 +15,11 @@ export type World = {
   /** What the next file dialog gives: a file, nothing because somebody closed it, or an error. */
   readonly choose: (file: OpenedSong | undefined) => void
   readonly breakSaving: (reason: string | undefined) => void
+  /** Another program writes to the file. */
+  readonly changeFile: () => void
+  /** Saving takes until it is let go. */
+  readonly holdSaving: () => void
+  readonly letGo: () => void
 }
 
 declare global {
@@ -31,7 +36,7 @@ export const fakeTauri = (): void => {
   type Playing = { take: number; lines: string[]; bar: number; line: number; tell: (event: unknown) => void }
   const KEPT = 'kept'
   const callbacks = new Map<number, (value: unknown) => void>()
-  const state: { playing?: Playing; choice?: OpenedSong; broken?: string; file?: OpenedSong; count: number; keepsTime: boolean } = { count: 0, keepsTime: false }
+  const state: { playing?: Playing; choice?: OpenedSong; broken?: string; file?: OpenedSong; isChanged: boolean; held?: { until: Promise<void>; letGo: () => void }; count: number; keepsTime: boolean } = { count: 0, keepsTime: false, isChanged: false }
   const calls: Call[] = []
 
   const planOf = (line: string | undefined) => JSON.parse(line ?? '{"bar":-1}') as { bar: number; bpm: number; beatsPerBar: number }
@@ -79,13 +84,16 @@ export const fakeTauri = (): void => {
       remember({ song: choice })
       return choice
     },
-    save_song: ({ text, another }) => {
+    save_song: async ({ text, place }) => {
+      await state.held?.until
       if (state.broken !== undefined) throw state.broken
-      const place = state.file !== undefined && another !== true ? state.file : state.choice
-      if (place === undefined) return null
-      state.file = { ...place, text: text as string }
+      const file = state.file !== undefined && place !== 'another' ? state.file : state.choice
+      if (file === undefined) return { type: 'cancelled' }
+      if (state.isChanged && place === 'here') return { type: 'changed' }
+      state.isChanged = false
+      state.file = { ...file, text: text as string }
       remember({ song: state.file })
-      return state.file
+      return { type: 'saved', song: state.file }
     },
     new_song: () => {
       delete state.file
@@ -132,6 +140,12 @@ export const fakeTauri = (): void => {
         if (reason === undefined) delete state.broken
         else state.broken = reason
       },
+      changeFile: () => { state.isChanged = true },
+      holdSaving: () => {
+        const made = Promise.withResolvers<void>()
+        state.held = { until: made.promise, letGo: made.resolve }
+      },
+      letGo: () => { state.held?.letGo() },
     } satisfies World,
   })
 }

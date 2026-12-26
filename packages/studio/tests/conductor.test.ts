@@ -85,7 +85,7 @@ describe('editing while it plays', () => {
   it('tries the edit in another room, from where the song is', () => {
     const trying = last(...PLAYING, bar(1), run(2))
     expect(asks(trying)).toEqual([[5, 6, {
-      type: 'change', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bars: [1] }, song: { code: 'song 2', version: 2 },
+      type: 'change', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bar: 1 }, song: { code: 'song 2', version: 2 },
     }]])
     expect(dismissed(trying)).toEqual([])
   })
@@ -130,7 +130,7 @@ describe('editing while it plays', () => {
     const both = last(...TRYING, bar(1))
     expect(asks(both)).toEqual([[0, 6, { type: 'bar', bar: 1 }], [3, 7, { type: 'bar', bar: 1 }]])
     const taken = play(...TRYING, bar(1), answer(3, 4, [1, 2], { from: 1 }))
-    expect(playing(taken).player.open).toEqual([{ request: 7, bar: 1 }])
+    expect(playing(taken).player.open).toEqual([{ request: 7 }])
     expect(last(...TRYING, bar(1), answer(3, 4, [1, 2], { from: 1 }), answer(3, 7, [3])).effects).toEqual([{ type: 'send', take: 2, lines: ['plan 3'] }])
   })
 
@@ -153,8 +153,20 @@ describe('a song that fails later', () => {
     expect(hung.effects).toEqual([{ type: 'dismiss', room: 0 }])
     expect(hung.show.trouble).toMatchObject({ from: 'song' })
     const next = last(...PLAYING, bar(1), { type: 'lost', room: 0 }, bar(2))
-    expect(asks(next)).toEqual([[5, 6, { type: 'resume', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bars: [2] } }]])
+    expect(asks(next)).toEqual([[5, 6, { type: 'resume', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bar: 2 } }]])
     expect(play(...PLAYING, bar(1), { type: 'lost', room: 0 }, bar(2), answer(5, 6, [3, 4])).show.trouble).toBeUndefined()
+  })
+
+  it('is edited from the bar that plays, however long it has hung', () => {
+    const [edited] = asks(last(...PLAYING, bar(1), bar(2), { type: 'lost', room: 0 }, run(2)))
+    expect(edited?.[2]).toMatchObject({ type: 'change', from: { now: 'after 1', bar: 2 } })
+  })
+
+  it('says why when it sent something that nobody asked for', () => {
+    const { show, effects } = last(...PLAYING, { type: 'lost', room: 0, why: 'broken' })
+    expect(show.trouble).toMatchObject({ from: 'song', message: expect.stringContaining('cannot use') as string })
+    expect(effects).toEqual([{ type: 'dismiss', room: 0 }])
+    expect(last(...TRYING, { type: 'lost', room: 3, why: 'broken' }).show.trouble).toMatchObject({ from: 'edit', message: expect.stringContaining('cannot use') as string })
   })
 
   it('can still be edited while it has no room, and the edit hears of every bar', () => {
@@ -279,7 +291,7 @@ describe('time and words', () => {
 
   it('waits for the other bars when one of two is answered', () => {
     const two = play(...PLAYING, bar(1), bar(2), answer(0, 4, [3]))
-    expect(playing(two).player.open).toEqual([{ request: 6, bar: 2 }])
+    expect(playing(two).player.open).toEqual([{ request: 6 }])
   })
 
   it('leaves a mistake in an edit on the screen while the song before it goes on', () => {

@@ -2,7 +2,7 @@ import type { BarPlan } from '@score/bar-plan'
 import { createLoader, isModule, perform, problemOf, readCode, resume, withFilesFrom } from '@score/perform'
 import type { Continuation, News, Performance, Problem, Stage } from '@score/perform'
 import type { Answer, ReadyBar } from '../generated/song-room.js'
-import type { Asked, RoomRequest, SongCode } from '../requests.js'
+import type { Asked, Position, RoomRequest, SongCode } from '../requests.js'
 import { findPlaces } from './places.js'
 import type { CodePlaces } from './places.js'
 import { scoreOf } from './score.js'
@@ -22,6 +22,8 @@ type Version = { readonly song: SongCode; readonly places?: CodePlaces }
 /** What one request brought about. */
 type Collected = { readonly plans: ReadonlyArray<ReadyBar>; readonly news: ReadonlyArray<News> }
 
+const readNow = ({ now }: Position): Continuation => JSON.parse(now) as Continuation
+
 const NOTHING: Collected = { plans: [], news: [] }
 
 const idsOf = ({ tracks }: BarPlan): ReadonlyArray<string> =>
@@ -36,8 +38,15 @@ const placesOf = ({ code }: SongCode, plan: BarPlan): CodePlaces => {
   }
 }
 
+/** The window reads no more than this of what a song says. */
+const MOST_WORDS = 4_000
+const MOST_LINES = 256
+const LONGEST_LINE = 2_000
+
 const problemIn = (news: ReadonlyArray<News>): Problem | undefined =>
   news.flatMap(one => one.kind === 'refused' || one.kind === 'stuck' ? [one.problem] : [])[0]
+
+const shortened = ({ message, ...rest }: Problem): Problem => ({ ...rest, message: message.slice(0, MOST_WORDS) })
 
 const answerFrom = (request: number, { plans, news }: Collected, performance: Performance | undefined): Answer => {
   const problem = problemIn(news)
@@ -46,10 +55,10 @@ const answerFrom = (request: number, { plans, news }: Collected, performance: Pe
     type: 'answer',
     request,
     bars: plans,
-    unheard: news.flatMap(one => one.kind === 'unheard' ? one.lines : []),
+    unheard: news.flatMap(one => one.kind === 'unheard' ? one.lines : []).slice(0, MOST_LINES).map(line => line.slice(0, LONGEST_LINE)),
     ...(performance === undefined ? {} : { now: JSON.stringify(performance.now()) }),
     ...(from === undefined ? {} : { from }),
-    ...(problem === undefined ? {} : { problem }),
+    ...(problem === undefined ? {} : { problem: shortened(problem) }),
   }
 }
 
@@ -83,11 +92,9 @@ export const createRoom = ({ read, post, explain = problemOf }: RoomTools): ((as
     explain,
   }
 
-  const goOn = async (from: Extract<RoomRequest, { readonly type: 'resume' }>['from']): Promise<Performance> => {
-    state.version = { song: from.song }
-    const performance = await resume(stage, JSON.parse(from.now) as Continuation)
-    from.bars.forEach(performance.bar)
-    return performance
+  const goOn = ({ song }: Position, now: Continuation): Promise<Performance> => {
+    state.version = { song }
+    return resume(stage, now)
   }
 
   const run: { readonly [Type in RoomRequest['type']]: (what: Extract<RoomRequest, { readonly type: Type }>) => Promise<void> } = {
@@ -95,9 +102,14 @@ export const createRoom = ({ read, post, explain = problemOf }: RoomTools): ((as
       state.version = { song }
       state.performance = await perform(stage)
     },
-    resume: async ({ from }) => { state.performance = await goOn(from) },
+    resume: async ({ from }) => {
+      const performance = await goOn(from, readNow(from))
+      performance.bar(from.bar)
+      state.performance = performance
+    },
     change: async ({ from, song }) => {
-      const performance = await goOn(from)
+      // The old version works out no bar here, because that is what it may fail at.
+      const performance = await goOn(from, { ...readNow(from), bar: from.bar })
       state.version = { song }
       await performance.edited()
       state.performance = performance
@@ -114,7 +126,7 @@ export const createRoom = ({ read, post, explain = problemOf }: RoomTools): ((as
       await (run[what.type] as (what: RoomRequest) => Promise<void>)(what)
       post(answerFrom(request, state.collected, state.performance))
     } catch (error) {
-      post({ type: 'answer', request, bars: [], unheard: [], problem: explain(error) })
+      post({ type: 'answer', request, bars: [], unheard: [], problem: shortened(explain(error)) })
     }
   }
 

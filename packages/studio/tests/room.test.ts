@@ -102,12 +102,33 @@ describe('the room', () => {
     const room = newRoom()
     const song: SongCode = { code: "kick('x*4')" }
     const { now = '' } = await room.ask({ type: 'start', song })
-    const from = { song, now, bars: [1, 2] }
+    const from = { song, now, bar: 2 }
     const bad = await newRoom().ask({ type: 'change', from, song: { code: 'kick(' } })
     expect(bad.problem?.line).toBe(1)
     const good = await newRoom().ask({ type: 'change', from, song: { code: "kick('x*2')" } })
     expect(good).toMatchObject({ from: 3 })
-    expect(good.bars.map(({ score }) => score.bar)).toEqual([3, 4, 3, 4])
+    expect(good.bars.map(({ score }) => score.bar)).toEqual([3, 4])
+  })
+
+  it.each([
+    ['throws', "throw new Error('not this one')"],
+    ['never ends', 'while (true) {}'],
+  ])('plays an edit of a song that %s in a bar that comes next', async (_, fails) => {
+    const code = `kick('x*4').apply((steps, { bar }) => {\n  if (bar > 2) { ${fails} }\n  return steps\n})`
+    const { now = '' } = await newRoom().ask({ type: 'start', song: { code } })
+    const good = await newRoom().ask({ type: 'change', from: { song: { code }, now, bar: 2 }, song: { code: "kick('x*2')" } })
+    expect(good.problem).toBeUndefined()
+    expect(good.bars.map(({ score }) => score.bar)).toEqual([3, 4])
+  })
+
+  it('says no more of a song than the window reads', async () => {
+    const long = await start(`throw new Error('${'long '.repeat(2_000)}')`)
+    expect(readRoomMessage(structuredClone(long))).toEqual(long)
+    const dense = await start(`${Array.from({ length: 40 }, () => "hat('x*64 x*64 x*64 x*64')").join('\n')}`)
+    expect(dense.problem).toBeUndefined()
+    expect(readRoomMessage(structuredClone(dense))).toEqual(dense)
+    expect(dense.bars[0]!.score.tracks.flatMap(({ notes }) => notes).length).toBeLessThanOrEqual(4096)
+    expect(dense.bars[0]!.plan.length).toBeGreaterThan(100_000)
   })
 
   it('says what nobody will hear', async () => {
@@ -115,6 +136,6 @@ describe('the room', () => {
   })
 
   it('answers a request it cannot use', async () => {
-    expect((await newRoom().ask({ type: 'resume', from: { song: { code: "kick('x')" }, now: 'not json', bars: [] } })).problem).toBeDefined()
+    expect((await newRoom().ask({ type: 'resume', from: { song: { code: "kick('x')" }, now: 'not json', bar: 0 } })).problem).toBeDefined()
   })
 })

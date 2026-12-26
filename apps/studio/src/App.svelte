@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { actionFor } from '@score/studio'
+  import { actionFor, titleOf } from '@score/studio'
   import type { Action } from '@score/studio'
-  import { LiveRegion } from '@score/ui'
+  import { LiveRegion, TooltipProvider } from '@score/ui'
   import { EXAMPLES } from './examples.js'
+  import ChangedPanel from './lib/sigils/ChangedPanel.svelte'
   import ExamplesPanel from './lib/sigils/ExamplesPanel.svelte'
   import KeysPanel from './lib/sigils/KeysPanel.svelte'
   import LeavingPanel from './lib/sigils/LeavingPanel.svelte'
@@ -37,10 +38,10 @@
 
 <svelte:window {onkeydowncapture} onpagehide={studio.keep} />
 
-<main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto lg:grid-cols-[minmax(0,1fr)_auto]">
+<main class="grid h-dvh grid-rows-[auto_minmax(9rem,1fr)_auto] overflow-y-auto sm:grid-cols-[minmax(0,1fr)_auto]">
   <h1 class="sr-only">Score</h1>
-  <header class="flex min-w-0 flex-wrap items-center gap-x-4 px-1 py-2 lg:col-span-2">
-    <SongMenu name={song.name} {isUnsaved} {isMac} onact={studio.act} ontell={studio.tell} />
+  <header class="flex min-w-0 flex-wrap items-center gap-x-4 px-1 py-2 sm:col-span-2">
+    <SongMenu name={titleOf(song)} hasFile={song.folder !== undefined} {isUnsaved} {isMac} onact={studio.act} ontell={studio.tell} />
     {#if notice !== undefined}
       <p data-kind={notice.kind} class="px-3 text-sm text-muted-foreground data-[kind=problem]:text-destructive">{notice.text}</p>
     {/if}
@@ -49,12 +50,14 @@
   <div class="min-h-0 min-w-0" {@attach editor.mount}></div>
 
   {#if sounding.bar !== undefined}
-    <div class="max-h-[34dvh] overflow-y-auto border-t border-border px-4 py-2 lg:max-h-none lg:w-[26rem] lg:border-t-0 lg:border-l">
-      <Tracks bar={sounding.bar} sounding={sounding.tracks} switches={studio.switches} onflip={studio.flip} />
+    <div class="grid max-h-[34dvh] min-h-0 border-t border-border sm:max-h-none sm:w-80 sm:border-t-0 sm:border-l lg:w-[26rem]">
+      <TooltipProvider>
+        <Tracks bar={sounding.bar} sounding={sounding.tracks} switches={studio.switches} onflip={studio.flip} />
+      </TooltipProvider>
     </div>
   {/if}
 
-  <footer class="border-t border-border lg:col-span-2">
+  <footer class="border-t border-border sm:col-span-2">
     {#if studio.problem !== undefined || studio.leftOut.length > 0}
       <div class="flex flex-col gap-3 px-4 pt-3">
         {#if studio.problem !== undefined}<Problem problem={studio.problem} ongo={studio.goToProblem} />{/if}
@@ -72,5 +75,7 @@
 {:else if panel?.is === 'keys'}
   <KeysPanel {isMac} onclose={close} />
 {:else if panel?.is === 'leaving'}
-  <LeavingPanel name={song.name} onleave={(how: 'save' | 'discard') => { studio.tell({ type: 'leaves', how }) }} onclose={close} />
+  <LeavingPanel name={titleOf(song)} onleave={(how: 'save' | 'discard') => { studio.tell({ type: 'leaves', how }) }} onclose={close} />
+{:else if panel?.is === 'changed'}
+  <ChangedPanel name={titleOf(song)} onsettle={(how: 'over' | 'another') => { studio.tell({ type: 'settles', how }) }} onclose={close} />
 {/if}

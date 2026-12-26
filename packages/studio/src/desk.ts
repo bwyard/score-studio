@@ -9,6 +9,8 @@ export type Panel =
   | { readonly is: 'keys' }
   /** The song has changes that are not in its file. */
   | { readonly is: 'leaving'; readonly to: Destination }
+  /** Another program wrote to the file, and somebody wanted to save. `to` is where to go after it. */
+  | { readonly is: 'changed'; readonly to?: Destination }
 
 /** Something that happened to the file, to tell once. */
 export type Notice = { readonly kind: 'problem' | 'done'; readonly text: string }
@@ -39,15 +41,28 @@ export type DeskEvent =
   | { readonly type: 'saves'; readonly as: 'here' | 'another' }
   /** `to` is where to go after it. */
   | { readonly type: 'saved'; readonly song: OpenedSong; readonly to?: Destination }
+  /** It was not saved, because another program changed the file. */
+  | { readonly type: 'changed'; readonly to?: Destination }
+  /** The answer to what should happen with that version. */
+  | { readonly type: 'settles'; readonly how: 'over' | 'another' }
   | { readonly type: 'failed'; readonly text: string }
   | { readonly type: 'shows'; readonly panel: 'examples' | 'keys' }
   | { readonly type: 'closes' }
 
 export type DeskEffect =
   | { readonly type: 'fetch'; readonly to: Destination }
-  | { readonly type: 'save'; readonly as: 'here' | 'another'; readonly to?: Destination }
+  /** `over` replaces what another program wrote. */
+  | { readonly type: 'save'; readonly as: 'here' | 'over' | 'another'; readonly to?: Destination }
 
 type Step = readonly [Desk, ReadonlyArray<DeskEffect>]
+
+/**
+ * What to call a song. Without a file it has no file name either.
+ *
+ * @param song - The song.
+ * @returns Its name.
+ */
+export const titleOf = ({ name, folder }: OpenedSong): string => folder === undefined ? name.replace(/\.m?js$/, '') : name
 
 /**
  * The desk when the app starts.
@@ -66,7 +81,7 @@ export const openDesk = (session: LastSession | undefined, first: OpenedSong): D
     ...(isFile ? { saved: saved ?? song.text } : {}),
     isUnsaved: isKept,
     opened: 0,
-    ...(isKept ? { notice: { kind: 'done', text: `Your unsaved changes to ${song.name} are back.` } } : {}),
+    ...(isKept ? { notice: { kind: 'done', text: `Your unsaved changes to ${titleOf(song)} are back.` } } : {}),
   }
 }
 
@@ -85,6 +100,12 @@ const answerLeaving = (desk: Desk, how: 'save' | 'discard'): Step => {
   return [plain(desk), [how === 'save' ? { type: 'save', as: 'here', to } : { type: 'fetch', to }]]
 }
 
+const settle = (desk: Desk, as: 'over' | 'another'): Step => {
+  if (desk.panel?.is !== 'changed') return [desk, []]
+  const { to } = desk.panel
+  return [plain(desk), [{ type: 'save', as, ...(to === undefined ? {} : { to }) }]]
+}
+
 type On = { readonly [Type in DeskEvent['type']]: (desk: Desk, event: Extract<DeskEvent, { readonly type: Type }>) => Step }
 
 const ON: On = {
@@ -95,9 +116,11 @@ const ON: On = {
   opened: ({ opened }, { song }) => [{ song, saved: song.text, isUnsaved: false, opened: opened + 1 }, []],
   saves: (desk, { as }) => [plain(desk), [{ type: 'save', as }]],
   saved: (desk, { song, to }) => [
-    { ...plain(desk), song, saved: song.text, isUnsaved: false, notice: { kind: 'done', text: `Saved ${song.name}.` } },
+    { ...plain(desk), song, saved: song.text, isUnsaved: false, notice: { kind: 'done', text: `Saved ${titleOf(song)}.` } },
     to === undefined ? [] : [{ type: 'fetch', to }],
   ],
+  changed: (desk, { to }) => [{ ...plain(desk), panel: { is: 'changed', ...(to === undefined ? {} : { to }) } }, []],
+  settles: (desk, { how }) => settle(desk, how),
   failed: (desk, { text }) => [{ ...plain(desk), notice: { kind: 'problem', text } }, []],
   shows: (desk, { panel }) => [{ ...plain(desk), panel: { is: panel } }, []],
   closes: desk => [plain(desk), []],

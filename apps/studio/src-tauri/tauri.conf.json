@@ -18,7 +18,8 @@
         "minWidth": 390,
         "minHeight": 420,
         "backgroundColor": "#15161b",
-        "zoomHotkeysEnabled": true
+        "zoomHotkeysEnabled": true,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {

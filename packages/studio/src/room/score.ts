@@ -11,7 +11,11 @@ const nameOf = (id: string): string => id.replace(/-(\d+)$/, (_, number: string)
 
 /** A list as long as this is not read by anybody, so nothing in it has to light up. */
 const MOST_PLACES = 16
+/** In a bar. The tracks share it. */
 const MOST_NOTES = 4096
+const MOST_BEATS = 1024
+const MOST_TRACKS = 128
+const LONGEST_NAME = 200
 
 const placesOf = (note: NotePlan, track: string, places: CodePlaces): ReadonlyArray<Place> => {
   const origin = originOf(note)
@@ -35,20 +39,21 @@ const noteIn = (places: CodePlaces, track: string) => (note: NotePlan): ScoreNot
  */
 export const scoreOf = (plan: BarPlan, places: CodePlaces): Score => {
   const heard = plan.tracks.filter(({ instrument }) => instrument !== 'bus')
-  const ids = [...new Set(heard.map(trackOf))]
+  const ids = [...new Set(heard.map(trackOf))].slice(0, MOST_TRACKS)
+  const most = Math.floor(MOST_NOTES / Math.max(1, ids.length))
   return {
     bar: plan.bar,
     bpm: plan.bpm,
-    beats: plan.beatsPerBar,
+    beats: Math.min(plan.beatsPerBar, MOST_BEATS),
     tracks: ids.map((id): ScoreTrack => {
       const layers = heard.filter(track => trackOf(track) === id)
       const nameAt = places.nameAt(id)
       return {
         id,
-        name: nameOf(id),
+        name: nameOf(id).slice(0, LONGEST_NAME),
         silent: layers.every(({ muted }) => muted),
         ...(nameAt === undefined ? {} : { nameAt }),
-        notes: layers.filter(({ muted }) => !muted).flatMap(({ notes }) => notes.map(noteIn(places, id))).slice(0, MOST_NOTES),
+        notes: layers.filter(({ muted }) => !muted).flatMap(({ notes }) => notes).slice(0, most).map(noteIn(places, id)),
       }
     }),
   }

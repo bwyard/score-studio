@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ScoreTrack, SoundingBar, Switch } from '@score/studio'
-  import { Toggle } from '@score/ui'
+  import { Toggle, Tooltip, TooltipContent, TooltipTrigger } from '@score/ui'
   import { prefersReducedMotion } from 'svelte/motion'
   import type { Attachment } from 'svelte/attachments'
 
@@ -19,7 +19,7 @@
   const ticks = $derived([...new Set(track.notes.map(({ beat }) => beat))].map(beat => `M${beat.toFixed(4)} 0V1`).join(''))
   const lines = $derived(Array.from({ length: beats - 1 }, (_, beat) => `M${String(beat + 1)} 0V1`).join(''))
   const words = $derived(track.silent ? 'silent' : `${String(track.notes.length)} ${track.notes.length === 1 ? 'note' : 'notes'}`)
-  const about = [['mute', 'M', 'Mute'], ['solo', 'S', 'Solo']] as const
+  const about = [['mute', 'M', 'Mute', 'Silence this track'], ['solo', 'S', 'Solo', 'Hear only this track']] as const
 
   /** The browser moves it on its own, so it stays smooth while the page is busy. */
   const goes = ({ score, since }: SoundingBar): Attachment<HTMLElement> => element => {
@@ -31,7 +31,7 @@
 </script>
 
 <li data-sounding={isSounding} class="group flex items-center gap-3 py-1">
-  <span class="w-24 truncate text-sm text-muted-foreground group-data-[sounding=true]:text-foreground lg:w-28" title={track.name}>{track.name}</span>
+  <span class="w-20 truncate text-sm text-muted-foreground group-data-[sounding=true]:text-foreground lg:w-28" title={track.name}>{track.name}</span>
   <span class="sr-only">{words}</span>
   <span class={['relative h-6 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/50', track.silent && 'opacity-40']} aria-hidden="true">
     <svg class="absolute inset-0 size-full translate-x-0.5 overflow-visible" viewBox="0 0 {beats} 1" preserveAspectRatio="none">
@@ -49,8 +49,15 @@
   </span>
   {#if switches !== undefined}
     <span class="flex gap-1">
-      {#each about as [action, letter, word] (action)}
-        <Toggle pressed={switches[action]} aria-label="{word} {track.name}" onclick={() => { onflip(action) }}>{letter}</Toggle>
+      {#each about as [action, letter, word, what] (action)}
+        <Tooltip>
+          <TooltipTrigger>
+            {#snippet child({ props })}
+              <Toggle {...props} pressed={switches[action]} aria-label="{word} {track.name}" onclick={() => { onflip(action) }}>{letter}</Toggle>
+            {/snippet}
+          </TooltipTrigger>
+          <TooltipContent inline strategy="fixed">{word}: {what}</TooltipContent>
+        </Tooltip>
       {/each}
     </span>
   {/if}

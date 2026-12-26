@@ -10,5 +10,7 @@ addEventListener('message', ({ ports: [port] }: MessageEvent) => {
   })
   const take = createRoom({ read, explain, post: answer => { port.postMessage(answer) } })
   port.onmessage = ({ data }: MessageEvent<Asked>) => { take(data) }
+  // It would reach the frame, which has nothing to hear from a song.
+  Reflect.deleteProperty(globalThis, 'postMessage')
   port.postMessage({ type: 'ready' })
 }, { once: true })

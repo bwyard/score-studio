@@ -4,6 +4,10 @@
  * What the engine tells the window while it plays.
  */
 export type EngineEvent = (BarWorkedOut | BarHeard | EngineSaid | EngineEnded)
+/**
+ * What came of saving a song.
+ */
+export type Saving = (SongSaved | FileChanged | SavingCancelled)
 
 /**
  * What crosses the border between the window and the engine's process.
@@ -12,6 +16,7 @@ export type StudioEngine = {
   readonly event?: EngineEvent
   readonly session?: LastSession
   readonly kept?: KeptWork
+  readonly saving?: Saving
 }
 /**
  * The sound of a bar is being worked out, a moment before it is heard. The song has to send the bars after it.
@@ -90,9 +95,29 @@ export type KeptWork = {
  */
   readonly name?: string
 /**
+ * Tells whether another program changed the file since.
+ */
+  readonly known?: string
+/**
  * The unsaved text. Absent when everything is in the file.
  */
   readonly text?: string
+}
+export type SongSaved = {
+  readonly type: "saved"
+  readonly song: OpenedSong
+}
+/**
+ * Another program wrote to the file since. Nothing was saved, and somebody has to say which version stays.
+ */
+export type FileChanged = {
+  readonly type: "changed"
+}
+/**
+ * Somebody closed the dialog.
+ */
+export type SavingCancelled = {
+  readonly type: "cancelled"
 }
 
 /** The schema itself, to check values against. */
@@ -112,6 +137,9 @@ export const studioEngineSchema: object = {
     },
     "kept": {
       "$ref": "#/definitions/KeptWork"
+    },
+    "saving": {
+      "$ref": "#/definitions/Saving"
     }
   },
   "definitions": {
@@ -256,6 +284,65 @@ export const studioEngineSchema: object = {
         }
       }
     },
+    "Saving": {
+      "description": "What came of saving a song.",
+      "oneOf": [
+        {
+          "title": "SongSaved",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "song"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "saved"
+              ]
+            },
+            "song": {
+              "$ref": "#/definitions/OpenedSong"
+            }
+          }
+        },
+        {
+          "title": "FileChanged",
+          "description": "Another program wrote to the file since. Nothing was saved, and somebody has to say which version stays.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "changed"
+              ]
+            }
+          }
+        },
+        {
+          "title": "SavingCancelled",
+          "description": "Somebody closed the dialog.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "cancelled"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "KeptWork": {
       "description": "The file that brings unsaved work back after a crash.",
       "type": "object",
@@ -275,6 +362,10 @@ export const studioEngineSchema: object = {
         },
         "name": {
           "description": "What a song that was never saved is called.",
+          "type": "string"
+        },
+        "known": {
+          "description": "Tells whether another program changed the file since.",
           "type": "string"
         },
         "text": {

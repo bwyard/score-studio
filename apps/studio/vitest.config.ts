@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [svelte(), tailwindcss(), roomPage()],
   resolve: { alias: songPackages },
   // All at once, because a test is loaded again when one of these is found later.
-  optimizeDeps: { entries: ['src/**/*.{ts,svelte}', 'tests/**/*.ts'] },
+  optimizeDeps: { entries: ['src/**/*.{ts,svelte}', 'tests/**/*.ts', '../../packages/ui/src/**/*.{ts,svelte}'], include: ['vitest-browser-svelte'] },
   test: {
     include: ['tests/**/*.test.ts'],
     browser: {

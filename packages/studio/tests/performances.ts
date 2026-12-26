@@ -14,6 +14,24 @@ const NEXT_BARS: ReadonlyArray<Step> = [{ bar: 1 }, { bar: 2 }, { bar: 3 }]
 const [minimal, , , , , , , , , newSong] = exampleSongs
 const edit = (from: SongCase | undefined, change: (code: string) => string): Step => ({ code: change(from?.code ?? '') })
 
+/** Its pattern depends on how often it was asked, and not on the bar. */
+const counting = (first: number): string => `import { Song, Kick } from '@score/dsl'
+let count = ${String(first)}
+const kick = Kick({ pattern: step => {
+  count += step === 0 ? 1 : 0
+  return step % (count % 5 + 1) === 0 ? 1 : 0
+} })
+export default Song({ bpm: 120, seed: 1, tracks: [kick] })
+`
+
+const remembering = (note: string): string => `bpm(120)
+const last = { count: 0 }
+synth('${note}*8').apply(steps => {
+  last.count += 1
+  return steps.filter((_, i) => i < last.count)
+})
+`
+
 /** Songs that change while they play. */
 const edited: ReadonlyArray<Case> = [
   { ...newSong!, name: 'a live song, edited twice', steps: [
@@ -23,6 +41,12 @@ const edited: ReadonlyArray<Case> = [
   { ...minimal!, name: 'a song with imports, edited', steps: [{ bar: 1 }, edit(minimal, code => code.replace('125', '140')), { bar: 2 }, { bar: 3 }] },
   { ...newSong!, name: 'an edit with a mistake, and one without', steps: [
     { bar: 1 }, edit(newSong, code => code.replace('kick(', 'kik(')), { bar: 2 }, edit(newSong, code => code.replace('128', '99')), { bar: 3 },
+  ] },
+  { name: 'a song that counts its bars, edited twice', code: counting(1), steps: [
+    { bar: 1 }, { bar: 2 }, { code: counting(2) }, { bar: 3 }, { bar: 4 }, { code: counting(3) }, { code: counting(1) }, { bar: 5 }, { bar: 6 },
+  ] },
+  { name: 'a live song that remembers its last bar, edited', code: remembering('a2'), steps: [
+    { bar: 1 }, { bar: 2 }, { bar: 3 }, { code: remembering('c3') }, { bar: 4 }, { bar: 5 },
   ] },
 ]
 

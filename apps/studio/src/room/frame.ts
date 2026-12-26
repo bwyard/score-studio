@@ -2,6 +2,10 @@ import { READY } from './orders.js'
 import type { Order } from './orders.js'
 import SongWorker from './worker.ts?worker&inline'
 
+// Tauri puts its doors in every page. This one has no business with the app, which refuses it as well.
+const DOORS = ['__TAURI_INTERNALS__', '__TAURI_EVENT_PLUGIN_INTERNALS__', '__TAURI__', 'ipc', 'chrome', 'webkit']
+DOORS.forEach(door => { Reflect.deleteProperty(window, door) })
+
 const workers = new Map<number, Worker>()
 
 addEventListener('message', ({ source, data, ports }: MessageEvent<Order>) => {

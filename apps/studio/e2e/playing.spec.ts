@@ -142,6 +142,49 @@ test('is silent at once with a key, whatever lies over the song', async ({ studi
   expect(await studio.commands()).toContain('silence')
 })
 
+test('is silent at once with a button that everybody can see', async ({ studio }) => {
+  await studio.play()
+  await expect(studio.page.getByText('Run plays your changes from the next bar.')).toBeVisible()
+  await studio.page.getByRole('button', { name: 'Silence' }).click()
+  await expect(studio.status).toHaveText('Stopped')
+  await expect(studio.page.getByText('Run plays your changes')).toBeHidden()
+  expect(await studio.commands()).toContain('silence')
+})
+
+test('plays a correction of a song that hangs in a later bar', async ({ studio }) => {
+  const song = (extra: string): string => LATER_FAILURE.replace("if (bar === 4) throw new Error('nothing for bar five')", extra)
+  await studio.write(song('while (bar >= 4) {}'))
+  await studio.play()
+  await studio.nextBar()
+  await studio.nextBar()
+  await studio.nextBar()
+  await expect(studio.problem).toContainText('Look for a loop that never ends.', { timeout: 10_000 })
+  await studio.nextBar()
+
+  await studio.write(song(''))
+  await studio.run()
+
+  await expect(studio.status).toHaveText('The edit plays from bar 5')
+  await expect(studio.problem).toBeHidden()
+  await studio.nextBar()
+  await expect(studio.status).toHaveText('Playing')
+})
+
+test('lets the versions go that nobody hears any more', async ({ studio }) => {
+  await studio.write("bpm(100)\nkick('x*4')\n")
+  await studio.play()
+  await studio.nextBar()
+  for (const bpm of [101, 102, 103, 104, 105, 106]) {
+    await studio.write(`bpm(${String(bpm)})\nkick('x*4')\n`)
+    await studio.run()
+    await studio.expectWaiting()
+    await studio.nextBar()
+    await studio.shows('BPM', bpm)
+  }
+  // The one that plays, and one that is ready for the next edit.
+  await expect.poll(() => studio.page.workers().length).toBe(2)
+})
+
 test('lists what nobody will hear', async ({ studio }) => {
   await studio.play()
   await inWorld(studio.page, world => { world.say({ type: 'said', text: "kick: the engine has no 'wobble' yet" }) })

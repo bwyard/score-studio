@@ -60,7 +60,7 @@ export const placesNow = (state: EditorState, version: number, places: ReadonlyA
   const known = find(state, version)
   if (known === undefined) return []
   return places
-    .filter(({ to }) => to <= known.doc.length)
+    .filter(({ from, to }) => from < to && to <= known.doc.length)
     .map(({ from, to }) => ({ from: known.since.mapPos(from, 1), to: known.since.mapPos(to, -1) }))
     .filter(({ from, to }) => from < to)
     .sort((a, b) => a.from - b.from || a.to - b.to)

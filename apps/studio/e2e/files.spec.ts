@@ -55,9 +55,80 @@ test('keeps the song and says why when a file cannot be written', async ({ studi
   await expect(studio.code).toContainText('// mine')
 })
 
+test('asks what to do with the version of another program, however often somebody saves', async ({ studio }) => {
+  const { page } = studio
+  const question = page.getByRole('dialog', { name: 'Another program changed set.js' })
+  const places = () => inWorld(page, ({ calls }) => calls.filter(({ command }) => command === 'save_song').map(({ given }) => given['place']))
+  await studio.choose(SET)
+  await studio.pick('Open…')
+  await studio.add('// mine')
+  await inWorld(page, world => { world.changeFile() })
+
+  await page.keyboard.press('Control+s')
+  await expect(question).toBeVisible()
+  await page.keyboard.press('Control+s')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await page.keyboard.press('Control+s')
+  await expect(question).toBeVisible()
+  await expect(studio.notSaved).toBeVisible()
+  expect(await places()).toEqual(['here', 'here'])
+
+  await question.getByRole('button', { name: 'Replace the file' }).click()
+  await expect(page.getByRole('main').getByText('Saved set.js.')).toBeVisible()
+  expect(await places()).toEqual(['here', 'here', 'over'])
+})
+
+test('keeps both versions when somebody saves as another file', async ({ studio }) => {
+  const { page } = studio
+  await studio.choose(SET)
+  await studio.pick('Open…')
+  await studio.add('// mine')
+  await inWorld(page, world => { world.changeFile() })
+  await studio.choose({ ...SET, name: 'mine.js' })
+  await page.keyboard.press('Control+s')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save as…' }).click()
+  await expect(page.getByRole('button', name('mine.js'))).toBeVisible()
+})
+
+test('keeps what is typed while the file is written', async ({ studio }) => {
+  const { page } = studio
+  await studio.choose(SET)
+  await studio.pick('Open…')
+  await studio.add('// one')
+  await inWorld(page, world => { world.holdSaving() })
+  await page.keyboard.press('Control+s')
+  await studio.add(' two')
+  await expect.poll(() => inWorld(page, ({ calls }) => String(calls.filter(({ command }) => command === 'keep_work').at(-1)?.given['text']))).toContain('// one two')
+  await inWorld(page, world => { world.letGo() })
+  await expect.poll(() => studio.commands().then(commands => commands.at(-2))).toBe('save_song')
+
+  await expect(studio.notSaved).toBeVisible()
+  await page.reload()
+  await expect(studio.code).toContainText('// one two')
+})
+
+test('keeps the last letters when the window goes at once', async ({ studio }) => {
+  await studio.add('// the last letters')
+  await studio.page.reload()
+  await expect(studio.code).toContainText('// the last letters')
+})
+
+test('shows a song without a file as one', async ({ studio }) => {
+  const { page } = studio
+  await expect(page.getByText('No file yet')).toBeVisible()
+  await expect(page.getByRole('button', name('new-song'))).toBeVisible()
+  await studio.pick('Examples…')
+  await page.getByRole('button', { name: /^02-euclidean-drums/ }).click()
+  await expect(page.getByRole('button', name('02-euclidean-drums'))).toBeVisible()
+  await expect(page.getByText('No file yet')).toBeVisible()
+  await studio.choose(SET)
+  await studio.pick('Open…')
+  await expect(page.getByText('No file yet')).toBeHidden()
+})
+
 test('asks before it leaves changes behind', async ({ studio }) => {
   const { page } = studio
-  const question = page.getByRole('dialog', { name: 'Save your changes to new-song.js?' })
+  const question = page.getByRole('dialog', { name: 'Save your changes to new-song?' })
   await studio.add('// mine')
 
   await page.keyboard.press('Control+n')
@@ -77,7 +148,7 @@ test('saves first when that is the answer, and then goes on', async ({ studio })
   await studio.pick('Examples…')
   await page.getByRole('button', { name: /^02-euclidean-drums/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('button', name('02-euclidean-drums.js'))).toBeVisible()
+  await expect(page.getByRole('button', name('02-euclidean-drums'))).toBeVisible()
   expect(await studio.commands()).toContain('save_song')
 })
 
@@ -90,14 +161,14 @@ test('brings unsaved work back after a crash', async ({ studio }) => {
 
   await expect(studio.code).toContainText('// not saved anywhere')
   await expect(studio.notSaved).toBeVisible()
-  await expect(page.getByRole('main').getByText('Your unsaved changes to new-song.js are back.')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Your unsaved changes to new-song are back.')).toBeVisible()
 })
 
 test('opens and plays every example', async ({ studio }) => {
   const { page } = studio
   await page.keyboard.press('Control+Period')
   await studio.pick('Examples…')
-  const names = await page.getByRole('dialog').getByRole('listitem').getByText(/\.js$/).allTextContents()
+  const names = await page.getByRole('dialog').getByRole('listitem').locator('span:first-child').allTextContents()
   expect(names).toHaveLength(10)
   await page.keyboard.press('Escape')
   for (const example of names) {

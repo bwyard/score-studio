@@ -22,10 +22,10 @@
       "required": ["type", "request", "bars", "unheard"],
       "properties": {
         "type": { "type": "string", "enum": ["answer"] },
-        "request": { "type": "integer", "minimum": 0 },
-        "bars": { "description": "Bars to send to the engine, in this order.", "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/ReadyBar" } },
-        "now": { "description": "Where the performance is now, for another worker to go on from. Absent when nothing plays.", "type": "string" },
-        "from": { "description": "The bar from which a change is heard.", "type": "integer", "minimum": 0 },
+        "request": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+        "bars": { "description": "Bars to send to the engine, in this order.", "type": "array", "maxItems": 8, "items": { "$ref": "#/definitions/ReadyBar" } },
+        "now": { "description": "Where the performance is now, for another worker to go on from. Absent when nothing plays.", "type": "string", "maxLength": 1000000 },
+        "from": { "description": "The bar from which a change is heard.", "type": "integer", "minimum": 0, "maximum": 1000000000 },
         "unheard": { "description": "What the song asks for that nobody will hear.", "type": "array", "maxItems": 256, "items": { "type": "string", "maxLength": 2000 } },
         "problem": { "$ref": "#/definitions/Problem" }
       }
@@ -35,7 +35,7 @@
       "additionalProperties": false,
       "required": ["plan", "score"],
       "properties": {
-        "plan": { "description": "One line for the engine, which checks it itself.", "type": "string" },
+        "plan": { "description": "One line for the engine, which checks it itself.", "type": "string", "maxLength": 4000000 },
         "score": { "$ref": "#/definitions/Score" }
       }
     },
@@ -45,10 +45,10 @@
       "additionalProperties": false,
       "required": ["bar", "bpm", "beats", "tracks"],
       "properties": {
-        "bar": { "type": "integer", "minimum": 0 },
+        "bar": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
         "bpm": { "type": "number", "minimum": 10, "maximum": 1000 },
-        "beats": { "type": "integer", "minimum": 1 },
-        "tracks": { "type": "array", "maxItems": 128, "items": { "$ref": "#/definitions/ScoreTrack" } }
+        "beats": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "tracks": { "description": "Each has an id of its own.", "type": "array", "maxItems": 128, "items": { "$ref": "#/definitions/ScoreTrack" } }
       }
     },
     "ScoreTrack": {
@@ -68,7 +68,7 @@
       "additionalProperties": false,
       "required": ["beat"],
       "properties": {
-        "beat": { "type": "number", "minimum": 0 },
+        "beat": { "type": "number", "minimum": 0, "maximum": 2048 },
         "places": { "description": "What was written to get this note.", "type": "array", "maxItems": 16, "items": { "$ref": "#/definitions/Place" } }
       }
     },
@@ -78,8 +78,8 @@
       "additionalProperties": false,
       "required": ["from", "to"],
       "properties": {
-        "from": { "type": "integer", "minimum": 0 },
-        "to": { "type": "integer", "minimum": 0 }
+        "from": { "type": "integer", "minimum": 0, "maximum": 5000000 },
+        "to": { "type": "integer", "minimum": 0, "maximum": 5000000 }
       }
     },
     "Problem": {
@@ -89,7 +89,7 @@
       "required": ["message"],
       "properties": {
         "message": { "type": "string", "maxLength": 4000 },
-        "line": { "type": "integer", "minimum": 1 }
+        "line": { "type": "integer", "minimum": 1, "maximum": 5000000 }
       }
     }
   }

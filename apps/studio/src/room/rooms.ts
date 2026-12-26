@@ -19,6 +19,9 @@ type Cell = {
   readonly port: MessagePort
   readonly started: Promise<void>
   room?: number
+  isReady: boolean
+  /** What was asked and not answered yet. */
+  readonly open: Set<number>
   readonly timers: Map<number, ReturnType<typeof setTimeout>>
 }
 
@@ -54,23 +57,43 @@ export const createRooms = (frame: HTMLIFrameElement, tell: (event: RoomEvent) =
     void ready.then(() => { frame.contentWindow?.postMessage(what, '*', [...ports]) })
   }
 
+  const end = ({ key, port, timers }: Cell): void => {
+    timers.forEach(clearTimeout)
+    port.onmessage = null
+    port.close()
+    order({ type: 'close', key })
+  }
+
+  /** A song can take over what its worker says, and could keep the window busy. So nothing more is heard of it. */
+  const giveUp = (cell: Cell): void => {
+    end(cell)
+    if (cell.room === undefined) return
+    cells.delete(cell.room)
+    tell({ type: 'lost', room: cell.room, why: 'broken' })
+  }
+
+  /** One message for each question, and one before those. Anything else is not from us. */
   const hear = (cell: Cell, data: unknown, onstart: () => void): void => {
     const message = readRoomMessage(data)
-    if (message === undefined) return
-    if (message.type === 'ready') {
+    if (message?.type === 'ready' && !cell.isReady) {
+      cell.isReady = true
       onstart()
+      return
+    }
+    if (message?.type !== 'answer' || cell.room === undefined || !cell.open.delete(message.request)) {
+      giveUp(cell)
       return
     }
     clearTimeout(cell.timers.get(message.request))
     cell.timers.delete(message.request)
-    if (cell.room !== undefined) tell({ type: 'answered', room: cell.room, answer: message })
+    tell({ type: 'answered', room: cell.room, answer: message })
   }
 
   const openCell = (): Cell => {
     const { port1, port2 } = new MessageChannel()
     const key = state.keys++
     const { promise, resolve } = Promise.withResolvers<undefined>()
-    const cell: Cell = { key, port: port1, started: promise, timers: new Map() }
+    const cell: Cell = { key, port: port1, started: promise, isReady: false, open: new Set(), timers: new Map() }
     port1.onmessage = ({ data }) => { hear(cell, data, () => { resolve(undefined) }) }
     order({ type: 'open', key }, port2)
     return cell
@@ -88,18 +111,13 @@ export const createRooms = (frame: HTMLIFrameElement, tell: (event: RoomEvent) =
     return cell
   }
 
-  const end = ({ key, port, timers }: Cell): void => {
-    timers.forEach(clearTimeout)
-    port.close()
-    order({ type: 'close', key })
-  }
-
   return {
     ask: (room, asked, within) => {
       const cell = cellOf(room)
+      cell.open.add(asked.request)
       cell.port.postMessage(asked)
       void Promise.race([cell.started, wait(TIME_TO_START)]).then(() => {
-        if (cells.get(room) !== cell) return
+        if (cells.get(room) !== cell || !cell.open.has(asked.request)) return
         cell.timers.set(asked.request, setTimeout(() => { tell({ type: 'lost', room, request: asked.request }) }, within))
       })
     },

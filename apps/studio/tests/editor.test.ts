@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createSongEditor } from '../src/editor/editor.js'
 import type { SongEditorOptions } from '../src/editor/editor.js'
+import type { Suggestion } from '../src/editor/help.js'
 import { asVersion, lineNow, markVersion, placesNow, varied, versions } from '../src/editor/versions.js'
 
 const mounted: Array<() => void> = []
@@ -45,7 +46,7 @@ describe('places in a version', () => {
     const state = stateOf('kick("x")')
     expect(placesNow(state.update({ changes: { from: 6, to: 7 } }).state, 1, [{ from: 6, to: 7 }])).toEqual([])
     expect(placesNow(state, 2, [{ from: 6, to: 7 }])).toEqual([])
-    expect(placesNow(state, 1, [{ from: 6, to: 700 }])).toEqual([])
+    expect(placesNow(state, 1, [{ from: 6, to: 700 }, { from: 700, to: 6 }])).toEqual([])
   })
 
   it('are right in a version that was changed on its own, with what was typed still in the text', () => {
@@ -91,13 +92,38 @@ describe('the editor', () => {
     expect(editor.text()).toBe('cb')
   })
 
-  it('offers words and explains them, when it is given something that knows them', async () => {
-    const suggest = vi.fn((code: string, at: number) => ({ from: at - 1, words: [{ word: `${code}ick`, short: 'a drum', about: 'A low drum.' }] }))
-    const editor = show('', { help: { suggest, explain: () => ({ from: 0, to: 4, text: 'A low drum.' }) } })
+  const drum = { word: 'kick', insert: "kick('')", cursor: 6, short: 'a drum', about: 'A low drum.' }
+  const helpWith = (word: Suggestion, back = 1) => ({
+    suggest: vi.fn((_: string, at: number) => ({ from: at - back, to: at, words: [word] })),
+    explain: () => ({ from: 0, to: 4, text: 'A low drum.' }),
+  })
+
+  it('offers words and writes the one that somebody goes to, with the cursor where it is needed', async () => {
+    const help = helpWith(drum)
+    const editor = show('', { help })
     await userEvent.keyboard('k')
     await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
-    // The list takes no key in its first moments, so that nobody picks by accident.
-    await expect.poll(async () => { await userEvent.keyboard('{Enter}'); return editor.text().trim() }).toBe('kick')
-    expect(suggest).toHaveBeenCalledWith('k', 1)
+    expect(help.suggest).toHaveBeenCalledWith('k', 1)
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(editor.text()).toBe("kick('')")
+    await userEvent.keyboard('x')
+    expect(editor.text()).toBe("kick('x')")
+  })
+
+  it('makes a new line with Enter when nobody went to a word', async () => {
+    const editor = show('', { help: helpWith(drum) })
+    await userEvent.keyboard('k')
+    await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    expect(editor.text()).toBe('k\n')
+  })
+
+  it('imports a word that the song has not imported yet', async () => {
+    const start = "import { Song } from '@score/dsl'\n"
+    const editor = show(start, { help: helpWith({ word: 'Kick', insert: 'Kick()', cursor: 5, importFrom: '@score/dsl' }) })
+    await userEvent.keyboard('{Control>}{End}{/Control}K')
+    await expect.element(page.getByRole('option', { name: 'Kick' })).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Enter}4')
+    expect(editor.text()).toBe("import { Song, Kick } from '@score/dsl'\nKick(4)")
   })
 })

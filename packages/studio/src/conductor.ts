@@ -15,13 +15,15 @@ export type Sent = { readonly line: number; readonly score: Score; readonly vers
 export type Heard = Sent & { readonly bar: number; readonly repeated: boolean }
 
 /** A bar that a room was asked about and has not answered yet. */
-type Open = { readonly request: number; readonly bar: number }
+type Open = { readonly request: number }
 
 /** The version that plays. It has no room for a moment when the last one did not answer. */
 type Player = {
   readonly room?: number
   readonly song: Version
   readonly now: string
+  /** The bar that started last. */
+  readonly bar: number
   readonly open: ReadonlyArray<Open>
 }
 
@@ -66,8 +68,8 @@ export type ShowEvent =
   /** Silence now. */
   | { readonly type: 'panic' }
   | { readonly type: 'answered'; readonly room: number; readonly answer: Answer }
-  /** A room did not answer in time, or broke. */
-  | { readonly type: 'lost'; readonly room: number; readonly request?: number }
+  /** A room did not answer in time, or said something that nobody asked it. */
+  | { readonly type: 'lost'; readonly room: number; readonly request?: number; readonly why?: 'broken' }
   | { readonly type: 'engine'; readonly take: number; readonly event: EngineEvent }
 
 /** Something to do. */
@@ -90,6 +92,7 @@ const TIME_TO_READ = 4_000
 const TIME_FOR_BAR = 2_000
 
 const TOO_LONG = 'This takes too long. Look for a loop that never ends.'
+const BROKEN = 'The song sent the app something it cannot use, so it was stopped. Take out code that changes how messages are sent.'
 
 const MOST_SAID = 50
 
@@ -113,7 +116,7 @@ const without = <T extends object, K extends keyof T>(value: T, key: K): Omit<T,
 const stopped = (show: Show, trouble?: Trouble): Show =>
   ({ stage: { is: 'stopped' }, next: show.next, ...(trouble === undefined ? {} : { trouble }) })
 
-const positionOf = ({ song, now, open }: Player): Position => ({ song, now, bars: open.map(({ bar }) => bar) })
+const positionOf = ({ song, now, bar }: Player): Position => ({ song, now, bar })
 
 // ── Running a version ─────────────────────────────────────────────────────────
 
@@ -148,7 +151,7 @@ const begin = (show: Show, { room, song }: Opening, answer: Answer): Step => {
     {
       next: take + 1,
       stage: {
-        is: 'playing', take, player: { room, song, now, open: [] }, count: lines.length, sent: numbered(0, song.version, answer),
+        is: 'playing', take, player: { room, song, now, bar: 0, open: [] }, count: lines.length, sent: numbered(0, song.version, answer),
         unheard: answer.unheard, said: [], plan: lines.at(-1) ?? '',
       },
     },
@@ -181,7 +184,7 @@ const takeOver = (show: Show, stage: Playing, candidate: Candidate, answer: Answ
       next: show.next,
       stage: {
         ...sent,
-        player: { room, song, now, open: candidate.open },
+        player: { room, song, now, bar: stage.player.bar, open: candidate.open },
         waiting: { line: stage.count + first, bar: from, version: song.version },
         unheard: answer.unheard,
         said: stage.said.filter(isLasting),
@@ -220,7 +223,7 @@ const answered = (show: Show, room: number, answer: Answer): Step => {
 const askPlayer = (show: Show, stage: Playing, bar: number): Step => {
   const { player } = stage
   const [room, request] = [player.room ?? show.next, show.next + 1]
-  const next: Player = { ...player, room, open: [...player.open, { request, bar }] }
+  const next: Player = { ...player, room, bar, open: [...player.open, { request }] }
   const what: RoomRequest = player.room === undefined ? { type: 'resume', from: positionOf(next) } : { type: 'bar', bar }
   return [{ ...show, next: show.next + 2, stage: { ...stage, player: next } }, [askOf(room, request, what)]]
 }
@@ -231,7 +234,7 @@ const askCandidate = (show: Show, bar: number): Step => {
   if (stage.is !== 'playing' || stage.candidate === undefined) return [show, []]
   const { candidate } = stage
   return [
-    { ...show, next: request + 1, stage: { ...stage, candidate: { ...candidate, open: [...candidate.open, { request, bar }] } } },
+    { ...show, next: request + 1, stage: { ...stage, candidate: { ...candidate, open: [...candidate.open, { request }] } } },
     [askOf(candidate.room, request, { type: 'bar', bar })],
   ]
 }
@@ -268,10 +271,16 @@ const engineSpoke = (show: Show, stage: Playing, event: EngineEvent): Step => {
   }
 }
 
+type Lost = Extract<ShowEvent, { readonly type: 'lost' }>
+
+const reasonOf = ({ why }: Lost): string => why === 'broken' ? BROKEN : TOO_LONG
+
 /** The music goes on whatever happens to a room: the engine repeats the last bar until there is another one. */
-const lost = (show: Show, room: number): Step => {
+const lost = (show: Show, event: Lost): Step => {
+  const { room } = event
+  const message = reasonOf(event)
   const { stage } = show
-  const trouble = (from: Trouble['from'], { version }: Version): Trouble => ({ message: TOO_LONG, from, version })
+  const trouble = (from: Trouble['from'], { version }: Version): Trouble => ({ message, from, version })
   if (stage.is === 'opening' && stage.room === room) return [stopped(show, trouble('edit', stage.song)), dismiss(room)]
   if (stage.is !== 'playing') return [show, []]
   const { candidate, player } = stage
@@ -302,7 +311,7 @@ export const conduct = (show: Show, event: ShowEvent): Step => {
     case 'stop':     return end(show, 'fade')
     case 'panic':    return end(show, 'silence')
     case 'answered': return answered(show, event.room, event.answer)
-    case 'lost':     return lost(show, event.room)
+    case 'lost':     return lost(show, event)
     case 'engine':   return stage.is === 'playing' && stage.take === event.take ? engineSpoke(show, stage, event.event) : [show, []]
   }
 }

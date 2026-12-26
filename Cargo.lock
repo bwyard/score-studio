@@ -3246,6 +3246,7 @@ name = "score-studio"
 version = "0.0.1"
 dependencies = [
  "score-host",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

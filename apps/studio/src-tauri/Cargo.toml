@@ -12,6 +12,7 @@ tauri-build.workspace = true
 
 [dependencies]
 score-host.workspace = true
+serde.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-single-instance.workspace = true

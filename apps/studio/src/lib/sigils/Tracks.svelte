@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '@score/ui'
   import type { SoundingBar, Switch } from '@score/studio'
   import TrackRow from '../glyphs/TrackRow.svelte'
 
@@ -17,7 +18,13 @@
   const rows = $derived(bar.score.tracks.map(track => ({ track, word: wordFor(track.name) })))
 </script>
 
-<section aria-label="Tracks">
+<!-- Without a button in it, the list needs to be reached by itself to scroll it with the keyboard. -->
+<section
+  aria-label="Tracks"
+  {...(switches === undefined ? { tabindex: 0 } : {})}
+  class="min-h-0 overflow-y-auto px-4 py-2 outline-2 -outline-offset-2 outline-transparent focus-visible:outline-ring"
+>
+<svelte:boundary>
   <ul class="flex flex-col">
     {#each rows as { track, word } (track.id)}
       <TrackRow
@@ -29,4 +36,10 @@
       />
     {/each}
   </ul>
+
+  {#snippet failed(_, reset)}
+    <p class="py-2 text-sm text-muted-foreground">The tracks cannot be shown.</p>
+    <Button size="sm" variant="outline" onclick={reset}>Show them again</Button>
+  {/snippet}
+</svelte:boundary>
 </section>

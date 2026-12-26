@@ -6,13 +6,14 @@
 
   type Props = {
     name: string
+    hasFile: boolean
     isUnsaved: boolean
     isMac: boolean
     onact: (action: Action) => void
     ontell: (event: DeskEvent) => void
   }
 
-  const { name, isUnsaved, isMac, onact, ontell }: Props = $props()
+  const { name, hasFile, isUnsaved, isMac, onact, ontell }: Props = $props()
 
   const files = [['new', 'New song'], ['open', 'Open…']] as const
   const saves = [['save', 'Save'], ['saveAs', 'Save as…']] as const
@@ -42,7 +43,7 @@
       {@render entries([['keys', 'Keys']])}
     </DropdownMenuContent>
   </DropdownMenu>
-  {#if isUnsaved}
-    <span class="shrink-0 text-xs text-muted-foreground">Not saved</span>
+  {#if isUnsaved || !hasFile}
+    <span class="shrink-0 text-xs text-muted-foreground">{isUnsaved ? 'Not saved' : 'No file yet'}</span>
   {/if}
 </div>

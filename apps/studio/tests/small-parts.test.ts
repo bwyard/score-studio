@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { render } from 'vitest-browser-svelte'
 import { aboutIn, EXAMPLES } from '../src/examples.js'
 import { soonAfter } from '../src/keeper.js'
+import Tracks from '../src/lib/sigils/Tracks.svelte'
+import { tauriOutside } from '../src/outside.js'
 import { randomUUID } from '../src/room/ids.js'
+import { READY } from '../src/room/orders.js'
+import { createRooms } from '../src/room/rooms.js'
 import { openRooms } from './rooms-of-the-app.js'
 import type { RoomEvent } from '../src/room/rooms.js'
 
@@ -48,6 +54,76 @@ it('makes ids like those of a browser', () => {
   expect(ids.every(id => /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(id))).toBe(true)
 })
 
+describe('the app around the window', () => {
+  const calls: string[] = []
+  const given: Record<string, unknown>[] = []
+  const tauri = (answers: Readonly<Record<string, unknown>> = {}): void => {
+    calls.length = 0
+    given.length = 0
+    Object.assign(window, { __TAURI_INTERNALS__: {
+      transformCallback: () => 1,
+      invoke: async (command: string, more: Record<string, unknown> = {}) => {
+        // The first one is the slowest.
+        await new Promise(done => { setTimeout(done, command === 'play' ? 60 : 5) })
+        calls.push(command)
+        given.push({ command, ...more })
+        return answers[command]
+      },
+    } })
+  }
+  afterEach(() => { Reflect.deleteProperty(window, '__TAURI_INTERNALS__') })
+
+  it('gets the bars in order, although a call can take longer than the next one', async () => {
+    tauri()
+    const outside = tauriOutside()
+    outside.play(1, ['0'], () => undefined)
+    outside.send(1, ['1'])
+    outside.stop()
+    await expect.poll(() => calls).toEqual(['play', 'send', 'stop'])
+  })
+
+  it('is told to be silent at once, and again after everything that was on its way', async () => {
+    tauri()
+    const outside = tauriOutside()
+    outside.play(1, ['0'], () => undefined)
+    outside.silence()
+    await expect.poll(() => calls).toEqual(['silence', 'play', 'silence'])
+  })
+
+  it('can tell which song work is from, and which work is newer', async () => {
+    tauri({ open_song: { name: 'a.js', folder: '/', text: '' } })
+    const outside = tauriOutside()
+    await outside.keepWork('a', 'one')
+    await outside.keepWork('a', 'two')
+    await outside.openSong()
+    await outside.keepWork('a.js', 'three')
+    const [one, two, opened, three] = given
+    expect(two).toMatchObject({ song: one?.['song'], turn: Number(one?.['turn']) + 1 })
+    expect(opened?.['song']).not.toBe(one?.['song'])
+    expect(three).toMatchObject({ song: opened?.['song'], turn: Number(two?.['turn']) + 1 })
+  })
+
+  it('keeps the song when nobody chose a file', async () => {
+    tauri({ open_song: null })
+    const outside = tauriOutside()
+    await outside.keepWork('a', 'one')
+    await outside.openSong()
+    await outside.keepWork('a', 'two')
+    expect(given[2]?.['song']).toBe(given[0]?.['song'])
+  })
+})
+
+it('says so when the tracks cannot be shown, and shows them again', async () => {
+  const track = { id: 'kick-1', name: 'kick', silent: false, notes: [] }
+  const bar = (...tracks: ReadonlyArray<typeof track>) => ({ score: { bar: 0, bpm: 120, beats: 4, tracks }, version: 1, since: 0 })
+  const props = { sounding: new Set<string>(), onflip: () => undefined }
+  const screen = await render(Tracks, { ...props, bar: bar(track, track) })
+  await expect.element(page.getByText('The tracks cannot be shown.')).toBeVisible()
+  await screen.rerender({ bar: bar(track) })
+  await page.getByRole('button', { name: 'Show them again' }).click()
+  await expect.element(page.getByRole('listitem')).toHaveTextContent('kick 0 notes')
+})
+
 describe('a room', () => {
   const ask = (code: string, within = 300) => {
     const heard: RoomEvent[] = []
@@ -69,8 +145,49 @@ describe('a room', () => {
     const { heard, close } = ask(`const real = MessagePort.prototype.postMessage
 MessagePort.prototype.postMessage = function () { real.call(this, { type: 'answer', request: 7, bars: 'all' }) }
 kick('x*4')`)
-    await expect.poll(() => heard, { timeout: 5_000 }).toEqual([{ type: 'lost', room: 1, request: 7 }])
+    await expect.poll(() => heard, { timeout: 5_000 }).toEqual([{ type: 'lost', room: 1, why: 'broken' }])
     close()
+  })
+
+  const TAKEN = `const real = MessagePort.prototype.postMessage
+MessagePort.prototype.postMessage = function (said) { real.call(this, said); after(message => { real.call(this, message) }, said) }
+kick('x*4')
+`
+
+  it.each([
+    ['answers what nobody asked', 'const after = (say, said) => say({ ...said, request: 99 })'],
+    ['answers twice', 'const after = (say, said) => say(said)'],
+    ['is ready again', "const after = say => say({ type: 'ready' })"],
+    ['never stops talking', "const after = say => setTimeout(() => { for (;;) say('x'.repeat(100_000)) })"],
+  ])('is closed when its song %s, and others still work', async (_, after) => {
+    const { heard, rooms, close } = ask(`${after}\n${TAKEN}`)
+    await expect.poll(() => heard, { timeout: 5_000 }).toMatchObject([{ type: 'answered', room: 1 }, { type: 'lost', room: 1, why: 'broken' }])
+    rooms.dismiss(1)
+    rooms.ask(2, { request: 8, what: { type: 'start', song: { code: "kick('x*4')" } } }, 3_000)
+    await expect.poll(() => heard.length, { timeout: 5_000 }).toBe(3)
+    expect(heard[2]).toMatchObject({ type: 'answered', room: 2, answer: { request: 8 } })
+    close()
+  })
+
+  it('cannot reach the page it is in', async () => {
+    const { heard, close } = ask("throw new Error(typeof postMessage)")
+    await expect.poll(() => heard[0], { timeout: 5_000 }).toMatchObject({ answer: { problem: { message: 'undefined' } } })
+    close()
+  })
+
+  it('waits for its own page, and not for anybody who says that it is ready', async () => {
+    const heard: RoomEvent[] = []
+    const frame = document.createElement('iframe')
+    frame.setAttribute('sandbox', 'allow-scripts')
+    const rooms = createRooms(frame, event => { heard.push(event) })
+    document.body.append(frame)
+    rooms.ask(1, { request: 7, what: { type: 'start', song: { code: "kick('x*4')" } } }, 3_000)
+    window.postMessage(READY, '*')
+    await new Promise(done => { setTimeout(done, 50) })
+    frame.src = '/room.html'
+    await expect.poll(() => heard, { timeout: 5_000 }).toMatchObject([{ type: 'answered', room: 1 }])
+    rooms.close()
+    frame.remove()
   })
 
   it('says nothing any more after it is dismissed', async () => {

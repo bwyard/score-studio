@@ -20,6 +20,7 @@ describe('starting', () => {
 
   it('brings unsaved work back, and says so', () => {
     const back = openDesk({ song: { ...FILE, text: 'more' }, saved: 'from the file' }, FIRST)
+    expect(openDesk({ song: FIRST }, FIRST).notice?.text).toBe('Your unsaved changes to new-song are back.')
     expect(back).toMatchObject({ saved: 'from the file', isUnsaved: true, notice: { text: 'Your unsaved changes to set.js are back.' } })
     expect(openDesk({ song: FIRST }, FIRST)).toMatchObject({ isUnsaved: true })
   })
@@ -82,6 +83,27 @@ describe('saving', () => {
     const failed = after(fresh, EDITED, { type: 'saves', as: 'here' }, { type: 'failed', text: 'The disk is full.' })
     expect(failed).toMatchObject({ isUnsaved: true, notice: { kind: 'problem', text: 'The disk is full.' } })
     expect(effectsOf(fresh, { type: 'saves', as: 'another' })).toEqual([{ type: 'save', as: 'another' }])
+  })
+})
+
+describe('a file that another program changed', () => {
+  const asked = after(fresh, EDITED, { type: 'saves', as: 'here' }, { type: 'changed' })
+
+  it('is asked about, and stays as it is until somebody answers', () => {
+    expect(asked).toMatchObject({ panel: { is: 'changed' }, isUnsaved: true })
+    expect(effectsOf(asked, { type: 'saves', as: 'here' })).toEqual([{ type: 'save', as: 'here' }])
+    expect(after(asked, { type: 'closes' })).toMatchObject({ isUnsaved: true })
+    expect(atDesk(fresh, { type: 'settles', how: 'over' })).toEqual([fresh, []])
+  })
+
+  it('is replaced, or the song gets a file of its own', () => {
+    expect(effectsOf(asked, { type: 'settles', how: 'over' })).toEqual([{ type: 'save', as: 'over' }])
+    expect(effectsOf(asked, { type: 'settles', how: 'another' })).toEqual([{ type: 'save', as: 'another' }])
+  })
+
+  it('is asked about on the way to another song, and the way goes on', () => {
+    const leaving = after(fresh, EDITED, { type: 'changed', to: { from: 'new' } })
+    expect(effectsOf(leaving, { type: 'settles', how: 'over' })).toEqual([{ type: 'save', as: 'over', to: { from: 'new' } }])
   })
 })
 

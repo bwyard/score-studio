@@ -1,8 +1,8 @@
 /** The text of a song, and the folder its sound files are named from. A song that was never saved has none. */
 export type SongCode = { readonly code: string; readonly folder?: string }
 
-/** Where a song that is playing is, for a worker that has not played it. `bars` started since then. */
-export type Position = { readonly song: SongCode; readonly now: string; readonly bars: ReadonlyArray<number> }
+/** Where a song that is playing is, for a worker that has not played it. `bar` is the one that plays, which `now` may not know yet. */
+export type Position = { readonly song: SongCode; readonly now: string; readonly bar: number }
 
 /** What the window asks of the worker that runs a song. */
 export type RoomRequest =

@@ -49,6 +49,9 @@ export type Score = {
   readonly bar: number
   readonly bpm: number
   readonly beats: number
+/**
+ * Each has an id of its own.
+ */
   readonly tracks: ReadonlyArray<ScoreTrack>
 }
 export type ScoreTrack = {
@@ -130,24 +133,27 @@ export const songRoomSchema: object = {
         },
         "request": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000000
         },
         "bars": {
           "description": "Bars to send to the engine, in this order.",
           "type": "array",
-          "maxItems": 64,
+          "maxItems": 8,
           "items": {
             "$ref": "#/definitions/ReadyBar"
           }
         },
         "now": {
           "description": "Where the performance is now, for another worker to go on from. Absent when nothing plays.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000000
         },
         "from": {
           "description": "The bar from which a change is heard.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000000
         },
         "unheard": {
           "description": "What the song asks for that nobody will hear.",
@@ -173,7 +179,8 @@ export const songRoomSchema: object = {
       "properties": {
         "plan": {
           "description": "One line for the engine, which checks it itself.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 4000000
         },
         "score": {
           "$ref": "#/definitions/Score"
@@ -193,7 +200,8 @@ export const songRoomSchema: object = {
       "properties": {
         "bar": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000000
         },
         "bpm": {
           "type": "number",
@@ -202,9 +210,11 @@ export const songRoomSchema: object = {
         },
         "beats": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1024
         },
         "tracks": {
+          "description": "Each has an id of its own.",
           "type": "array",
           "maxItems": 128,
           "items": {
@@ -255,7 +265,8 @@ export const songRoomSchema: object = {
       "properties": {
         "beat": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 2048
         },
         "places": {
           "description": "What was written to get this note.",
@@ -278,11 +289,13 @@ export const songRoomSchema: object = {
       "properties": {
         "from": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 5000000
         },
         "to": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 5000000
         }
       }
     },
@@ -300,7 +313,8 @@ export const songRoomSchema: object = {
         },
         "line": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 5000000
         }
       }
     }

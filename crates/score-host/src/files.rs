@@ -1,8 +1,10 @@
+use crate::mark::Mark;
 use crate::messages::{KeptWork, LastSession, OpenedSong};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use tempfile::Builder;
 use thiserror::Error;
 
 /// More than any song. It only keeps somebody from opening a film by mistake.
@@ -27,6 +29,9 @@ pub enum FileError {
     /// It is far too long.
     #[error("{0} is too big for a song. The most is 4 MB.")]
     TooBig(String),
+    /// The song is so long that it could not be opened again.
+    #[error("This song is too big to save. The most is 4 MB. Your changes are still here.")]
+    TooLong,
     /// It cannot be written.
     #[error("Could not save {name}: {reason}. Your changes are still here. Try Save as.")]
     Save {
@@ -36,9 +41,7 @@ pub enum FileError {
         reason: String,
     },
     /// Somebody else wrote to it.
-    #[error(
-        "{0} was changed by another program. Save again to replace that version, or use Save as to keep both."
-    )]
+    #[error("{0} was changed by another program.")]
     Changed(String),
     /// The unsaved work cannot be kept.
     #[error("Could not keep a copy of your unsaved changes: {0}. Save the song to be safe.")]
@@ -48,20 +51,38 @@ pub enum FileError {
 /// Where a song is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Where {
-    /// To the file it came from.
+    /// To the file it came from, if that is still as we know it.
     Here,
+    /// To the file it came from, over the version of another program that [`FileError::Changed`] was about.
+    Over,
     /// To another file, which somebody chose.
     To(PathBuf),
 }
 
-/// The file of the song on the screen.
+/// When the window asked for something. Calls can arrive in another order than they were made in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moment {
+    /// The song that was on the screen. The window chooses a number for each.
+    pub song: u32,
+    /// Goes up with every call.
+    pub turn: u32,
+}
+
+/// The song on the screen and its file.
 #[derive(Debug, Default)]
 struct Current {
+    /// The number the window gave it.
+    song: u32,
     path: Option<PathBuf>,
     /// What is in the file, as far as we know.
-    known: Option<Vec<u8>>,
+    known: Option<Mark>,
+    /// The version of another program that somebody was asked about.
+    asked: Option<Mark>,
     /// How its lines end.
     is_windows: bool,
+    /// The last call that was about unsaved work, and that work.
+    turn: u32,
+    unsaved: Option<String>,
 }
 
 /// The songs of somebody, and the work that is not saved yet.
@@ -86,6 +107,10 @@ fn reason_of(error: &io::Error) -> String {
         io::ErrorKind::ReadOnlyFilesystem => "that disk can only be read".into(),
         _ => error.to_string(),
     }
+}
+
+fn has_windows_lines(bytes: &[u8]) -> bool {
+    bytes.windows(2).any(|two| two == b"\r\n")
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, FileError> {
@@ -123,21 +148,25 @@ fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if fs::metadata(&target).is_ok_and(|about| about.permissions().readonly()) {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
-    let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(".saving");
-    let beside = target.with_file_name(name);
-    let written = fs::File::create(&beside)
-        .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
-        .and_then(|()| {
-            if let Ok(about) = fs::metadata(&target) {
-                fs::set_permissions(&beside, about.permissions())?;
-            }
-            fs::rename(&beside, &target)
-        });
-    if written.is_err() {
-        let _ = fs::remove_file(&beside);
+    let folder = target.parent().ok_or(io::ErrorKind::NotFound)?;
+    // A name nobody has. When anything fails, the file goes with it.
+    let mut beside = new_file().tempfile_in(folder)?;
+    beside.write_all(bytes)?;
+    beside.as_file().sync_all()?;
+    if let Ok(about) = fs::metadata(&target) {
+        fs::set_permissions(beside.path(), about.permissions())?;
     }
-    written
+    beside.persist(&target)?;
+    Ok(())
+}
+
+/// A file as any other program makes it, where the rest of the computer may read it.
+fn new_file() -> Builder<'static, 'static> {
+    let mut file = Builder::new();
+    file.prefix(".score-").suffix(".saving");
+    #[cfg(unix)]
+    file.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    file
 }
 
 fn song(path: &Path, text: String) -> OpenedSong {
@@ -169,96 +198,128 @@ impl Files {
         self.now().path.is_some()
     }
 
-    /// Open a file that somebody chose.
+    /// Open a file that somebody chose. The window calls it `number` from now on.
     ///
     /// # Errors
     /// When it cannot be read, or is no text. The song on the screen stays the one it was.
-    pub fn open(&self, path: PathBuf) -> Result<OpenedSong, FileError> {
+    pub fn open(&self, path: PathBuf, number: u32) -> Result<OpenedSong, FileError> {
         let bytes = read(&path)?;
         let text = text_of(&path, &bytes)?;
         let opened = song(&path, text);
-        let is_windows = bytes.windows(2).any(|two| two == b"\r\n");
-        *self.now() = Current {
+        let mut now = self.now();
+        *now = Current {
+            song: number,
             path: Some(path),
-            known: Some(bytes),
-            is_windows,
+            known: Some(Mark::of(&bytes)),
+            is_windows: has_windows_lines(&bytes),
+            ..Current::default()
         };
-        self.keep(&opened.name, None)?;
+        // Only for the next start. It is no reason not to open a song.
+        let _ = self.remember(&now, &opened.name);
         Ok(opened)
     }
 
     /// Start a song that has no file.
     ///
     /// # Errors
-    /// When what was kept of the last one cannot be cleared.
-    pub fn start_new(&self) -> Result<(), FileError> {
-        *self.now() = Current::default();
+    /// When what was kept of the last one cannot be cleared. That stays the song on the screen then.
+    pub fn start_new(&self, number: u32) -> Result<(), FileError> {
+        let mut now = self.now();
         match fs::remove_file(self.folder.join(KEPT)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(FileError::Keep(error)),
-            _ => Ok(()),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(FileError::Keep(error));
+            }
+            _ => {}
         }
+        *now = Current {
+            song: number,
+            ..Current::default()
+        };
+        Ok(())
     }
 
     /// Save the song on the screen.
     ///
     /// # Errors
-    /// When the file cannot be written, or was changed by somebody else since. Saving again then replaces it.
-    pub fn save(&self, text: &str, place: Where) -> Result<OpenedSong, FileError> {
+    /// When the file cannot be written, or is another than we know: somebody has to say what happens to that.
+    pub fn save(&self, text: &str, place: Where, turn: u32) -> Result<OpenedSong, FileError> {
         let mut now = self.now();
-        let path = match (place, now.path.clone()) {
-            (Where::To(path), _) => path,
-            (Where::Here, Some(path)) => {
-                Self::check_unchanged(&mut now, &path)?;
-                path
-            }
-            (Where::Here, None) => {
-                return Err(FileError::Save {
-                    name: "the song".into(),
-                    reason: "it has no file yet".into(),
-                });
-            }
-        };
+        let path = Self::path_for(&mut now, place)?;
         let bytes = if now.is_windows {
             text.replace('\n', "\r\n").into_bytes()
         } else {
             text.as_bytes().to_vec()
         };
-        write(&path, &bytes).map_err(|error| FileError::Save {
-            name: name_of(&path),
-            reason: reason_of(&error),
-        })?;
-        now.known = Some(bytes);
+        if bytes.len() as u64 > MOST_BYTES {
+            return Err(FileError::TooLong);
+        }
+        write(&path, &bytes).map_err(|error| cannot_save(&path, &error))?;
+        now.known = Some(Mark::of(&bytes));
+        now.asked = None;
         now.path = Some(path.clone());
-        drop(now);
+        // Somebody may have typed since, and that is not in the file.
+        if turn >= now.turn {
+            now.turn = turn;
+            now.unsaved = None;
+        }
         let saved = song(&path, text.into());
         // The song is safe in its file. That the copy could not be cleared is no reason to say that it is not.
-        let _ = self.keep(&saved.name, None);
+        let _ = self.remember(&now, &saved.name);
         Ok(saved)
     }
 
-    fn check_unchanged(now: &mut Current, path: &Path) -> Result<(), FileError> {
-        // A file that is gone is written again.
-        let Ok(there) = read(path) else {
-            return Ok(());
-        };
-        if now.known.as_ref() == Some(&there) {
-            return Ok(());
+    fn path_for(now: &mut Current, place: Where) -> Result<PathBuf, FileError> {
+        if let Where::To(path) = place {
+            return Ok(path);
         }
-        now.known = Some(there);
-        Err(FileError::Changed(name_of(path)))
+        let Some(path) = now.path.clone() else {
+            return Err(FileError::Save {
+                name: "the song".into(),
+                reason: "it has no file yet".into(),
+            });
+        };
+        let there = match Mark::of_file(&path) {
+            Ok(mark) => mark,
+            // A file that is gone is written again.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(path),
+            Err(error) => return Err(cannot_save(&path, &error)),
+        };
+        let expected = if place == Where::Over {
+            now.asked
+        } else {
+            now.known
+        };
+        if expected == Some(there) {
+            return Ok(path);
+        }
+        now.asked = Some(there);
+        Err(FileError::Changed(name_of(&path)))
     }
 
-    /// Keep unsaved work, or with `None` only remember which song was on the screen.
+    /// Keep unsaved work, or with `None` only remember which song was on the screen. A call that arrives after a newer
+    /// one, or after its song has gone, changes nothing.
     ///
     /// # Errors
     /// When the folder cannot be written to.
-    pub fn keep(&self, name: &str, text: Option<String>) -> Result<(), FileError> {
-        let path = self.now().path.clone();
+    pub fn keep(&self, name: &str, text: Option<String>, when: Moment) -> Result<(), FileError> {
+        let mut now = self.now();
+        if when.song != now.song || when.turn < now.turn {
+            return Ok(());
+        }
+        now.turn = when.turn;
+        now.unsaved = text;
+        self.remember(&now, name)
+    }
+
+    /// Write down what is on the screen. The caller holds the lock until that is done.
+    fn remember(&self, now: &Current, name: &str) -> Result<(), FileError> {
+        let path = now.path.as_ref();
         let kept = KeptWork {
             version: VERSION,
             name: path.is_none().then(|| name.to_string()),
             path: path.map(|path| path.to_string_lossy().into_owned()),
-            text,
+            known: now.known.map(|mark| mark.to_string()),
+            text: now.unsaved.clone(),
         };
         fs::create_dir_all(&self.folder)
             .and_then(|()| Ok(serde_json::to_vec(&kept)?))
@@ -267,44 +328,59 @@ impl Files {
     }
 
     /// What was on the screen the last time, with the work that was not saved. `None` when there was nothing, or it
-    /// cannot be read.
-    pub fn last(&self) -> Option<LastSession> {
+    /// cannot be read. The window calls the song `number` from now on.
+    pub fn last(&self, number: u32) -> Option<LastSession> {
+        *self.now() = Current {
+            song: number,
+            ..Current::default()
+        };
         let bytes = fs::read(self.folder.join(KEPT)).ok()?;
         let KeptWork {
-            path, name, text, ..
+            path,
+            name,
+            text,
+            known,
+            ..
         } = serde_json::from_slice(&bytes).ok()?;
         let Some(path) = path.map(PathBuf::from) else {
+            let text = text?;
+            self.now().unsaved = Some(text.clone());
             let song = OpenedSong {
                 name: name?,
                 folder: None,
-                text: text?,
+                text,
             };
             return Some(LastSession { song, saved: None });
         };
         let Some(text) = text else {
             return Some(LastSession {
-                song: self.open(path).ok()?,
+                song: self.open(path, number).ok()?,
                 saved: None,
             });
         };
-        let (known, saved) =
-            match read(&path).and_then(|bytes| Ok((text_of(&path, &bytes)?, bytes))) {
-                Ok((saved, bytes)) => (Some(bytes), saved),
-                // The work is worth more than the file, which may be on a disk that is not there now.
-                Err(_) => (None, String::new()),
-            };
-        let is_windows = known
-            .as_ref()
-            .is_some_and(|bytes| bytes.windows(2).any(|two| two == b"\r\n"));
-        let song = song(&path, text);
+        // The work is worth more than the file, which may be on a disk that is not there now.
+        let bytes = read(&path).unwrap_or_default();
+        let saved = text_of(&path, &bytes).unwrap_or_default();
+        let song = song(&path, text.clone());
         *self.now() = Current {
+            song: number,
             path: Some(path),
-            known,
-            is_windows,
+            // Not what is there now: it may have changed since.
+            known: known.and_then(|mark| mark.parse().ok()),
+            is_windows: has_windows_lines(&bytes),
+            unsaved: Some(text),
+            ..Current::default()
         };
         Some(LastSession {
             song,
             saved: Some(saved),
         })
+    }
+}
+
+fn cannot_save(path: &Path, error: &io::Error) -> FileError {
+    FileError::Save {
+        name: name_of(path),
+        reason: reason_of(error),
     }
 }

@@ -159,8 +159,10 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
       return song === undefined ? undefined : { type: 'opened', song }
     },
     save: async ({ as, to }) => {
-      const song = await outside.saveSong(editor.text(), desk.song.name, as === 'another')
-      return song === undefined ? undefined : { type: 'saved', song, ...(to === undefined ? {} : { to }) }
+      const saving = await outside.saveSong(editor.text(), desk.song.name, as)
+      if (saving.type === 'cancelled') return undefined
+      const then = to === undefined ? {} : { to }
+      return saving.type === 'saved' ? { type: 'saved', song: saving.song, ...then } : { type: 'changed', ...then }
     },
   }
 
