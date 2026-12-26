@@ -170,8 +170,10 @@ pub struct Knobs {
     pub index: f32,
     /// Multiplies how far oscillators are out of tune, from 0 to 4.
     pub detune: f32,
-    /// Multiplies how hard a drum is pressed, from 0 to 4.
+    /// Multiplies how hard a drum is pressed, and the pressure of a bow or a breath, from 0 to 4.
     pub drive: f32,
+    /// Added to where a string is bowed, from -1 to 1. Down is towards the bridge.
+    pub position: f32,
     /// Seconds that a bar takes, from 0.05 to 600, for a sound that is fitted to bars.
     pub bar: f32,
 }
@@ -186,6 +188,7 @@ impl Default for Knobs {
             index: 1.0,
             detune: 1.0,
             drive: 1.0,
+            position: 0.0,
             bar: 2.0,
         }
     }
@@ -214,6 +217,7 @@ impl Knobs {
             index: times(self.index),
             detune: times(self.detune),
             drive: times(self.drive),
+            position: within(self.position, -1.0, 1.0, 0.0),
             tempo: 1.0 / (bar * f64::from(sample_rate)),
         }
     }
@@ -368,6 +372,7 @@ impl LiveNote {
             index: closer(now.index, wanted.index, share),
             detune: closer(now.detune, wanted.detune, share),
             drive: closer(now.drive, wanted.drive, share),
+            position: closer(now.position, wanted.position, share),
             tempo: wanted.tempo,
         };
         self.is_turning = self.now != self.wanted;
@@ -607,6 +612,7 @@ mod tests {
             index: 0.0,
             detune: 4.0,
             drive: 0.3,
+            position: -0.5,
             bar: 1.0,
         };
         let mut note = a3(&instrument);
@@ -714,6 +720,7 @@ mod tests {
                     index: wild,
                     detune: wild,
                     drive: wild,
+                    position: wild,
                     bar: wild,
                 };
                 let key = Key {

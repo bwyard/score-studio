@@ -18,6 +18,7 @@ pub const BLOCK: usize = 256;
 /// Voices per track. Half may sound freely, the rest are for ones being cut off.
 const VOICES: usize = 32;
 const _: () = assert!(MOST_NOTES as usize * 2 == VOICES);
+static NO_VOICES: [Option<Sounding>; VOICES] = [None; VOICES];
 /// Seconds to cut a voice off without a click.
 const CUT_SECONDS: f32 = 0.003;
 /// Seconds for a track's level to move from silent to full.
@@ -307,7 +308,7 @@ impl Slot {
         notes: 0,
         kind: None,
         heights: Heights::NONE,
-        voices: [None; VOICES],
+        voices: NO_VOICES,
     };
 
     fn is_silent(&self) -> bool {
@@ -618,7 +619,7 @@ impl Slot {
             .chain(&self.mix.level)
             .all(|level| *level == 0.0)
         {
-            self.voices = [None; VOICES];
+            self.voices.fill(None);
         }
         if self.touch != self.next_touch {
             self.touch = self.touch.towards(self.next_touch, most);

@@ -9,9 +9,9 @@ const RATE: u16 = 48_000;
 const SECONDS: u16 = 10;
 /// Samples worked out in one go.
 const BLOCK: u16 = 128;
-const USUAL: [&str; 12] = [
+const USUAL: [&str; 14] = [
     "synth", "supersaw", "pad", "bass-303", "piano", "guitar", "rhodes", "trumpet", "hammond",
-    "fmsynth", "fm6", "noise",
+    "fmsynth", "fm6", "noise", "bowed", "blown",
 ];
 
 /// The share of a core that `count` held notes need on average, and in the slowest block.

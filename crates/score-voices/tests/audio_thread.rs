@@ -34,7 +34,7 @@ static ALLOCATOR: Counting = Counting;
 fn a_note_starts_turns_and_ends_without_allocating() {
     let names = [
         "synth", "supersaw", "bass-303", "piano", "guitar", "rhodes", "trumpet", "hammond",
-        "fmsynth", "fm6", "noise", "kick909", "crash", "tom", "theremin",
+        "fmsynth", "fm6", "noise", "kick909", "crash", "tom", "theremin", "bowed", "blown",
     ];
     let instruments = names.map(|name| Instrument::named(name, &[]).expect(name));
     let before = CALLS.with(Cell::get);

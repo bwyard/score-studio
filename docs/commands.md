@@ -47,6 +47,8 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `hoover` | the growling lead of early rave, which falls into its note | [`Hoover`](#hooverpitch) |
 | `synclead` | a tearing lead whose overtones sweep down | [`SyncLead`](#syncleadpitch) |
 | `piano` | a bright, short piano, as in house | [`Piano`](#pianopitch) |
+| `bowed` | a string under a bow: violin, viola, cello or double bass | [`Bowed`](#bowedpitch) |
+| `blown` | a pipe that is blown: flute or clarinet | [`Blown`](#blownpitch) |
 | `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
@@ -1541,6 +1543,68 @@ Its options. Write them after the notes, or use the command.
 
 ```js
 Piano('c4 - eb4 -').vel('1 .6').room(0.2)
+```
+
+### `Bowed(pitch?)`
+
+A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.
+
+In a live song it is `bowed`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | Which instrument the string is on. A larger one has a deeper body. | `'violin'` |
+| `pressure` | `.pressure()` | How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move, e.g. `.pressure(lfo(1))`. | `0.5` |
+| `position` | `.position()` | Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. | `0.4` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. | `0.5` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.06` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.15` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.2` |
+
+```js
+Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)
+Bowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)
+```
+
+### `Blown(pitch?)`
+
+A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.
+
+In a live song it is `blown`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow. | `'flute'` |
+| `breath` | `.breath()` | How hard it is blown. From 0 to 1. More is brighter. It can move, e.g. `.breath(lfo(1))`. | `0.5` |
+| `air` | `.air()` | How much of the breath itself is heard. From 0 to 1. | `0.3` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. | `0.5` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.04` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.15` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.1` |
+
+```js
+Blown('d5@2 a4 f5').breath(0.7).air(0.6)
+Blown('d3 - a3 -').sound('clarinet').breath(0.2)
 ```
 
 ### `Pad(pitch?)`

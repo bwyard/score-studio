@@ -1,0 +1,238 @@
+//! A pipe that is blown: a flute, where the breath is a jet of air across an edge, and a clarinet, where a reed opens
+//! and closes.
+//!
+//! Both are one loop, and what keeps it going is the only thing that differs. The reed lets in ζ (1 - Δ) √Δ of air
+//! when the pressure outside is Δ higher than inside, and nothing from Δ = 1 on, when it is shut. The pipe of a
+//! clarinet is shut at that end, so the wave comes back upside down and the loop is half as long. The jet of a flute
+//! blows into the pipe or past it, V tanh((y + a) / b), and the farther y the edge is from its middle, the louder the
+//! even overtones. It takes half a wave to get to the edge, so the pipe sounds at its own pitch, however hard it is
+//! blown.
+//!
+//! - M. E. `McIntyre`, R. T. Schumacher and J. Woodhouse, "On the oscillations of musical instruments" (1983)
+//! - J. O. Smith, "Physical Audio Signal Processing" (2010), for a reed at the end of a loop
+//! - P.-A. Taillard and J. Kergomard, "An analytical prediction of the bifurcation scheme of a clarinet-like
+//!   instrument: effects of resonator losses" (2015), for the air a reed lets in
+//! - N. H. Fletcher and L. M. Douglas, "Harmonic generation in organ pipes, recorders, and flutes" (1980), for the jet
+//! - V. Välimäki, M. Karjalainen, Z. Jánosy and U. K. Laine, "A real-time DSP implementation of a flute model" (1992)
+
+use super::Note;
+use super::waveguide::{BRIGHTER, Loss, Ring, Sum, TOGETHER, Wave};
+use crate::convert::whole;
+use crate::motion::Motion;
+use crate::params::Params;
+use prime_osc::{AdsrParams, lfo_sine};
+use std::f32::consts::FRAC_PI_2;
+
+/// How much air the reed lets in next to what the pipe takes, ζ.
+const REED: f32 = 0.4;
+/// Pressure of the breath, next to the one that shuts the reed, with `breath` at 0 and 1.
+const SOFTEST: f32 = 0.42;
+const HARDEST: f32 = 0.87;
+/// How far the jet swings with `breath` at 0 and 1, next to the least that keeps the pipe going.
+const NARROW: f32 = 1.5;
+const WIDE: f32 = 6.0;
+/// How far the edge is from the middle of the jet, next to its width.
+const ASIDE: f32 = 0.6;
+/// What is left of a wave after both ends.
+const REED_KEEPS: f32 = 0.95;
+const JET_KEEPS: f32 = 0.9;
+/// Share of its level that a wave of 3 kHz loses in the pipe.
+const ROUNDED: f32 = 0.1;
+/// How much of the breath is heard by itself, next to the note.
+const HISS: f32 = 0.25;
+/// How much a flute that is blown softly is raised, so that it stays about as loud.
+const SOFT: f32 = 0.35;
+/// So that both are about as loud as the other instruments.
+const FLUTE: f32 = 0.52;
+const CLARINET: f32 = 0.52;
+
+/// What the breath makes swing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mouth {
+    /// A flute.
+    Jet,
+    /// A clarinet.
+    Reed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BlownSettings {
+    pub level: AdsrParams,
+    mouth: Mouth,
+    breath: f32,
+    air: f32,
+    brightness: f32,
+    touch: f32,
+}
+
+impl BlownSettings {
+    pub fn read(params: Params) -> Self {
+        let share = |name: &str, usual: f32| params.number(name, 0.0..=1.0).unwrap_or(usual);
+        let sounds = [("flute", Mouth::Jet), ("clarinet", Mouth::Reed)];
+        Self {
+            level: params.group("envelope").envelope(AdsrParams {
+                attack: 0.04,
+                decay: 0.15,
+                sustain: 0.9,
+                release: 0.1,
+            }),
+            mouth: params.one_of("sound", &sounds).unwrap_or(Mouth::Jet),
+            breath: share("breath", 0.5),
+            air: share("air", 0.3),
+            brightness: share("brightness", 0.5),
+            touch: share("touch", 0.5),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blown {
+    settings: BlownSettings,
+    breath: f32,
+    /// Where the jet is: the sum of half a wave, around half a wave ago.
+    jet: Sum,
+    pub wave: Wave,
+}
+
+/// The jet on its way into the pipe and out of it. It has the shape of a hyperbolic tangent, and costs less.
+#[inline]
+fn jet(place: f32) -> f32 {
+    place / (1.0 + place * place).sqrt()
+}
+
+/// How much higher the pressure outside a reed is than inside, when the two together with the air it lets in make
+/// `both`.
+#[inline]
+fn reed(both: f32) -> f32 {
+    if both >= 1.0 {
+        return both;
+    }
+    // The root of it, where the curve is a polynomial. Air that flows back opens the reed further.
+    let (goal, back) = (both.abs(), if both < 0.0 { 1.0 } else { -1.0 });
+    let root = (0..4).fold(goal.sqrt(), |root, _| {
+        let square = root * root;
+        let miss = square + REED * root * (1.0 + back * square) - goal;
+        let slope = 2.0 * root + REED * (1.0 + 3.0 * back * square);
+        (root - miss / slope.max(0.1)).max(0.0)
+    });
+    (root * root).copysign(both)
+}
+
+impl Blown {
+    pub fn start(settings: BlownSettings, note: Note) -> Self {
+        let hz = note.frequency.unwrap_or(440.0);
+        let mut wave = Wave::start(note, hz, settings.touch, settings.level);
+        let steps = wave.steps;
+        // Already swinging a little, so that it is on the right pitch from the start.
+        wave.long = Ring::filled(|ago| 0.3 * lfo_sine((1.0 - ago / steps).rem_euclid(1.0)));
+        let steps = whole(f64::from(steps)) as usize;
+        let mut jet = Sum::default();
+        for ago in steps / 4 + 1..=steps * 3 / 4 {
+            jet.step(wave.long.ago(ago), 0.0);
+        }
+        Self {
+            settings,
+            breath: settings.breath,
+            jet,
+            wave,
+        }
+    }
+
+    /// The next samples of the pipe, before the note fades in or out.
+    fn swing(&mut self, sample_rate: f32, motion: Motion) -> [f32; TOGETHER] {
+        let settings = self.settings;
+        let rate = self.wave.rate(sample_rate, motion);
+        let to_breath = (settings.breath * motion.drive).clamp(0.0, 1.0);
+        if self.wave.is_new() {
+            self.breath = to_breath;
+        }
+        let open = BRIGHTER * settings.brightness + 1.5 * (to_breath - 0.5);
+        self.wave.open(open, rate, motion);
+        let rounding = Loss::rounding(ROUNDED, 3_000.0, rate);
+        let air = settings.air * settings.air;
+        let steps = whole(f64::from(self.wave.steps)) as usize;
+        let half = self.wave.steps / 2.0;
+        let Self {
+            breath, jet: sum, ..
+        } = self;
+        let Wave {
+            long: pipe,
+            loss,
+            tone,
+            hiss,
+            reader,
+            ..
+        } = &mut self.wave;
+        let blow = |breath: &mut f32| {
+            *breath += 0.01 * (to_breath - *breath);
+            *breath
+        };
+        match settings.mouth {
+            Mouth::Reed => reader.read(rate / sample_rate, || {
+                let pressure = SOFTEST + (HARDEST - SOFTEST) * blow(breath);
+                let pressure = pressure * (1.0 + 0.1 * air * hiss.step());
+                let comes = -REED_KEEPS * loss.step(pipe.ago(steps / 2 - 1), rounding);
+                let inside = pressure - reed(pressure - 2.0 * comes);
+                pipe.push(inside - comes);
+                CLARINET * tone.step(inside / pressure + HISS * air * hiss.step())
+            }),
+            Mouth::Jet => {
+                let straight = jet(ASIDE);
+                // The mean of half a wave is that much less than its height.
+                let least = FRAC_PI_2 * (1.0 + ASIDE * ASIDE).powf(1.5);
+                reader.read(rate / sample_rate, || {
+                    let breath = blow(breath);
+                    let swing = NARROW * (WIDE / NARROW).powf(breath) * least;
+                    let comes = JET_KEEPS * loss.step(pipe.ago(steps - 1), rounding);
+                    let (new, old) = (pipe.ago(steps / 4), pipe.ago(steps * 3 / 4));
+                    // Half of the first and the last, so that the middle is half a wave ago.
+                    let mean = (sum.step(new, old) + (old - new) / 2.0) / half;
+                    let edge = ASIDE + air * hiss.step();
+                    let blown = (1.0 - JET_KEEPS) * (jet(edge - swing * mean) - straight);
+                    pipe.push(comes + blown);
+                    let lift = 1.0 + SOFT * (1.0 - breath) * (1.0 - breath);
+                    FLUTE * tone.step(lift * (comes + blown) + HISS * air * hiss.step())
+                })
+            }
+        }
+    }
+
+    /// The next sample, or nothing when the note is over.
+    #[inline]
+    pub fn step(&mut self, sample_rate: f32, motion: Motion) -> Option<f32> {
+        if self.wave.is_empty() {
+            if self.wave.is_over() {
+                return None;
+            }
+            let sound = self.swing(sample_rate, motion);
+            self.wave.fill(sound, sample_rate);
+        }
+        Some(self.wave.next())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_jet_goes_as_far_into_the_pipe_as_out_of_it_and_no_further_than_all_of_it() {
+        assert!((jet(0.01) - 0.01).abs() < 1e-5);
+        assert!((jet(1.0) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+        assert!((jet(-1.0) + jet(1.0)).abs() < 1e-6);
+        assert!((0.999..=1.0).contains(&jet(1e3)));
+    }
+
+    #[test]
+    fn a_reed_lets_in_what_its_curve_says_and_nothing_when_it_is_shut() {
+        for both in [1.0, 1.5, 9.0] {
+            assert!((reed(both) - both).abs() < 1e-6);
+        }
+        for n in -200..100_i16 {
+            let both = f32::from(n) / 100.0;
+            let apart = reed(both);
+            let air = REED * (1.0 - apart) * apart.abs().sqrt().copysign(apart);
+            assert!((apart + air - both).abs() < 1e-5, "{both}: {apart}");
+        }
+    }
+}

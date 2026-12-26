@@ -43,6 +43,8 @@ Every instrument of the song language has a voice. Settings follow the original.
 | A sine that falls to its pitch, pressed into a soft distortion | `bass808` |
 | Noise through a filter, another one left and right | `noise` |
 | Up to 32 overtones of a stiff string, a little too high, and the knock of a hammer | `piano` |
+| A wave that goes round in a string, kept going by the friction of a bow, and three places where the body rings | `bowed` |
+| A wave that goes round in a pipe, kept going by a reed or a jet of air | `blown` |
 | A bar or reed that swings past a magnet pickup | `rhodes`, `wurlitzer` |
 | A plucked string: 40 overtones that each fade at their own pace, worked out from the age of the note | `pluck`, `karplus`, `guitar`, `acoustic-guitar`, `bass-guitar`, `clavinet` |
 | Sines at the pitches of the drawbars | `hammond` |
@@ -66,6 +68,19 @@ The brass and electric pianos are formulas with numbers fitted to recordings:
 - **The sounds** are our own settings, and follow no recording and no DX7 patch.
 
 A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by. Songs that use `.vel()` on `fm` or `lead` sound a little softer than before it was there. `.touch(0)` brings that back.
+
+### A bow and a breath
+
+`bowed` and `blown` are physical models: a wave goes round in a loop, and a bow, a reed or a jet of air keeps it going. They follow no recording.
+
+- **The loop always has the same whole number of steps**, 256 for low notes and 64 for high ones. The pitch is how fast the steps follow each other, and the output is read between them. So a note is within 3 cents at every key, setting and sample rate, all it has are true overtones, and it needs no memory from outside.
+- **The string** has the friction of rosin from [Serafin, Smith and Woodhouse](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf) (1999), which falls as the string slips faster. `position` puts the bow at 6 to 20% of the string. `pressure` goes from the least to the most pull that keeps the note on its pitch there, so there is no setting at which it croaks or whistles. On a real string both exist, and a hard pressed note goes a little flat.
+- **The string is as wide at every place of the bow.** On a real one a bow near the bridge is louder.
+- **The clarinet** has a reed that lets in less air the further the breath shuts it, after [Taillard and Kergomard](https://arxiv.org/abs/1307.6325) (2015). Its even overtones are 60 dB or more below the pitch. A real one has more of them, from its bell and its holes.
+- **The flute** has a jet of air whose edge is off its middle, as in Fletcher and Douglas (1980), which makes the even overtones. Blown harder it gets brighter, but never jumps an octave up as a real one does.
+- **Both start in motion**, as after a perfect attack. The note is on its pitch from the first wave on.
+
+`pressure` and `breath` can move, as in `.pressure(lfo(1))`. In a song `position` is set for a note or a bar. Played by hand it can be turned while the note sounds.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
