@@ -1,22 +1,6 @@
 //! The six-operator FM synth, next to its formula worked out in twice the precision.
 
-#![allow(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, and helpers that read like a plan"
-)]
-
-mod common;
-
-use common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
+use crate::common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
 

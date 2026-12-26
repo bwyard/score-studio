@@ -1,22 +1,6 @@
 //! What makes the reese, the 808 bass, the donk, the noise, the hoover, the sync lead and the piano what they are.
 
-#![allow(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, and helpers that read like a plan"
-)]
-
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, track};
 use score_engine::Engine;
 use serde_json::{Value, json};
 

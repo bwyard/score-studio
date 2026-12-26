@@ -32,6 +32,8 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | A dependency with a known hole or an unsuitable licence | `cargo xtask deny` |
 | A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver |
 
+The tests of the engine are one program, `crates/score-engine/tests/engine`, with a file for each subject. A new file is a `mod` in its `main.rs`. As programs of their own each had to be linked after every change, and mutation tests do that hundreds of times. `audio_thread.rs` stays apart, because it counts what the whole program allocates.
+
 ## What no test covers
 
 - **Whether it sounds good.** The tests check numbers. Someone has to listen: `pnpm render` writes any song to a file.
@@ -52,8 +54,8 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 
 CI runs the same commands. Once a week it fuzzes for half an hour and mutates everything.
 
-When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test commands`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
+When the engine learns something new, run `SCORE_UPDATE=1 cargo test -p score-engine --test engine commands::`, then `pnpm generate`, and the pages stop saying that it does nothing yet.
 
-After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test songs --test timbres` and read the diff in `fixtures/balance.json` and `fixtures/timbres.json`. They are in decibels per frequency band.
+After an intended change to how something sounds, run `SCORE_UPDATE=1 cargo test -p score-engine --test engine -- songs:: timbres::` and read the diff in `fixtures/balance.json` and `fixtures/timbres.json`. They are in decibels per frequency band.
 
 A random plan that failed is stored in `properties.proptest-regressions` and tried first from then on. Commit it. A plan that crashed the fuzz target becomes a test.

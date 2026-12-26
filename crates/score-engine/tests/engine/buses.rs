@@ -1,24 +1,6 @@
 //! Tracks that play into buses, and send to them.
 
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failure here is a failed test"
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::needless_pass_by_value,
-    clippy::unnecessary_box_returns,
-    reason = "small known numbers, and helpers that read like a plan"
-)]
-
-mod common;
-
-use common::{SAMPLE_RATE, at, bar, frames, peak, plan, track};
+use crate::common::{SAMPLE_RATE, at, bar, frames, peak, plan, track};
 use score_engine::{Engine, Sounds, prepare};
 use serde_json::{Value, json};
 
