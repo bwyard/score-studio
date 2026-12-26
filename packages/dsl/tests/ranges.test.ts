@@ -49,7 +49,7 @@ describe('an error', () => {
 
   it.each([
     ['a function', () => 128, 'a function'],
-    ['a list', [128], 'a list or an object'],
+    ['a list', [128], 'a list'],
     ['a text of 40', 'x'.repeat(40), `'${'x'.repeat(40)}'`],
     ['a longer text', 'x'.repeat(41), `'${'x'.repeat(40)}…'`],
   ])('is short for %s', (_name, value, shown) => {
