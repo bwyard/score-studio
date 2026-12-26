@@ -195,10 +195,6 @@ impl Sounding {
             goes_on && self.level > 0.0,
         )
     }
-
-    fn cut(self) -> Self {
-        Self { cut: true, ..self }
-    }
 }
 
 /// Slot of a bus.
@@ -223,8 +219,8 @@ struct Route {
 /// The ways out of a track in this bar, and as many from before that are fading.
 const ROUTES: usize = 2 * (MAX_SENDS + 1);
 
-/// What one track is playing. Outlives the bar it came from.
-#[derive(Clone, Copy, Debug)]
+/// What one track is playing. Outlives the bar it came from. Changed in place, because its voices are large.
+#[derive(Clone, Debug)]
 struct Slot {
     id: u64,
     /// Its place in the bar, unless it only rings out.
@@ -316,66 +312,56 @@ impl Slot {
     }
 
     /// Keep whatever is still sounding, at the level it has now.
-    fn leave_bar(self) -> Self {
-        let end = self.mix.fade[1];
-        Self {
-            track: None,
-            mix: Mix {
-                fade: [end; 2],
-                ..self.mix
-            },
-            ducking: self.ducking.leave_bar(),
-            // After a bar without the track, it has nothing to slide from.
-            heights: if self.track.is_some() {
-                self.heights
-            } else {
-                Heights::NONE
-            },
-            ..self
+    fn leave_bar(&mut self) {
+        self.mix.fade = [self.mix.fade[1]; 2];
+        self.ducking = self.ducking.leave_bar();
+        // After a bar without the track, it has nothing to slide from.
+        if self.track.take().is_none() {
+            self.heights = Heights::NONE;
         }
     }
 
-    fn enter_bar(self, place: usize, track: &Track, now: Now) -> Self {
+    fn enter_bar(&mut self, place: usize, track: &Track, now: Now) {
         let same_track = self.id == track.id;
-        let kept = if same_track { self } else { Self::EMPTY };
-        let kind = Some(discriminant(&track.usual.instrument));
-        Self {
-            id: track.id,
-            track: Some(place),
-            mix: track.mix,
-            motion: kept.motion.renewed(),
-            choke_group: track.choke_group,
-            is_bus: track.usual.instrument == Instrument::Bus,
-            ducking: kept
-                .ducking
-                .enter_bar(track.duck, same_track, now.sample, now.sample_rate),
-            // A track takes its level with its first note, but a bus has none.
-            gain: if track.usual.instrument == Instrument::Bus && !same_track {
-                track.mix.level.map(|level| level * track.mix.fade[0])
-            } else {
-                kept.gain
-            },
-            kind,
-            // Another instrument has nothing to slide from.
-            heights: if kept.kind == kind {
-                kept.heights
-            } else {
-                Heights::NONE
-            },
-            ..kept
+        if !same_track {
+            *self = Self::EMPTY;
         }
+        self.id = track.id;
+        self.track = Some(place);
+        self.mix = track.mix;
+        self.motion = self.motion.renewed();
+        self.choke_group = track.choke_group;
+        self.is_bus = track.usual.instrument == Instrument::Bus;
+        self.ducking = self
+            .ducking
+            .enter_bar(track.duck, same_track, now.sample, now.sample_rate);
+        // A track takes its level with its first note, but a bus has none.
+        if self.is_bus && !same_track {
+            self.gain = track.mix.level.map(|level| level * track.mix.fade[0]);
+        }
+        // Another instrument has nothing to slide from.
+        let kind = Some(discriminant(&track.usual.instrument));
+        if self.kind != kind {
+            self.heights = Heights::NONE;
+        }
+        self.kind = kind;
     }
 
     fn routes(&self) -> impl Iterator<Item = &Route> + Clone {
         self.routes.iter().take(self.routed)
     }
 
-    /// Point it at the buses its track plays into. The ways it no longer goes fade out, and new ones fade in unless the
+    /// The ways to the buses its track plays into, and how many there are. The ones no longer has fade out, and new ones fade in unless the
     /// track is `idle`. Without a track, its last sound still goes where it went, as long as that is there.
-    fn connect(self, track: Option<&Track>, idle: bool, slots: &[Self]) -> Self {
+    fn connect(
+        &self,
+        track: Option<&Track>,
+        idle: bool,
+        slots: &[Self],
+    ) -> ([Route; ROUTES], usize) {
         let before = self.routes().filter_map(|route| route.found(slots));
         let Some(track) = track else {
-            return self.with_routes(before);
+            return first_of(before);
         };
         let main = Route {
             to: track.out.and_then(|id| Bus::find(id, slots)),
@@ -406,21 +392,7 @@ impl Slot {
             },
             ..route
         });
-        self.with_routes(new.chain(old))
-    }
-
-    fn with_routes(self, wanted: impl Iterator<Item = Route>) -> Self {
-        let mut routes = [Route::NONE; ROUTES];
-        let mut count = 0;
-        for (place, route) in routes.iter_mut().zip(wanted) {
-            *place = route;
-            count += 1;
-        }
-        Self {
-            routes,
-            routed: count,
-            ..self
-        }
+        first_of(new.chain(old))
     }
 
     fn target(&self, moment: Moment) -> [f32; 2] {
@@ -436,65 +408,38 @@ impl Slot {
     }
 
     /// Tracks of a choke group that hit together sound together.
-    fn cut_before(self, sample: u64) -> Self {
-        let cut = |voice: Sounding| {
-            if voice.since < sample {
-                voice.cut()
-            } else {
-                voice
-            }
-        };
-        Self {
-            voices: self.voices.map(|voice| voice.map(cut)),
-            ..self
+    fn cut_before(&mut self, sample: u64) {
+        for voice in self.voices.iter_mut().flatten() {
+            voice.cut |= voice.since < sample;
         }
     }
 
-    fn cut_from(self, order: u32) -> Self {
-        let cut = |voice: Sounding| {
-            if voice.order <= order {
-                voice.cut()
-            } else {
-                voice
-            }
-        };
-        Self {
-            voices: self.voices.map(|voice| voice.map(cut)),
-            ..self
+    fn cut_from(&mut self, order: u32) {
+        for voice in self.voices.iter_mut().flatten() {
+            voice.cut |= voice.order <= order;
         }
     }
 
-    /// Glide the held note into this one, if there is one.
-    fn slide(self, event: &Event, instrument: &Instrument, now: Now) -> Option<Self> {
-        let (place, glided) = self.voices.iter().enumerate().find_map(|(place, voice)| {
-            let held = voice.filter(|voice| !voice.cut)?;
-            let voice = held
-                .voice
-                .slide_to(event.note, instrument, now.sample_rate)?;
-            let glided = Sounding {
-                voice,
-                since: now.sample,
-                next_touch: event.touch,
-                ..held
+    /// Glide the held note into this one. False when there is none.
+    fn slide(&mut self, event: &Event, instrument: &Instrument, now: Now) -> bool {
+        let mut held = self.voices.iter_mut().flatten().filter(|held| !held.cut);
+        held.any(|held| {
+            let glided = held.voice.slide_to(event.note, instrument, now.sample_rate);
+            let Some(voice) = glided else {
+                return false;
             };
-            Some((place, glided))
-        })?;
-        Some(self.with_voice(place, &glided))
-    }
-
-    fn with_voice(self, place: usize, voice: &Sounding) -> Self {
-        let mut voices = self.voices;
-        if let Some(old) = voices.get_mut(place) {
-            *old = Some(*voice);
-        }
-        Self { voices, ..self }
+            held.voice = voice;
+            held.since = now.sample;
+            held.next_touch = event.touch;
+            true
+        })
     }
 
     /// `idle` when nothing of the track can be heard, echoes included.
-    fn start(self, event: &Event, track: &Track, moment: Moment, now: Now, idle: bool) -> Self {
+    fn start(&mut self, event: &Event, track: &Track, moment: Moment, now: Now, idle: bool) {
         let Manner { instrument, glide } = track.manner(event);
         let Some(voice) = instrument.start(event.note) else {
-            return self;
+            return;
         };
         let samples = whole(f64::from(glide * now.sample_rate));
         let (heights, from) = height(event.note, instrument).map_or((self.heights, 1.0), |hz| {
@@ -503,29 +448,27 @@ impl Slot {
         let bend = Bend::new(event.note.bend, from, samples);
         let order = self.notes.wrapping_add(1);
         // A silent track takes its level at once, so the front of the note is not softened.
-        let gain = if idle { self.target(moment) } else { self.gain };
-        let slot = self.cut_from(order.saturating_sub(instrument.most_notes()));
-        let place = slot
+        if idle {
+            self.gain = self.target(moment);
+        }
+        self.heights = heights;
+        self.notes = order;
+        self.cut_from(order.saturating_sub(instrument.most_notes()));
+        let oldest = self
             .voices
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, voice)| voice.map_or(0, |voice| voice.order))
-            .map_or(0, |(place, _)| place);
-        let new = Sounding {
-            voice,
-            order,
-            since: now.sample,
-            level: 1.0,
-            cut: false,
-            touch: event.touch,
-            next_touch: event.touch,
-            bend,
-        };
-        Self {
-            gain,
-            heights,
-            notes: order,
-            ..slot.with_voice(place, &new)
+            .iter_mut()
+            .min_by_key(|voice| voice.as_ref().map_or(0, |voice| voice.order));
+        if let Some(place) = oldest {
+            *place = Some(Sounding {
+                voice,
+                order,
+                since: now.sample,
+                level: 1.0,
+                cut: false,
+                touch: event.touch,
+                next_touch: event.touch,
+                bend,
+            });
         }
     }
 
@@ -747,7 +690,7 @@ impl Engine {
     fn enter_bar(mut self) -> Self {
         let now = self.now();
         for slot in &mut self.slots {
-            *slot = slot.leave_bar();
+            slot.leave_bar();
         }
         // The last bar may have had more tracks.
         for place in &mut self.places {
@@ -798,22 +741,18 @@ impl Engine {
     /// Find the slots of the buses, and point every track at the ones it plays into.
     fn connect(mut self) -> Self {
         for place in 0..SLOTS {
-            let (Some(slot), Some(chain)) =
-                (self.slots.get(place).copied(), self.chains.get(place))
-            else {
+            let (Some(slot), Some(chain)) = (self.slots.get(place), self.chains.get(place)) else {
                 continue;
             };
             let is_quiet = slot.is_silent() && !chain.is_ringing();
             let idle = slot.routed == 0 || (is_quiet && !slot.is_bus);
             let track = slot.track.and_then(|track| self.bar.tracks.get(track));
-            let connected = slot.connect(track, idle, &self.slots);
+            let (routes, count) = slot.connect(track, idle, &self.slots);
             // One that was a bus before may still echo.
             let is_sounding = slot.is_sounding || (!slot.is_bus && !is_quiet);
             if let Some(slot) = self.slots.get_mut(place) {
-                *slot = Slot {
-                    is_sounding,
-                    ..connected
-                };
+                slot.is_sounding = is_sounding;
+                (slot.routes, slot.routed) = (routes, count);
             }
         }
         // Those that ring out come first, in the order they had, because they may play into one that stays.
@@ -860,48 +799,39 @@ impl Engine {
         let (Some(place), Some(track)) = (place, self.bar.tracks.get(event.track)) else {
             return self;
         };
-        let (Some(slot), Some(chain)) = (self.slots.get(place).copied(), self.chains.get(place))
-        else {
-            return self;
-        };
         let now = self.now();
-        if slot.choke_group.is_some() {
+        let choking = self
+            .slots
+            .get(place)
+            .and_then(|slot| slot.choke_group.map(|group| (slot.id, group)));
+        if let Some((id, group)) = choking {
             self.slots
                 .iter_mut()
-                .filter(|other| other.id != slot.id && other.choke_group == slot.choke_group)
-                .for_each(|other| *other = other.cut_before(now.sample));
+                .filter(|other| other.id != id && other.choke_group == Some(group))
+                .for_each(|other| other.cut_before(now.sample));
         }
         for other in &mut self.slots {
             if other.ducking.follows(event.track) {
                 other.ducking = other.ducking.hit(self.sample);
             }
         }
-        let Some(slot) = self.slots.get(place).copied() else {
+        let (Some(slot), Some(chain)) = (self.slots.get_mut(place), self.chains.get(place)) else {
             return self;
         };
-        let slot = Slot {
-            motion: Moving::starting(&track.movements, moment),
-            ..slot
-        };
+        slot.motion = Moving::starting(&track.movements, moment);
         let idle = slot.is_silent() && !chain.is_ringing();
         let next_touch = if track.usual.instrument.has_filter() {
             Touch::PLAIN
         } else {
             event.touch
         };
-        let slot = Slot {
-            touch: if idle { next_touch } else { slot.touch },
-            next_touch,
-            ..slot
-        };
-        let playing = slot
-            .slide(event, &track.manner(event).instrument, now)
-            .unwrap_or_else(|| slot.start(event, track, moment, now, idle));
-        if let Some(old) = self.slots.get_mut(place) {
-            *old = Slot {
-                is_sounding: true,
-                ..playing
-            };
+        if idle {
+            slot.touch = next_touch;
+        }
+        slot.next_touch = next_touch;
+        slot.is_sounding = true;
+        if !slot.slide(event, &track.manner(event).instrument, now) {
+            slot.start(event, track, moment, now, idle);
         }
         self
     }
@@ -1095,6 +1025,17 @@ fn in_order(buses: &[Option<usize>; SLOTS], slots: &[Slot]) -> [Option<usize>; S
     })
 }
 
+/// As many routes as there is room for, and how many those are.
+fn first_of(wanted: impl Iterator<Item = Route>) -> ([Route; ROUTES], usize) {
+    let mut routes = [Route::NONE; ROUTES];
+    let mut count = 0;
+    for (place, route) in routes.iter_mut().zip(wanted) {
+        *place = route;
+        count += 1;
+    }
+    (routes, count)
+}
+
 fn enter(
     slots: &mut [Slot],
     chains: &mut [Chain],
@@ -1104,7 +1045,7 @@ fn enter(
     now: Now,
 ) {
     if let (Some(slot), Some(chain)) = (slots.get_mut(place), chains.get_mut(place)) {
-        *slot = slot.enter_bar(index, track, now);
+        slot.enter_bar(index, track, now);
         let wanted = std::mem::take(&mut track.effects);
         (*chain, track.effects) = std::mem::take(chain).enter_bar(wanted, same_track);
     }

@@ -94,3 +94,27 @@ fn a_render_goes_on_past_the_bar_line() {
     assert_eq!(number, 1);
     assert_same(&play(96_000).0, &long[..96_000], "the first bar");
 }
+
+/// Half of what the thread of an audio device can count on. Copies of whole tracks do not fit.
+#[test]
+fn it_plays_on_a_small_stack() {
+    let bars: Vec<_> = (0..=BARS).map(|n| bar(&everything(n))).collect();
+    let play = move || {
+        let mut bars = bars.into_iter();
+        let mut engine = Engine::new(bars.next().expect("a bar"), SAMPLE_RATE);
+        for next in bars {
+            engine = play_bar(engine, || 256, Engine::render)
+                .1
+                .next_bar(Some(next))
+                .0;
+        }
+        engine.bar_number()
+    };
+    let thread = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(play);
+    assert_eq!(
+        thread.expect("a thread").join().expect("the last bar"),
+        BARS
+    );
+}
