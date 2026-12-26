@@ -49,6 +49,7 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `piano` | a bright, short piano, as in house | [`Piano`](#pianopitch) |
 | `bowed` | a string under a bow: violin, viola, cello or double bass | [`Bowed`](#bowedpitch) |
 | `blown` | a pipe that is blown: flute or clarinet | [`Blown`](#blownpitch) |
+| `rain` | rain, from single drops to a downpour | [`Rain`](#rainpitch) |
 | `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
@@ -1607,6 +1608,36 @@ Blown('d5@2 a4 f5').breath(0.7).air(0.6)
 Blown('d3 - a3 -').sound('clarinet').breath(0.2)
 ```
 
+### `Rain(pitch?)`
+
+Rain: drops that fall by chance around a pitch, each a short tone or a click. A note is a shower, and the same song has the same drops every time.
+
+In a live song it is `rain`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options. `'a5'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `density` | `.density()` | How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `spread` | `.spread()` | How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it. | `0.3` |
+| `ring` | `.ring()` | How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself. | `0.5` |
+| `brightness` | `.brightness()` | How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself. | `0.5` |
+| `envelope` |  | How each shower swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.002` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
+
+```js
+Rain('a5@16').density(0.8).spread(0.7).room(0.4)
+Rain('e6@8 b5@8').density(0.3).ring(0.8)
+```
+
 ### `Pad(pitch?)`
 
 Slow, soft chords.
@@ -3003,8 +3034,8 @@ synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure and
-breath multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
+where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure,
+breath, density and spread multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
 
 ### `.wobble(perBar, depth?)`
 
