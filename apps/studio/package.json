@@ -23,6 +23,7 @@
     "@codemirror/view": "^6.44.4",
     "@lezer/highlight": "^1.2.5",
     "@score/perform": "workspace:*",
+    "@score/reference": "workspace:*",
     "@score/studio": "workspace:*",
     "@score/ui": "workspace:*",
     "@tauri-apps/api": "^2.13.0",

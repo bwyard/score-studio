@@ -7,8 +7,8 @@ import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import type { Place, TextChange } from '@score/studio'
-import { songHelp } from './help.js'
-import type { SongHelp } from './help.js'
+import { explainHere, helpIn, writeInto } from './help.js'
+import type { Insertion, SongHelp } from './help.js'
 import { look } from './look.js'
 import { light, marks, pointOut } from './marks.js'
 import { asVersion, lineNow, markVersion, varied, versions } from './versions.js'
@@ -32,6 +32,12 @@ export type SongEditor = {
   /** Put the cursor on a line of a version. */
   readonly goTo: (version: number, line: number) => void
   readonly focus: () => void
+  /** Where the cursor is, in characters from the start. */
+  readonly cursor: () => number
+  /** Say what the word by the cursor does. */
+  readonly explain: () => void
+  /** Write something at the cursor, or on a line of its own below it. */
+  readonly insert: (insertion: Insertion) => void
 }
 
 export type SongEditorOptions = {
@@ -40,12 +46,16 @@ export type SongEditorOptions = {
   readonly label: string
   readonly onedit: () => void
   readonly help?: SongHelp
+  /** Somebody wants to read all about a word. */
+  readonly onmore?: (id: string) => void
 }
+
+const nobody = (): void => undefined
 
 /** Tab is not here, because it leaves the editor. */
 const keys = keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap])
 
-const extensionsFor = ({ label, onedit, help }: SongEditorOptions): Extension => [
+const extensionsFor = ({ label, onedit, help, onmore = nobody }: SongEditorOptions): Extension => [
   lineNumbers(), highlightActiveLineGutter(), history(), indentOnInput(), bracketMatching(), closeBrackets(), search(), keys,
   javascriptLanguage, look, versions, marks,
   EditorView.lineWrapping,
@@ -53,8 +63,19 @@ const extensionsFor = ({ label, onedit, help }: SongEditorOptions): Extension =>
   EditorView.updateListener.of(({ docChanged, transactions }) => {
     if (docChanged && transactions.length > 0) onedit()
   }),
-  ...(help === undefined ? [] : [songHelp(help)]),
+  ...(help === undefined ? [] : [helpIn(help, onmore)]),
 ]
+
+/** Where something goes, and what is written there. A dot that is there already is not written again. */
+const placeFor = ({ doc, selection }: EditorState, insertion: Insertion): readonly [Place, Insertion] => {
+  const { from, to, head } = selection.main
+  if (insertion.isLine !== true) {
+    const isDotted = insertion.text.startsWith('.') && doc.sliceString(from - 1, from) === '.'
+    return [{ from: isDotted ? from - 1 : from, to }, insertion]
+  }
+  const line = doc.lineAt(head)
+  return line.text.trim() === '' ? [line, insertion] : [{ from: line.to, to: line.to }, { ...insertion, text: `\n${insertion.text}` }]
+}
 
 /**
  * Make an editor for songs.
@@ -103,5 +124,8 @@ export const createSongEditor = (options: SongEditorOptions): SongEditor => {
       view.focus()
     },
     focus: () => { view.focus() },
+    cursor: () => view.state.selection.main.head,
+    explain: () => { if (options.help !== undefined) explainHere(view, options.help, options.onmore ?? nobody) },
+    insert: insertion => { writeInto(view, ...placeFor(view.state, insertion)) },
   }
 }

@@ -1,5 +1,5 @@
 /** What a key does. */
-export type Action = 'run' | 'stop' | 'panic' | 'new' | 'open' | 'save' | 'saveAs' | 'keys'
+export type Action = 'run' | 'stop' | 'panic' | 'new' | 'open' | 'save' | 'saveAs' | 'keys' | 'explain' | 'guide'
 
 /** A key, always pressed together with Ctrl, or Cmd on a Mac, unless it is one that types nothing. */
 export type Combination = { readonly key: string; readonly shift?: true; readonly alone?: true }
@@ -20,6 +20,8 @@ export const SHORTCUTS: ReadonlyArray<Shortcut> = [
   { action: 'save', about: 'Save', keys: [{ key: 's' }] },
   { action: 'saveAs', about: 'Save as another file', keys: [{ key: 's', shift: true }] },
   { action: 'new', about: 'New song', keys: [{ key: 'n' }] },
+  { action: 'explain', about: 'Say what the word by the cursor does', keys: [{ key: 'F2', alone: true }] },
+  { action: 'guide', about: 'Open the guide, at the word by the cursor', keys: [{ key: 'F2', shift: true, alone: true }] },
   { action: 'keys', about: 'Show these keys', keys: [{ key: 'F1', alone: true }] },
 ]
 

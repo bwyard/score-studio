@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createSongEditor } from '../src/editor/editor.js'
 import type { SongEditorOptions } from '../src/editor/editor.js'
-import type { Suggestion } from '../src/editor/help.js'
+import type { About, Suggestion } from '../src/editor/help.js'
 import { asVersion, lineNow, markVersion, placesNow, varied, versions } from '../src/editor/versions.js'
 
 const mounted: Array<() => void> = []
@@ -92,19 +92,24 @@ describe('the editor', () => {
     expect(editor.text()).toBe('cb')
   })
 
-  const drum = { word: 'kick', insert: "kick('')", cursor: 6, short: 'a drum', about: 'A low drum.' }
+  const drum = { word: 'kick', insert: "kick('')", cursor: 6, short: 'a drum', details: { texts: ['A low drum, as in `x*4`.'], example: "kick('x*4')" } }
   const helpWith = (word: Suggestion, back = 1) => ({
     suggest: vi.fn((_: string, at: number) => ({ from: at - back, to: at, words: [word] })),
-    explain: () => ({ from: 0, to: 4, text: 'A low drum.' }),
+    explain: vi.fn((): About | undefined => ({ from: 0, to: 4, id: 'kick', title: 'kick', texts: ['A low drum.'], warning: 'It does nothing here.' })),
   })
+  const announced = (): string => page.getByRole('textbox', { name: 'Song' }).element().closest('.cm-editor')?.querySelector('[aria-live]')?.textContent ?? ''
 
   it('offers words and writes the one that somebody goes to, with the cursor where it is needed', async () => {
     const help = helpWith(drum)
     const editor = show('', { help })
     await userEvent.keyboard('k')
     await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
-    expect(help.suggest).toHaveBeenCalledWith('k', 1)
-    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(help.suggest).toHaveBeenCalledWith('k', 1, false)
+    expect(announced()).toBe('1 suggestion')
+    await expect.element(page.getByText('A low drum, as in x*4.')).not.toBeInTheDocument()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(page.getByText('A low drum, as in x*4.')).toBeVisible()
+    await userEvent.keyboard('{Enter}')
     expect(editor.text()).toBe("kick('')")
     await userEvent.keyboard('x')
     expect(editor.text()).toBe("kick('x')")
@@ -116,6 +121,47 @@ describe('the editor', () => {
     await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
     await userEvent.keyboard('{Enter}')
     expect(editor.text()).toBe('k\n')
+  })
+
+  it('can be asked for words, and says so to what knows them', async () => {
+    const help = helpWith(drum, 0)
+    show('', { help })
+    await userEvent.keyboard('{Control>} {/Control}')
+    await expect.element(page.getByRole('option', { name: /^kick/ })).toBeVisible()
+    expect(help.suggest).toHaveBeenCalledWith('', 0, true)
+  })
+
+  it('explains the word by the cursor until somebody goes on, and leads to more', async () => {
+    const onmore = vi.fn()
+    const help = helpWith(drum)
+    const editor = show('kick()', { help, onmore })
+    editor.explain()
+    await expect.element(page.getByText('A low drum.')).toBeVisible()
+    expect(announced()).toBe('kick. A low drum. It does nothing here.')
+    await page.getByRole('button', { name: 'Read more' }).click()
+    expect(onmore).toHaveBeenCalledWith('kick')
+    editor.focus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByText('A low drum.')).not.toBeInTheDocument()
+    help.explain.mockReturnValue(undefined)
+    editor.explain()
+    await expect.element(page.getByText(/Put the cursor on a word/)).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(page.getByText(/Put the cursor on a word/)).not.toBeInTheDocument()
+  })
+
+  it('inserts at the cursor, or on a line of its own', () => {
+    const editor = show("kick('x').\n\nhat('x')")
+    editor.goTo(editor.mark(1).length === 0 ? 0 : 1, 1)
+    editor.insert({ text: 'a = 1', isLine: true })
+    expect(editor.text()).toBe("kick('x').\na = 1\n\nhat('x')")
+    editor.goTo(1, 2)
+    editor.insert({ text: 'b = 2', isLine: true })
+    expect(editor.text()).toBe("kick('x').\na = 1\nb = 2\nhat('x')")
+    editor.open("kick('x').")
+    editor.insert({ text: 'vol()', cursor: 4 })
+    expect(editor.text()).toBe("vol()kick('x').")
+    expect(editor.cursor()).toBe(4)
   })
 
   it('imports a word that the song has not imported yet', async () => {

@@ -122,6 +122,9 @@ importers:
       '@score/perform':
         specifier: workspace:*
         version: link:../../packages/perform
+      '@score/reference':
+        specifier: workspace:*
+        version: link:../../packages/reference
       '@score/studio':
         specifier: workspace:*
         version: link:../../packages/studio

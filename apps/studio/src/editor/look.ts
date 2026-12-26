@@ -44,12 +44,30 @@ const theme = EditorView.theme({
   '.cm-searchMatch': { backgroundColor: 'transparent', outline: '1px solid var(--color-input)' },
   '.cm-searchMatch.cm-searchMatch-selected': { outline: '2px solid var(--color-foreground)' },
   '.cm-tooltip': { color: 'var(--color-popover-foreground)', backgroundColor: 'var(--color-popover)', border: '1px solid var(--color-border)', borderRadius: '4px' },
-  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { minWidth: 'min(18rem, 100vw - 1rem)', maxWidth: 'min(26rem, 100vw - 1rem)', maxHeight: 'min(15rem, 40vh)', padding: '0.25rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.875rem' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { display: 'flex', alignItems: 'baseline', gap: '0.75rem', padding: '0.2rem 0.75rem', lineHeight: '1.25rem' },
+  '.cm-tooltip-autocomplete .cm-completionLabel': { flexShrink: '0', color: 'var(--color-code-call)' },
+  '.cm-tooltip-autocomplete .cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700' },
+  '.cm-tooltip-autocomplete .cm-completionDetail': { flex: '1', minWidth: '0', marginLeft: '0', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: 'normal', fontSize: '0.75rem', color: 'var(--color-muted-foreground)' },
+  '.cm-sort': { flexShrink: '0', fontSize: '0.75rem', color: 'var(--color-muted-foreground)' },
+  '.cm-unfit .cm-completionLabel': { color: 'var(--color-muted-foreground)' },
+  '.cm-unfit .cm-sort': { color: 'var(--color-destructive)' },
+  '.cm-tooltip.cm-completionInfo': { width: '22rem', padding: '0', overflow: 'auto', whiteSpace: 'normal' },
   '.cm-tooltip-autocomplete ul li[aria-selected]': { color: 'var(--color-foreground)', backgroundColor: 'var(--color-muted)', outline: '1px solid var(--color-input)' },
-  '.cm-about': { maxWidth: '26rem', padding: '0.5rem 0.75rem', fontSize: '0.8125rem', whiteSpace: 'pre-wrap' },
+  '.cm-about': { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.375rem', maxWidth: 'min(26rem, 100vw - 1rem)', padding: '0.5rem 0.75rem', fontFamily: 'var(--font-sans)', fontSize: '0.8125rem', lineHeight: '1.25rem' },
+  '.cm-about :is(p, pre)': { margin: '0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+  '.cm-about :is(strong, pre)': { fontWeight: '400', color: 'var(--color-code-call)' },
+  '.cm-about code': { fontFamily: 'inherit', color: 'var(--color-code-pattern)' },
+  '.cm-about .cm-warning': { color: 'var(--color-destructive)' },
+  '.cm-about button': { minHeight: '1.5rem', padding: '0', color: 'inherit', backgroundColor: 'transparent', border: 'none', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', cursor: 'pointer' },
+  // In a low window the details need the room beside the list.
+  '@media (min-width: 40rem) and (max-height: 32rem)': {
+    '.cm-tooltip.cm-tooltip-autocomplete > ul': { maxWidth: '19rem' },
+  },
   '@media (forced-colors: active)': {
     '.cm-lit': { forcedColorAdjust: 'none', color: 'HighlightText', backgroundColor: 'Highlight', boxShadow: 'none' },
     '.cm-wrong': { borderLeft: '3px solid' },
+    '.cm-tooltip-autocomplete ul li[aria-selected]': { outline: '2px solid Highlight', outlineOffset: '-2px' },
   },
 }, { dark: true })
 
