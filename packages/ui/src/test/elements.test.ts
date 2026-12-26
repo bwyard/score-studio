@@ -6,6 +6,7 @@ import { Alert, Button, Keys, LiveRegion, Toggle } from '../index.js'
 import { expectAccessible } from './accessible.js'
 import MenuHarness from './MenuHarness.svelte'
 import PanelHarness from './PanelHarness.svelte'
+import TooltipHarness from './TooltipHarness.svelte'
 
 const words = (text: string) => createRawSnippet(() => ({ render: () => `<span>${text}</span>` }))
 
@@ -43,6 +44,27 @@ describe('Toggle', () => {
     await render(Toggle, { pressed, 'aria-label': 'Mute kick', children: words('M') })
     await expect.element(page.getByRole('button', { name: 'Mute kick' })).toHaveAttribute('aria-pressed', String(pressed))
     await expectAccessible()
+  })
+})
+
+describe('Tooltip', () => {
+  it('explains a button to the mouse and the keyboard, goes with Escape, and leaves the button working', async () => {
+    const onclick = vi.fn()
+    await render(TooltipHarness, { onclick })
+    const button = page.getByRole('button', { name: 'Mute kick' })
+    const words = page.getByText('Mute: silence this track')
+
+    await userEvent.tab()
+    await expect.element(button).toHaveFocus()
+    await expect.element(words).toBeVisible()
+    await expectAccessible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(words).not.toBeInTheDocument()
+
+    await button.hover()
+    await expect.element(words).toBeVisible()
+    await button.click()
+    expect(onclick).toHaveBeenCalledOnce()
   })
 })
 

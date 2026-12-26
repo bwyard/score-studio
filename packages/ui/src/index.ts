@@ -11,3 +11,7 @@ export { default as DropdownMenuTrigger } from './sparks/DropdownMenuTrigger.sve
 export { default as Keys } from './sparks/Keys.svelte'
 export { default as LiveRegion } from './sparks/LiveRegion.svelte'
 export { default as Toggle } from './sparks/Toggle.svelte'
+export { default as Tooltip } from './sparks/Tooltip.svelte'
+export { default as TooltipContent } from './sparks/TooltipContent.svelte'
+export { default as TooltipProvider } from './sparks/TooltipProvider.svelte'
+export { default as TooltipTrigger } from './sparks/TooltipTrigger.svelte'
