@@ -42,19 +42,22 @@ export const placeAt = (code: string, position: number): Place | undefined => {
   return { song, cursor: cursorAt(code, song.tokens, position) }
 }
 
-type Read = { readonly comments: ReadonlyArray<Token>; readonly song: Song }
+type Read = { readonly code: string; readonly comments: ReadonlyArray<Token>; readonly song: Song }
 
-/** The last song. An editor asks for completions and for help at the same moment. */
-const LAST = new Map<string, Read>()
+const readNew = (code: string): Read => {
+  const all = tokensOf(code)
+  return { code, comments: all.filter(({ kind }) => kind === 'comment'), song: readSong(all.filter(({ kind }) => kind !== 'comment')) }
+}
+
+/**
+ * The last song. An editor asks for completions and for help at the same moment. It is no `Map`, because an emptied one
+ * holds on to the songs before for a while, and collecting them took longer than reading a song.
+ */
+const last: { read: Read } = { read: readNew('') }
 
 const readCode = (code: string): Read => {
-  const last = LAST.get(code)
-  if (last !== undefined) return last
-  const all = tokensOf(code)
-  const read = { comments: all.filter(({ kind }) => kind === 'comment'), song: readSong(all.filter(({ kind }) => kind !== 'comment')) }
-  LAST.clear()
-  LAST.set(code, read)
-  return read
+  if (last.read.code !== code) last.read = readNew(code)
+  return last.read
 }
 
 /** The text around the cursor. */
