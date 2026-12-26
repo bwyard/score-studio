@@ -498,6 +498,35 @@ fn eight_notes_can_fade_at_once_and_then_the_quietest_gives_its_place_away() {
     assert!((notes.tail[0] - 0.01).abs() < 1e-3, "{:?}", notes.tail);
 }
 
+/// How loud it was and how far it has faded both count, and a note that is held is never the one.
+#[test]
+fn of_fading_notes_the_one_with_the_least_left_gives_its_place_away() {
+    let level = of_sound(
+        crate::Sound::new(vec![[0.5; 2]; 4_800]),
+        &[("loop", true.into())],
+    );
+    let hz = 261.625_58;
+    // The eighth note that fades is almost gone already, or still louder than what is left of the first.
+    for (last, goes) in [(0.04, 9), (0.5, 2)] {
+        let mut notes = LiveNotes::many(&level, 2, RATE);
+        notes.press(0, soft(hz, 0.001));
+        for velocity in [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, last, 0.6] {
+            notes.press(1, soft(hz, velocity));
+            played(&mut notes, 16);
+        }
+        assert!(notes.slots.iter().all(Option::is_some));
+        notes.press(1, soft(hz, 0.6));
+        let orders: Vec<u64> = notes
+            .slots
+            .iter()
+            .flatten()
+            .map(|note| note.order)
+            .collect();
+        assert!(!orders.contains(&goes), "{orders:?} without {goes}");
+        assert_eq!(ids(&notes), [0, 1]);
+    }
+}
+
 #[test]
 fn a_loud_note_that_faded_goes_before_a_quiet_one_that_did_not() {
     let mut notes = LiveNotes::many(&sine(), 2, RATE);
