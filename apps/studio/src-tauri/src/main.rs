@@ -8,10 +8,17 @@ mod commands;
 use score_host::{Files, Stage, open_silent, open_speakers};
 use tauri::webview::PageLoadEvent;
 use tauri::{App, Manager, RunEvent};
+use tauri_plugin_window_state::StateFlags;
 
 /// Set to `silent`, there is no sound: the engine plays for a device that is made up. For tests, and for a computer
 /// without speakers.
 const OUTPUT: &str = "SCORE_OUTPUT";
+
+/// What a window gets back when the app starts again.
+const WHERE_IT_WAS: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED)
+    .union(StateFlags::FULLSCREEN);
 
 fn stage() -> Stage {
     if std::env::var(OUTPUT).is_ok_and(|output| output == "silent") {
@@ -36,7 +43,11 @@ fn main() -> tauri::Result<()> {
                 let _ = window.set_focus();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(WHERE_IT_WAS)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::play,
