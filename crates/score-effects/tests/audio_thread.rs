@@ -65,6 +65,7 @@ fn turning_every_setting_never_allocates_or_frees() {
             reverb.jump_to(room);
             echo.jump_to(echoes);
             body.jump_to(string);
+            body.silence();
             body.strike(x);
         }
     }

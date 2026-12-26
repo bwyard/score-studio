@@ -4,23 +4,34 @@
 //! both ends: `f(n) = f(1) * n * sqrt((1 + B * n * n) / (1 + B))` (Fletcher, "Normal vibration frequencies of a stiff
 //! piano string", Journal of the Acoustical Society of America 36, 1964). With `b = B / (1 + B)` that is
 //! `f(1) * n * sqrt(1 - b + b * n * n)`: a string with whole multiples at `b = 0`, and a bar at `b = 1`.
-//! Where it is struck says how loud each mode is: `sin(pi * n * position)`.
+//! Where it is struck says how much each mode takes in: `sin(pi * n * position)`.
+//!
+//! A real body rings far louder with a held tone that it is tuned to than with noise or a hit. This one takes in less of
+//! a sound the louder it already rings next to it, and nothing at twice its level. What rings is left alone.
 //!
 //! The controls are named after those of Rings by Mutable Instruments (Emilie Gillet). The formulas are other ones.
 
 use crate::glide::{Pace, has_arrived};
 use crate::{Frame, clean, heard, mix, playable, within};
+use std::array;
 use std::f64::consts::PI;
 
-/// Modes that are worked out together, which processors do as fast as a single one.
+/// Modes that are worked out together.
 const TOGETHER: usize = 8;
 const MOST_MODES: usize = 64;
-/// While something is turned, the modes are worked out anew after this many samples, and go there in straight lines.
+/// While something is turned, the modes are worked out anew after this many samples, and go there in straight lines. A
+/// straight line cuts the corner of a turn, so a pitch that moves by octaves in a few samples takes some of the ring.
 const STRIDE: u8 = 32;
-/// Parts of the sample rate between which the highest modes fade out. Higher ones would come back as false tones.
+/// Parts of the sample rate between which a mode fades out. Higher ones would come back as false tones.
 const HIGHEST: [f64; 2] = [0.42, 0.47];
 /// How far odd modes lean to the left and even ones to the right.
 const LEAN: f64 = 0.4;
+/// How much louder than the sound that is sent through it a body gets by that sound.
+const LOUDER: f32 = 2.0;
+/// Seconds in which the level of that sound is forgotten.
+const MEMORY: f32 = 0.05;
+/// Hertz below which nothing enters. A constant offset would push the body to one side.
+const LOWEST: f32 = 5.0;
 
 type Lane = [f32; TOGETHER];
 
@@ -29,16 +40,18 @@ type Lane = [f32; TOGETHER];
 pub struct ResonatorSettings {
     /// How much is heard of the body, from 0 to 1. At 1 the sound sent through it is gone.
     pub amount: f32,
-    /// Hertz of the lowest mode, from 20 to 12,000.
+    /// Hertz of the lowest mode, from 20 to 12,000. Every mode gets softer above 0.42 of the sample rate, and is silent
+    /// from 0.47 of it on.
     pub pitch: f32,
     /// From 0 for a string, whose overtones make one note, to 1 for a bar, whose overtones are far apart.
     pub structure: f32,
-    /// How loud the overtones are and how long they stay, from 0, where they are soft and go first, to 1, where they
+    /// How much the overtones take in and how long they stay, from 0, where they are soft and go first, to 1, where they
     /// are as loud as the lowest mode and go with it.
     pub brightness: f32,
     /// Seconds until the lowest mode has fallen by 60 dB, from 0.05 to 30.
     pub length: f32,
-    /// Where it is struck, from 0 at its end for a thin sound to 1 in the middle, where every other mode is missing.
+    /// Where it is struck, from 0 at its end for a thin sound to 1 in the middle, where every other mode is missing. What
+    /// rings already does not change with it.
     pub position: f32,
 }
 
@@ -100,69 +113,90 @@ impl Turned {
     }
 }
 
+/// What all modes have in common.
+#[derive(Clone, Copy)]
+struct Body {
+    /// Of the lowest mode, as a part of the sample rate.
+    pitch: f64,
+    stiff: f64,
+    /// Goes down by this power of e in every sample, for the lowest mode.
+    fall: f64,
+    dull: f64,
+    /// Where it is struck, as a part of its length times pi.
+    place: f64,
+}
+
+impl Body {
+    fn of(turned: Turned, sample_rate: f64) -> Self {
+        let seconds = f64::from(turned.length).exp2();
+        Self {
+            pitch: f64::from(turned.pitch).exp2() / sample_rate,
+            // Slow at first, because an ear hears small stretches well.
+            stiff: f64::from(turned.structure).powi(4),
+            fall: 1_000.0_f64.ln() / (seconds * sample_rate),
+            dull: 1.0 - f64::from(turned.brightness),
+            place: PI * (0.01 + 0.49 * f64::from(turned.position)),
+        }
+    }
+
+    fn mode(&self, number: u8) -> Mode {
+        let n = f64::from(number);
+        let ratio = n * (1.0 - self.stiff + self.stiff * n * n).sqrt();
+        let pitch = self.pitch * ratio;
+        let [fading, gone] = HIGHEST;
+        // Overtones lose their energy faster, with the square of their pitch when nothing is bright.
+        let duller = ratio.powf(self.dull);
+        Mode {
+            turn: 2.0 * PI * pitch.min(gone),
+            left_over: (-self.fall * duller * duller).exp(),
+            taking: (n * self.place).sin() / duller,
+            audible: ((gone - pitch) / (gone - fading)).clamp(0.0, 1.0),
+            lean: if number % 2 == 1 { LEAN } else { -LEAN },
+        }
+    }
+}
+
+/// One mode as the settings make it.
+#[derive(Clone, Copy)]
+struct Mode {
+    turn: f64,
+    left_over: f64,
+    /// How much of a hit it takes.
+    taking: f64,
+    /// How much of it fits below half the sample rate.
+    audible: f64,
+    lean: f64,
+}
+
+impl Mode {
+    /// Its part in how loud the body is.
+    fn energy(self, audible: f64) -> f64 {
+        (self.taking * audible).powi(2) * (1.0 + LEAN * LEAN)
+    }
+}
+
 /// What some modes do in each sample.
 #[derive(Clone, Copy, Debug, Default)]
 struct Shape {
-    /// Each mode is a point that turns around 0 and comes closer to it. This is one such step.
-    across: Lane,
-    up: Lane,
-    /// How much of a sound enters. The energy that rings is never more than what came in.
+    /// Each mode is a point that turns around 0 and comes closer to it. This is one such step: how much is lost of where
+    /// it was, which is too close to 0 to be kept as what is left, and how far it goes around.
+    lost: Lane,
+    around: Lane,
+    /// How much of a sound enters. All that rings has never more energy than what came in.
     entering: Lane,
     left: Lane,
     right: Lane,
 }
 
 impl Shape {
-    fn lanes(&mut self) -> [&mut Lane; 5] {
-        [
-            &mut self.across,
-            &mut self.up,
-            &mut self.entering,
-            &mut self.left,
-            &mut self.right,
-        ]
-    }
-
     /// `sum` of every value here and in `other`.
-    fn with(mut self, mut other: Self, sum: impl Fn(f32, f32) -> f32) -> Self {
-        for (here, there) in self.lanes().into_iter().zip(other.lanes()) {
-            for (here, there) in here.iter_mut().zip(there) {
-                *here = sum(*here, *there);
-            }
-        }
-        self
-    }
-}
-
-/// One mode as the settings make it.
-struct Mode {
-    turn: f64,
-    left_over: f64,
-    level: f64,
-    /// How much of it fits below half the sample rate.
-    audible: f64,
-    is_odd: bool,
-}
-
-impl Mode {
-    fn of(number: u8, turned: Turned, sample_rate: f64) -> Self {
-        let [structure, brightness, position] =
-            [turned.structure, turned.brightness, turned.position].map(f64::from);
-        let n = f64::from(number);
-        // Slow at first, because an ear hears small stretches well.
-        let stiff = structure.powi(4);
-        let ratio = n * (1.0 - stiff + stiff * n * n).sqrt();
-        let share = f64::from(turned.pitch).exp2() * ratio / sample_rate;
-        let dull = 1.0 - brightness;
-        // Overtones lose their energy faster, with the square of their pitch when nothing is bright.
-        let seconds = f64::from(turned.length).exp2() / ratio.powf(2.0 * dull);
-        let [fading, gone] = HIGHEST;
+    fn with(&self, other: &Self, sum: impl Fn(f32, f32) -> f32) -> Self {
         Self {
-            turn: 2.0 * PI * share.min(gone),
-            left_over: 10.0_f64.powf(-3.0 / (seconds * sample_rate)),
-            level: (PI * n * (0.01 + 0.49 * position)).sin() * ratio.powf(-dull),
-            audible: ((gone - share) / (gone - fading)).clamp(0.0, 1.0),
-            is_odd: number % 2 == 1,
+            lost: each(self.lost, other.lost, &sum),
+            around: each(self.around, other.around, &sum),
+            entering: each(self.entering, other.entering, &sum),
+            left: each(self.left, other.left, &sum),
+            right: each(self.right, other.right, &sum),
         }
     }
 }
@@ -174,6 +208,8 @@ struct Bank {
     /// What each sample adds to the shape while something is turned.
     change: Shape,
     wanted: Shape,
+    /// How much of a hit enters.
+    taking: Lane,
     across: Lane,
     up: Lane,
 }
@@ -183,14 +219,23 @@ impl Bank {
     fn step(&mut self, input: f32, sides: &mut [Lane; 2]) {
         let shape = &self.shape;
         let (x, y) = (self.across, self.up);
-        let turned = each(times(x, shape.across), times(y, shape.up), |a, b| a - b);
-        self.across = each(turned, shape.entering, |a, share| heard(a + input * share));
-        self.up = each(times(x, shape.up), times(y, shape.across), |a, b| {
-            heard(a + b)
-        });
+        let lost = each(times(x, shape.lost), times(y, shape.around), |a, b| a + b);
+        let gained = each(times(x, shape.around), times(y, shape.lost), |a, b| a - b);
+        let entering = shape.entering.map(|share| input * share);
+        self.across = each(x, lost, |a, b| heard(a - b));
+        // What is heard is `up`. A sound enters right there, so that next to the body it never cancels.
+        self.up = each(each(y, gained, |a, b| a + b), entering, |a, b| heard(a + b));
         let [left, right] = sides;
         *left = each(*left, times(self.up, shape.left), |a, b| a + b);
         *right = each(*right, times(self.up, shape.right), |a, b| a + b);
+    }
+
+    fn energy(&self) -> Lane {
+        each(
+            times(self.across, self.across),
+            times(self.up, self.up),
+            |a, b| a + b,
+        )
     }
 }
 
@@ -204,6 +249,51 @@ fn each(mut a: Lane, b: Lane, sum: impl Fn(f32, f32) -> f32) -> Lane {
 
 fn times(a: Lane, b: Lane) -> Lane {
     each(a, b, |a, b| a * b)
+}
+
+/// What a sound goes through before it reaches the body.
+#[derive(Clone, Copy, Debug)]
+struct Door {
+    /// How much is left of an offset, and of the level, after each sample.
+    keeps: [f32; 2],
+    before: f32,
+    centred: f32,
+    level: f32,
+}
+
+impl Door {
+    fn at(sample_rate: f32) -> Self {
+        let keeps = |seconds: f32| (-1.0 / (seconds * sample_rate)).exp();
+        Self {
+            keeps: [
+                keeps((std::f32::consts::TAU * LOWEST).recip()),
+                keeps(MEMORY),
+            ],
+            before: 0.0,
+            centred: 0.0,
+            level: 0.0,
+        }
+    }
+
+    /// How much of `input` enters a body with this much energy.
+    fn step(&mut self, input: f32, rings: f32) -> f32 {
+        let [offset, level] = self.keeps;
+        self.centred = heard(input - self.before + self.centred * offset);
+        self.before = input;
+        self.level = heard(self.level * level).max(self.centred.abs());
+        if self.level > 0.0 {
+            // All enters while the body is no louder than the sound, and nothing at the most.
+            let most = LOUDER * LOUDER;
+            let share = (most - rings / (self.level * self.level)) / (most - 1.0);
+            self.centred * share.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    fn empty(&mut self) {
+        (self.before, self.centred, self.level) = (0.0, 0.0, 0.0);
+    }
 }
 
 /// A body, and what still rings in it. Send a sound through it, [`strike`](Self::strike) it, or both.
@@ -226,6 +316,9 @@ pub struct Resonator {
     amount: f32,
     wanted: Turned,
     turned: Turned,
+    door: Door,
+    /// Of all modes, on the side where they are louder.
+    energy: f32,
     banks: Box<[Bank]>,
     /// Samples until the modes are worked out anew. 0 when nothing is turned.
     until_next: u8,
@@ -249,6 +342,8 @@ impl Resonator {
             amount: settings.amount,
             wanted: turned,
             turned,
+            door: Door::at(sample_rate),
+            energy: 0.0,
             banks: vec![Bank::default(); banks].into(),
             until_next: 0,
         };
@@ -257,18 +352,19 @@ impl Resonator {
         body
     }
 
-    /// Hit it. A `level` of 1 is loud, and a second hit adds to what still rings.
+    /// Hit it, with a `level` from 0 to 1, which is loud. A second hit adds to what still rings.
     pub fn strike(&mut self, level: f32) {
         let level = within(level, 0.0, 1.0);
-        for across in self.banks.iter_mut().flat_map(|bank| &mut bank.across) {
-            *across += level;
+        for bank in &mut self.banks {
+            // Not where it is heard, so that a hit begins at 0.
+            bank.across = each(bank.across, bank.taking, |a, taking| a + level * taking);
         }
     }
 
     /// Take these settings at once, without gliding. While something is heard, that clicks.
     ///
     /// Settings only glide while `step` is called. A program that stops calling it during silence calls this instead, or
-    /// the next sound begins with the old settings.
+    /// the next sound begins with the old settings. What rings stays, see [`silence`](Self::silence).
     pub fn jump_to(&mut self, settings: ResonatorSettings) {
         self.want(settings);
         self.amount = self.settings.amount;
@@ -278,19 +374,33 @@ impl Resonator {
         self.arrive();
     }
 
-    /// The next frame. The body is one, so both sides of a sound enter it together.
+    /// Stop all that rings at once. The settings stay.
+    pub fn silence(&mut self) {
+        self.door.empty();
+        self.energy = 0.0;
+        for bank in &mut self.banks {
+            bank.across = Lane::default();
+            bank.up = Lane::default();
+        }
+    }
+
+    /// The next frame. The body is one, so both sides of a sound enter it together, and what is opposite on them cancels.
     ///
-    /// A tone that the body is tuned to builds up. Beyond half of full level the body is pressed together softly, so it
-    /// never gets louder than full level.
+    /// Beyond half of full level the body is pressed together softly, so it never gets louder than full level.
     pub fn step(&mut self, input: Frame, settings: ResonatorSettings) -> Frame {
         self.want(settings);
         self.turn();
         let input = clean(input);
-        let entering = f32::midpoint(input[0], input[1]);
-        let mut sides = [[0.0; TOGETHER]; 2];
+        let entering = self
+            .door
+            .step(f32::midpoint(input[0], input[1]), self.energy);
+        let mut sides = [Lane::default(); 2];
+        let mut energy = Lane::default();
         for bank in &mut self.banks {
             bank.step(entering, &mut sides);
+            energy = each(energy, bank.energy(), |a, b| a + b);
         }
+        self.energy = energy.iter().sum::<f32>() * narrow((1.0 + LEAN) * (1.0 + LEAN));
         let body = sides.map(|side| soft(side.iter().sum()));
         mix(input, body, self.amount)
     }
@@ -336,7 +446,7 @@ impl Resonator {
             for bank in &mut self.banks {
                 bank.shape = bank
                     .wanted
-                    .with(bank.change, |wanted, change| wanted - change * left);
+                    .with(&bank.change, |wanted, change| wanted - change * left);
             }
         }
     }
@@ -347,9 +457,9 @@ impl Resonator {
         self.shape();
         self.until_next = STRIDE;
         for bank in &mut self.banks {
-            bank.change = bank
-                .wanted
-                .with(bank.shape, |wanted, now| (wanted - now) / f32::from(STRIDE));
+            bank.change = bank.wanted.with(&bank.shape, |wanted, now| {
+                (wanted - now) / f32::from(STRIDE)
+            });
         }
     }
 
@@ -361,50 +471,40 @@ impl Resonator {
 
     /// Work out every mode as the settings are now.
     fn shape(&mut self) {
-        let sample_rate = f64::from(self.sample_rate);
-        let turned = self.turned;
-        let mode = |number| Mode::of(number, turned, sample_rate);
+        let body = Body::of(self.turned, f64::from(self.sample_rate));
         let mut numbers = 1..=u8::MAX;
         let mut energy = 0.0;
         for bank in &mut self.banks {
-            let shape = &mut bank.wanted;
-            let [across, up, entering, left, right] = shape.lanes();
-            for ((((across, up), entering), left), right) in
-                across.iter_mut().zip(up).zip(entering).zip(left).zip(right)
-            {
-                let Some(number) = numbers.next() else { break };
-                let Mode {
-                    turn,
-                    left_over,
-                    level,
-                    audible,
-                    is_odd,
-                } = mode(number);
-                let level = level * audible;
-                energy += level * level * (1.0 + LEAN * LEAN);
-                let lean = if is_odd { LEAN } else { -LEAN };
-                *across = narrow(turn.cos() * left_over);
-                *up = narrow(turn.sin() * left_over);
-                *entering = narrow((1.0 - left_over * left_over).sqrt());
-                *left = narrow(level * (1.0 + lean));
-                *right = narrow(level * (1.0 - lean));
-            }
+            let modes: [Mode; TOGETHER] =
+                array::from_fn(|_| body.mode(numbers.next().unwrap_or(u8::MAX)));
+            energy += modes
+                .iter()
+                .map(|mode| mode.energy(mode.audible))
+                .sum::<f64>();
+            // A mode that is not heard takes nothing in, or it would be heard when the pitch comes down.
+            bank.taking =
+                modes.map(|mode| narrow(if mode.audible > 0.0 { mode.taking } else { 0.0 }));
+            bank.wanted = Shape {
+                lost: modes.map(|mode| narrow(1.0 - mode.turn.cos() * mode.left_over)),
+                around: modes.map(|mode| narrow(mode.turn.sin() * mode.left_over)),
+                entering: modes.map(|mode| narrow((1.0 - mode.left_over * mode.left_over).sqrt())),
+                left: modes.map(|mode| narrow(mode.audible * (1.0 + mode.lean))),
+                right: modes.map(|mode| narrow(mode.audible * (1.0 - mode.lean))),
+            };
         }
         // All modes together are as loud whatever the settings, but one that is fading out is not made up for.
-        let lowest = mode(1).level.powi(2) * (1.0 + LEAN * LEAN);
-        let usual = narrow(energy.max(lowest).sqrt().recip());
+        let usual = narrow(energy.max(body.mode(1).energy(1.0)).sqrt().recip());
         for bank in &mut self.banks {
-            let Shape { left, right, .. } = &mut bank.wanted;
-            for level in left.iter_mut().chain(right) {
-                *level *= usual;
-            }
+            bank.taking = bank.taking.map(|taking| taking * usual);
+            bank.wanted.entering = times(bank.wanted.entering, bank.taking);
         }
     }
 }
 
+/// The nearest `f32`, or 0 for what is too small to matter and would only slow a processor down.
 #[expect(clippy::cast_possible_truncation, reason = "rounds to the nearest f32")]
 fn narrow(value: f64) -> f32 {
-    value as f32
+    heard(value as f32)
 }
 
 /// As it is up to 0.5, then more and more pressed together, and never beyond 1.
@@ -617,9 +717,9 @@ mod tests {
             ..WET
         };
         let modes = || (1..=16).map(f64::from);
-        let level = |n: f64| (PI * n * 0.01).sin();
-        let usual = (modes().map(|n| level(n).powi(2)).sum::<f64>() * 1.16).sqrt();
-        let expected = |lean: f64| -> f64 {
+        let taking = |n: f64| (PI * n * 0.01).sin();
+        let usual = (modes().map(|n| taking(n).powi(2)).sum::<f64>() * 1.16).sqrt();
+        let expected = |lean: f64, moves: fn(f64) -> f64| -> f64 {
             modes()
                 .map(|n| {
                     let side = if n % 2.0 == 1.0 {
@@ -627,25 +727,23 @@ mod tests {
                     } else {
                         1.0 - lean
                     };
-                    side * level(n) / usual * (TAU * 220.0 * n / 48_000.0).sin()
+                    side * taking(n) / usual * moves(TAU * 220.0 * n / 48_000.0)
                 })
                 .sum()
         };
         let mut hit = Resonator::new(settings, 16, RATE);
         hit.strike(0.1);
         let from_hit = hit.step([0.0; 2], settings);
-        let mut sent = Resonator::new(settings, 16, RATE);
-        sent.step([1.0; 2], settings);
-        let from_click = sent.step([0.0; 2], settings);
+        let from_click = Resonator::new(settings, 16, RATE).step([1.0; 2], settings);
         // A click has little energy, so it moves the body less than a hit.
         let share = (1.0 - 10.0_f64.powf(-6.0 / (30.0 * 48_000.0))).sqrt();
         for ((hit, click), lean) in from_hit.into_iter().zip(from_click).zip([0.4, -0.4]) {
             assert!(
-                (f64::from(hit) / (0.1 * expected(lean)) - 1.0).abs() < 1e-3,
+                (f64::from(hit) / (0.1 * expected(lean, f64::sin)) - 1.0).abs() < 1e-3,
                 "{hit}"
             );
             assert!(
-                (f64::from(click) / (share * expected(lean)) - 1.0).abs() < 1e-3,
+                (f64::from(click) / (share * expected(lean, |_| 1.0)) - 1.0).abs() < 1e-3,
                 "{click}"
             );
         }
@@ -714,12 +812,13 @@ mod tests {
             came_in += f64::from(input).powi(2);
             let frame = body.step([input; 2], settings);
             assert!(frame.iter().all(|x| x.abs() <= 1.0), "{frame:?} after {n}");
-            for bank in &body.banks {
-                for (across, up) in bank.across.iter().zip(&bank.up) {
-                    let rings = f64::from(*across).powi(2) + f64::from(*up).powi(2);
-                    assert!(rings <= came_in * 1.001, "{rings} of {came_in} after {n}");
-                }
-            }
+            let rings: f64 = body
+                .banks
+                .iter()
+                .flat_map(Bank::energy)
+                .map(f64::from)
+                .sum();
+            assert!(rings <= came_in * 1.001, "{rings} of {came_in} after {n}");
         }
     }
 
@@ -744,22 +843,359 @@ mod tests {
         }
     }
 
+    /// The level on the louder side while a tone is held, and after it is turned, in decibels above the tone.
+    fn held(hz: f64, volume: f64, from: ResonatorSettings, to: ResonatorSettings) -> [f64; 2] {
+        let mut body = Resonator::new(from, 32, RATE);
+        let mut n = 0.0;
+        let mut last = (from, None);
+        [from, to].map(|settings| {
+            if let (known, Some(loud)) = last
+                && known == settings
+            {
+                return loud;
+            }
+            let mut part = |frames: usize| -> f64 {
+                let energy = (0..frames).fold([0.0; 2], |sum: [f64; 2], _| {
+                    n += 1.0;
+                    let x = volume * (TAU * hz * n / 48_000.0).sin();
+                    let [left, right] = body.step([x as f32; 2], settings).map(f64::from);
+                    [sum[0] + left * left, sum[1] + right * right]
+                });
+                let loud = (energy[0].max(energy[1]) / frames as f64).sqrt();
+                20.0 * (loud / (volume * 0.5_f64.sqrt())).log10()
+            };
+            part(seconds(0.6));
+            let loud = part(seconds(0.1));
+            last = (settings, Some(loud));
+            loud
+        })
+    }
+
     #[test]
-    fn a_tone_it_is_tuned_to_never_gets_too_loud() {
+    fn a_held_tone_comes_out_at_most_twice_as_loud() {
+        for (amount, position) in [(0.5, 0.3), (1.0, 0.0), (1.0, 0.3), (1.0, 1.0)] {
+            for (brightness, length) in [(0.0, 30.0), (0.5, 2.0), (1.0, 30.0), (1.0, 0.1)] {
+                for (hz, volume) in [
+                    (220.0, 0.01),
+                    (220.0, 0.2),
+                    (440.0, 0.05),
+                    (660.0, 0.05),
+                    (212.0, 0.05),
+                ] {
+                    let settings = ResonatorSettings {
+                        amount,
+                        brightness,
+                        length,
+                        position,
+                        ..WET
+                    };
+                    let [louder, _] = held(hz, volume, settings, settings);
+                    assert!(louder < 6.3, "{louder} dB for {hz} Hz with {settings:?}");
+                }
+            }
+        }
+        let [in_tune, _] = held(220.0, 0.05, WET, WET);
+        assert!(in_tune > 5.0, "{in_tune} dB is no resonance");
+    }
+
+    /// Next to a tone, a body that is half a turn behind it would take it away.
+    #[test]
+    fn a_tone_and_the_body_do_not_cancel() {
+        for pitch in [190.0, 207.65, 215.0, 225.0, 233.0, 250.0] {
+            let settings = ResonatorSettings {
+                pitch,
+                ..ResonatorSettings::default()
+            };
+            let mut body = Resonator::new(settings, 32, RATE);
+            let mut energy = [0.0_f64; 2];
+            for n in 0..48_000 {
+                let x = 0.05 * (TAU * 220.0 * f64::from(n) / 48_000.0).sin();
+                let frame = body.step([x as f32; 2], settings).map(f64::from);
+                if n >= 43_200 {
+                    energy = [
+                        energy[0] + frame[0] * frame[0],
+                        energy[1] + frame[1] * frame[1],
+                    ];
+                }
+            }
+            // The tone alone is 6 dB softer here.
+            for side in energy {
+                let level = 10.0 * (side / 4_800.0 / 0.001_25).log10();
+                assert!(level > -7.0, "{level} dB at {pitch}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_level_of_a_sound_is_forgotten_in_a_twentieth_of_a_second() {
+        let mut door = Door::at(RATE);
+        door.step(1.0, 0.0);
+        for _ in 0..2_400 {
+            door.step(0.0, 0.0);
+        }
+        assert!((door.level - 0.368).abs() < 0.001, "{}", door.level);
+    }
+
+    #[test]
+    fn turning_a_setting_does_not_make_a_held_tone_much_louder() {
+        let usual = ResonatorSettings {
+            amount: 1.0,
+            ..ResonatorSettings::default()
+        };
+        let at_its_end = ResonatorSettings {
+            brightness: 1.0,
+            position: 0.0,
+            ..usual
+        };
+        for (from, to) in [
+            (
+                ResonatorSettings {
+                    pitch: 207.65,
+                    ..usual
+                },
+                usual,
+            ),
+            (
+                ResonatorSettings {
+                    amount: 0.5,
+                    pitch: 207.65,
+                    ..usual
+                },
+                ResonatorSettings {
+                    amount: 0.5,
+                    ..usual
+                },
+            ),
+            (
+                ResonatorSettings {
+                    amount: 0.0,
+                    ..usual
+                },
+                usual,
+            ),
+            (
+                ResonatorSettings {
+                    length: 0.05,
+                    ..usual
+                },
+                ResonatorSettings {
+                    length: 30.0,
+                    ..usual
+                },
+            ),
+            (
+                at_its_end,
+                ResonatorSettings {
+                    brightness: 0.0,
+                    ..at_its_end
+                },
+            ),
+            (
+                at_its_end,
+                ResonatorSettings {
+                    position: 1.0,
+                    ..at_its_end
+                },
+            ),
+            (
+                ResonatorSettings {
+                    structure: 1.0,
+                    ..usual
+                },
+                ResonatorSettings {
+                    structure: 0.0,
+                    ..usual
+                },
+            ),
+        ] {
+            let [before, after] = held(220.0, 0.05, from, to);
+            assert!(
+                after - before < 9.0,
+                "{before} to {after} dB from {from:?} to {to:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn turning_a_setting_leaves_what_rings_as_loud() {
+        let from = ResonatorSettings {
+            length: 30.0,
+            position: 0.0,
+            ..WET
+        };
+        for to in [
+            ResonatorSettings {
+                brightness: 0.0,
+                ..from
+            },
+            ResonatorSettings {
+                position: 1.0,
+                ..from
+            },
+            ResonatorSettings {
+                brightness: 0.0,
+                position: 1.0,
+                ..from
+            },
+            ResonatorSettings {
+                pitch: 2_000.0,
+                ..from
+            },
+        ] {
+            let mut body = Resonator::new(from, 32, RATE);
+            for n in 0..96_000 {
+                body.step(
+                    [0.02 * (TAU * 220.0 * f64::from(n) / 48_000.0).sin() as f32; 2],
+                    from,
+                );
+            }
+            let mut loud = |settings: ResonatorSettings| {
+                ring(&mut body, settings, 4_800)
+                    .iter()
+                    .map(|x| x * x)
+                    .sum::<f64>()
+                    .sqrt()
+            };
+            let before = loud(from);
+            loud(to);
+            loud(to);
+            let louder = loud(to) / before;
+            assert!((0.85..1.0).contains(&louder), "{louder} times with {to:?}");
+        }
+    }
+
+    #[test]
+    fn a_louder_sound_enters_a_body_that_rings_and_a_softer_one_does_not() {
+        let entered = |volume: f32| {
+            let mut door = Door::at(RATE);
+            // The first moment of a tone, next to a body that rings at 0.1.
+            (0..100_u8)
+                .map(|n| door.step(volume * (f32::from(n) * 0.1).sin(), 0.01))
+                .fold(0.0, |most: f32, x| most.max(x.abs()))
+                / volume
+        };
+        assert!(
+            entered(0.049) == 0.0 && entered(0.2) > 0.99,
+            "{} {}",
+            entered(0.049),
+            entered(0.2)
+        );
+        let halfway = entered(0.1 / 2.5_f32.sqrt());
+        assert!((halfway - 0.5).abs() < 0.02, "{halfway}");
+    }
+
+    #[test]
+    fn a_constant_offset_does_not_move_the_body() {
+        for length in [0.05, 2.0] {
+            let settings = ResonatorSettings {
+                pitch: 20.0,
+                length,
+                position: 1.0,
+                ..WET
+            };
+            let mut body = Resonator::new(settings, 32, RATE);
+            let after = (0..480_000)
+                .map(|_| body.step([0.3; 2], settings))
+                .last()
+                .expect("a frame");
+            assert!(after.iter().all(|x| x.abs() < 1e-6), "{after:?}");
+        }
+        // Low notes still enter.
+        let mut door = Door::at(RATE);
+        let low = (0..4_800_u16).map(|n| door.step((f32::from(n) * 0.005_235_988).sin(), 0.0));
+        assert!(low.fold(0.0, f32::max) > 0.9);
+    }
+
+    #[test]
+    fn a_body_is_in_time_and_in_tune_at_a_very_high_sample_rate() {
         let settings = ResonatorSettings {
+            pitch: 20.0,
+            length: 30.0,
+            brightness: 0.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 1, 768_000.0);
+        body.strike(0.1);
+        // Overtones go first, so what is left is the lowest mode.
+        let mut energy = |frames: usize| {
+            ring(&mut body, settings, frames)
+                .iter()
+                .map(|x| x * x)
+                .sum::<f64>()
+        };
+        energy(768_000 * 6);
+        let before = energy(768_000);
+        energy(768_000 * 5);
+        let fallen = 10.0 * (before / energy(768_000)).log10();
+        assert!(
+            (fallen / 12.0 - 1.0).abs() < 0.01,
+            "{fallen} dB in 6 s, not 12"
+        );
+    }
+
+    #[test]
+    fn a_hit_that_is_too_high_to_be_heard_leaves_nothing_behind() {
+        let high = ResonatorSettings {
+            pitch: 12_000.0,
             length: 30.0,
             ..WET
         };
-        let mut body = Resonator::new(settings, 8, RATE);
-        let loudest = (0..192_000)
-            .flat_map(|n| {
-                body.step(
-                    [(TAU * 220.0 * f64::from(n) / 48_000.0).sin() as f32; 2],
-                    settings,
-                )
-            })
-            .fold(0.0_f32, |most, x| most.max(x.abs()));
-        assert!((0.9..=1.0).contains(&loudest), "{loudest}");
+        let low = ResonatorSettings {
+            pitch: 220.0,
+            ..high
+        };
+        let mut body = Resonator::new(high, 16, 16_000.0);
+        body.strike(1.0);
+        ring(&mut body, high, 100);
+        assert!(ring(&mut body, low, 16_000).iter().all(|x| *x == 0.0));
+    }
+
+    #[test]
+    fn silence_stops_all_that_rings_and_nothing_else() {
+        let mut body = Resonator::new(WET, 16, RATE);
+        body.strike(1.0);
+        for n in 0..4_801_u16 {
+            body.step([f32::from(n % 100) / 100.0; 2], WET);
+        }
+        body.silence();
+        assert_eq!(body.step([0.0; 2], WET), [0.0; 2]);
+        let heard = |body: &mut Resonator| -> Vec<Frame> {
+            body.strike(0.1);
+            (0..4_800_u16)
+                .map(|n| body.step([f32::from(n % 90) / 900.0; 2], WET))
+                .collect()
+        };
+        assert!(heard(&mut body) == heard(&mut Resonator::new(WET, 16, RATE)));
+    }
+
+    #[test]
+    fn no_number_is_so_small_that_it_slows_a_processor_down() {
+        for length in [0.05, 0.06, 0.1, 0.2] {
+            for structure in [0.0, 0.5, 1.0] {
+                let settings = ResonatorSettings {
+                    structure,
+                    brightness: 0.0,
+                    length,
+                    ..WET
+                };
+                let body = Resonator::new(settings, 64, RATE);
+                for bank in &body.banks {
+                    let Shape {
+                        lost,
+                        around,
+                        entering,
+                        left,
+                        right,
+                    } = bank.shape;
+                    for x in [lost, around, entering, left, right, bank.taking]
+                        .iter()
+                        .flatten()
+                    {
+                        assert!(*x == 0.0 || x.is_normal(), "{x:e} with {settings:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -791,7 +1227,7 @@ mod tests {
         for (amount, share) in [(0.0, 1.0), (0.25, 0.75), (1.0, 0.0)] {
             let settings = ResonatorSettings { amount, ..WET };
             let mut body = Resonator::new(settings, 8, RATE);
-            // The body answers a sample later, as a sine begins at 0.
+            // Opposite sides cancel, so nothing enters the body.
             assert_eq!(
                 body.step([0.4, -0.4], settings),
                 [0.4 * share, -0.4 * share]
@@ -1020,7 +1456,8 @@ mod tests {
             let frame = body.step([f32::MAX; 2], settings);
             assert!(frame.iter().all(|x| x.abs() <= 1.0), "{frame:?}");
         }
-        assert_eq!(ring(&mut body, settings, 48_000).last(), Some(&0.0));
+        // The offset takes the longest to forget.
+        assert_eq!(ring(&mut body, settings, 144_000).last(), Some(&0.0));
         body.strike(0.1);
         assert!(ring(&mut body, settings, 4_800) == struck(settings, 8, 4_800));
     }

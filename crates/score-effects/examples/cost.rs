@@ -22,6 +22,20 @@ fn cost(mut step: impl FnMut(Frame) -> Frame) -> f64 {
     (0..5).map(run).fold(f64::MAX, f64::min) / f64::from(SECONDS) * 100.0
 }
 
+/// Microseconds of the slowest sample. Each one counts with the best of 50 runs, so that it is the effect that is slow and
+/// not another program.
+fn slowest(mut step: impl FnMut(Frame) -> Frame) -> f64 {
+    let mut best = vec![f64::MAX; 1_024];
+    for _ in 0..50 {
+        for best in &mut best {
+            let start = Instant::now();
+            black_box(step([0.1; 2]));
+            *best = best.min(start.elapsed().as_secs_f64() * 1e6);
+        }
+    }
+    best.into_iter().fold(0.0, f64::max)
+}
+
 fn main() {
     let rate = f32::from(SAMPLE_RATE);
     println!("Percent of one core, stereo at {SAMPLE_RATE} Hz");
@@ -46,10 +60,14 @@ fn main() {
         let mut body = Resonator::new(still, modes, rate);
         let resting = cost(|frame| body.step(frame, still));
         let mut pitch = still.pitch;
-        let turning = cost(|frame| {
+        let mut turn = |frame| {
             pitch = if pitch > 400.0 { 200.0 } else { pitch + 0.01 };
             body.step(frame, ResonatorSettings { pitch, ..still })
-        });
-        println!("resonator, {modes:2}  {resting:.3}, and {turning:.3} while its pitch is turned");
+        };
+        let turning = cost(&mut turn);
+        let slowest = slowest(turn);
+        println!(
+            "resonator, {modes:2}  {resting:.3}, and {turning:.3} while its pitch is turned, slowest sample {slowest:.1} us"
+        );
     }
 }
