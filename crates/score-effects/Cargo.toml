@@ -1,11 +1,14 @@
 [package]
 name = "score-effects"
-description = "Reverb, echo and a body that rings, which can be turned while they play"
+description = "Reverb, echo, grains and a body that rings, which can be turned while they play"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[dependencies]
+prime-random.workspace = true
 
 [lints]
 workspace = true
