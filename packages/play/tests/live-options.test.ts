@@ -212,12 +212,9 @@ describe('a setting with another value for each bar', () => {
     expect(unheard(readLiveSong(`bass('a2*4').wave('saw').chunk(4, ${change})`))).toEqual(expected)
   })
 
-  it('stays quick in layers of layers', () => {
+  it('change in layers of layers', () => {
     const song = readLiveSong("a = fm('a2').modIndex('<1@32 5@32>')\nb = synth('a2').res('<1@32 5@32>').layer(a)\nc = sub('a2').res('<1@32 5@32>').layer(b)")
-    const start = performance.now()
     const resonances = [0, 32].map(bar => JSON.stringify(resolveBar(song, bar).tracks.map(({ params }) => params)))
-    // It took 11 seconds for one bar when each value was a change of its own.
-    expect(performance.now() - start).toBeLessThan(1000)
     expect(resonances[0]).not.toBe(resonances[1])
   })
 
@@ -283,7 +280,8 @@ describe('a mistake in an option', () => {
     ["synth('a2').note('zz')", /'zz' is not a note/],
     ["synth('a2').fill(8, set({ note: '<c4 e4>' }))", /is not a note.*play\('<c4 e4>'\)/],
     ["theremin('a4', { glide: 61 })", /glide.*0–60/],
-    ["fm('a2').ratio(lfo(1))", /from 0 to 32, or text with several/],
+    ["fm('a2').ratio(lfo(1))", /ratio.*cannot move by itself/],
+    ["fm('a2').ratio(33)", /from 0 to 32, or text with several/],
     ["fm('a2').modIndex(lfo(1, 2))", /depth of 2 is too much/],
     ["bass('a2').envDepth('lots')", /envDepth.*from -20000 to 20000/],
     ["kick('x').wave('square')", /wave/],

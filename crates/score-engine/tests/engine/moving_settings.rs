@@ -32,6 +32,14 @@ fn apart(one: &[f32], other: &[f32]) -> f32 {
 
 #[test]
 fn half_of_a_setting_is_the_setting_halved() {
+    let share = |instrument, moving, name: &str| {
+        (
+            instrument,
+            moving,
+            json!({ name: 0.8 }),
+            json!({ name: 0.4 }),
+        )
+    };
     for (instrument, setting, whole, half) in [
         (
             "fmsynth",
@@ -57,12 +65,17 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "detune": 40 }),
             json!({ "detune": 20 }),
         ),
+        share("stringmachine", "detune", "ensemble"),
         (
             "kickHardstyle",
             "drive",
             json!({ "drive": 8 }),
             json!({ "drive": 4 }),
         ),
+        share("bowed", "drive", "pressure"),
+        share("blown", "drive", "breath"),
+        share("rain", "drive", "density"),
+        share("rain", "detune", "spread"),
         (
             "bass-303",
             "resonance",
@@ -289,4 +302,51 @@ fn a_long_note_of_many_waves_follows_its_resonance() {
     let to_all = apart(&rising[end.clone()], &all[end.clone()]);
     let to_none = apart(&rising[end.clone()], &none[end]);
     assert!(to_all < 0.25 * to_none, "{to_all} {to_none}");
+}
+
+/// A song that moves the filter means the one behind these. The sounds themselves stay as bright as they were set.
+#[test]
+fn a_moving_filter_behind_an_instrument_does_not_change_the_instrument_too() {
+    let filter =
+        |hz: u16| json!([{ "effect": "filter", "params": { "frequency": hz, "moves": true } }]);
+    let sweep = json!([{ "setting": "filter", "low": -2, "high": 2, "source": { "shape": "sine", "phase": 0.2, "turns": 3 } }]);
+    let play = |tracks: Vec<Value>| -> Vec<f32> {
+        let bar = common::bar(&plan(0, tracks));
+        let (frames, _) = common::frames(Engine::new(bar, SAMPLE_RATE), at(1.8));
+        frames.iter().map(|[left, _]| *left).collect()
+    };
+    for instrument in [
+        "rain",
+        "bowed",
+        "blown",
+        "stringmachine",
+        "piano",
+        "fmsynth",
+    ] {
+        let one = |octaves: u8, effects: Value| {
+            let notes = json!([{ "beat": 0, "frequency": 880, "seconds": 1.5, "filter": octaves }]);
+            let mut one = track("one", instrument, json!({}), notes);
+            one["effects"] = effects;
+            one
+        };
+        // The same filter on the bus that the dry sound goes through.
+        let mut own = one(0, filter(1_000));
+        own["movement"] = sweep.clone();
+        let mut dry = one(0, json!([]));
+        dry["out"] = json!("behind");
+        let mut behind = track("behind", "bus", json!({}), json!([]));
+        behind["effects"] = filter(1_000);
+        behind["movement"] = sweep.clone();
+        // A note with a filter two octaves up.
+        let raised = play(vec![one(2, filter(1_000))]);
+        for (what, heard, wanted) in [
+            ("a sweep", play(vec![own]), play(vec![dry, behind])),
+            ("a note", raised, play(vec![one(0, filter(4_000))])),
+        ] {
+            let loudest = common::peak(&wanted);
+            assert!(loudest > 0.01, "{instrument} is silent");
+            let most = apart(&heard, &wanted) / loudest;
+            assert!(most < 1e-3, "{instrument}: {most} apart in {what}");
+        }
+    }
 }

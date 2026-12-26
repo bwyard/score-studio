@@ -168,17 +168,20 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "prime-osc"
 version = "1.2.0"
-source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4188e300041880b2591aa4362603d8d4bc72f297c0ad8ca95a0edfcfcbd6b9b"
 
 [[package]]
 name = "prime-random"
 version = "1.2.0"
-source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dd2d0912e1f747f8ba2600c3b69a5aa2eaee3e52a3e52dcb556b279e82a3566"
 
 [[package]]
 name = "prime-signal"
 version = "1.2.0"
-source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54d4232a853fc3b0b614e4a6b1cd00608cb0baa0400bd230e5fece11b5aec697"
 dependencies = [
  "glam",
 ]
@@ -186,7 +189,8 @@ dependencies = [
 [[package]]
 name = "prime-tempo"
 version = "1.2.0"
-source = "git+https://github.com/bwyard/prime?branch=dev#57e36a1511734fbfed09a8adc1efe5590ba4c7d5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "271750ea6b5bbb922fc7d5b8c787372455be372d2903c975ccc8d97434c2c202"
 
 [[package]]
 name = "proc-macro2"
@@ -276,6 +280,7 @@ dependencies = [
 name = "score-effects"
 version = "0.0.1"
 dependencies = [
+ "prime-osc",
  "prime-random",
 ]
 
@@ -284,13 +289,12 @@ name = "score-engine"
 version = "0.0.1"
 dependencies = [
  "prime-osc",
- "prime-random",
- "prime-signal",
  "prime-tempo",
  "rayon",
  "rtrb",
  "score-effects",
  "score-plan",
+ "score-voices",
  "serde_json",
  "thiserror",
 ]
@@ -312,6 +316,16 @@ dependencies = [
  "serde_json",
  "thiserror",
  "typify",
+]
+
+[[package]]
+name = "score-voices"
+version = "0.0.1"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "serde_json",
 ]
 
 [[package]]

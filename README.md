@@ -6,7 +6,7 @@ This is the new home of [Score](https://github.com/bwyard/score). It is early: e
 
 ```
 song.js → DSL → resolver → BarPlan → engine (Rust) → speakers
-          JavaScript        JSON      56 instruments
+          JavaScript        JSON      60 instruments
 ```
 
 A song is a function of time. The resolver asks it what happens in a bar and gets the same answer every time, in any order.
@@ -22,7 +22,8 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
-| `crates/score-effects` | Reverb, delay and grains, also for other programs |
+| `crates/score-effects` | Reverb, delay, chorus, flanger, phaser, distortion, limiter, grains and a body that rings, also for other programs |
+| `crates/score-voices` | The instruments, also one note at a time for other programs |
 | `crates/score-samples` | Reads sound files |
 | `crates/score-device` | Sends the sound to the speakers or to a file |
 | `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |

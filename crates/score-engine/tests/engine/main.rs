@@ -36,6 +36,7 @@ mod movement;
 mod moving_settings;
 mod options;
 mod properties;
+mod rain;
 mod real_drums;
 mod samples;
 mod songs;

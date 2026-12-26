@@ -6,7 +6,7 @@ A step is done when it can be heard from a song and a test proves it. Code that 
 
 ## Where things stand
 
-Songs, seeds and live editing work. The engine plays all 56 instruments and every effect. Anything a song asks for that does nothing is named when it plays.
+Songs, seeds and live editing work. The engine plays all 60 instruments and every effect. Anything a song asks for that does nothing is named when it plays.
 
 | Step | What you can do after it | Status |
 |---|---|---|
@@ -51,7 +51,7 @@ SuperCollider has been the reference for this kind of work for over twenty years
 
 | | SuperCollider | Score |
 |---|---|---|
-| Sounds available | Hundreds of building blocks | 56 instruments today |
+| Sounds available | Hundreds of building blocks | 60 instruments today |
 | Making a new sound | Written in the same language as the music | Needs Rust today |
 | Sound routing | Buses and ordered groups | Buses and sends, ordered by the resolver |
 | Cost of slow-moving signals | Worked out once per block of 64 samples | Movement is worked out for every 16th sample |

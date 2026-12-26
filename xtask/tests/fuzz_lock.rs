@@ -5,23 +5,25 @@
 use std::collections::BTreeSet;
 use std::{fs, path::Path};
 
-/// The exact commit of everything that comes from git.
-fn git_sources(lock: &str) -> BTreeSet<String> {
+/// Name, version and checksum of every Prime crate, which decide how things sound.
+fn prime_crates(lock: &str) -> BTreeSet<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(lock);
     fs::read_to_string(path)
         .expect("a lock file")
-        .lines()
-        .filter(|line| line.starts_with("source = \"git+"))
-        .map(ToString::to_string)
+        .replace("\r\n", "\n")
+        .split("[[package]]\n")
+        .filter(|package| package.starts_with("name = \"prime-"))
+        .map(|package| package.lines().take(4).collect::<Vec<_>>().join(", "))
         .collect()
 }
 
 #[test]
-fn fuzzing_builds_with_the_same_commits_as_the_engine() {
-    let fuzz = git_sources("fuzz/Cargo.lock");
+fn fuzzing_builds_with_the_same_prime_as_the_engine() {
+    let fuzz = prime_crates("fuzz/Cargo.lock");
     assert!(!fuzz.is_empty());
-    assert!(
-        fuzz.is_subset(&git_sources("Cargo.lock")),
-        "update fuzz/Cargo.lock too: {fuzz:?}"
+    assert_eq!(
+        fuzz,
+        prime_crates("Cargo.lock"),
+        "update fuzz/Cargo.lock too"
     );
 }

@@ -6,7 +6,7 @@ import type { InstrumentType } from '@score/instruments'
 
 /** What every instrument takes. */
 type Common = {
-  /** How loud, as in `.vol()`. Its usual volume without it. */
+  /** How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. */
   readonly volume?: number
   /** Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. */
   readonly effects?: ReadonlyArray<EffectDescriptor>
@@ -299,7 +299,7 @@ export type Clap909Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 1150
    */
@@ -441,7 +441,7 @@ export type Cowbell808Props = Drum & {
    */
   readonly decay?: number
   /**
-   * How bright it is, in Hz. From 100 to 20000.
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
    *
    * @defaultValue 850
    */
@@ -469,7 +469,7 @@ export type SynthDSLProps = Melodic & {
    */
   readonly frequency?: number
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -491,13 +491,13 @@ export type SynthDSLProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 2000
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -541,7 +541,7 @@ export type SampleProps = Drum & {
   readonly attack?: number
   /** Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`. */
   readonly decay?: number
-  /** The level it falls to, from 0 to 1. With a `decay` it falls to silence without it. */
+  /** The level it falls to. From 0 to 1. With a `decay` it falls to silence without it. */
   readonly sustain?: number
   /** Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it. */
   readonly release?: number
@@ -568,7 +568,7 @@ export type ThereminDSLProps = Common & {
    */
   readonly vibratoDepth?: number
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.17
    */
@@ -584,12 +584,12 @@ export type SaxDSLProps = Melodic & {
    */
   readonly note?: string
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.8
    */
   readonly gain?: number
-  /** Seconds each note is held, as in `.dur()`. Its usual length without it. */
+  /** Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it. */
   readonly duration?: number
 }
 
@@ -628,13 +628,13 @@ export type SubSynthDSLProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 800
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -807,7 +807,7 @@ export type FMSynthDSLProps = Melodic & {
    */
   readonly modAdsr?: Envelope
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -823,13 +823,13 @@ export type Bass303Props = Melodic & {
    */
   readonly wave?: 'sawtooth' | 'square'
   /**
-   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000.
+   * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
    *
    * @defaultValue 400
    */
   readonly cutoff?: number
   /**
-   * As `.resonance()`: how much the filter squeals. From 0 to 30.
+   * As `.resonance()`: how much the filter squeals. From 0 to 30. The command takes 0.1 to 30.
    *
    * @defaultValue 12
    */
@@ -1041,13 +1041,13 @@ export type NoiseProps = Melodic & {
      */
     readonly type?: 'lowpass' | 'highpass' | 'bandpass'
     /**
-     * Where it works, in Hz. From 1 to 20000.
+     * Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
      *
      * @defaultValue 8000
      */
     readonly frequency?: number
     /**
-     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100.
+     * How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.
      *
      * @defaultValue 1
      */
@@ -1155,11 +1155,165 @@ export type PianoProps = Melodic & {
   readonly touch?: number
 }
 
+/** Options of {@link Bowed}. */
+export type BowedProps = Melodic & {
+  /**
+   * Which instrument the string is on. A larger one has a deeper body.
+   *
+   * @defaultValue `'violin'`
+   */
+  readonly sound?: 'violin' | 'viola' | 'cello' | 'bass'
+  /**
+   * How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly pressure?: number
+  /**
+   * Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.
+   *
+   * @defaultValue 0.4
+   */
+  readonly position?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.06, decay: 0.15, sustain: 0.9, release: 0.2 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Blown}. */
+export type BlownProps = Melodic & {
+  /**
+   * What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.
+   *
+   * @defaultValue `'flute'`
+   */
+  readonly sound?: 'flute' | 'clarinet'
+  /**
+   * How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly breath?: number
+  /**
+   * How much of the breath itself is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.3
+   */
+  readonly air?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.04, decay: 0.15, sustain: 0.9, release: 0.1 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link StringMachine}. */
+export type StringMachineProps = Melodic & {
+  /**
+   * How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0
+   */
+  readonly cello?: number
+  /**
+   * How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.
+   *
+   * @defaultValue 1
+   */
+  readonly viola?: number
+  /**
+   * How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly violin?: number
+  /**
+   * How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.8
+   */
+  readonly ensemble?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.25, decay: 0.3, sustain: 0.9, release: 0.6 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Rain}. */
+export type RainProps = Melodic & {
+  /**
+   * How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly density?: number
+  /**
+   * How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.3
+   */
+  readonly spread?: number
+  /**
+   * How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly ring?: number
+  /**
+   * How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each shower swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.002, decay: 0.2, sustain: 0.9, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+}
+
 /** Options of {@link Arp}. */
 export type ArpDSLProps = Common & {
   /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
   readonly pattern?: (number | string)[]
-  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. */
+  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest. */
   readonly notes: string[]
   /**
    * The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.
@@ -1168,7 +1322,7 @@ export type ArpDSLProps = Common & {
    */
   readonly mode?: 'up' | 'down' | 'pingpong' | 'random'
   /**
-   * How many hits each note stays: 1 or more.
+   * How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.
    *
    * @defaultValue 1
    */
@@ -1180,7 +1334,7 @@ export type ArpDSLProps = Common & {
    */
   readonly wave?: Waveform
   /**
-   * How loud it is, as `volume`: 0 or more. With both, they are multiplied.
+   * How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.
    *
    * @defaultValue 0.25
    */
@@ -1221,7 +1375,7 @@ export type InstrumentDescriptor = {
     | Snare909DSLProps | Clap909Props | Cowbell808Props | KickHardstyleProps | KickHardcoreProps
     | Hihat909Props | HihatOpen909Props | CrashProps | RideProps | TomProps | CongaProps | RimshotProps | ShakerProps | TambourineProps
     | SubSynthDSLProps | FMSynthDSLProps | FM6Props
-    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps
+    | ReeseProps | Bass808Props | DonkProps | NoiseProps | HooverProps | SyncLeadProps | PianoProps | BowedProps | BlownProps | RainProps | StringMachineProps
   // Minimal AudioComponent shape so Track() accepts it
   readonly id: string
   readonly type: string
@@ -1247,7 +1401,7 @@ export type InstrumentDescriptor = {
 
 /** Options of {@link Song}. */
 export type SongProps = {
-  /** The tempo in beats a minute. Four beats are a bar. */
+  /** The tempo in beats a minute. From 10 to 1000. Four beats are a bar. */
   readonly bpm: number
   /** Its parts. */
   readonly tracks: ReadonlyArray<TrackComponent | InstrumentDescriptor>
