@@ -182,7 +182,7 @@ impl Work {
         let count = self.player.fill_to_bar_line_on_all_cores(&mut block, 2);
         let (frames, _) = block.as_chunks_mut::<2>();
         if self.signs.fading.load(Ordering::Relaxed) {
-            self.fade(frames);
+            self.fade(frames.iter_mut().take(count));
         }
         let Ok(chunk) = self.frames.write_chunk_uninit(count) else {
             return false;
@@ -192,7 +192,7 @@ impl Work {
         true
     }
 
-    fn fade(&mut self, frames: &mut [Frame]) {
+    fn fade<'a>(&mut self, frames: impl Iterator<Item = &'a mut Frame>) {
         let mut left = self.fade.unwrap_or(self.fade_length);
         for frame in frames {
             let gain = f32::from(left) / f32::from(self.fade_length);

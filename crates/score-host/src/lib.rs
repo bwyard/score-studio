@@ -7,6 +7,7 @@
 mod device;
 mod files;
 mod messages;
+mod places;
 mod sound;
 
 pub use device::{Device, Opened, Silent, open_silent, open_speakers};

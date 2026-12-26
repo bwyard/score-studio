@@ -210,25 +210,59 @@ fn it_counts_what_the_device_has_taken_and_not_what_is_worked_out() {
     assert_eq!(watch.heard(), 1_000 + u64::from(RATE) - watch.missing());
 }
 
+/// So many frames, with a fade that starts once `delay` is worked out.
+fn listen(stage: Player, delay: Duration, frames: usize, fades: bool) -> Vec<f32> {
+    let (early, watch) = ahead(stage, RATE, delay).unwrap();
+    let mut early = begun(early);
+    if fades {
+        watch.fade_out();
+    }
+    let mut heard = Vec::new();
+    while heard.len() < 2 * frames {
+        assert!(wait_until(|| early.ready() >= 64));
+        let mut block = [0.0_f32; 2 * 64];
+        early.fill(&mut block, 2);
+        heard.extend(block);
+    }
+    heard
+}
+
+#[test]
+fn a_fade_goes_on_evenly_over_a_bar_line() {
+    let sound = |fades| {
+        // A bar of 12 126 frames, so the last block of it is a short one.
+        let (mut feed, stage) = player(bar_at(0, 950), RATE);
+        assert!(feed.send(bar_at(1, 950)).is_ok());
+        listen(stage, Duration::from_millis(240), 13_000, fades)
+    };
+    let (full, faded) = (sound(false), sound(true));
+    let gains: Vec<_> = full
+        .iter()
+        .zip(&faded)
+        .enumerate()
+        .filter(|(_, (full, _))| full.abs() > 0.02)
+        .map(|(at, (full, faded))| (at / 2, faded / full))
+        .collect();
+    let fading = gains
+        .iter()
+        .filter(|(at, gain)| *at > 12_126 && *gain > 0.0);
+    assert!(fading.count() > 50, "it is still fading after the bar line");
+    for two in gains.windows(2) {
+        let [(before, louder), (after, softer)] = two else {
+            panic!("two of them")
+        };
+        let least = f32::from(u16::try_from(after - before).unwrap() + 1) / 960.0;
+        assert!(
+            louder - softer < least + 0.001,
+            "{before}: {louder} to {softer}"
+        );
+    }
+}
+
 #[test]
 fn it_fades_out_without_a_jump_and_stays_silent() {
-    let listen = |fades: bool| {
-        let (_feed, stage) = playing();
-        let (early, watch) = ahead(stage, RATE, Duration::from_millis(20)).unwrap();
-        let mut early = begun(early);
-        if fades {
-            watch.fade_out();
-        }
-        let mut heard = Vec::new();
-        while heard.len() < 2 * 9_600 {
-            assert!(wait_until(|| early.ready() >= 64));
-            let mut block = [0.0_f32; 2 * 64];
-            early.fill(&mut block, 2);
-            heard.extend(block);
-        }
-        heard
-    };
-    let (full, faded) = (listen(false), listen(true));
+    let sound = |fades| listen(playing().1, Duration::from_millis(20), 9_600, fades);
+    let (full, faded) = (sound(false), sound(true));
     let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
     // What was worked out before is untouched: 20 ms, less one block that did not fit any more.
     let kept = 2 * (960 - 256);

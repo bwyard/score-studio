@@ -7,7 +7,7 @@
     reason = "a failure here is a failed test"
 )]
 
-use score_device::{Failure, Output};
+use score_device::{AHEAD, Failure, Output};
 use score_engine::Player;
 use score_host::{Device, EngineEvent, Opened, Stage, open_silent};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -196,14 +196,126 @@ fn sound_files_come_from_this_computer_and_from_the_folder_of_the_song() {
         (r"\\far\away.wav", "on another computer"),
         ("clap.wav", "Save the song first"),
     ] {
-        let events = play(&stage, 1, vec![plan_with(0, &sample(path))]);
-        let seen = until(&events, |event| matches!(event, EngineEvent::Said { .. }));
-        let Some(EngineEvent::Said { text }) = seen.last() else {
-            panic!("nothing was said");
-        };
-        assert!(text.contains(expected), "{text}");
-        stage.silence();
+        let text = said_about(&stage, path);
+        assert!(text.contains(expected), "{path}: {text}");
     }
+}
+
+/// What a song hears about a sound file.
+fn said_about(stage: &Stage, path: &str) -> String {
+    let events = play(stage, 1, vec![plan_with(0, &sample(path))]);
+    let seen = until(
+        &events,
+        |event| matches!(event, EngineEvent::Said { text } if text.contains("cannot play")),
+    );
+    stage.silence();
+    match seen.last() {
+        Some(EngineEvent::Said { text }) => text.clone(),
+        _ => panic!("nothing was said"),
+    }
+}
+
+/// None of these names a computer that exists: this only checks that they are refused by their form.
+#[cfg(windows)]
+#[test]
+fn no_form_of_a_path_reaches_another_computer_or_a_device() {
+    let stage = Stage::new(open_silent);
+    let two = ["//", r"\\", r"\/", r"/\"];
+    let shares = two.iter().flat_map(|start| {
+        [
+            "127.0.0.1/none/a.wav",
+            r"127.0.0.1\none\a.wav",
+            "?/UNC/127.0.0.1/none/a.wav",
+            r"?\UNC\127.0.0.1\none\a.wav",
+            r".\UNC\127.0.0.1\none\a.wav",
+            "./pipe/a",
+            r".\C:\a.wav",
+            r"?\Volume{1}\a.wav",
+        ]
+        .map(|rest| format!("{start}{rest}"))
+    });
+    let others = [
+        r"\??\UNC\127.0.0.1\none\a.wav",
+        r"\127.0.0.1\none\a.wav",
+        "/127.0.0.1/none/a.wav",
+        "C:a.wav",
+        "http://127.0.0.1/a.wav",
+    ];
+    for path in shares.chain(others.map(String::from)) {
+        let text = said_about(&stage, &path);
+        assert!(
+            text.contains("on another computer")
+                || text.contains("Save the song first")
+                || text.contains("a device"),
+            "{path}: {text}"
+        );
+    }
+    for name in [
+        "NUL",
+        "nul.wav",
+        "COM1",
+        "com9.wav",
+        "LPT1 .wav",
+        "CON",
+        "AUX:",
+        "PRN",
+        "CONIN$",
+        "COM\u{b9}",
+    ] {
+        for path in [
+            format!(r"C:\songs\{name}"),
+            format!(r"C:/{name}/a.wav"),
+            format!(r"\\?\C:\{name}"),
+        ] {
+            let text = said_about(&stage, &path);
+            assert!(text.contains("a device"), "{path}: {text}");
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_device_is_no_sound_file() {
+    let text = said_about(&Stage::new(open_silent), "/dev/zero");
+    assert!(text.contains("no file"), "{text}");
+}
+
+#[test]
+fn a_sound_file_on_this_computer_plays() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("COMbo.wav");
+    std::fs::write(&path, wav(4_800)).unwrap();
+    let stage = Stage::new(open_silent);
+    let events = play(
+        &stage,
+        1,
+        vec![plan_with(0, &sample(path.to_str().unwrap()))],
+    );
+    let seen = until(&events, |event| is_heard(event, 1));
+    let complains = seen
+        .iter()
+        .any(|event| matches!(event, EngineEvent::Said { text } if text.contains("cannot play")));
+    assert!(!complains, "{seen:?}");
+    stage.silence();
+    let text = said_about(&stage, folder.path().to_str().unwrap());
+    assert!(text.contains("no file"), "{text}");
+}
+
+/// Silence of so many frames, as a file.
+fn wav(frames: u32) -> Vec<u8> {
+    let length = frames * 4;
+    let mut bytes = Vec::new();
+    for (name, number) in [("RIFF", 36 + length), ("WAVEfmt ", 16)] {
+        bytes.extend(name.bytes());
+        bytes.extend(number.to_le_bytes());
+    }
+    bytes.extend([1_u16, 2].map(u16::to_le_bytes).concat());
+    bytes.extend([48_000, 48_000 * 4].map(u32::to_le_bytes).concat());
+    bytes.extend([4_u16, 16].map(u16::to_le_bytes).concat());
+    bytes.extend(b"data");
+    bytes.extend(length.to_le_bytes());
+    bytes.resize(44 + length as usize, 0);
+    bytes
 }
 
 /// A device that can be pulled out, and that remembers what was done with it.
@@ -218,6 +330,9 @@ struct Log {
     is_gone: AtomicBool,
     fades: AtomicU64,
     dropped: AtomicBool,
+    faded_at: Mutex<Option<Instant>>,
+    /// From the start of the fade until the device was let go.
+    fade: Mutex<Option<Duration>>,
 }
 
 impl Output for Pulled {
@@ -239,11 +354,14 @@ impl Device for Pulled {
 
     fn fade_out(&self) {
         self.log.fades.fetch_add(1, Ordering::Relaxed);
+        *self.log.faded_at.lock().unwrap() = Some(Instant::now());
     }
 }
 
 impl Drop for Pulled {
     fn drop(&mut self) {
+        let faded_at = *self.log.faded_at.lock().unwrap();
+        *self.log.fade.lock().unwrap() = faded_at.map(|at| at.elapsed());
         self.log.dropped.store(true, Ordering::Relaxed);
     }
 }
@@ -291,6 +409,9 @@ fn stopping_fades_once_and_silence_takes_the_device_away_at_once() {
     stage.stop();
     assert_eq!(ended(&events), None);
     assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+    // What was worked out ahead, and 20 ms to fade.
+    let fade = log.fade.lock().unwrap().unwrap();
+    assert!(fade >= AHEAD + Duration::from_millis(20), "{fade:?}");
 
     log.dropped.store(false, Ordering::Relaxed);
     let events = play(&stage, 2, vec![plan(0)]);
@@ -299,6 +420,45 @@ fn stopping_fades_once_and_silence_takes_the_device_away_at_once() {
     // Not a moment later: this is for somebody whose ears hurt.
     assert!(log.dropped.load(Ordering::Relaxed));
     assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn silence_also_ends_what_is_fading_out() {
+    for replaces in [false, true] {
+        let log = Arc::new(Log::default());
+        let stage = pulled(&log);
+        let events = play(&stage, 1, vec![plan(0)]);
+        until(&events, |event| is_heard(event, 0));
+        if replaces {
+            // Another song, whose device never starts, so the log is only about the first.
+            stage.play(2, vec!["no bar".into()], |_| ());
+        } else {
+            stage.stop();
+        }
+        // The fade begins here, not when the song is looked at the next time.
+        assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+        assert!(!log.dropped.load(Ordering::Relaxed));
+        stage.silence();
+        assert!(log.dropped.load(Ordering::Relaxed));
+    }
+}
+
+#[test]
+fn a_song_that_reads_a_long_file_fades_out_at_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("long.wav");
+    std::fs::write(&path, wav(48_000 * 240)).unwrap();
+    let log = Arc::new(Log::default());
+    let stage = pulled(&log);
+    let events = play(&stage, 1, vec![plan(0)]);
+    until(&events, |event| is_heard(event, 0));
+    stage.send(1, vec![plan_with(1, &sample(path.to_str().unwrap()))]);
+    std::thread::sleep(Duration::from_millis(30));
+    stage.stop();
+    assert_eq!(log.fades.load(Ordering::Relaxed), 1);
+    stage.silence();
+    assert!(log.dropped.load(Ordering::Relaxed));
+    assert_eq!(ended(&events), None);
 }
 
 #[test]

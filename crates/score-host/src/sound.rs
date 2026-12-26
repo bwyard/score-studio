@@ -1,16 +1,15 @@
 use crate::device::{Device, Opened};
 use crate::messages::EngineEvent;
+use crate::places::sound_path;
 use score_device::{AHEAD, Failure, Output, conduct};
-use score_engine::Sound;
+use score_engine::Sound as Recording;
 use score_samples::load;
 use serde::Deserialize;
 use std::collections::VecDeque;
 use std::fmt;
 use std::io::{self, BufReader, Read, Write};
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
@@ -26,19 +25,77 @@ const FADED: Duration = AHEAD.saturating_add(Duration::from_millis(90));
 /// passes on what comes back.
 pub struct Stage {
     open: Arc<Open>,
-    now: Mutex<Option<Take>>,
+    takes: Mutex<Takes>,
+}
+
+#[derive(Default)]
+struct Takes {
+    now: Option<Take>,
+    /// Those that can still be heard while they fade out.
+    fading: Vec<Sound>,
+}
+
+impl Takes {
+    /// Let the song that plays fade out, from this moment.
+    fn fade(&mut self) {
+        self.fading.retain(Sound::is_held);
+        if let Some(Take { sound, .. }) = self.now.take() {
+            sound.end(|device| {
+                if let Some(device) = device {
+                    device.fade_out();
+                }
+            });
+            self.fading.push(sound);
+        }
+    }
+
+    fn silence(&mut self) {
+        let now = self.now.take().map(|take| take.sound);
+        for sound in self.fading.drain(..).chain(now) {
+            sound.end(|device| drop(device.take()));
+        }
+    }
 }
 
 /// One song from Play to Stop.
 struct Take {
     number: u32,
     lines: Sender<String>,
-    device: Slot,
-    fading: Arc<AtomicBool>,
+    sound: Sound,
 }
 
-/// The device, where somebody who wants silence can take it away at any moment.
-type Slot = Arc<Mutex<Option<Box<dyn Device>>>>;
+/// The device of a song, where somebody who wants silence can take it away at any moment, also while the song reads a
+/// file.
+#[derive(Clone, Default)]
+struct Sound {
+    device: Arc<Mutex<Option<Box<dyn Device>>>>,
+    /// Since when somebody wants it to end.
+    ends: Arc<OnceLock<Instant>>,
+}
+
+impl Sound {
+    /// Mark it as over, and do something with the device, if there is one yet.
+    fn end(&self, act: impl FnOnce(&mut Option<Box<dyn Device>>)) {
+        let mut device = held(&self.device);
+        let _ = self.ends.set(Instant::now());
+        act(&mut device);
+    }
+
+    fn is_ending(&self) -> bool {
+        self.ends.get().is_some()
+    }
+
+    fn has_faded(&self) -> bool {
+        self.ends
+            .get()
+            .is_some_and(|since| since.elapsed() >= FADED)
+    }
+
+    /// Whether the thread that plays it is still there.
+    fn is_held(&self) -> bool {
+        Arc::strong_count(&self.device) > 1
+    }
+}
 
 /// A thread that ended with a mistake must not keep others from making silence.
 fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -56,7 +113,7 @@ impl Stage {
     pub fn new(open: impl Fn() -> Result<Opened, Failure> + Send + Sync + 'static) -> Self {
         Self {
             open: Arc::new(open),
-            now: Mutex::new(None),
+            takes: Mutex::default(),
         }
     }
 
@@ -70,31 +127,31 @@ impl Stage {
         tell: impl Fn(EngineEvent) + Send + Sync + 'static,
     ) {
         let (lines, waiting) = channel();
-        let take = Take {
-            number,
-            lines,
-            device: Slot::default(),
-            fading: Arc::default(),
-        };
         for line in first {
             // The other end is still in `waiting`.
-            let _ = take.lines.send(line);
+            let _ = lines.send(line);
         }
-        let (device, fading) = (Arc::clone(&take.device), Arc::clone(&take.fading));
+        let sound = Sound::default();
         let tell: Tell = Arc::new(tell);
         let open = Arc::clone(&self.open);
-        if let Some(before) = held(&self.now).replace(take) {
-            before.fading.store(true, Ordering::Relaxed);
-        }
+        let mut takes = held(&self.takes);
+        takes.fade();
+        takes.now = Some(Take {
+            number,
+            lines,
+            sound: sound.clone(),
+        });
+        drop(takes);
         spawn(move || {
-            let reason = perform(open(), waiting, device, fading, &tell);
+            let reason = perform(open(), waiting, sound, &tell);
             tell(EngineEvent::Ended { reason });
         });
     }
 
     /// Send more bars. Those of a song that does not play any more are dropped.
     pub fn send(&self, number: u32, lines: Vec<String>) {
-        if let Some(take) = held(&self.now)
+        if let Some(take) = held(&self.takes)
+            .now
             .as_ref()
             .filter(|take| take.number == number)
         {
@@ -105,20 +162,14 @@ impl Stage {
         }
     }
 
-    /// Fade out and stop.
+    /// Fade out and stop. The fade begins now, also while something is being worked out or read.
     pub fn stop(&self) {
-        if let Some(take) = held(&self.now).take() {
-            take.fading.store(true, Ordering::Relaxed);
-        }
+        held(&self.takes).fade();
     }
 
-    /// Stop at once, also while something is being worked out or read.
+    /// Stop everything at once, also what is fading out.
     pub fn silence(&self) {
-        if let Some(take) = held(&self.now).take() {
-            let mut device = held(&take.device);
-            take.fading.store(true, Ordering::Relaxed);
-            drop(device.take());
-        }
+        held(&self.takes).silence();
     }
 }
 
@@ -126,8 +177,7 @@ impl Stage {
 fn perform(
     opened: Result<Opened, Failure>,
     waiting: Receiver<String>,
-    device: Slot,
-    fading: Arc<AtomicBool>,
+    sound: Sound,
     tell: &Tell,
 ) -> Option<String> {
     let passed = Arc::new(Mutex::new(VecDeque::from([BarLine::FIRST])));
@@ -144,13 +194,10 @@ fn perform(
         let tell = Arc::clone(tell);
         move |line: &str| tell(EngineEvent::Said { text: line.into() })
     });
-    let was_asked = Arc::clone(&fading);
+    let asked = sound.clone();
     let result = opened.and_then(|Opened { sample_rate, start }| {
-        let held_device = Arc::clone(&device);
         let watched = Watched {
-            device,
-            fading,
-            ends: None,
+            sound,
             passed,
             tell: Arc::clone(tell),
         };
@@ -162,32 +209,23 @@ fn perform(
             load_sound,
             |player| {
                 let started = start(player)?;
-                let mut slot = held(&held_device);
+                let mut device = held(&watched.sound.device);
                 // Somebody may have asked for silence before there was a device.
-                if !watched.fading.load(Ordering::Relaxed) {
-                    *slot = Some(started);
+                if !watched.sound.is_ending() {
+                    *device = Some(started);
                 }
-                drop(slot);
+                drop(device);
                 Ok(watched)
             },
         )
     });
     let failure = result.map(drop).err()?.to_string();
-    (!was_asked.load(Ordering::Relaxed)).then_some(failure)
+    (!asked.is_ending()).then_some(failure)
 }
 
-/// Read a sound file for a song. Only from this computer: a song from somebody else could otherwise make it call another.
-fn load_sound(path: &str, sample_rate: u32) -> Result<Sound, String> {
-    if path.starts_with("//") || path.starts_with(r"\\") {
-        return Err("it is on another computer. Copy the file to this one first".into());
-    }
-    let path = Path::new(path);
-    if path.is_relative() {
-        return Err(
-            "sound files are found from the folder of the song. Save the song first".into(),
-        );
-    }
-    load(path, sample_rate).map_err(|error| error.to_string())
+/// Read a sound file for a song.
+fn load_sound(path: &str, sample_rate: u32) -> Result<Recording, String> {
+    load(sound_path(path)?, sample_rate).map_err(|error| error.to_string())
 }
 
 // ── Following what is heard ──────────────────────────────────────────────────
@@ -213,10 +251,7 @@ impl BarLine {
 
 /// A device that is being played: tells which bar is heard, fades and stops.
 struct Watched {
-    device: Slot,
-    fading: Arc<AtomicBool>,
-    /// When it has faded out.
-    ends: Option<Instant>,
+    sound: Sound,
     passed: Arc<Mutex<VecDeque<BarLine>>>,
     tell: Tell,
 }
@@ -238,28 +273,15 @@ impl Watched {
             });
         }
     }
-
-    /// Whether it has been silent long enough to stop.
-    fn has_faded(&mut self, device: &dyn Device) -> bool {
-        if !self.fading.load(Ordering::Relaxed) {
-            return false;
-        }
-        let ends = *self.ends.get_or_insert_with(|| {
-            device.fade_out();
-            Instant::now() + FADED
-        });
-        Instant::now() >= ends
-    }
 }
 
 impl Output for Watched {
     fn check(&mut self) -> Result<Vec<String>, Failure> {
-        let slot = Arc::clone(&self.device);
-        let mut held = held(&slot);
-        let device = held.as_mut().ok_or("stopped")?;
+        let mut device = held(&self.sound.device);
+        let device = device.as_mut().ok_or("stopped")?;
         self.tell_heard(device.heard());
         let problems = device.check()?;
-        if self.has_faded(device.as_ref()) {
+        if self.sound.has_faded() {
             return Err("stopped".into());
         }
         Ok(problems)
@@ -269,7 +291,7 @@ impl Output for Watched {
 impl Drop for Watched {
     fn drop(&mut self) {
         // Somebody may still hold the slot, and the sound has to end now.
-        drop(held(&self.device).take());
+        drop(held(&self.sound.device).take());
     }
 }
 
