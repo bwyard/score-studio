@@ -15,10 +15,11 @@ use dynamics::{Compressor, Gate, Opening};
 use filter::{Band, Charge, Filter};
 use score_effects::{
     Chorus, ChorusSettings, Distortion, DistortionSettings, Echo, EchoSettings, Flanger,
-    FlangerSettings, Limiter, LimiterSettings, Past, Reverb, ReverbSettings,
+    FlangerSettings, Limiter, LimiterSettings, Past, Phaser, PhaserSettings, Reverb,
+    ReverbSettings,
 };
+use swirl::AutoPan;
 pub use swirl::Time;
-use swirl::{AutoPan, Phaser, Stages};
 
 /// Echoes below this level (-100 dB) have ended.
 const SILENCE: f32 = 1e-5;
@@ -59,10 +60,7 @@ pub enum Settings {
         flanger: FlangerSettings,
         samples: usize,
     },
-    Phaser {
-        phaser: Phaser,
-        wet: f32,
-    },
+    Phaser(PhaserSettings),
     AutoPan(AutoPan),
     Reverb {
         room: ReverbSettings,
@@ -121,10 +119,7 @@ impl Settings {
                 flanger: swirl::flanger(params, wet(0.5)),
                 samples: reach(Flanger::REACH, sample_rate),
             },
-            "phaser" => Self::Phaser {
-                phaser: Phaser::read(params),
-                wet: wet(0.5),
-            },
+            "phaser" => Self::Phaser(swirl::phaser(params, wet(0.5))),
             "autopan" => Self::AutoPan(AutoPan::read(params)),
             "reverb" => {
                 let room = space::room(params, wet(0.3));
@@ -170,7 +165,7 @@ enum Memory {
     Taken(f32),
     Limiter(Limiter),
     Gate(Opening),
-    Phaser(Box<Stages>),
+    Phaser(Box<Phaser>),
     Room(Box<Reverb>),
 }
 
@@ -207,7 +202,9 @@ impl Effect {
             Settings::Compressor(_) => Memory::Taken(0.0),
             Settings::Limiter(settings) => Memory::Limiter(Limiter::new(settings, sample_rate)),
             Settings::Gate(_) => Memory::Gate(Opening::default()),
-            Settings::Phaser { .. } => Memory::Phaser(Box::default()),
+            Settings::Phaser(settings) => {
+                Memory::Phaser(Box::new(Phaser::new(settings, sample_rate)))
+            }
             Settings::Reverb { room, .. } => Memory::Room(Box::new(Reverb::new(room, sample_rate))),
             Settings::Crusher { .. } | Settings::AutoPan(_) => Memory::Nothing,
         };
@@ -232,6 +229,7 @@ impl Effect {
                 | Memory::Echo(_)
                 | Memory::Flanger(_)
                 | Memory::Limiter(_)
+                | Memory::Phaser(_)
                 | Memory::Room(_)
         ) && self.can_become(settings)
     }
@@ -248,6 +246,7 @@ impl Effect {
                 memory.jump_to(*flanger);
             }
             (Memory::Limiter(memory), Settings::Limiter(settings)) => memory.jump_to(*settings),
+            (Memory::Phaser(memory), Settings::Phaser(settings)) => memory.jump_to(*settings),
             (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
             _ => {}
         }
@@ -300,10 +299,8 @@ fn play(
         }
         (Settings::Limiter(settings), Memory::Limiter(memory)) => memory.step(input, *settings),
         (Settings::Gate(gate), Memory::Gate(opening)) => keep(opening, gate.step(*opening, input)),
-        (Settings::Phaser { phaser, wet }, Memory::Phaser(stages)) => {
-            let (output, next) = phaser.step(**stages, input, time);
-            **stages = next;
-            mix(input, output, *wet)
+        (Settings::Phaser(settings), Memory::Phaser(memory)) => {
+            memory.step(input, *settings, time.seconds())
         }
         (Settings::Chorus { chorus, .. }, Memory::Chorus(memory)) => {
             memory.step(input, *chorus, time.seconds())

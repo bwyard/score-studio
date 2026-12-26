@@ -204,12 +204,18 @@ fn turning_an_effect_bends_a_tone_hardly_more_than_the_tone_itself() {
     let warm = |mix: f32| json!({ "effect": "saturation", "params": { "mix": mix } });
     let chorus = |params: Value| json!({ "effect": "chorus", "params": params });
     let flanger = |params: Value| json!({ "effect": "flanger", "params": params });
+    let phaser = |params: Value| json!({ "effect": "phaser", "params": params });
     let ceiling = |level: i8| json!({ "effect": "limiter", "params": { "ceiling": level } });
     let turns = [
         (warm(0.1), warm(0.9)),
         (warm(0.9), warm(0.1)),
         (ceiling(-30), ceiling(-40)),
         (ceiling(-40), ceiling(-30)),
+        (phaser(json!({ "mix": 0 })), phaser(json!({ "mix": 0.5 }))),
+        (
+            phaser(json!({})),
+            phaser(json!({ "rate": 2, "depth": 0.9, "stages": 9, "feedback": 0.8 })),
+        ),
         (flanger(json!({ "mix": 0 })), flanger(json!({ "mix": 0.5 }))),
         (
             flanger(json!({})),

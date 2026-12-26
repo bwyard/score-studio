@@ -35,6 +35,7 @@ mod flanger;
 mod glide;
 mod limiter;
 mod past;
+mod phaser;
 mod reverb;
 mod sweep;
 #[cfg(test)]
@@ -46,6 +47,7 @@ pub use echo::{Echo, EchoSettings, beats};
 pub use flanger::{Flanger, FlangerSettings};
 pub use limiter::{Limiter, LimiterSettings};
 pub use past::Past;
+pub use phaser::{Phaser, PhaserSettings};
 pub use reverb::{Reverb, ReverbSettings};
 
 /// Left and right.

@@ -1,17 +1,13 @@
 //! Effects that move by themselves. Where they are is a function of the time alone, so nothing can drift.
 
 use crate::bar::pan;
-use crate::convert::{exact, narrow, whole};
+use crate::convert::{exact, narrow};
 use crate::params::Params;
 use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
-use score_effects::{ChorusSettings, FlangerSettings};
+use score_effects::{ChorusSettings, FlangerSettings, PhaserSettings};
 
 const FASTEST: f32 = 50.0;
-/// The lowest place of a phaser's notches in Hz, and how many octaves they move at full depth.
-const PHASER: (f32, f32) = (200.0, 4.0);
-const MOST_STAGES: usize = 12;
-
 /// A moment of the song.
 #[derive(Clone, Copy, Debug)]
 pub struct Time {
@@ -38,11 +34,6 @@ fn depth(params: Params) -> f32 {
     params.number("depth", 0.0..=1.0).unwrap_or(0.5)
 }
 
-/// From -1 to 1, as from 0 to 1.
-fn height(value: f32) -> f32 {
-    f32::midpoint(value, 1.0)
-}
-
 pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
     ChorusSettings {
         amount,
@@ -61,52 +52,13 @@ pub fn flanger(params: Params, amount: f32) -> FlangerSettings {
     }
 }
 
-/// A row of all-pass filters. Mixed with the dry sound, they leave notches that sweep.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Phaser {
-    rate: f32,
-    depth: f32,
-    stages: usize,
-    feedback: f32,
-}
-
-/// What a phaser remembers: each stage for left and right, and its last output.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Stages {
-    charges: [Frame; MOST_STAGES],
-    last: Frame,
-}
-
-impl Phaser {
-    pub fn read(params: Params) -> Self {
-        let stages = params.number("stages", 2.0..=12.0).unwrap_or(4.0);
-        Self {
-            rate: rate(params, 1.0),
-            depth: depth(params),
-            stages: whole(f64::from(stages.round())) as usize,
-            feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.3),
-        }
-    }
-
-    pub fn step(&self, state: Stages, input: Frame, time: Time) -> (Frame, Stages) {
-        let height = height(lfo_sine(time.phase(self.rate)));
-        let hz = PHASER.0 * (PHASER.1 * self.depth * height).exp2();
-        let turn = (std::f32::consts::PI * (hz / time.sample_rate).min(0.49)).tan();
-        let a = (turn - 1.0) / (turn + 1.0);
-        let fed = [
-            input[0] + state.last[0] * self.feedback,
-            input[1] + state.last[1] * self.feedback,
-        ];
-        let mut charges = state.charges;
-        let last = charges
-            .iter_mut()
-            .take(self.stages)
-            .fold(fed, |frame, charge| {
-                let out = [a * frame[0] + charge[0], a * frame[1] + charge[1]];
-                *charge = [frame[0] - a * out[0], frame[1] - a * out[1]];
-                out
-            });
-        (last, Stages { charges, last })
+pub fn phaser(params: Params, amount: f32) -> PhaserSettings {
+    PhaserSettings {
+        amount,
+        rate: rate(params, 1.0),
+        depth: depth(params),
+        stages: params.number("stages", 2.0..=12.0).unwrap_or(4.0),
+        feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.3),
     }
 }
 
@@ -195,55 +147,20 @@ mod tests {
     }
 
     #[test]
-    fn a_phaser_without_feedback_turns_the_phase_and_keeps_the_level() {
-        let params = json!({ "feedback": 0, "rate": 0, "stages": 4, "depth": 0 });
-        let phaser = read(params, Phaser::read);
-        let start = (0.0_f32, 0.0_f32, 0.0_f32, Stages::default());
-        let (dry, wet, both, end) = (0_u16..20_000).fold(start, |(dry, wet, both, state), n| {
-            let x = (std::f32::consts::TAU * (440.0 * f32::from(n) / RATE).fract()).sin();
-            let (out, state) = phaser.step(state, [x, -x], time(0));
-            assert!((out[0] + out[1]).abs() < 1e-5);
-            (dry + x * x, wet + out[0] * out[0], both + x * out[0], state)
-        });
-        assert!((wet / dry - 1.0).abs() < 0.01, "{wet} is not {dry}");
-        assert!(both / dry < 0.9, "the phase did not turn");
-        let used = end.charges.iter().filter(|[left, _]| left.abs() > 0.0);
-        assert_eq!(used.count(), 4);
-    }
-
-    /// Each stage turns the phase by a quarter at the phaser's place. Two of them cancel the dry sound there.
-    #[test]
-    fn a_phaser_leaves_its_notch_where_its_depth_puts_it() {
-        // At the start of a turn it is half way up its 4 octaves above 200 Hz, times the depth.
-        for (depth, hz) in [(1.0, 800.0), (0.5, 400.0)] {
-            let params = json!({ "feedback": 0, "rate": 0, "stages": 2, "depth": depth });
-            let phaser = read(params, Phaser::read);
-            let left = |hz: f32| {
-                let start = (0.0_f32, Stages::default());
-                let (most, _) = (0_u16..20_000).fold(start, |(most, state), n| {
-                    let x = (std::f32::consts::TAU * (hz * f32::from(n) / RATE).fract()).sin();
-                    let ([wet, _], state) = phaser.step(state, [x, -x], time(0));
-                    let heard = (x + wet).abs() / 2.0;
-                    (if n > 10_000 { most.max(heard) } else { most }, state)
-                });
-                most
-            };
-            assert!(left(hz) < 0.01, "{} at {hz} Hz", left(hz));
-            assert!(left(hz * 4.0) > 0.5 && left(hz / 4.0) > 0.5);
-        }
-    }
-
-    #[test]
-    fn a_phaser_feeds_its_sound_back_on_both_sides() {
-        let params = json!({ "feedback": 0.5, "rate": 0, "depth": 1 });
-        let phaser = read(params, Phaser::read);
-        // A steady level passes every stage as it is, so what is fed back adds up to 1 / (1 - 0.5).
-        let heard = (0..20_000).fold(([0.0; 2], Stages::default()), |(_, state), _| {
-            phaser.step(state, [0.1, -0.2], time(0))
-        });
-        let [left, right] = heard.0;
-        assert!((left - 0.2).abs() < 1e-3, "{left}");
-        assert!((right + 0.4).abs() < 1e-3, "{right}");
+    fn a_song_sets_the_phaser() {
+        let read = |params: Value| phaser(Params::new(params.as_object().expect("settings")), 0.5);
+        assert_eq!(read(json!({})), PhaserSettings::default());
+        let expected = PhaserSettings {
+            amount: 0.5,
+            rate: 2.0,
+            depth: 1.0,
+            stages: 8.0,
+            feedback: 0.9,
+        };
+        assert_eq!(
+            read(json!({ "rate": 2, "depth": 1, "stages": 8, "feedback": 0.9 })),
+            expected
+        );
     }
 
     #[test]
