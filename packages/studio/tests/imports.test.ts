@@ -17,6 +17,17 @@ describe('importing a name', () => {
     expect(after('export default 1\n')).toBe("import { Kick } from '@score/dsl'\nexport default 1\n")
   })
 
+  it('leaves comments and types alone', () => {
+    expect(after("import {\n  Song, // the song's own\n  Snare // the last one\n} from '@score/dsl'\n"))
+      .toBe("import {\n  Song, // the song's own\n  Snare, Kick // the last one\n} from '@score/dsl'\n")
+    expect(after("import { Song /* and more */ } from '@score/dsl'\n")).toBe("import { Song, Kick /* and more */ } from '@score/dsl'\n")
+    expect(after("import { Song /* Kick, */ } from '@score/dsl'\n")).toBe("import { Song, Kick /* Kick, */ } from '@score/dsl'\n")
+    expect(after("import type { Part } from '@score/dsl'\nexport default 1\n"))
+      .toBe("import type { Part } from '@score/dsl'\nimport { Kick } from '@score/dsl'\nexport default 1\n")
+    expect(after("/*\nimport { Song } from '@score/dsl'\n*/\nexport default 1\n")).toMatch(/^import { Kick } from/)
+    expect(after("const a = '/*'\nimport { Song } from '@score/dsl'\nconst b = '*/'\n")).toContain('{ Song, Kick }')
+  })
+
   it('changes nothing when it is there, or in a live song', () => {
     expect(withImport("import { Kick, Song } from '@score/dsl'", 'Kick', '@score/dsl')).toEqual([])
     expect(withImport("import { Kick as K } from '@score/dsl'", 'Kick', '@score/dsl')).toHaveLength(1)

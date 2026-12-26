@@ -2,7 +2,13 @@ import { hasSwitches } from './switches.js'
 import type { TextChange } from './switches.js'
 
 const IMPORT = /^[ \t]*import\b[^'"]*(['"])([^'"\n]*)\1[ \t]*;?/gm
+const TYPES = /^\s*import\s+type\s*\{/
 const LIST = /\{([^}]*)\}/
+const TEXTS_AND_COMMENTS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[^])*`|\/\/.*|\/\*[^]*?\*\//g
+
+/** The same text with spaces for its comments, so everything is still where it was. */
+const withoutComments = (code: string): string =>
+  code.replace(TEXTS_AND_COMMENTS, found => found.startsWith('/') ? found.replace(/[^\n]/g, ' ') : found)
 
 const intoList = (statement: string, at: number, name: string): ReadonlyArray<TextChange> => {
   const list = LIST.exec(statement)
@@ -28,8 +34,8 @@ const intoList = (statement: string, at: number, name: string): ReadonlyArray<Te
  */
 export const withImport = (code: string, name: string, from: string): ReadonlyArray<TextChange> => {
   if (hasSwitches(code)) return []
-  const imports = Array.from(code.matchAll(IMPORT))
-  const same = imports.find(([statement, , path]) => path === from && LIST.test(statement))
+  const imports = Array.from(withoutComments(code).matchAll(IMPORT))
+  const same = imports.find(([statement, , path]) => path === from && LIST.test(statement) && !TYPES.test(statement))
   if (same !== undefined) return intoList(same[0], same.index, name)
   const statement = `import { ${name} } from '${from}'`
   const last = imports.at(-1)
