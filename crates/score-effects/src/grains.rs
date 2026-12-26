@@ -573,7 +573,45 @@ mod tests {
                 sounding.abs_diff(samples(size, RATE)) <= 4,
                 "{size}: {sounding}"
             );
+            let mut grains = cloud(settings);
+            play(&mut grains, settings, size, |_| 1.0);
+            assert_eq!(grains.playing, 1, "{size}");
+            grains.step([1.0; 2], settings);
+            assert_eq!(grains.playing, 0, "{size}");
         }
+    }
+
+    /// A few samples long, where a small part more is less than one sample.
+    #[test]
+    fn grains_soon_grow_to_a_much_longer_size() {
+        let short = GrainsSettings {
+            size: 0.005,
+            density: 16.0,
+            scatter: 0.5,
+            ..PLAIN
+        };
+        let long = GrainsSettings { size: 0.5, ..short };
+        let mut grains = Grains::new(short, 1.0, 7, 1_000.0);
+        for _ in 0..1_000 {
+            grains.step([0.0; 2], short);
+        }
+        for _ in 0..2_000 {
+            grains.step([0.0; 2], long);
+        }
+        assert_eq!(grains.length, 500);
+    }
+
+    #[test]
+    fn grains_in_step_are_never_louder_than_the_sound_while_size_changes() {
+        let mut grains = cloud(PLAIN);
+        let heard: Vec<Frame> = (0..240_000)
+            .map(|n| {
+                let size = if (n / 9_001) % 2 == 0 { 0.3 } else { 0.01 };
+                grains.step([1.0; 2], GrainsSettings { size, ..PLAIN })
+            })
+            .collect();
+        let most = heard.iter().flatten().copied().fold(0.0, f32::max);
+        assert!((most - 1.0).abs() < 1e-3, "{most}");
     }
 
     /// More grains at the same place would change nothing.
@@ -1159,30 +1197,31 @@ mod tests {
     /// The newest value is at 1, and the edge of what is frozen is quieter than the rest.
     #[test]
     fn it_never_reads_what_is_not_there_yet() {
-        for pitch in [-24.0, 0.0, 24.0] {
-            for freeze in [false, true] {
-                let settings = GrainsSettings {
-                    time: 0.0,
-                    size: 0.5,
-                    density: 16.0,
-                    pitch,
-                    freeze,
-                    ..PLAIN
-                };
-                // No further back than it has to be, the chance there is while frozen, and what a low one falls behind.
-                let chance = LEAST_FROZEN * SCATTERED * RATE;
-                let furthest =
-                    f64::from((pitch / 12.0).exp2() * 24_000.0 + chance + 2.0 * EDGE * RATE + 3.0)
-                        .max(24_000.0);
-                let mut grains = cloud(settings);
-                for n in 0..96_000 {
-                    grains.step([0.0; 2], settings);
-                    let nearest = 1.0 + f64::from(counted(grains.late));
-                    let mut playing = grains.slots.iter().take(grains.playing);
-                    assert!(
-                        playing.all(|grain| (nearest..furthest).contains(&grain.back)),
-                        "{pitch}, {freeze}, {n}"
-                    );
+        // With many short grains, chance also moves some by nothing.
+        for (rate, size) in [(RATE, 0.5), (1_000.0, 0.005)] {
+            for pitch in [-24.0, 0.0, 24.0] {
+                for freeze in [false, true] {
+                    let settings = GrainsSettings {
+                        time: 0.0,
+                        size,
+                        density: 16.0,
+                        pitch,
+                        freeze,
+                        ..PLAIN
+                    };
+                    // No further back than it has to be, the chance there is while frozen, and what a low one falls behind.
+                    let reach = (pitch / 12.0).exp2() * size + LEAST_FROZEN * SCATTERED;
+                    let furthest = f64::from((reach + 2.0 * EDGE).max(size) * rate + 3.0);
+                    let mut grains = Grains::new(settings, 1.0, 7, rate);
+                    for n in 0..96_000 {
+                        grains.step([0.0; 2], settings);
+                        let nearest = 1.0 + f64::from(counted(grains.late));
+                        let mut playing = grains.slots.iter().take(grains.playing);
+                        assert!(
+                            playing.all(|grain| (nearest..furthest).contains(&grain.back)),
+                            "{rate}, {pitch}, {freeze}, {n}"
+                        );
+                    }
                 }
             }
         }
