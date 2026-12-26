@@ -11,7 +11,7 @@ import { fromProps } from './fromProps.js'
 import { isOptions, problem } from './options.js'
 import type { Movable, Values } from './setting.js'
 import { patternFields } from './shape.js'
-import { isPitch, isRest, namesIn, readPhrase } from './notation.js'
+import { isPitch, isRest, notesIn } from './notation.js'
 import { readChord } from './theory.js'
 import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
@@ -341,14 +341,14 @@ const ARP_FIX = "Write its notes first, then what it plays, e.g. arp('c4 e4 g4')
 
 /** A song in JavaScript can also leave them out. */
 const arpFields = (given: string | (string | number)[] | ArpDSLProps = []): Partial<PartDescriptor> => {
-  if (typeof given === 'string') return arpFields([...namesIn(readPhrase(given))])
+  if (typeof given === 'string') return arpFields(notesIn(given))
   return Array.isArray(given) ? { props: { notes: given }, _notes: given } : fromProps(given)
 }
 
 // ── Arp ───────────────────────────────────────────────────────────────────────
 
 /**
- * Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise.
+ * Plays the notes you give it one after another, one on each hit. The hits are every 16th until `.play()` or `.euclidean()` says otherwise. A rest between the notes takes a hit as well, however long it is: `'c4 ~ g4'`.
  *
  * @param notes - The notes as text, e.g. `'c4 e4 g4'`, or a list of them, or its options.
  * @returns A part, for a song or for more commands.

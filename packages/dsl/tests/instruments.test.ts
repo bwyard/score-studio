@@ -38,6 +38,27 @@ describe('Arp', () => {
   })
 })
 
+describe('rests in the text of an arp', () => {
+  it.each<[string, string, ReadonlyArray<string>]>([
+    ['~',                    'a3 ~ e4',         ['A3', '-', 'E4']],
+    ['-',                    'a3 - e4',         ['A3', '-', 'E4']],
+    ['. and r',              'a3 . r e4',       ['A3', '-', '-', 'E4']],
+    ['0 without steps',      'a3 0 e4',         ['A3', '-', 'E4']],
+    ['several together',     'a3 -- e4',        ['A3', '-', '-', 'E4']],
+    ['first and last',       '~ a3 e4 ~',       ['-', 'A3', 'E4', '-']],
+    ['chords',               'am ~ f',          ['Am', '-', 'F']],
+    ['steps of a scale',     '0 ~ 2',           ['0', '-', '2']],
+    ['inside brackets',      '[a3 ~] e4',       ['A3', '-', 'E4']],
+    ['repeated',             'a3 ~*2 e4 ~!2',   ['A3', '-', '-', 'E4', '-', '-']],
+    ['with what they are in', '[a3 ~]*2',       ['A3', '-', 'A3', '-']],
+    ['long ones, as one',    'a3 ~@3 e4 ~ _',   ['A3', '-', 'E4', '-']],
+    ['in turns of the bar',  '<a3 ~> c4',       ['A3', 'C4', '-', 'C4']],
+    ['next to another note', '[a3 ~, c4]',      ['A3', 'C4']],
+    ['at once, as one',      '[~, ~] a3',       ['-', 'A3']],
+    ['none for a rhythm',    'a3(3,8) e4*2',    ['A3', 'A3', 'A3', 'E4', 'E4']],
+  ])('are rests in its notes: %s', (_name, text, notes) => { expect(Arp(text)._notes).toEqual(notes) })
+})
+
 describe('an arp without notes', () => {
   it.each<[string, () => unknown]>([
     ['an empty list',         () => Arp([])],

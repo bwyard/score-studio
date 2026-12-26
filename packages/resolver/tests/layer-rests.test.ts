@@ -64,6 +64,28 @@ describe('.mapNotes() that leaves no notes', () => {
   })
 })
 
+describe('a rest in the text of an arp', () => {
+  const plays = (part: ChainablePart) => bars.map(bar => notesOf(part, 'arp-1', bar).map(({ beat, frequency }) => [beat, frequency]))
+
+  it.each<[string, (part: ChainablePart) => ChainablePart]>([
+    ['as it is',       part => part],
+    ['with a rhythm',  part => part.play('x*4')],
+    ['with 5 hits',    part => part.play(5)],
+    ['pingpong',       part => part.set({ mode: 'pingpong' })],
+    ['random',         part => part.set({ mode: 'random' })],
+    ['two hits each',  part => part.set({ rate: 2 })],
+    ['other bars',     part => part.play('x*4').every(2, one => one.fast(2))],
+  ])('plays the same as one in a list, layers included: %s', (_name, change) => {
+    const [text, list] = [change(Arp('a3 ~ e4')), change(Arp(['a3', '-', 'e4']))]
+    expect(plays(text)).toEqual(plays(list))
+    expect(plays(text).flat().length).toBeGreaterThan(0)
+    expectTogether(text)
+  })
+
+  it('takes one hit', () => { expect(hits(Arp('a3 ~ e4').play('x*4').layer(Clap909()), 'arp-1/clap909-1')).toEqual([0, 2, 3]) })
+  it('takes one hit between chords, which take one for each of their notes', () => { expect(hits(Arp('am ~ f').play('x*8'), 'arp-1')).toEqual([0, 0.5, 1, 2, 2.5, 3, 3.5]) })
+})
+
 describe('a layer without a rhythm of its own', () => {
   it.each<[string, ChainablePart]>([
     ['rests in the notes for hits',     SuperSaw().play('x*4').notes(['a3', '-', 'c4'])],
