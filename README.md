@@ -20,6 +20,7 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/live` | Decides which bars to send when a song or its seed changes |
 | `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
+| `crates/score-theory` | Note names, scales and chords. The song language gets its tables from here |
 | `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
 | `crates/score-engine` | Turns bar plans into sound |
 | `crates/score-effects` | Reverb, delay, chorus, flanger, phaser, distortion, limiter, grains and a body that rings, also for other programs |

@@ -5,6 +5,7 @@ pub const MUTATION_PACKAGES: &[&str] = &[
     "score-effects",
     "score-engine",
     "score-plan",
+    "score-theory",
     "score-voices",
 ];
 

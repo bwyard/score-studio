@@ -6,6 +6,7 @@
 
 /**
  * Map from note name to MIDI number. Covers C0–B8 (MIDI 12–119).
+ * `Cb` is the B below its C, and `B#` the C above its B.
  * Enharmonic equivalents are included: `'C#4'` and `'Db4'` both map to `61`.
  *
  * @example
@@ -19,7 +20,7 @@ export const NOTE_TO_MIDI: Record<string, number> = Object.fromEntries(
   Array.from({ length: 9 }, (_, octave) =>
     Object.entries({
       'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'E#': 5, 'Fb': 4, 'F': 5, 'F#': 6,
-      'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11,
+      'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': -1, 'B#': 12,
     }).map(([name, semitone]) => [`${name}${String(octave)}`, (octave + 1) * 12 + semitone] as const),
   ).flat(),
 )
