@@ -120,10 +120,9 @@ const beginsStatement = ({ cursor: { code, tokens, end, from } }: Place, index: 
 
 /** Whether the cursor is in the value that starts with a token. */
 const isInValue = (place: Place, first: number): boolean => {
-  const { start, end, frame, opened } = place.cursor
-  if (first < start || first > end) return false
-  const around = framesFrom(frame).find(({ open }) => open < first)
-  if (around === undefined || around.segment > first || [...opened].some(([close, open]) => open < first && first <= close)) return false
+  const { end, frame, opened } = place.cursor
+  const segment = framesFrom(frame).find(({ open }) => open < first)?.segment ?? end
+  if (first > end || segment > first || [...opened].some(([close, open]) => open < first && first <= close)) return false
   return !Array.from({ length: end - first }, (_, offset) => first + offset + 1).some(index => beginsStatement(place, index) && !isBracketed(place, first, index))
 }
 

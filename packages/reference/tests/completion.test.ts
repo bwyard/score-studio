@@ -171,6 +171,10 @@ describe('completions', () => {
       ['in a function', "tune = synth('a4').every(4, p => p.layer(tu|))"],
       ['of `const`', 'const tune = tu|'],
       ['of a `const` further in', 'const make = () => {\n  const tune = tu|\n}'],
+      ['on a later line of a function in it', 'const tune = make(() => {\n  one()\n  two(tu|)\n})'],
+      ['behind a function in it', 'const make = () => {\n  const tune = pick(() => {\n    one()\n    two()\n  }).layer(tu|)\n}'],
+      ['behind a word', 'other = 1\ntune = await tu|'],
+      ['on a line below a word', 'tune = await one(\n  tu|)'],
       ['before a line that gives it another', 'tune = tu|\ntune = 2'],
     ])('leaves it out of its own value %s', (_where, marked) => { expect(names(marked)).not.toContain('tune') })
 
@@ -183,6 +187,7 @@ describe('completions', () => {
       ['behind a semicolon', 'const make = () => { const tune = 2; return tu| }'],
       ['behind a comma', 'const tune = 2, other = tu|'],
       ['behind the function it was in', 'const make = () => {\n  tune = 2\n}, other = tu|'],
+      ['behind brackets it was in', 'play(() => { tune = 2 }).then(tu|)'],
       ['above the line that makes it', 'other = tu|\ntune = 2'],
       ['in a new value, when it had one', "tune = synth('a4')\ntune = tu|"],
     ])('offers it %s', (_where, marked) => { expect(names(marked)).toContain('tune') })
