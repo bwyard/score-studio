@@ -351,8 +351,9 @@ impl Slot {
         self.routes.iter().take(self.routed)
     }
 
-    /// The ways to the buses its track plays into, and how many there are. The ones no longer has fade out, and new ones fade in unless the
-    /// track is `idle`. Without a track, its last sound still goes where it went, as long as that is there.
+    /// The ways to the buses its track plays into, and how many there are. The ones it no longer has fade out, and new
+    /// ones fade in unless the track is `idle`. Without a track, its last sound still goes where it went, as long as that
+    /// is there.
     fn connect(
         &self,
         track: Option<&Track>,
