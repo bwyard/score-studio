@@ -6,9 +6,10 @@ use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 use std::{env, fs};
 
-/// As short as it is written in the code: 0.7 and not 0.699999988.
+/// As short as it is written in the code: 0.7 and not 0.699999988. Five digits are more than anybody hears, and the last
+/// one of a logarithm is not the same on every system.
 fn short(number: f32) -> Value {
-    let number: f64 = number.to_string().parse().expect("a number");
+    let number: f64 = format!("{number:.4e}").parse().expect("a number");
     if number.fract() == 0.0 {
         json!(format!("{number}").parse::<i64>().expect("a whole number"))
     } else {

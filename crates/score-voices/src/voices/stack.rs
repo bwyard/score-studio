@@ -192,12 +192,7 @@ impl StackSettings {
         };
         Some(Self {
             level: params.group("envelope").envelope(usual.level),
-            // One oscillator has nothing to be out of tune with.
-            detune: if usual.count > 1 {
-                params.number_or("detune", 0.0..=CENTS, usual.detune)
-            } else {
-                usual.detune
-            },
+            detune: params.number_or("detune", 0.0..=CENTS, usual.detune),
             sub: only(&["reese", "hoover"], usual.sub, &|usual| {
                 params.number_or("sub", 0.0..=1.0, usual)
             }),

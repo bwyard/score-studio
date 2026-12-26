@@ -1895,7 +1895,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": -1.9382001
+        "usual": -1.9382
       },
       "filter.frequency": {
         "least": 1,
@@ -2167,7 +2167,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": -1.9382001
+        "usual": -1.9382
       },
       "filter.frequency": {
         "least": 1,
@@ -2295,7 +2295,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": 0.8278539
+        "usual": 0.82785
       },
       "filter.frequency": {
         "least": 1,
@@ -2531,7 +2531,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": 3.521825
+        "usual": 3.5218
       },
       "filter.frequency": {
         "least": 1,
@@ -2736,7 +2736,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": -3.0980394
+        "usual": -3.098
       },
       "filter.frequency": {
         "least": 1,
@@ -2780,7 +2780,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": -1.9382001
+        "usual": -1.9382
       },
       "filter.frequency": {
         "least": 1,
@@ -3026,7 +3026,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": -3.0980394
+        "usual": -3.098
       },
       "filter.frequency": {
         "least": 1,
@@ -3070,7 +3070,7 @@
         "least": -30,
         "most": 30,
         "unit": "dB",
-        "usual": 6.0206003
+        "usual": 6.0206
       },
       "filter.frequency": {
         "least": 1,
