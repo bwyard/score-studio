@@ -170,6 +170,41 @@ describe('a layer without a pattern', () => {
     expect(trackIn([arp.layer(Clap909())], 'arp-1/clap909-1')).toMatchObject({ params: {} })
   })
 
+  it('rests with an arpeggio, also when it only has the rhythm', () => {
+    const make = (props: Record<string, unknown> = {}) => Arp({ notes: ['A3', '-', 'E4'], ...props })
+    const layers = [Clap909(), SubSynth().notes(['a1']), Pluck()]
+    const changes = [make(), make({ mode: 'pingpong' }), make({ mode: 'random', rate: 2 }), make().pattern('x*7'), make().degrade(0.3), Arp(['am', '-']), make().every(2, arp => arp.fast(2))]
+    changes.forEach(arp => {
+      const part = arp.layer(...layers)
+      Array.from({ length: 4 }, (_, bar) => bar).forEach(bar => {
+        const own = beats(part, 'arp-1', bar)
+        ;['clap909-1', 'subsynth-1', 'pluck-1'].forEach(layer => { expect(beats(part, `arp-1/${layer}`, bar)).toEqual(own) })
+      })
+    })
+    expect(beats(make().layer(Clap909()), 'arp-1/clap909-1').slice(0, 4)).toEqual([0, 0.5, 0.75, 1.25])
+  })
+
+  it('rests with an arpeggio inside a layer, and not when it has a rhythm of its own', () => {
+    const arp = Arp(['A3', '-', 'E4'])
+    const nested = arp.layer(Clap909().layer(Snare()))
+    expect(beats(nested, 'arp-1/clap909-1/snare-1', 1)).toEqual(beats(nested, 'arp-1', 1))
+    expect(beats(arp.layer(Clap909(4)), 'arp-1/clap909-1')).toEqual([0, 1, 2, 3])
+  })
+
+  it('plays a drum inside a layer that plays an arpeggio along', () => {
+    const part = Arp(['A3', '-', 'E4']).layer(Pluck().layer(Clap909(), SubSynth().note('a1'), Pluck()))
+    ;[0, 1].forEach(bar => {
+      const own = beats(part, 'arp-1', bar)
+      ;['clap909-1', 'subsynth-1', 'pluck-2'].forEach(layer => { expect(beats(part, `arp-1/pluck-1/${layer}`, bar)).toEqual(own) })
+      expect(pitches(part, 'arp-1/pluck-1/pluck-2', bar)).toEqual(pitches(part, 'arp-1', bar))
+    })
+  })
+
+  it('holds a note of its own through the rests of an arpeggio', () => {
+    const part = Arp(['-', 'A3', 'E4']).layer(Theremin().note('a1'))
+    expect([0, 1].map(bar => beats(part, 'arp-1/theremin-1', bar))).toEqual([[0], [0]])
+  })
+
   it('keeps to the chord of an arpeggio, also with one voice', () => {
     const arp = Arp(['am', 'f']).pattern('x*8').layer(Bass303())
     expect(pitches(arp, 'arp-1')).toEqual(['A3', 'C4', 'E4', 'F3', 'A3', 'C4', 'A3', 'C4'].map(hz))
