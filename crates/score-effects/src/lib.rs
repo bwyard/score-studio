@@ -56,7 +56,7 @@
 //! last.
 //!
 //! Full level is 1. Below it there is room for several effects: chorus, flanger and phaser make a held tone up to 6.5
-//! dB louder. With much feedback, the sweep of a flanger or a phaser swells by up to 14 dB for a moment when it crosses
+//! dB louder. With much feedback, the sweep of a flanger or a phaser swells by up to 15 dB for a moment when it crosses
 //! a tone. Distortion makes quiet sounds louder by what `drive` says, and long echoes and rooms add up what is held.
 //! Only a limiter at the end keeps all of that below full level.
 //!

@@ -118,8 +118,8 @@ impl Phaser {
     /// this level.
     ///
     /// Without it, less enters the loop as `feedback` goes past a half. A chord stays about as loud as at a half, and a
-    /// held tone gets about twice as loud at most. Only while a sweep crosses a tone it swells for a moment, up to 5
-    /// times (14 dB).
+    /// held tone gets about twice as loud at most. Only while a sweep crosses a tone it swells for a moment, up to 5.6
+    /// times (15 dB).
     #[must_use]
     pub fn at_full_level(self) -> Self {
         Self {
