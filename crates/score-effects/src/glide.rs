@@ -35,6 +35,12 @@ impl Pace {
     }
 }
 
+/// True when a level is exactly where it should be, which is how a glide ends.
+#[expect(clippy::float_cmp, reason = "a glide ends at the very value")]
+pub fn has_arrived(now: f32, wanted: f32) -> bool {
+    now == wanted
+}
+
 /// Lengths that fade into others. To slide from one to the other would bend the pitch of all echoes.
 #[derive(Clone, Copy, Debug)]
 pub struct Fade<T> {
@@ -95,6 +101,19 @@ mod tests {
         let after = |samples: usize| (0..samples).fold(0.0, |now, _| pace.toward(now, 1.0));
         assert!((after(960) - 0.632).abs() < 0.001, "{}", after(960));
         assert!((after(48_000) - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_fade_is_there_only_when_it_has_ended_at_what_is_wanted() {
+        let pace = Pace::at(RATE);
+        let mut fade = Fade::still(1);
+        assert!(fade.is_at(1) && !fade.is_at(2));
+        fade.toward(2, pace);
+        assert!(!fade.is_at(1) && !fade.is_at(2));
+        for _ in 0..2_401 {
+            fade.toward(2, pace);
+        }
+        assert!(fade.is_at(2) && !fade.is_at(1));
     }
 
     #[test]

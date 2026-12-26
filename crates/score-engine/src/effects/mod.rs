@@ -233,6 +233,15 @@ impl Effect {
         matches!(self.memory, Memory::Echo(_) | Memory::Room(_)) && self.can_become(settings)
     }
 
+    /// Take its settings at once. Only for when nothing is heard.
+    fn jump(&mut self) {
+        match (&mut self.memory, &self.settings) {
+            (Memory::Echo(memory), Settings::Delay { echo, .. }) => memory.jump_to(*echo),
+            (Memory::Room(memory), Settings::Reverb { room, .. }) => memory.jump_to(*room),
+            _ => {}
+        }
+    }
+
     /// The next frame. Works in place: an effect is too large to be moved for every sample.
     fn step(&mut self, input: Frame, moment: Moment) -> Frame {
         let Self { settings, memory } = self;
@@ -390,6 +399,9 @@ impl Chain {
                 if let Some((n, known)) = left.find(|(_, effect)| effect.can_become(settings)) {
                     std::mem::swap(place, known);
                     place.settings = *settings;
+                    if self.waiting == 0 {
+                        place.jump();
+                    }
                     used = n + 1;
                 }
             }
@@ -440,17 +452,22 @@ impl Chain {
         };
         let output = both(bent, step_left, |bent, left| bent + left);
         let is_heard = |frame: Frame| frame.iter().any(|x| x.abs() > SILENCE);
+        let waiting = if is_heard(input) || is_heard(output) {
+            self.patience + 1
+        } else {
+            self.waiting.saturating_sub(1)
+        };
+        if waiting == 0 {
+            // From here on nothing moves until the next sound, which begins with the settings as they are.
+            effects.iter_mut().for_each(Effect::jump);
+        }
         let next = Self {
             effects,
             last: output,
             step_left: step_left.map(|left| left * (1.0 - 1.0 / (SMOOTHING * sample_rate))),
             changed: false,
             patience: self.patience,
-            waiting: if is_heard(input) || is_heard(output) {
-                self.patience + 1
-            } else {
-                self.waiting.saturating_sub(1)
-            },
+            waiting,
         };
         (output, next)
     }
@@ -530,6 +547,39 @@ mod tests {
         // The fade takes 50 samples. The new time is 4 samples into it, and the old one 5.
         for (heard, expected) in heard.iter().zip([0.0, 0.0, 0.0, 0.08, 0.9]) {
             assert_close(f64::from(*heard), expected, "the echo");
+        }
+    }
+
+    /// Full level only comes from an echo that is there at once, with nothing left of the sound itself.
+    #[test]
+    fn a_setting_turned_in_silence_is_there_for_the_next_sound() {
+        let soft = |samples| match delay(samples) {
+            Settings::Delay { echo, samples } => Settings::Delay {
+                echo: EchoSettings {
+                    amount: 0.1,
+                    ..echo
+                },
+                samples,
+            },
+            other => other,
+        };
+        let silent = |chain, frames: usize| listen(chain, &vec![0.0; frames]).1;
+        let struck = || listen(chain(&[soft(6)]), &[1.0]).1;
+        // In the first the edit comes when all is quiet, and in the second it is quiet before the glide has ended.
+        let quiet = silent(struck(), 300);
+        assert!(!quiet.is_ringing());
+        let late = edit(quiet, &[delay(5)]);
+        let early = silent(edit(listen(chain(&[soft(6)]), &[1e-4]).1, &[delay(5)]), 40);
+        assert!(!early.is_ringing());
+        for chain in [late, early] {
+            let (heard, _) = listen(chain, &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            for (heard, expected) in heard.iter().zip([0.0, 0.0, 0.0, 0.0, 0.0, 1.0]) {
+                // The first click may still be there, far too soft to hear.
+                assert!(
+                    (f64::from(*heard) - expected).abs() < 1e-3,
+                    "{heard} is not {expected}"
+                );
+            }
         }
     }
 

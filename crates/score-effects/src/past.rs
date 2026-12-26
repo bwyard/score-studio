@@ -1,6 +1,8 @@
-use crate::Frame;
+use crate::{Frame, within};
 
 /// The recent past of a signal. Values are only ever added, one per sample, and the oldest make room.
+///
+/// Looking back works from 1, the last value added, to [`Past::longest`]. Further back it starts over.
 #[derive(Clone, Debug)]
 pub struct Past<T> {
     values: Box<[T]>,
@@ -46,6 +48,14 @@ impl<T: Copy + Default> Past<T> {
 }
 
 impl Past<Frame> {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a sample more or less, in a past of minutes"
+    )]
+    fn furthest(&self) -> f32 {
+        (self.longest() as f32 - 1.0).max(1.0)
+    }
+
     /// The value between two samples, in a straight line.
     #[must_use]
     #[expect(
@@ -54,6 +64,7 @@ impl Past<Frame> {
         reason = "`as` keeps the value within range"
     )]
     pub fn between(&self, samples: f32) -> Frame {
+        let samples = within(samples, 1.0, self.furthest());
         let before = samples.floor();
         let part = samples - before;
         let place = before as usize;
@@ -87,5 +98,9 @@ mod tests {
         }
         let [left, right] = past.between(1.25);
         assert!((left - 3.5).abs() < 1e-6 && (right + 3.5).abs() < 1e-6);
+        assert_eq!(
+            [0.0, f32::INFINITY, f32::NAN].map(|far| past.between(far)[0]),
+            [4.0, 2.0, 4.0]
+        );
     }
 }

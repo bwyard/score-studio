@@ -2,7 +2,7 @@
 //!
 //! An effect takes all of its memory in `new`. After that nothing allocates, so [`Reverb::step`] and [`Echo::step`] can
 //! run on an audio thread. The settings are given with every frame, and a changed one glides to its new value instead of
-//! clicking.
+//! clicking: a level goes two thirds of the way in 20 ms, and a length fades in over 50 ms.
 //!
 //! ```
 //! use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
@@ -45,6 +45,9 @@ pub type Frame = [f32; 2];
 /// Far below anything audible. Echoes that never quite end would become numbers that processors are slow with.
 const NOTHING: f32 = 1e-15;
 
+/// Far above full level, which is 1.
+const LOUDEST: f32 = 1e6;
+
 /// Kept within the range. What is not a number becomes the lowest value.
 fn within(value: f32, lowest: f32, highest: f32) -> f32 {
     if value.is_nan() {
@@ -59,9 +62,15 @@ fn playable(sample_rate: f32) -> f32 {
     within(sample_rate, 1_000.0, 768_000.0)
 }
 
-/// What enters an effect. One value that is not a number would stay in its loops for good.
+/// What enters an effect. One value that is not a number, or too large to add up, would stay in its loops for good.
 fn clean(input: Frame) -> Frame {
-    input.map(|x| if x.is_finite() { x } else { 0.0 })
+    input.map(|x| {
+        if x.is_finite() {
+            x.clamp(-LOUDEST, LOUDEST)
+        } else {
+            0.0
+        }
+    })
 }
 
 /// What stays in the loops.
@@ -100,7 +109,7 @@ mod tests {
 
     #[test]
     fn only_numbers_enter() {
-        let entered = [clean([f32::NAN, 0.5]), clean([f32::INFINITY, -2.0])];
-        assert_eq!(entered, [[0.0, 0.5], [0.0, -2.0]]);
+        let entered = [clean([f32::NAN, 0.5]), clean([f32::INFINITY, f32::MIN])];
+        assert_eq!(entered, [[0.0, 0.5], [0.0, -LOUDEST]]);
     }
 }
