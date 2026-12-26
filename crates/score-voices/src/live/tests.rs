@@ -699,14 +699,16 @@ fn a_note_that_is_too_loud_is_turned_down_without_an_edge_and_comes_back() {
         ..at(220.0)
     };
     let mut note = LiveNote::start(&sine, hard, loud, RATE);
-    let frames = heard(&mut note, 48_000);
+    let frames = heard(&mut note, 24_000);
     let most = loudest(&frames);
     assert!((FULL..=LIMIT).contains(&most), "{most}");
     // A sine of this height moves by less than this from sample to sample.
     let step = MOST * std::f32::consts::TAU * 220.0 / RATE;
     assert!(jump(&frames[4_800..]) < 1.1 * step);
     note.turn(STILL);
-    heard(&mut note, 96_000);
+    heard(&mut note, 19_200);
+    assert!(note.held > 0.95, "still at {} after 0.4 seconds", note.held);
+    heard(&mut note, 72_000);
     assert_eq!(note.held, 1.0);
 }
 
