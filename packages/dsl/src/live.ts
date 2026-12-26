@@ -6,7 +6,7 @@ import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
-  AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Reese, Rhodes, SyncLead,
+  AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Blown, Bowed, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Reese, Rhodes, SyncLead,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
 import {
@@ -60,6 +60,8 @@ export const LIVE_INSTRUMENTS = {
   hoover:   instrument('the growling lead of early rave, which falls into its note', playing(() => Hoover())),
   synclead: instrument('a tearing lead whose overtones sweep down', playing(() => SyncLead())),
   piano:    instrument('a bright, short piano, as in house', playing(() => Piano())),
+  bowed:    instrument('a string under a bow: violin, viola, cello or double bass', playing(() => Bowed())),
+  blown:    instrument('a pipe that is blown: flute or clarinet', playing(() => Blown())),
   noise:    instrument('noise through a filter, for risers and sweeps', playing(() => Noise())),
   synth:    instrument('a plain synth with a saw wave', playing(() => Synth('saw'))),
   square:   instrument('the same with a square wave: hollow', playing(() => Synth('square'))),

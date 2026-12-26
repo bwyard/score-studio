@@ -100,7 +100,9 @@ fn every_instrument_sounds_and_ends_after_its_key_is_let_go() {
 
 #[test]
 fn a_key_can_be_held_for_as_long_as_one_likes_and_then_let_go() {
-    for name in ["hammond", "supersaw", "trumpet", "sax", "noise", "theremin"] {
+    for name in [
+        "hammond", "supersaw", "trumpet", "sax", "noise", "theremin", "bowed", "blown",
+    ] {
         let mut note = a3(&named(name, &[]));
         let held = heard(&mut note, 5 * 48_000);
         assert!(loudest(&held[4 * 48_000..]) > 0.01, "{name} while held");
@@ -248,6 +250,8 @@ const STILL: Knobs = Knobs {
     index: 1.0,
     detune: 1.0,
     drive: 1.0,
+    position: 0.0,
+    air: 1.0,
     bar: 2.0,
 };
 
@@ -272,6 +276,11 @@ fn a_turned_knob_is_heard_and_does_not_click() {
         drive: 4.0,
         ..STILL
     };
+    let position = Knobs {
+        position: -0.4,
+        ..STILL
+    };
+    let air = Knobs { air: 2.0, ..STILL };
     let fitted = of_sound(tone(48_000), &[("fit", 1.0.into()), ("loop", true.into())]);
     for (name, instrument, knobs) in [
         ("synth", named("synth", dark), filter(3.0)),
@@ -284,6 +293,14 @@ fn a_turned_knob_is_heard_and_does_not_click() {
         ("hammond", named("hammond", &[]), level(4.0)),
         ("hammond", named("hammond", &[]), pitch(7.0)),
         ("bass808", named("bass808", slow), drive),
+        ("bowed", named("bowed", &[]), drive),
+        ("bowed", named("bowed", &[]), position),
+        ("bowed", named("bowed", &[]), level(0.2)),
+        ("bowed", named("bowed", &[]), pitch(7.0)),
+        ("blown", named("blown", &[]), drive),
+        ("blown", named("blown", &[]), air),
+        ("blown", named("blown", &[]), filter(2.0)),
+        ("blown", named("blown", &[]), pitch(-7.0)),
         ("a fitted sound", fitted, pitch(7.0)),
     ] {
         let mut note = a3(&instrument);
@@ -341,6 +358,8 @@ fn a_knob_arrives() {
         index: 0.0,
         detune: 4.0,
         drive: 0.3,
+        position: -0.5,
+        air: 2.0,
         bar: 1.0,
     };
     let mut note = a3(&named("synth", &[]));
@@ -348,6 +367,43 @@ fn a_knob_arrives() {
     heard(&mut note, 48_000);
     assert!(!note.is_turning);
     assert_eq!(note.now, note.wanted);
+}
+
+#[test]
+fn every_knob_covers_two_thirds_of_its_way_in_20_ms() {
+    let places = |motion: Motion| {
+        [
+            ("level", motion.level),
+            ("pitch", motion.pitch),
+            ("filter", motion.filter),
+            ("resonance", motion.resonance),
+            ("index", motion.index),
+            ("detune", motion.detune),
+            ("drive", motion.drive),
+            ("position", motion.position),
+            ("air", motion.air),
+        ]
+    };
+    let mut note = a3(&named("blown", &[]));
+    let from = places(note.now);
+    note.turn(Knobs {
+        level: 0.5,
+        pitch: 12.0,
+        filter: 1.0,
+        resonance: 2.0,
+        index: 2.0,
+        detune: 2.0,
+        drive: 2.0,
+        position: -0.5,
+        air: 3.0,
+        bar: 2.0,
+    });
+    let to = places(note.wanted);
+    heard(&mut note, 960);
+    for (((name, now), (_, from)), (_, to)) in places(note.now).into_iter().zip(from).zip(to) {
+        let covered = (now - from) / (to - from);
+        assert!((covered - 0.632).abs() < 0.002, "{name}: {covered}");
+    }
 }
 
 /// The loudest of some low and high keys.
@@ -414,6 +470,14 @@ fn no_knob_makes_a_note_much_louder() {
                     ..STILL
                 },
             ),
+            (
+                "position",
+                Knobs {
+                    position: end / 2.0 - 1.0,
+                    ..STILL
+                },
+            ),
+            ("air", Knobs { air: end, ..STILL }),
         ]
     };
     for (name, instrument) in all() {
@@ -753,6 +817,7 @@ fn a_note_that_is_cut_off_fades_evenly_in_3_ms() {
 fn a_note_that_is_bent_out_of_hearing_comes_back() {
     for name in [
         "piano", "guitar", "rhodes", "clavinet", "hammond", "synth", "trumpet", "fmsynth", "fm6",
+        "bowed", "blown",
     ] {
         for (hz, rate) in [(3_520.0, 44_100.0), (880.0, 8_000.0)] {
             let mut note = LiveNote::start(&named(name, &[]), at(hz), STILL, rate);
@@ -847,7 +912,7 @@ fn a_fitted_sound_lasts_the_bars_that_were_asked_for() {
 #[test]
 fn the_longest_release_takes_a_minute_at_every_sample_rate() {
     for rate in [22_050.0, 192_000.0, 1e9] {
-        for name in ["synth", "bass-303", "pad"] {
+        for name in ["synth", "bass-303", "pad", "bowed", "blown"] {
             let instrument = named(name, &[("envelope.release", 60.0.into())]);
             let mut note = LiveNote::start(&instrument, at(220.0), STILL, rate);
             let real = note.sample_rate;
@@ -874,18 +939,26 @@ enum Act {
 
 fn knobs() -> impl Strategy<Value = Knobs> {
     let any = || prop_oneof![4 => -5.0_f32..5.0, 1 => any::<f32>()];
-    (any(), any(), any(), any(), any(), any(), any(), any()).prop_map(
-        |(level, pitch, filter, resonance, index, detune, drive, bar)| Knobs {
-            level,
-            pitch,
-            filter,
-            resonance,
-            index,
-            detune,
-            drive,
-            bar,
-        },
+    (
+        (any(), any(), any(), any(), any()),
+        (any(), any(), any(), any(), any()),
     )
+        .prop_map(
+            |((level, pitch, filter, resonance, index), (detune, drive, position, air, bar))| {
+                Knobs {
+                    level,
+                    pitch,
+                    filter,
+                    resonance,
+                    index,
+                    detune,
+                    drive,
+                    position,
+                    air,
+                    bar,
+                }
+            },
+        )
 }
 
 fn act() -> impl Strategy<Value = Act> {
@@ -951,6 +1024,8 @@ fn wild_values_do_no_harm() {
                 index: wild,
                 detune: wild,
                 drive: wild,
+                position: wild,
+                air: wild,
                 bar: wild,
             };
             let key = Key {

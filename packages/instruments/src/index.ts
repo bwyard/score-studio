@@ -78,6 +78,8 @@ export const INSTRUMENTS = {
   'rhodes':        { gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.002, decay: 1.8, release: 0.3 } },
   'bass-303':      { gain: 0.7, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.003, decay: 0.2, release: 0.1 }, octave: 2, single: true },
   'sax':           { gain: 0.8, kind: 'pitched', pattern: SAX, envelope: { attack: 0.03, decay: 0.1, release: 0.2 }, single: true },
+  'bowed':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.06, decay: 0.15, release: 0.2 } },
+  'blown':         { gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.04, decay: 0.15, release: 0.1 }, octave: 4 },
   'pluck':         { gain: 0.27, kind: 'plucked', pattern: MELODY },
   'karplus':       { gain: 0.25, kind: 'plucked', pattern: MELODY },
   'guitar':        { gain: 0.25, kind: 'plucked', pattern: MELODY },
@@ -119,7 +121,7 @@ const WITH_FILTER: ReadonlySet<string> = new Set([
 export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
 
 /** Instruments that sound brighter when they are played harder. */
-const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano'])
+const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano', 'bowed', 'blown'])
 
 /**
  * Whether an instrument changes its sound with the velocity of a note. The others only change how loud it is.

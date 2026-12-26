@@ -84,6 +84,8 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'hoover':        { detune: CENTS, sub: SHARE, ...STARTING },
   'synclead':      { detune: CENTS, sync: within(1, 16), ...envelope('syncAdsr'), ...STARTING },
   'piano':         { touch: SHARE },
+  'bowed':         { sound: oneOf('violin', 'viola', 'cello', 'bass'), pressure: SHARE, position: SHARE, brightness: SHARE, touch: SHARE },
+  'blown':         { sound: oneOf('flute', 'clarinet'), breath: SHARE, air: SHARE, brightness: SHARE, touch: SHARE },
   'stab':          { detune: CENTS },
   'wobble':        { detune: CENTS },
   'wavetable':     { detune: CENTS },
@@ -194,6 +196,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   if (option === undefined) return {}
   const moves = own(MOVES, path)
   if (moves !== undefined && isMovement(given)) return moving(desc, moves, validateMovement(moves, given))
+  if (isMovement(given)) return problem(command, given, "This one cannot move by itself. Write text with a value for each note, or '<…>' with one for each bar.")
   const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path)
   return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
     const value = checked(command, option, isForAll ? "'<…>' with one for each bar" : 'text with several', one)
@@ -202,7 +205,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
 }
 
 /** Options that can move by themselves. */
-const MOVES: Readonly<Record<string, MovingSetting>> = { modIndex: 'modIndex', detune: 'detune', drive: 'drive', resonance: 'resonance', 'filter.Q': 'resonance' }
+const MOVES: Readonly<Record<string, MovingSetting>> = { modIndex: 'modIndex', detune: 'detune', drive: 'drive', pressure: 'drive', breath: 'drive', resonance: 'resonance', 'filter.Q': 'resonance' }
 
 /** The options of an instrument that have a command named after them, by that name. */
 export const optionCommands = (instrumentType: string): ReadonlyArray<readonly [command: string, path: string]> =>

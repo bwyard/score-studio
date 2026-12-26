@@ -165,6 +165,38 @@ fn a_sound_file_plays_faster_when_it_is_higher() {
     assert!((end(&down) - 1.0).abs() < 0.01);
 }
 
+/// Its pitch and its colour: the two are the same wave.
+#[test]
+fn a_bowed_or_blown_note_that_is_moved_sounds_like_the_one_it_is_moved_to() {
+    for (instrument, sound) in [
+        ("bowed", "violin"),
+        ("bowed", "bass"),
+        ("blown", "flute"),
+        ("blown", "clarinet"),
+    ] {
+        let settings = json!({ "sound": sound });
+        let half = |note: Value| {
+            let note = common::track("a", instrument, settings.clone(), json!([note]));
+            common::sound(note, 0.5)
+        };
+        for hz in [55.0_f32, 110.0, 196.0, 392.0, 440.0, 1_760.0] {
+            for pitch in [-48, -36, -24, -12, -7, 7, 12, 24, 36, 43, 48] {
+                let wanted = hz * (pitch as f32 / 12.0).exp2();
+                if !(27.5..8_000.0).contains(&wanted) {
+                    continue;
+                }
+                let moved =
+                    half(json!({ "beat": 0, "seconds": 1, "frequency": hz, "pitch": pitch }));
+                let written = half(json!({ "beat": 0, "seconds": 1, "frequency": wanted }));
+                let apart: Vec<f32> = moved.iter().zip(&written).map(|(a, b)| a - b).collect();
+                let power = |sound: &[f32]| sound.iter().map(|x| x * x).sum::<f32>();
+                let share = (power(&apart) / power(&written)).sqrt();
+                assert!(share < 0.02, "{sound} {hz} Hz by {pitch}: {share} apart");
+            }
+        }
+    }
+}
+
 const TWO: [f32; 2] = [220.0, 440.0];
 
 fn two_notes(low: f32, high: f32) -> Value {

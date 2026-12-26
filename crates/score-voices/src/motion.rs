@@ -17,6 +17,10 @@ pub struct Motion {
     pub detune: f32,
     /// Multiplies how hard a drum is pressed.
     pub drive: f32,
+    /// Added to where a string is bowed, from the bridge at 0 to the end of the fingerboard at 1.
+    pub position: f32,
+    /// Multiplies how much of the breath is heard.
+    pub air: f32,
     /// How much of a bar one sample is, for a sound that follows the tempo.
     pub tempo: f64,
 }
@@ -32,6 +36,8 @@ impl Motion {
         index: 1.0,
         detune: 1.0,
         drive: 1.0,
+        position: 0.0,
+        air: 1.0,
         tempo: 0.0,
     };
 }

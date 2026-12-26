@@ -3,6 +3,8 @@
 
 mod bass303;
 mod bass808;
+mod blown;
+mod bowed;
 mod brass;
 mod clap909;
 mod cowbell808;
@@ -27,6 +29,7 @@ mod stack;
 mod strike;
 mod synth;
 mod theremin;
+mod waveguide;
 
 use crate::convert::{approximate, whole};
 use crate::motion::Motion;
@@ -34,6 +37,8 @@ use crate::params::Params;
 use crate::sound::{Frame, Sound};
 use bass303::{Bass303, Bass303Settings};
 use bass808::{Bass808, Bass808Settings};
+use blown::{Blown, BlownSettings};
+use bowed::{Bowed, BowedSettings};
 use brass::{Brass, BrassSettings};
 use clap909::{Clap909, Clap909Settings};
 use cowbell808::{Cowbell808, Cowbell808Settings};
@@ -63,12 +68,14 @@ use theremin::{Theremin, ThereminSettings};
 pub const MOST_NOTES: u32 = 16;
 
 /// Every instrument that plays notes by itself.
-pub const NAMES: [&str; 55] = [
+pub const NAMES: [&str; 57] = [
     "acoustic-guitar",
     "arp",
     "bass-303",
     "bass-guitar",
     "bass808",
+    "blown",
+    "bowed",
     "clap909",
     "clavinet",
     "conga",
@@ -185,6 +192,10 @@ pub enum Instrument {
     Sax(SynthSettings),
     Theremin(ThereminSettings),
     Brass(BrassSettings),
+    /// Violin, viola, cello and double bass.
+    Bowed(BowedSettings),
+    /// Flute and clarinet.
+    Blown(BlownSettings),
     /// Electric pianos.
     Pickup(PickupSettings),
     /// Pads, supersaws, stabs: oscillators a little out of tune through one filter.
@@ -229,6 +240,8 @@ impl Instrument {
             "hihatopen808" => Ok(Self::Hihat808(Hihat808Settings::read(params, true))),
             "synth" => Ok(Self::Synth(SynthSettings::synth(params))),
             "bass-303" => Ok(Self::Bass303(Bass303Settings::read(params))),
+            "bowed" => Ok(Self::Bowed(BowedSettings::read(params))),
+            "blown" => Ok(Self::Blown(BlownSettings::read(params))),
             "sax" => Ok(Self::Sax(SynthSettings::sax(params))),
             "theremin" => Ok(Self::Theremin(ThereminSettings::read(params))),
             "bus" => Ok(Self::Bus),
@@ -262,6 +275,8 @@ impl Instrument {
             | Self::Noise(_)
             | Self::Piano(_)
             | Self::Brass(_)
+            | Self::Bowed(_)
+            | Self::Blown(_)
             | Self::Pickup(_) => 0.25,
             Self::Organ => 0.22,
             Self::Hihat808(_)
@@ -291,6 +306,8 @@ impl Instrument {
             Self::Bass808(settings) => settings.level.attack + settings.level.decay,
             Self::Noise(settings) => settings.level.attack + settings.level.decay,
             Self::Brass(settings) => settings.level.attack + settings.level.decay,
+            Self::Bowed(settings) => settings.level.attack + settings.level.decay,
+            Self::Blown(settings) => settings.level.attack + settings.level.decay,
             Self::Pickup(settings) => settings.attack + settings.held,
             // A plucked string rings out, the lowest ones a few times longer.
             Self::Plucked(settings) => 4.0 * settings.length,
@@ -385,6 +402,8 @@ impl Instrument {
             | Self::Plucked(_)
             | Self::Piano(_)
             | Self::Brass(_)
+            | Self::Bowed(_)
+            | Self::Blown(_)
             | Self::Pickup(_)
             | Self::Organ => MOST_NOTES,
             _ => 4,
@@ -414,6 +433,8 @@ impl Instrument {
             Self::Piano(settings) => Voice::Piano(Piano::start(*settings, note)),
             Self::Plucked(settings) => Voice::Plucked(Plucked::start(*settings, note)),
             Self::Brass(settings) => Voice::Brass(Brass::start(*settings, note)),
+            Self::Bowed(settings) => Voice::Bowed(Bowed::start(*settings, note)),
+            Self::Blown(settings) => Voice::Blown(Blown::start(*settings, note)),
             Self::Pickup(settings) => Voice::Pickup(Pickup::start(*settings, note)),
             Self::Organ => Voice::Organ(Organ::start(note)),
             Self::Kick909(settings) => Voice::Kick909(Kick909::start(*settings, note.seed)),
@@ -452,6 +473,8 @@ pub enum Voice {
     Plucked(Plucked),
     Organ(Organ),
     Brass(Brass),
+    Bowed(Bowed),
+    Blown(Blown),
     Pickup(Pickup),
     Snare(Snare),
     Hihat(Hihat),
@@ -492,6 +515,14 @@ impl Voice {
             Self::Noise(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
             Self::Organ(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Brass(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
+            Self::Bowed(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                ([sound.unwrap_or(0.0); 2], sound.is_some())
+            }
+            Self::Blown(voice) => {
+                let sound = voice.step(sample_rate, motion);
+                ([sound.unwrap_or(0.0); 2], sound.is_some())
+            }
             Self::Pickup(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Kick909(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Snare(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
@@ -512,6 +543,8 @@ impl Voice {
             Self::Bass303(voice) => voice.gate = 0,
             Self::Bass808(voice) => voice.gate = 0,
             Self::Brass(voice) => voice.gate = 0,
+            Self::Bowed(voice) => voice.wave.release(),
+            Self::Blown(voice) => voice.wave.release(),
             Self::Fm(voice) => voice.gate = 0,
             Self::Fm6(voice) => voice.gate = 0,
             Self::Noise(voice) => voice.gate = 0,
@@ -566,6 +599,8 @@ impl Voice {
                 voice.age = wound_back(voice.age, sample_rate);
                 return;
             }
+            Self::Bowed(voice) => return voice.wave.hold(),
+            Self::Blown(voice) => return voice.wave.hold(),
             // The others fade by themselves, long before that.
             _ => return,
         };
@@ -818,6 +853,8 @@ mod tests {
             "trombone",
             "french-horn",
             "flugelhorn",
+            "bowed",
+            "blown",
             "fmsynth",
             "rhodes",
             "wurlitzer",
@@ -1051,6 +1088,35 @@ mod tests {
             voice.release();
             play(&mut voice, 24_000);
             assert!(play(&mut voice, 4_800) < 0.01, "{name} after");
+        }
+    }
+
+    #[test]
+    fn a_bow_and_a_breath_go_on_while_they_are_held_and_no_longer() {
+        for (name, seconds) in [("bowed", 0.21), ("blown", 0.19)] {
+            let instrument = instrument(name, &json!({}));
+            assert!((instrument.default_seconds() - seconds).abs() < 1e-6);
+            let note = Note {
+                frequency: Some(220.0),
+                bend: 1.0,
+                gate: 4_800,
+                velocity: 1.0,
+                accent: false,
+                slide: false,
+                seed: 1,
+                time: 0.0,
+            };
+            let mut voice = instrument.start(note).expect("a voice");
+            let goes_on = |voice: &mut Voice, samples: u32| {
+                (0..samples).all(|_| voice.advance(48_000.0, Motion::STILL).1)
+            };
+            assert!(goes_on(&mut voice, 2_400));
+            let mut left = voice;
+            assert!(!goes_on(&mut left, 48_000), "{name}");
+            voice.hold(48_000.0);
+            assert!(goes_on(&mut voice, 48_000), "{name} while held");
+            voice.release();
+            assert!(!goes_on(&mut voice, 24_000), "{name} after");
         }
     }
 
