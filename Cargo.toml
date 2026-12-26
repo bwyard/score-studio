@@ -20,10 +20,10 @@ anyhow = "1.0"
 # The version that cpal uses. Two versions define the same C functions, which does not link.
 audio_thread_priority = { version = "0.35.1", default-features = false }
 cpal = { version = "0.18", features = ["realtime"] }
-prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
-prime-random = { git = "https://github.com/bwyard/prime", branch = "dev" }
-prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
-prime-tempo = { git = "https://github.com/bwyard/prime", branch = "dev" }
+prime-osc = "1.2"
+prime-random = "1.2"
+prime-signal = "1.2"
+prime-tempo = "1.2"
 hound = "3.5"
 proptest = "1.12"
 rtrb = "0.4"
