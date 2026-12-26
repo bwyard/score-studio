@@ -602,8 +602,8 @@ const arp = Synth({ pattern: chordNotes('Am', 3) })
 A wave that goes up and down. It does not follow the tempo. A sine and a triangle start in the middle, a square
 starts high, and a sawtooth rises from low.
 
-- `rate`: Times a second. 1 without it.
-- `depth`: How far it goes. In semitones for pitch, and from 0 to 1 for everything else. 1 without it.
+- `rate`: Times a second, from 0.01 to 50. 1 without it.
+- `depth`: How far it goes. In semitones for pitch, up to 24, and from 0 to 1 for everything else. 1 without it.
 - `shape`: `'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.
 
 ```js
@@ -615,9 +615,9 @@ Synth('saw', 'A3').modulate('pan', lfo(0.5, 0.8, 'triangle'))
 
 The same as `lfo()` with a sine, and a place to start.
 
-- `rate`: Times a second. 1 without it.
+- `rate`: Times a second, from 0.01 to 50. 1 without it.
 - `depth`: How far it goes, as in `lfo()`. 1 without it.
-- `phaseOffset`: Where it starts, in radians. 0 without it, which is the middle.
+- `phaseOffset`: Where it starts, in radians, from -1000 to 1000. 0 without it, which is the middle.
 
 ```js
 Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))
@@ -628,8 +628,8 @@ Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))
 Rise over a number of bars, then stay. Volume rises from silence, the filter from four octaves down, and pitch from
 one octave down, all to where they were set. Pan goes from left to right.
 
-- `bars`: How long it takes, counted from the bar where the part comes in. 8 without it.
-- `loop`: `true` starts again each time, counted from the start of the song. `false` without it.
+- `bars`: How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it.
+- `loop`: `true` starts again each time, counted from the start of the song, and needs at least 0.01 bars. `false` without it.
 
 ```js
 Bass303('a2').modulate('filter', ramp(16))
@@ -640,7 +640,7 @@ Bass303('a2').modulate('filter', ramp(16))
 Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.
 `axis` picks one of its three outputs. They move together, so two settings can follow the same storm.
 
-- `opts`: `speed`: how fast. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it. The constants of the attractor are `r`: 28 without it, `sigma`: 10 without it, and `b`: 2.667 without it.
+- `opts`: `speed`: how fast, from 0 to 0.1. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it. The constants of the attractor are `r`: from 0 to 100, 28 without it, `sigma`: from 0 to 50, 10 without it, and `b`: from 0 to 10, 2.667 without it.
 
 ```js
 Bass303('C2').modulate('filter', lorenz({ speed: 0.02 }))
@@ -651,7 +651,7 @@ Synth('saw', 'a3').modulate('volume', lorenz({ axis: 'y' }))
 
 Wander at random, but always back towards the middle: an Ornstein-Uhlenbeck process. It follows the song's seed.
 
-- `theta`: How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. 0.3 without it.
+- `theta`: How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. From 0.01 to 10. 0.3 without it.
 - `sigma`: The furthest it goes, as the depth of `lfo()`. 1 without it.
 
 ```js
@@ -1624,9 +1624,9 @@ useful as a source of complex, non-repeating modulation signals.
 
 | Option | What it does | Default |
 |---|---|---|
-| `sigma` | How quickly it turns. From 0 to 100. | `10` |
-| `rho` | How wild it is. Below 24.7 it settles in one place. From 0 to 100. | `28` |
-| `beta` | How flat its loops are. From 0 to 10. | `2.667` |
+| `sigma` | How quickly it turns. 0 or more. | `10` |
+| `rho` | How wild it is. Below 24.7 it settles in one place. 0 or more. | `28` |
+| `beta` | How flat its loops are. 0 or more. | `2.667` |
 
 Returns: An object with `next(dt?)`, `reset()`, and a `state` getter.
 
@@ -1642,15 +1642,15 @@ lorenz.reset()              // back to initial state
 
 One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state and step always give the same next one.
 
-- `state`: Where it is.
+- `state`: Where it is. `x`: its place from left to right, within about 20 of the middle. `y`: its place from front to back, within about 30. `z`: its height, up to about 50.
 - `dt`: How much time passes. Steps longer than about `0.03` fly apart.
 - `params`: Its constants. Each has a default.
 
 | Option | What it does | Default |
 |---|---|---|
-| `sigma` | How quickly it turns. From 0 to 100. | `10` |
-| `rho` | How wild it is. Below 24.7 it settles in one place. From 0 to 100. | `28` |
-| `beta` | How flat its loops are. From 0 to 10. | `2.667` |
+| `sigma` | How quickly it turns. 0 or more. | `10` |
+| `rho` | How wild it is. Below 24.7 it settles in one place. 0 or more. | `28` |
+| `beta` | How flat its loops are. 0 or more. | `2.667` |
 
 Returns: Where it is after `dt`.
 
@@ -1889,7 +1889,7 @@ Every chain method returns `createPart()` with a new spread descriptor — never
 Song authors can call `createPart()` directly to build custom instruments or compose parts
 with plain functions. The chain is sugar; the descriptor is always accessible.
 
-- `init`: Descriptor object. Only `instrumentType` is required.
+- `init`: `instrumentType`: what the engine calls the instrument, e.g. `'kick808'`. `props`: the options of the instrument, e.g. `{ decay: 0.5 }`. None without it. `id`: what tells the part apart from others while the song changes. A new one without it.
 - `buildExtensions`: Puts your own commands back on after each command, as `extendPart` does. None without it.
 
 Returns: A `ChainablePart` with all chain methods attached.

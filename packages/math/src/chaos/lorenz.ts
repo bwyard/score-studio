@@ -5,7 +5,14 @@
 /**
  * State vector for the Lorenz attractor.
  */
-export type LorenzState = { x: number; y: number; z: number }
+export type LorenzState = {
+  /** Its place from left to right. It stays within about 20 of the middle. */
+  x: number
+  /** Its place from front to back. It stays within about 30 of the middle. */
+  y: number
+  /** Its height, which goes up to about 50. */
+  z: number
+}
 
 /**
  * Parameters for the Lorenz system.
@@ -16,19 +23,19 @@ export type LorenzState = { x: number; y: number; z: number }
  */
 export type LorenzParams = {
   /**
-   * How quickly it turns. From 0 to 100.
+   * How quickly it turns. 0 or more.
    *
    * @defaultValue 10
    */
   readonly sigma?: number
   /**
-   * How wild it is. Below 24.7 it settles in one place. From 0 to 100.
+   * How wild it is. Below 24.7 it settles in one place. 0 or more.
    *
    * @defaultValue 28
    */
   readonly rho?: number
   /**
-   * How flat its loops are. From 0 to 10.
+   * How flat its loops are. 0 or more.
    *
    * @defaultValue 8 / 3
    */
@@ -40,7 +47,7 @@ type Lorenz = Required<LorenzParams>
 /**
  * One step of the Lorenz attractor, with fourth-order Runge-Kutta. The same state and step always give the same next one.
  *
- * @param state - Where it is.
+ * @param state - Where it is. `x`: its place from left to right, within about 20 of the middle. `y`: its place from front to back, within about 30. `z`: its height, up to about 50.
  * @param dt - How much time passes. Steps longer than about `0.03` fly apart.
  * @param params - Its constants. Each has a default.
  * @returns Where it is after `dt`.

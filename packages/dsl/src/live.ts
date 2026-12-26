@@ -155,7 +155,7 @@ export type LiveWords = {
   /**
    * Set the tempo.
    *
-   * @param tempo - Beats a minute. Four beats are a bar. 120 without this line.
+   * @param tempo - Beats a minute, from 10 to 1000. Four beats are a bar. 120 without this line.
    * @example
    * ```js
    * bpm(128)
