@@ -16,7 +16,8 @@
 
 mod common;
 
-use common::{SAMPLE_RATE, at, level, peak, sound, strongest, track};
+use common::{SAMPLE_RATE, at, bar, frames, level, peak, plan, sound, strongest, track};
+use score_engine::Engine;
 use serde_json::{Value, json};
 
 /// Level the engine leaves under full scale for tracks to add up in.
@@ -259,4 +260,237 @@ fn an_808_cowbell_has_two_tones_and_rings_after_it_drops() {
     let after = 2.0 * decibels(around(0.03) / around(0.14));
     assert!((9.0..17.0).contains(&drop), "{drop} dB at first");
     assert!((6.0..12.0).contains(&after), "{after} dB after that");
+}
+
+/// Power of the noise and tones between these pitches, in decibels of all of it, for each part of a recording.
+const EDGES: [u32; 10] = [
+    320, 640, 1_250, 2_500, 3_500, 5_000, 7_000, 9_000, 12_000, 16_000,
+];
+
+fn balance(part: &[f32]) -> Vec<f64> {
+    let powers: Vec<f64> = EDGES
+        .windows(2)
+        .map(|edge| power(part, edge[0]..edge[1]))
+        .collect();
+    let all: f64 = powers.iter().sum();
+    powers.iter().map(|power| decibels(power / all)).collect()
+}
+
+#[test]
+fn cymbals_and_what_is_shaken_have_the_balance_of_the_recordings() {
+    let recorded = [
+        (
+            "hihat909",
+            (0.02, 0.1),
+            [-19.0, -17.0, -13.0, -12.0, -7.5, -5.0, -7.5, -9.0, -15.0],
+        ),
+        (
+            "hihatopen909",
+            (0.05, 0.25),
+            [-19.0, -18.0, -9.0, -14.0, -7.5, -5.0, -7.5, -10.0, -16.5],
+        ),
+        (
+            "crash",
+            (0.05, 0.25),
+            [-14.0, -16.0, -12.0, -8.5, -5.5, -6.0, -9.0, -14.5, -20.0],
+        ),
+        (
+            "ride",
+            (0.05, 0.25),
+            [-18.0, -17.0, -16.0, -9.0, -10.0, -4.5, -6.0, -11.5, -17.0],
+        ),
+        (
+            "shaker",
+            (0.0, 0.06),
+            [-44.0, -34.0, -26.0, -22.0, -16.0, -10.5, -8.0, -3.5, -8.0],
+        ),
+        (
+            "tambourine",
+            (0.02, 0.12),
+            [-40.0, -33.0, -24.0, -20.0, -13.0, -3.5, -6.0, -9.0, -14.0],
+        ),
+    ];
+    for (name, (from, to), expected) in recorded {
+        let heard = balance(&hit(name, json!({}))[at(from)..at(to)]);
+        for ((edge, heard), expected) in EDGES.iter().zip(&heard).zip(expected) {
+            let allowed = if expected < -12.0 { 5.0 } else { 3.0 };
+            assert!(
+                (heard - expected).abs() < allowed,
+                "{name} from {edge} Hz: {heard:.1} dB, recorded {expected}"
+            );
+        }
+    }
+}
+
+/// The last moment at which it is this loud, in decibels under its loudest.
+fn quieter(heard: &[f32], under: f32) -> f32 {
+    let step = at(0.004);
+    let levels: Vec<f32> = heard
+        .chunks(step)
+        .map(|part| (part.iter().map(|x| x * x).sum::<f32>() / step as f32).sqrt())
+        .collect();
+    let most = levels.iter().copied().fold(0.0, f32::max) * 10_f32.powf(-under / 20.0);
+    levels
+        .iter()
+        .rposition(|level| *level > most)
+        .expect("a sound") as f32
+        * 0.004
+}
+
+#[test]
+fn the_new_drums_fade_like_the_recordings() {
+    // Seconds until they are 12 and 30 dB quieter.
+    let recorded = [
+        ("hihat909", 0.036, 0.092),
+        ("hihatopen909", 0.156, 0.388),
+        ("crash", 0.616, 1.064),
+        ("ride", 0.444, 1.132),
+        ("tambourine", 0.068, 0.148),
+        ("tom", 0.124, 0.272),
+        ("conga", 0.052, 0.132),
+        ("rimshot", 0.012, 0.028),
+    ];
+    for (name, twelve, thirty) in recorded {
+        let engine_track = track("a", name, json!({}), json!([{ "beat": 0 }]));
+        let heard = sound(engine_track, 1.5);
+        for (under, expected) in [(12.0, twelve), (30.0, thirty)] {
+            let found = quieter(&heard, under);
+            assert!(
+                (found - expected).abs() < 0.006 + 0.27 * expected,
+                "{name} is {under} dB down after {found} s, recorded {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_crash_starts_with_the_hit_and_a_ride_keeps_its_bell() {
+    let crash = hit("crash", json!({}));
+    let low = |part: &[f32]| decibels(power(part, 320..900) / power(part, 320..16_000));
+    let (front, after) = (low(&crash[..at(0.03)]), low(&crash[at(0.1)..at(0.4)]));
+    assert!(front > -5.0 && after < -11.0, "{front} and then {after} dB");
+    let share = |bell: f64| {
+        let ride = hit("ride", json!({ "bell": bell }));
+        let part = &ride[at(0.4)..at(0.7)];
+        decibels(power(part, 2_772..2_793) / power(part, 1_250..16_000))
+    };
+    let (none, usual, all) = (share(0.0), share(0.5), share(1.0));
+    assert!((-10.0..-3.0).contains(&usual), "{usual} dB");
+    assert!(
+        none < usual - 6.0 && all > usual + 1.0,
+        "{none} {usual} {all}"
+    );
+}
+
+#[test]
+fn a_shaker_starts_softly() {
+    let shaker = hit("shaker", json!({}));
+    let around = |seconds: f32| peak(&shaker[at(seconds)..at(seconds + 0.004)]);
+    assert!(around(0.0) < 0.35 * around(0.018));
+    assert!(around(0.06) < 0.2 * around(0.018));
+}
+
+#[test]
+fn toms_and_congas_fall_to_their_pitch() {
+    // Where the machines are after a few waves, and at the end.
+    for (name, own, early, seconds) in [("tom", 110.0, 1.13, 0.05), ("conga", 281.0, 1.0, 0.02)] {
+        let drum = hit(name, json!({}));
+        let (first, last) = (pitch(&drum, seconds) / own, pitch(&drum, 0.15) / own);
+        assert!((first - early).abs() < 0.06, "{name}: {first}");
+        assert!((last - 1.0).abs() < 0.04, "{name}: {last}");
+        let higher = hit(name, json!({ "pitchFrom": 24, "pitchFall": 0.4 }));
+        assert!(pitch(&higher, 0.03) > 1.8 * own, "{name}");
+    }
+}
+
+#[test]
+fn a_rimshot_is_three_tones_and_the_lowest_stays() {
+    let rim = hit("rimshot", json!({}));
+    for hz in [231, 478, 998] {
+        let found = strongest(&rim[..at(0.03)], hz - hz / 5..hz + hz / 5);
+        assert!(found.abs_diff(hz) < hz / 12, "{found} and not {hz} Hz");
+    }
+    let low = |part: &[f32]| 2.0 * decibels(level(part, 231.0) / level(part, 998.0));
+    assert!(low(&rim[..at(0.015)]) < 0.0);
+    assert!(low(&rim[at(0.03)..at(0.08)]) > 12.0);
+}
+
+#[test]
+fn no_two_hits_of_a_noisy_drum_are_the_same_but_a_song_is() {
+    for name in [
+        "hihat909",
+        "crash",
+        "ride",
+        "shaker",
+        "tambourine",
+        "tom",
+        "rimshot",
+    ] {
+        let twice = || {
+            sound(
+                track(
+                    "a",
+                    name,
+                    json!({ "decay": 0.05 }),
+                    json!([{ "beat": 0 }, { "beat": 1 }]),
+                ),
+                1.0,
+            )
+        };
+        let heard = twice();
+        assert!(heard == twice(), "{name}");
+        let (first, second) = (&heard[..at(0.04)], &heard[at(0.5)..at(0.54)]);
+        let apart = first
+            .iter()
+            .zip(second)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(apart > 0.02 * peak(first), "{name}");
+    }
+}
+
+#[test]
+fn a_closed_hat_cuts_an_open_one() {
+    let play = |choked: bool| {
+        let with = |id: &str, name: &str, beat: f64| {
+            let mut track = track(id, name, json!({}), json!([{ "beat": beat }]));
+            if choked {
+                track["chokeGroup"] = json!("hats");
+            }
+            track
+        };
+        let tracks = vec![with("o", "hihatopen909", 0.0), with("c", "hihat909", 0.25)];
+        let engine = Engine::new(bar(&plan(0, tracks)), SAMPLE_RATE);
+        frames(engine, at(0.6))
+            .0
+            .iter()
+            .map(|frame| frame[0])
+            .collect::<Vec<_>>()
+    };
+    let (free, cut) = (play(false), play(true));
+    let after = |heard: &[f32]| peak(&heard[at(0.3)..at(0.35)]);
+    assert!(
+        after(&cut) < 0.05 * after(&free) + 1e-4,
+        "{} and {}",
+        after(&cut),
+        after(&free)
+    );
+}
+
+#[test]
+fn a_drum_that_is_tuned_too_high_brings_no_false_tones() {
+    // Every tone of these is past what can be heard, and would come back below it.
+    for (name, frequency) in [("tom", 19_900), ("conga", 19_900), ("rimshot", 19_900)] {
+        let settings = match name {
+            "rimshot" => json!({ "decay": 0.5 }),
+            _ => json!({ "decay": 0.5, "pitchFrom": 0 }),
+        };
+        let note = json!([{ "beat": 0, "frequency": frequency }]);
+        let heard = sound(track("a", name, settings, note), 0.5);
+        assert!(
+            peak(&heard[at(0.2)..]) < 5e-3,
+            "{name}: {}",
+            peak(&heard[at(0.2)..])
+        );
+    }
 }

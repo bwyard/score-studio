@@ -107,9 +107,19 @@ describe('options in a live song', () => {
     ["hat808('x').open().open(false)", 'hihat808', false],
     ["hat808('x').open()", 'hihatopen808', undefined],
     ["ohat('x', { open: false })", 'hihat808', false],
+    ["ohat909('x', { open: false })", 'hihat909', false],
+    ["hat909('x').open()", 'hihatopen909', undefined],
+    ["hat909('x').open().open(false)", 'hihat909', false],
   ])('close a hi-hat again: %s', (code, instrument, open) => {
     expect(track(code)?.instrument).toBe(instrument)
     expect(track(code)?.params['open']).toBe(open)
+  })
+
+  it('play low, middle and high drums', () => {
+    const pitches = (code: string) => track(code)?.notes.map(({ frequency }) => Math.round(frequency ?? 0))
+    expect(pitches("tom('c3 a2 f2')")).toEqual([131, 110, 87])
+    expect(pitches("conga('c4 g3')")).toEqual([262, 196])
+    expect(pitches("tom('x x')")).toEqual([0, 0])
   })
 
   it('open a hi-hat in some bars', () => {

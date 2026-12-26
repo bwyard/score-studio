@@ -7,6 +7,10 @@ import { forNotes, inTurn, isMovement, moving } from './setting.js'
 import { validateMovement } from './validators.js'
 import type { MovingSetting } from './validators.js'
 
+/** Hi-hats that are another instrument when they are open. */
+export const OPENED: Readonly<Partial<Record<string, string>>> = { hihat808: 'hihatopen808', hihat909: 'hihatopen909' }
+const isOpened = (type: string): boolean => Object.values(OPENED).includes(type)
+
 /** A number, one of some words or numbers, or on and off. */
 export type Option =
   | { readonly least: number; readonly most: number; readonly isWhole?: boolean }
@@ -50,6 +54,10 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'snare909':      { toneDecay: SECONDS, noiseDecay: SECONDS, toneNoiseRatio: SHARE },
   'hihat':         { open: ON },
   'hihat808':      { open: ON },
+  'hihat909':      { open: ON },
+  'ride':          { bell: SHARE },
+  'tom':           STARTING,
+  'conga':         STARTING,
   'cowbell808':    { q: within(0.1, 30) },
   'sample':        { rate: within(0.01, 100), loop: ON, fit: within(1 / 16, 1024), keyLock: ON },
   'synth':         { wave: WAVE, frequency: HZ, ...FILTER },
@@ -237,7 +245,7 @@ const pathOf = (type: string, name: string): string =>
 const withOption = (part: ChainablePart, [name, value]: readonly [string, unknown]): ChainablePart => {
   if (name === 'effects') return withEffects(part, value)
   const type = part.instrumentType
-  if (name === 'open' && type === 'hihatopen808') return part.open(value as boolean)
+  if (name === 'open' && isOpened(type)) return part.open(value as boolean)
   const path = pathOf(type, name)
   if (own(OPTIONS[type], path) !== undefined) return part._as?.(optionFields(part, path, value)) as ChainablePart
   const command = own(part as unknown as Commands, commandBehind(path) ?? '')

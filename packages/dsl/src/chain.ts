@@ -25,7 +25,7 @@ import { copyOf, layersFrom }                     from './layers.js'
 import { inverted, isPhrase, onlyHits, readPhrase, stepsWithin } from './notation.js'
 import type { Phrase }                            from './notation.js'
 import type { PatternInput }                      from '@score/pattern'
-import { optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
+import { OPENED, optionCommands, optionFields, OPTIONS, problem, withOptions } from './options.js'
 import { forNotes, inTurn, isMovement, moving, setTo, valuesFrom, withoutText, withoutValues } from './setting.js'
 import { keptNotes, mirrored, ownPattern, patternFields, reversed, shifted } from './shape.js'
 import {
@@ -150,9 +150,7 @@ const softened = (amount: number): EffectDescriptor =>
 const wetness = (amount: number | undefined, method: string): number | undefined =>
   amount === undefined ? undefined : validateSoundAmount(amount, method)
 
-/** Hi-hats that are another instrument when they are open. */
-const OPENED: Readonly<Partial<Record<string, string>>> = { hihat808: 'hihatopen808' }
-const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat808' }
+const CLOSED: Readonly<Partial<Record<string, string>>> = { hihatopen808: 'hihat808', hihatopen909: 'hihat909' }
 
 // ── createPart ────────────────────────────────────────────────────────────────
 

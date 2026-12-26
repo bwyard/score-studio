@@ -2,7 +2,11 @@
 // Follows Kent C. Dodds: test observable behavior, not internal implementation.
 
 import { describe, it, expect } from 'vitest'
-import { Kick, Snare, HiHat, Kick808, Kick909, Hihat808, Snare909 } from '../src/percussion.js'
+import { INSTRUMENTS } from '@score/instruments'
+import { DEFAULT_REGISTRY } from '../src/genre.js'
+import {
+  Conga, Crash, Hihat808, Hihat909, HiHat, HihatOpen909, Kick, Kick808, Kick909, Ride, Rimshot, Shaker, Snare, Snare909, Tambourine, Tom,
+} from '../src/percussion.js'
 
 // ── Shared contract checks ────────────────────────────────────────────────────
 
@@ -284,5 +288,32 @@ describe('a number in the text of a drum', () => {
   it('is refused in .play() too, and hits are not', () => {
     expect(() => Kick().play('4')).toThrow(/kick\(4\)/)
     expect(() => Kick('1 0')).not.toThrow()
+  })
+})
+
+// ── Hats of the TR-909, cymbals and percussion ────────────────────────────────
+
+describe.each([
+  [Hihat909, 'hihat909'], [HihatOpen909, 'hihatopen909'], [Crash, 'crash'], [Ride, 'ride'], [Tom, 'tom'], [Conga, 'conga'],
+  [Rimshot, 'rimshot'], [Shaker, 'shaker'], [Tambourine, 'tambourine'],
+])('%o', (make, type) => {
+  it(`makes a ${type} that the engine plays`, () => {
+    expect(make().instrumentType).toBe(type)
+    expect(Object.keys(INSTRUMENTS)).toContain(type)
+  })
+
+  it('takes hits as a number, as text and as options', () => {
+    expect((make(5)._pattern as number[]).filter(step => step === 1)).toHaveLength(5)
+    expect(make('x--- x---').instrumentType).toBe(type)
+    expect(make({ decay: 0.3 }).instrumentType).toBe(type)
+  })
+})
+
+describe('short names', () => {
+  it.each([
+    ['cr', 'crash'], ['rd', 'ride'], ['tom', 'tom'], ['rim', 'rimshot'], ['sh', 'shaker'], ['tb2', 'tambourine'], ['cg', 'conga'],
+  ])('%s is an instrument the engine plays', (short, name) => {
+    expect(DEFAULT_REGISTRY[short]).toBe(name)
+    expect(Object.keys(INSTRUMENTS)).toContain(name)
   })
 })
