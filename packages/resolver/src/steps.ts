@@ -151,8 +151,8 @@ const variantsFrom = (part: PartDescriptor, variations: ReadonlyArray<Variation>
 export const variantsOf = (part: PartDescriptor): ReadonlyArray<PartDescriptor> =>
   withChance('variants', () => [part, ...variantsFrom(part, part._every ?? [])])
 
-/** How the notes of a piece differ from what the track has: their level is multiplied, their place added. */
-export type Shift = { readonly level: number; readonly pan: number }
+/** How the notes of a piece differ from what the track has: their level and velocity are multiplied, their place added. */
+export type Shift = { readonly level: number; readonly pan: number; readonly velocity: number }
 
 /** What the track has while the notes make the difference, where that is not what its part says. */
 type Held = { readonly volume?: number; readonly pan?: number }
@@ -172,7 +172,7 @@ export type Piece = {
   readonly held: Held
 }
 
-const NO_SHIFT = (): Shift => ({ level: 1, pan: 0 })
+const NO_SHIFT = (): Shift => ({ level: 1, pan: 0, velocity: 1 })
 export const NO_BEND = (): number => 0
 
 /** The engine lets a note be this many times as loud as its track. */
@@ -193,7 +193,7 @@ const carried = (main: PartDescriptor, parts: ReadonlyArray<PartDescriptor>): { 
   const volume = levelFor(usual, levels)
   return {
     held: { ...(isLevelled ? { volume } : {}), ...(isPlaced ? { pan: 0 } : {}) },
-    shiftOf: part => ({ level: isLevelled ? volumeOf(part) / volume : 1, pan: isPlaced ? panOf(part) : 0 }),
+    shiftOf: part => ({ level: isLevelled ? volumeOf(part) / volume : 1, pan: isPlaced ? panOf(part) : 0, velocity: 1 }),
   }
 }
 

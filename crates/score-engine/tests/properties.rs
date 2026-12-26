@@ -41,6 +41,7 @@ const INSTRUMENTS: &[&str] = &[
     "trumpet",
     "pad",
     "fmsynth",
+    "fm6",
     "rhodes",
     "guitar",
     "clavinet",
@@ -124,6 +125,12 @@ const SETTINGS: &[&str] = &[
     "toneDecay",
     "noiseDecay",
     "toneNoiseRatio",
+    "algorithm",
+    "touch",
+    "pitchFrom",
+    "fixed",
+    "level",
+    "sound",
     "q",
 ];
 const GROUPS: &[&str] = &[
@@ -133,10 +140,13 @@ const GROUPS: &[&str] = &[
     "filterAdsr",
     "synth",
     "modAdsr",
+    "op1",
+    "op2",
+    "op6",
 ];
 const WORDS: &[&str] = &[
     "sine", "triangle", "square", "sawtooth", "lowpass", "bandpass", "highpass", "soft", "hard",
-    "foldback", "",
+    "foldback", "bell", "half", "",
 ];
 
 /// As loud as a file can be, and different on every frame.

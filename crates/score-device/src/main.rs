@@ -9,6 +9,10 @@ use score_samples::load;
 use std::io::{BufReader, stderr, stdin, stdout};
 use std::path::Path;
 
+#[expect(
+    clippy::bufreader_stdin,
+    reason = "a locked stdin cannot move to the thread that reads it"
+)]
 fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let delay = delay_from(&args)?;

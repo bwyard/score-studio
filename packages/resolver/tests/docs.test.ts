@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { Bass303, commandFor, createStage, FMSynth, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
+import { Bass303, commandFor, createStage, FM6, FMSynth, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
 import type { SongDefinition } from '@score/dsl'
 import { INSTRUMENTS } from '@score/instruments'
 import { readLiveSong } from '@score/play'
@@ -38,7 +38,7 @@ const problemsOf = ({ summary, parameters, params, options, examples }: Document
 describe('documentation', () => {
   it('covers every command an instrument has', () => {
     const audio = ['connect', 'disconnect', 'dispose']
-    const commands = [Bass303(), SubSynth(), FMSynth()].flatMap(part =>
+    const commands = [Bass303(), SubSynth(), FMSynth(), FM6()].flatMap(part =>
       Object.entries(part).filter(([name, value]) => typeof value === 'function' && !name.startsWith('_')).map(([name]) => name))
     const documented = comments.groups.flatMap(({ methods }) => methods.map(({ name }) => name))
     expect([...new Set(commands)].filter(name => !audio.includes(name) && !documented.includes(name) && !optionCommands.includes(name))).toEqual([])

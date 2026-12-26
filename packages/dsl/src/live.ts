@@ -6,7 +6,7 @@ import { Bus } from './bus.js'
 import { isPart } from './every.js'
 import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
-  AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
+  AcousticGuitar, Arp, Bass303, BassGuitar, Clavinet, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, KarplusSynth, Pad, Pluck, Rhodes,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
 import { Clap909, Cowbell808, HiHat, Hihat808, HihatOpen808, Kick, Kick808, Kick909, KickHardcore, KickHardstyle, Snare, Snare909 } from './percussion.js'
@@ -48,6 +48,7 @@ export const LIVE_INSTRUMENTS = {
   sine:     instrument('the same with a sine wave: pure', playing(() => Synth('sine'))),
   sub:      instrument('a thicker synth with detuned waves', playing(() => SubSynth())),
   fm:       instrument('a glassy or metallic FM synth', playing(() => FMSynth())),
+  fm6:      instrument('six waves that bend each other, like a DX7: pianos, bells, basses and brass', playing(() => FM6())),
   supersaw: instrument('a wide stack of saws', playing(() => SuperSaw())),
   pad:      instrument('slow, soft chords', playing(() => Pad())),
   pluck:    instrument('a plucked string', playing(() => Pluck())),
@@ -82,7 +83,7 @@ type Commands = Readonly<Record<string, unknown>>
 
 const NOT_COMMANDS: ReadonlySet<string> = new Set(['connect', 'disconnect', 'dispose', 'seed', '_as'])
 
-const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth()]
+const COMMANDS: ReadonlySet<string> = new Set([Bass303(), SubSynth(), FMSynth(), FM6()]
   .flatMap(part => Object.entries(part).filter(([, value]) => typeof value === 'function').map(([name]) => name))
   .concat(Object.keys(OPTIONS).flatMap(optionCommands).map(([name]) => name))
   .filter(name => !NOT_COMMANDS.has(name)))

@@ -500,6 +500,7 @@ fn events(time: &Time, index: usize, track: &TrackPlan, manners: &Manners) -> Ve
                 frequency,
                 bend,
                 gate: gate(seconds * time.sample_rate, time).max(shortest),
+                velocity: note.velocity.map_or(1.0, narrow).clamp(0.0, 4.0),
                 accent: note.accent.unwrap_or(false),
                 slide: note.slide.unwrap_or(false),
                 seed: lower_half(hash(bar, &position.to_le_bytes())),
@@ -737,8 +738,8 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
     match setting {
         MovementSetting::Level | MovementSetting::Pan => true,
         MovementSetting::Pitch => instrument.can_bend(),
-        MovementSetting::Index => matches!(instrument, Instrument::Fm(_)),
-        MovementSetting::Detune => matches!(instrument, Instrument::Stack(_)),
+        MovementSetting::Index => matches!(instrument, Instrument::Fm(_) | Instrument::Fm6(_)),
+        MovementSetting::Detune => matches!(instrument, Instrument::Stack(_) | Instrument::Fm6(_)),
         MovementSetting::Drive => matches!(instrument, Instrument::Kick808(_)),
         MovementSetting::Filter | MovementSetting::Resonance => {
             instrument.has_filter() || effects.iter().any(Settings::has_moving_filter)

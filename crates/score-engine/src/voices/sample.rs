@@ -175,6 +175,7 @@ mod tests {
             frequency: None,
             bend: 1.0,
             gate,
+            velocity: 1.0,
             accent: false,
             slide: false,
             seed: 0,

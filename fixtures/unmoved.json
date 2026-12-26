@@ -22,6 +22,7 @@
     "theremin"
   ],
   "decay": [
+    "fm6",
     "organ",
     "theremin"
   ],
@@ -88,6 +89,7 @@
     "clav",
     "flugel",
     "fm",
+    "fm6",
     "guitar",
     "hardcore",
     "hardstyle",
