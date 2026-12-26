@@ -284,7 +284,7 @@ fn put(values: &mut Map<String, Value>, path: &str, value: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Usual;
+    use crate::{Unit, Usual};
 
     fn message(name: &str, settings: &[(&str, Setting)]) -> String {
         Instrument::named(name, settings)
@@ -369,6 +369,64 @@ mod tests {
             format!("{name} {path} {:?} {:?}", listed.accepts, listed.usual)
         });
         assert_eq!(wrong.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    /// A knob that does nothing would be worse than none.
+    #[test]
+    fn every_setting_changes_something() {
+        let silent = everything().filter_map(|(name, path, listed)| {
+            let values: Vec<Setting> = match &listed.accepts {
+                Accepts::Number(range) | Accepts::Whole(range) => {
+                    vec![(*range.start()).into(), (*range.end()).into()]
+                }
+                Accepts::Numbers(numbers) => numbers.iter().map(|&number| number.into()).collect(),
+                Accepts::Words(words) => words.iter().map(|word| Setting::Word(word)).collect(),
+                _ => vec![true.into(), false.into()],
+            };
+            let untouched = set(name, &[]);
+            let is_silent = values
+                .into_iter()
+                .all(|value| set(name, &[(path.as_str(), value)]) == untouched);
+            is_silent.then(|| format!("{name} {path}"))
+        });
+        assert_eq!(silent.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_setting_says_what_its_number_counts() {
+        let unit = |name: &str, setting: &str| {
+            let settings = Instrument::settings(name).expect("settings");
+            let found = settings.into_iter().find(|(path, _)| path == setting);
+            found.expect("a setting").1.unit
+        };
+        for (name, setting, wanted) in [
+            ("synth", "filter.frequency", Unit::Hertz),
+            ("theremin", "vibratoRate", Unit::Hertz),
+            ("synth", "envelope.attack", Unit::Seconds),
+            ("kick808", "pitchFall", Unit::Seconds),
+            ("pad", "detune", Unit::Cents),
+            ("theremin", "vibratoDepth", Unit::Cents),
+            ("tom", "pitchFrom", Unit::Semitones),
+            ("bass-303", "resonance", Unit::Decibels),
+            ("synth", "filter.Q", Unit::Decibels),
+            // The filter of a sax is a band, whose width is a ratio.
+            ("sax", "filter.Q", Unit::Plain),
+            ("piano", "touch", Unit::Share),
+            ("kick808", "drive", Unit::Plain),
+            ("fm6", "algorithm", Unit::Plain),
+            ("synth", "wave", Unit::Plain),
+        ] {
+            assert_eq!(unit(name, setting), wanted, "{name} {setting}");
+        }
+    }
+
+    /// It is open already, so the word is no mistake, and nothing to show either.
+    #[test]
+    fn a_hat_that_is_always_open_can_be_told_so() {
+        let open = Instrument::named("hihatopen808", &[("open", true.into())]);
+        assert_eq!(open, Instrument::named("hihatopen808", &[]));
+        let settings = Instrument::settings("hihatopen808").expect("settings");
+        assert!(settings.iter().all(|(path, _)| path != "open"));
     }
 
     #[test]
