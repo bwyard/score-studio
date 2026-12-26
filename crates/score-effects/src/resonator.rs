@@ -395,7 +395,7 @@ impl Door {
 ///
 /// A [`strike`](Self::strike) rings at its full level. A sound that is sent through is turned down, because a body rings
 /// far louder with a tone that it is tuned to than with anything else. Without a [`boost`](ResonatorSettings::boost) no
-/// steady sound gets more than 6.5 dB louder on either side, at sample rates up to 192,000. That is its loudness over
+/// steady sound gets more than 6.5 dB louder on either side, at sample rates of 2,000 to 192,000. That is its loudness over
 /// time: the peaks of a square wave can get 16 dB higher. At higher rates, tones above 250,000 Hz can get 8 dB louder.
 ///
 /// The price is that drums and noise that are sent through come out soft. With the default settings and an amount of 1, the
@@ -1492,6 +1492,23 @@ mod tests {
         assert!((stored(&body) - 2.0).abs() < 0.05, "{}", stored(&body));
     }
 
+    /// Whichever way the modes happen to point when it is hit.
+    #[test]
+    fn it_is_known_how_loud_all_that_rings_is() {
+        let settings = ResonatorSettings {
+            length: 30.0,
+            boost: 6.0,
+            ..WET
+        };
+        let mut body = Resonator::new(settings, 1, RATE);
+        body.strike(0.5);
+        for n in 0..100 {
+            let known = f64::from(body.stored());
+            assert!((known - 0.5).abs() < 0.001, "{known} after {n}");
+            ring(&mut body, settings, 1);
+        }
+    }
+
     /// What a loud sound has left in the body stays when it is hit softly.
     #[test]
     fn a_soft_hit_does_not_take_away_what_rings() {
@@ -1543,6 +1560,30 @@ mod tests {
         heard.extend(ring(&mut body, settings, 1_200));
         let during = bends(&heard);
         assert!(during < 1.6 * before, "{during} against {before}");
+    }
+
+    /// The limit adds the modes up in another way than `answer`, and only where none of them is too high.
+    #[test]
+    fn the_limit_knows_how_loud_a_tone_gets() {
+        for (pitch, length, position) in [(55.0, 0.05, 0.0), (220.0, 0.3, 0.5), (330.0, 0.05, 0.9)]
+        {
+            let settings = ResonatorSettings {
+                pitch,
+                length,
+                position,
+                ..WET
+            };
+            let body = Resonator::new(settings, 16, RATE);
+            for times in [0.6, 1.0, 1.4, 1.9, 2.0, 2.1, 2.5, 4.0, 5.3] {
+                let turn = TAU * f64::from(pitch) * times / 48_000.0;
+                let known = loudness(&body.banks, [turn.cos() as f32, turn.sin() as f32]);
+                let expected = answer(&body, turn);
+                assert!(
+                    (f64::from(known) / expected - 1.0).abs() < 1e-3,
+                    "{known}, not {expected}, at {times} times {settings:?}"
+                );
+            }
+        }
     }
 
     /// The same as the limit above, but played.
