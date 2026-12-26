@@ -741,7 +741,13 @@ fn can_move(setting: MovementSetting, instrument: Instrument, effects: &[Setting
         MovementSetting::Index => matches!(instrument, Instrument::Fm(_) | Instrument::Fm6(_)),
         MovementSetting::Detune => matches!(instrument, Instrument::Stack(_) | Instrument::Fm6(_)),
         MovementSetting::Drive => {
-            matches!(instrument, Instrument::Kick808(_) | Instrument::Bass808(_))
+            matches!(
+                instrument,
+                Instrument::Kick808(_)
+                    | Instrument::Bass808(_)
+                    | Instrument::Bowed(_)
+                    | Instrument::Blown(_)
+            )
         }
         MovementSetting::Filter | MovementSetting::Resonance => {
             instrument.has_filter() || effects.iter().any(Settings::has_moving_filter)
