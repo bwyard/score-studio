@@ -1,9 +1,11 @@
 import { Validator } from '@cfworker/json-schema'
 import type { Schema } from '@cfworker/json-schema'
+import type { Continuation } from '@score/perform'
 import { songRoomSchema } from './generated/song-room.js'
-import type { RoomMessage } from './generated/song-room.js'
+import type { RoomMessage, Score } from './generated/song-room.js'
 import { studioEngineSchema } from './generated/studio-engine.js'
 import type { EngineEvent, LastSession, OpenedSong, Saving } from './generated/studio-engine.js'
+import { MOST_AHEAD, MOST_NOTES, MOST_PLACES } from './limits.js'
 
 /** A check for a schema, or for one of its definitions. */
 const checkFor = (schema: Schema, name?: string): ((value: unknown) => boolean) => {
@@ -12,6 +14,7 @@ const checkFor = (schema: Schema, name?: string): ((value: unknown) => boolean) 
 }
 
 const isRoomMessage = checkFor(songRoomSchema)
+const isContinuation = checkFor(songRoomSchema, 'Continuation')
 const isEngineEvent = checkFor(studioEngineSchema, 'EngineEvent')
 const isOpenedSong = checkFor(studioEngineSchema, 'OpenedSong')
 const isLastSession = checkFor(studioEngineSchema, 'LastSession')
@@ -43,9 +46,30 @@ const isSmall = (value: unknown): boolean => {
   return waiting.length === 0 && seen.values <= MOST_VALUES && seen.letters <= MOST_LETTERS
 }
 
-/** A list on the screen breaks when two of its rows have the same name. A schema cannot say that. */
-const hasOneOfEach = (message: RoomMessage): boolean => message.type === 'ready'
-  || message.bars.every(({ score: { tracks } }) => new Set(tracks.map(({ id }) => id)).size === tracks.length)
+/** A list on the screen breaks when two of its rows have the same name. A schema cannot say that, nor count all tracks together. */
+const canBeShown = ({ tracks }: Score): boolean => {
+  const notes = tracks.flatMap(track => track.notes)
+  return new Set(tracks.map(({ id }) => id)).size === tracks.length
+    && notes.length <= MOST_NOTES
+    && notes.reduce((sum, { places = [] }) => sum + places.length, 0) <= MOST_PLACES
+}
+
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+/** The next version goes on from this, and must not be blamed for what the one before it said. */
+const canGoOn = (now: string | undefined): boolean => {
+  if (now === undefined) return true
+  const value = parsed(now)
+  if (!isContinuation(value)) return false
+  const { bar, nextUnsent } = value as Continuation
+  return nextUnsent <= bar + MOST_AHEAD
+}
 
 /**
  * Check a message from the worker that runs the song. That code can say anything.
@@ -56,7 +80,8 @@ const hasOneOfEach = (message: RoomMessage): boolean => message.type === 'ready'
 export const readRoomMessage = (value: unknown): RoomMessage | undefined => {
   if (!isSmall(value) || !isRoomMessage(value)) return undefined
   const message = value as RoomMessage
-  return hasOneOfEach(message) ? message : undefined
+  if (message.type === 'ready') return message
+  return message.bars.every(({ score }) => canBeShown(score)) && canGoOn(message.now) ? message : undefined
 }
 
 /**

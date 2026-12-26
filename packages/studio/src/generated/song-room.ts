@@ -169,6 +169,61 @@ export const songRoomSchema: object = {
         }
       }
     },
+    "Continuation": {
+      "description": "What is in `now`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed",
+        "starts",
+        "rises",
+        "bar",
+        "nextUnsent",
+        "usedChance"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "writtenSeed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "starts": {
+          "description": "The bars in which swells and fade-ins were added.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "rises": {
+          "description": "The names of all swells and fade-ins.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bar": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "nextUnsent": {
+          "description": "The first bar that the engine does not have.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000008
+        },
+        "usedChance": {
+          "type": "boolean"
+        }
+      }
+    },
     "ReadyBar": {
       "type": "object",
       "additionalProperties": false,

@@ -65,9 +65,17 @@ describe('what a song says of itself', () => {
     return readRoomMessage({ type: 'answer', request: 1, bars: [bar], unheard: [], ...more })
   }
 
+  const tracksWith = (count: number, notes: number, places: number) => Array.from({ length: count }, (_, i) =>
+    ({ ...track, id: `t-${String(i)}`, notes: Array.from({ length: notes }, () => ({ beat: 0, places: Array.from({ length: places }, () => ({ from: 1, to: 2 })) })) }))
+  const nowWith = (more: Record<string, unknown> = {}): string =>
+    JSON.stringify({ seed: 5, starts: {}, rises: [], bar: 0, nextUnsent: 3, usedChance: false, ...more })
+
   it('is read when it is as long as a song can make it', () => {
     expect(answer()).toBeDefined()
     expect(answer(score => { score['beats'] = 1024 })).toBeDefined()
+    expect(answer(score => { score['tracks'] = tracksWith(2, 2048, 4) })).toBeDefined()
+    expect(answer(undefined, { now: nowWith() })).toBeDefined()
+    expect(answer(undefined, { now: nowWith({ writtenSeed: 0, starts: { 'kick-1/fadeIn': 7 }, rises: ['kick-1/fadeIn'], bar: 9, nextUnsent: 3 }) })).toBeDefined()
   })
 
   it.each<[string, Change]>([
@@ -77,9 +85,27 @@ describe('what a song says of itself', () => {
     ['a place far away', score => { score['tracks'] = [{ ...track, nameAt: { from: 0, to: 1e12 } }] }],
     ['the same track twice', score => { score['tracks'] = [track, track] }],
     ['a name without an end', score => { score['tracks'] = [{ ...track, name: 'x'.repeat(1000) }] }],
+    ['more notes than there can be', score => { score['tracks'] = tracksWith(3, 1366, 0) }],
+    ['more places than there can be', score => { score['tracks'] = tracksWith(2, 1100, 16) }],
     ['a plan without an end', (_, bar) => { bar['plan'] = 'x'.repeat(5_000_000) }],
   ])('is not believed with %s', (_, change) => {
     expect(answer(change)).toBeUndefined()
+  })
+
+  it.each<[string, string]>([
+    ['no JSON', 'x'],
+    ['nothing', 'null'],
+    ['a seed nobody can have', nowWith({ seed: 1e300 })],
+    ['half a seed', nowWith({ seed: 1.5 })],
+    ['another written seed', nowWith({ writtenSeed: -1 })],
+    ['a text for its bar', nowWith({ bar: '1' })],
+    ['bars it cannot have sent', nowWith({ nextUnsent: 1000 })],
+    ['swells that are no names', nowWith({ rises: [{}] })],
+    ['starts that are no bars', nowWith({ starts: { a: 'b' } })],
+    ['something more', nowWith({ more: 1 })],
+    ['less', JSON.stringify({ seed: 5 })],
+  ])('is not believed when the place where it is has %s', (_, now) => {
+    expect(answer(undefined, { now })).toBeUndefined()
   })
 
   it('is not believed with more than there can be, and that is seen at once', () => {

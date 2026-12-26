@@ -131,6 +131,31 @@ describe('the room', () => {
     expect(dense.bars[0]!.plan.length).toBeGreaterThan(100_000)
   })
 
+  it('shows honest songs of any size', async () => {
+    const name = 'k'.repeat(250)
+    const songs = [
+      `${name} = kick('x*4')\n${name}2 = kick('x*2')`,
+      `import { Song, Kick } from '@score/dsl'\nexport default Song({ bpm: 240, tracks: [Kick({ id: '${name}', pattern: 'x*4' })] })`,
+      "bpm(300)\nkick('x*4').humanize(3000)",
+      "bpm(120)\nkick('x*9000')",
+      Array.from({ length: 20 }, () => "hat('x*64 x*64 x*64 x*64')").join('\n'),
+    ]
+    const answers = await Promise.all(songs.map(code => start(code)))
+    answers.forEach(answer => { expect(readRoomMessage(structuredClone(answer))).toEqual(answer) })
+    expect(answers[0]!.problem).toBeUndefined()
+    const [first, second] = answers[0]!.bars[0]!.score.tracks
+    expect(first!.notes).toHaveLength(4)
+    expect(second!.notes).toHaveLength(2)
+    expect(cut(songs[0]!, [first!.nameAt!])).toEqual([name])
+  })
+
+  it('refuses a bar that is too long for the engine, and says why', async () => {
+    const crowded = Array.from({ length: 100 }, (_, i) => `synth('${'[a2 c3]*64 '.repeat(30)}').humanize(.01).vol(.${String(i + 1)}).pan(.1234)`).join('\n')
+    const { bars, problem } = await start(crowded)
+    expect(bars).toEqual([])
+    expect(problem?.message).toMatch(/too much in one bar/)
+  }, 60_000)
+
   it('says what nobody will hear', async () => {
     expect((await start("kick('x').send('nowhere', .5)\nmute('snare')")).unheard.join()).toContain('snare')
   })

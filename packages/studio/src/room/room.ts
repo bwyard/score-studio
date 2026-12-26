@@ -2,6 +2,7 @@ import type { BarPlan } from '@score/bar-plan'
 import { createLoader, isModule, perform, problemOf, readCode, resume, takeOver, withFilesFrom } from '@score/perform'
 import type { Continuation, News, Performance, Problem, Stage } from '@score/perform'
 import type { Answer, ReadyBar } from '../generated/song-room.js'
+import { LONGEST_NOW, LONGEST_PLAN } from '../limits.js'
 import type { Asked, Position, RoomRequest, SongCode } from '../requests.js'
 import { findPlaces } from './places.js'
 import type { CodePlaces } from './places.js'
@@ -22,6 +23,7 @@ type Version = { readonly song: SongCode; readonly places?: CodePlaces }
 /** What one request brought about. */
 type Collected = { readonly plans: ReadonlyArray<ReadyBar>; readonly news: ReadonlyArray<News> }
 
+/** The window has checked it. */
 const readNow = ({ now }: Position): Continuation => JSON.parse(now) as Continuation
 
 const NOTHING: Collected = { plans: [], news: [] }
@@ -47,6 +49,12 @@ const problemIn = (news: ReadonlyArray<News>): Problem | undefined =>
   news.flatMap(one => one.kind === 'refused' || one.kind === 'stuck' ? [one.problem] : [])[0]
 
 const shortened = ({ message, ...rest }: Problem): Problem => ({ ...rest, message: message.slice(0, MOST_WORDS) })
+
+/** The window takes no more than this, and would think that the song had broken the rules. */
+const checkSize = ({ bars, now = '' }: Answer): void => {
+  if (now.length <= LONGEST_NOW && bars.every(({ plan }) => plan.length <= LONGEST_PLAN)) return
+  throw new Error('There is too much in one bar. Use fewer tracks, or fewer notes.')
+}
 
 const answerFrom = (request: number, { plans, news }: Collected, performance: Performance | undefined): Answer => {
   const problem = problemIn(news)
@@ -117,7 +125,9 @@ export const createRoom = ({ read, post, explain = problemOf }: RoomTools): ((as
     state.collected = NOTHING
     try {
       await (run[what.type] as (what: RoomRequest) => Promise<void>)(what)
-      post(answerFrom(request, state.collected, state.performance))
+      const answer = answerFrom(request, state.collected, state.performance)
+      checkSize(answer)
+      post(answer)
     } catch (error) {
       post({ type: 'answer', request, bars: [], unheard: [], problem: shortened(explain(error)) })
     }
