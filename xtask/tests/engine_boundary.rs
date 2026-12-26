@@ -100,7 +100,7 @@ fn the_engine_needs_nothing_of_the_song_language_or_the_app() {
         .collect::<Vec<_>>();
     assert!(
         complaints.is_empty(),
-        "the engine may not use these, see docs/adr/033-the-engine-is-its-own-product.md:\n{}",
+        "the engine may not use these, see docs/engine.md:\n{}",
         complaints.join("\n")
     );
 }

@@ -32,18 +32,17 @@ impl Snare909Settings {
             bend: CURVED,
         };
         Self {
-            skin: fade(params.seconds("toneDecay").unwrap_or(0.18)),
+            skin: fade(params.seconds_or("toneDecay", 0.18)),
             rattle: Strike {
                 bend: 3.0,
                 ..fade(
                     params
-                        .seconds("noiseDecay")
-                        .or_else(|| params.seconds("decay"))
-                        .unwrap_or(0.28),
+                        .number_like("noiseDecay", 0.0..=60.0, 0.28)
+                        .unwrap_or_else(|| params.seconds_or("decay", 0.28)),
                 )
             },
-            balance: params.number("toneNoiseRatio", 0.0..=1.0).unwrap_or(0.5),
-            tone: params.number("tone", 20.0..=20_000.0).unwrap_or(HISS.0),
+            balance: params.number_or("toneNoiseRatio", 0.0..=1.0, 0.5),
+            tone: params.number_or("tone", 20.0..=20_000.0, HISS.0),
         }
     }
 }

@@ -23,22 +23,22 @@ pub struct Kick909Settings {
 impl Kick909Settings {
     pub fn read(params: Params) -> Self {
         Self {
-            start_hz: params.number("startFreq", 0.0..=20_000.0).unwrap_or(290.0),
-            end_hz: params.number("endFreq", 0.0..=20_000.0).unwrap_or(56.0),
-            pitch_fall: params.seconds("pitchFall").unwrap_or(0.15),
+            start_hz: params.number_or("startFreq", 0.0..=20_000.0, 290.0),
+            end_hz: params.number_or("endFreq", 0.0..=20_000.0, 56.0),
+            pitch_fall: params.seconds_or("pitchFall", 0.15),
             body: Strike {
                 attack: 0.0005,
                 hold: 0.1,
-                length: params.seconds("decay").unwrap_or(0.65),
+                length: params.seconds_or("decay", 0.65),
                 bend: 6.5,
             },
             click: Strike {
                 attack: 0.0,
                 hold: 0.0,
-                length: params.seconds("clickDecay").unwrap_or(0.01),
+                length: params.seconds_or("clickDecay", 0.01),
                 bend: CURVED,
             },
-            click_level: params.number("clickLevel", 0.0..=4.0).unwrap_or(0.25),
+            click_level: params.number_or("clickLevel", 0.0..=4.0, 0.25),
         }
     }
 }

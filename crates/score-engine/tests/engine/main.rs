@@ -39,6 +39,7 @@ mod properties;
 mod rain;
 mod real_drums;
 mod samples;
+mod settings;
 mod songs;
 mod thesis;
 mod timbres;

@@ -35,6 +35,8 @@ export {
 } from './validators.js'
 export { noteHz, resolveFreq } from './notes.js'
 export { commandFor, OPTIONS } from './options.js'
+export { EFFECT_SETTINGS, INSTRUMENT_SETTINGS } from './settings.generated.js'
+export type { Setting, Settings } from './settings.generated.js'
 export type { Option } from './options.js'
 export { createStage, LIVE_INSTRUMENTS } from './live.js'
 export type { LiveWords, Stage } from './live.js'

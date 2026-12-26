@@ -77,15 +77,15 @@ impl SkinSettings {
             fade: Strike {
                 attack: 0.0005,
                 hold: 0.0,
-                length: params.seconds("decay").unwrap_or(drum.length),
+                length: params.seconds_or("decay", drum.length),
                 bend: CURVED,
             },
-            pitch_from: bent
-                .and_then(|params| params.number("pitchFrom", -48.0..=48.0))
-                .unwrap_or(drum.pitch_from),
-            pitch_fall: bent
-                .and_then(|params| params.seconds("pitchFall"))
-                .unwrap_or(drum.pitch_fall),
+            pitch_from: bent.map_or(drum.pitch_from, |params| {
+                params.number_or("pitchFrom", -48.0..=48.0, drum.pitch_from)
+            }),
+            pitch_fall: bent.map_or(drum.pitch_fall, |params| {
+                params.seconds_or("pitchFall", drum.pitch_fall)
+            }),
         })
     }
 

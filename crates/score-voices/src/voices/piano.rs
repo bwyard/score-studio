@@ -51,10 +51,10 @@ impl PianoSettings {
     pub fn read(params: Params) -> Self {
         let envelope = params.group("envelope");
         Self {
-            length: envelope.seconds("decay").unwrap_or(3.0).max(0.01),
+            length: envelope.seconds_or("decay", 3.0).max(0.01),
             // Any faster is a click.
-            release: envelope.seconds("release").unwrap_or(0.12).max(0.004),
-            touch: params.number("touch", 0.0..=1.0).unwrap_or(0.5),
+            release: envelope.seconds_or("release", 0.12).max(0.004),
+            touch: params.number_or("touch", 0.0..=1.0, 0.5),
         }
     }
 }

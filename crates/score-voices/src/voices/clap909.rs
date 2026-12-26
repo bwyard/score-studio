@@ -23,8 +23,8 @@ pub struct Clap909Settings {
 impl Clap909Settings {
     pub fn read(params: Params) -> Self {
         Self {
-            tone: params.number("tone", 100.0..=20_000.0).unwrap_or(1_150.0),
-            fade: params.seconds("decay").unwrap_or(0.6) / 5.0,
+            tone: params.number_or("tone", 100.0..=20_000.0, 1_150.0),
+            fade: params.seconds_or("decay", 0.6) / 5.0,
         }
     }
 }

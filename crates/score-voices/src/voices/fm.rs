@@ -90,17 +90,13 @@ impl FmSettings {
         let [first, second] = usual.pairs;
         Some(Self {
             level: params.group("envelope").envelope(usual.level),
-            hz: params
-                .number("frequency", 1.0..=20_000.0)
-                .unwrap_or(usual.hz),
-            feedback: params
-                .number("feedback", 0.0..=1.0)
-                .unwrap_or(usual.feedback),
-            touch: params.number("touch", 0.0..=1.0).unwrap_or(usual.touch),
+            hz: params.number_or("frequency", 1.0..=20_000.0, usual.hz),
+            feedback: params.number_or("feedback", 0.0..=1.0, usual.feedback),
+            touch: params.number_or("touch", 0.0..=1.0, usual.touch),
             pairs: [
                 Pair {
-                    ratio: params.number("modRatio", 0.0..=32.0).unwrap_or(first.ratio),
-                    index: params.number("modIndex", 0.0..=40.0).unwrap_or(first.index),
+                    ratio: params.number_or("modRatio", 0.0..=32.0, first.ratio),
+                    index: params.number_or("modIndex", 0.0..=40.0, first.index),
                     bends: params.group("modAdsr").envelope(first.bends),
                     ..first
                 },

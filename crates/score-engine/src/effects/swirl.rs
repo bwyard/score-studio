@@ -27,11 +27,11 @@ impl Time {
 }
 
 fn rate(params: Params, usual: f32) -> f32 {
-    params.number("rate", 0.0..=FASTEST).unwrap_or(usual)
+    params.number_or("rate", 0.0..=FASTEST, usual)
 }
 
 fn depth(params: Params) -> f32 {
-    params.number("depth", 0.0..=1.0).unwrap_or(0.5)
+    params.number_or("depth", 0.0..=1.0, 0.5)
 }
 
 pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
@@ -39,7 +39,7 @@ pub fn chorus(params: Params, amount: f32) -> ChorusSettings {
         amount,
         rate: rate(params, 0.8),
         depth: depth(params),
-        voices: params.number("voices", 2.0..=4.0).unwrap_or(3.0),
+        voices: params.whole_or("voices", 2.0..=4.0, 3.0),
     }
 }
 
@@ -48,7 +48,7 @@ pub fn flanger(params: Params, amount: f32) -> FlangerSettings {
         amount,
         rate: rate(params, 0.25),
         depth: depth(params),
-        feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.5),
+        feedback: params.number_or("feedback", 0.0..=0.95, 0.5),
     }
 }
 
@@ -57,8 +57,8 @@ pub fn phaser(params: Params, amount: f32) -> PhaserSettings {
         amount,
         rate: rate(params, 1.0),
         depth: depth(params),
-        stages: params.number("stages", 2.0..=12.0).unwrap_or(4.0),
-        feedback: params.number("feedback", 0.0..=0.95).unwrap_or(0.3),
+        stages: params.whole_or("stages", 2.0..=12.0, 4.0),
+        feedback: params.number_or("feedback", 0.0..=0.95, 0.3),
     }
 }
 
@@ -75,9 +75,7 @@ impl AutoPan {
         Self {
             rate: rate(params, 1.0),
             depth: depth(params),
-            triangle: params
-                .one_of("shape", &[("sine", false), ("triangle", true)])
-                .unwrap_or(false),
+            triangle: params.one_of_or("shape", &[("sine", false), ("triangle", true)], false),
         }
     }
 

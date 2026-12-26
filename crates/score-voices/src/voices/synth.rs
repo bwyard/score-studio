@@ -89,17 +89,20 @@ impl Wave {
     }
 
     pub fn read(params: Params) -> Self {
-        params
-            .one_of(
-                "wave",
-                &[
-                    ("sine", Self::Sine),
-                    ("triangle", Self::Triangle),
-                    ("square", Self::Square),
-                    ("sawtooth", Self::Saw),
-                ],
-            )
-            .unwrap_or(Self::Saw)
+        Self::read_or(params, Self::Saw)
+    }
+
+    fn read_or(params: Params, usual: Self) -> Self {
+        params.one_of_or(
+            "wave",
+            &[
+                ("sine", Self::Sine),
+                ("triangle", Self::Triangle),
+                ("square", Self::Square),
+                ("sawtooth", Self::Saw),
+            ],
+            usual,
+        )
     }
 
     #[inline]
@@ -174,7 +177,7 @@ pub struct Filter {
 
 impl Filter {
     /// What a filter has when the song does not say.
-    const PLAIN: Self = Self {
+    pub const PLAIN: Self = Self {
         keep: Keep::Low,
         hz: 2_000.0,
         q: 1.0,
@@ -186,25 +189,22 @@ impl Filter {
 
     /// `Q` is in decibels for low-pass and high-pass, and a plain ratio for band-pass, as in Web Audio.
     pub fn read_or(params: Params, usual: Self) -> Self {
-        let keep = params
-            .one_of(
-                "type",
-                &[
-                    ("lowpass", Keep::Low),
-                    ("bandpass", Keep::Band),
-                    ("highpass", Keep::High),
-                ],
-            )
-            .unwrap_or(usual.keep);
+        let keep = params.one_of_or(
+            "type",
+            &[
+                ("lowpass", Keep::Low),
+                ("bandpass", Keep::Band),
+                ("highpass", Keep::High),
+            ],
+            usual.keep,
+        );
         let q = match keep {
-            Keep::Band => params.number("Q", 0.01..=100.0).unwrap_or(usual.q),
-            Keep::Low | Keep::High => resonance(params.number("Q", -30.0..=30.0).unwrap_or(1.0)),
+            Keep::Band => params.number_or("Q", 0.01..=100.0, usual.q),
+            Keep::Low | Keep::High => resonance(params.number_or("Q", -30.0..=30.0, 1.0)),
         };
         Self {
             keep,
-            hz: params
-                .number("frequency", 1.0..=20_000.0)
-                .unwrap_or(usual.hz),
+            hz: params.number_or("frequency", 1.0..=20_000.0, usual.hz),
             q,
         }
     }
@@ -285,10 +285,14 @@ pub struct SynthSettings {
 
 impl SynthSettings {
     pub fn synth(params: Params) -> Self {
+        Self::with_wave(params, Wave::Saw)
+    }
+
+    fn with_wave(params: Params, usual: Wave) -> Self {
         Self {
             level: params.group("envelope").envelope(SYNTH),
-            wave: Wave::read(params),
-            hz: params.number("frequency", 1.0..=20_000.0).unwrap_or(440.0),
+            wave: Wave::read_or(params, usual),
+            hz: params.number_or("frequency", 1.0..=20_000.0, 440.0),
             filter: params
                 .has("filter")
                 .then(|| Filter::read(params.group("filter"))),
@@ -298,15 +302,7 @@ impl SynthSettings {
 
     /// The same synth with a triangle wave, and a filter only if the song asks for one.
     pub fn arp(params: Params) -> Self {
-        let settings = Self::synth(params);
-        Self {
-            wave: if params.has("wave") {
-                settings.wave
-            } else {
-                Wave::Triangle
-            },
-            ..settings
-        }
+        Self::with_wave(params, Wave::Triangle)
     }
 
     pub fn decibels(&self) -> Option<f32> {

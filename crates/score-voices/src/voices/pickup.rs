@@ -69,16 +69,10 @@ impl PickupSettings {
         let decay = envelope.seconds("decay");
         Some(Self {
             // Any faster is a click.
-            attack: envelope
-                .seconds("attack")
-                .unwrap_or(usual.attack)
-                .max(0.001),
+            attack: envelope.seconds_or("attack", usual.attack).max(0.001),
             held: decay.unwrap_or(usual.held),
             length: decay.unwrap_or(usual.length).max(0.01),
-            release: envelope
-                .seconds("release")
-                .unwrap_or(usual.release)
-                .max(0.004),
+            release: envelope.seconds_or("release", usual.release).max(0.004),
             ..usual
         })
     }

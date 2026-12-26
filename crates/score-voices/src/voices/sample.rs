@@ -37,10 +37,10 @@ impl SampleSettings {
                 sound,
                 looped: params.flag("loop"),
             },
-            rate: f64::from(params.number("rate", 0.01..=100.0).unwrap_or(1.0)),
+            rate: f64::from(params.number_or("rate", 0.01..=100.0, 1.0)),
             fit,
-            key_lock: params.choice("keyLock").unwrap_or(fit.is_some()),
-            attack: params.seconds("attack").unwrap_or(0.0),
+            key_lock: params.choice_or("keyLock", fit.is_some()),
+            attack: params.seconds_or("attack", 0.0),
             falls: (decay.is_some() || sustain.is_some())
                 .then(|| (sustain.unwrap_or(0.0), decay.unwrap_or(DECAY))),
             release: params.seconds("release"),

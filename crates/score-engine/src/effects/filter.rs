@@ -62,16 +62,13 @@ impl Band {
             ("lowshelf", Kind::LowShelf),
             ("highshelf", Kind::HighShelf),
         ];
-        let kind = params.one_of("type", &kinds).unwrap_or(Kind::LowPass);
-        let hz = params.number("frequency", LOWEST..=HIGHEST);
+        let kind = params.one_of_or("type", &kinds, Kind::LowPass);
+        let hz = params.number_or("frequency", LOWEST..=HIGHEST, 1_000.0);
         let q = || params.number("Q", 0.0..=30.0);
-        let gain = || {
-            let decibels = params.number("gain", -MOST_DECIBELS..=MOST_DECIBELS);
-            boost(decibels.unwrap_or(0.0))
-        };
+        let gain = || boost(params.number_or("gain", -MOST_DECIBELS..=MOST_DECIBELS, 0.0));
         Self {
             kind,
-            hz: hz.unwrap_or(1_000.0),
+            hz,
             q: match kind {
                 Kind::LowPass | Kind::HighPass => q().map_or(FRAC_1_SQRT_2, resonance),
                 Kind::LowShelf | Kind::HighShelf => FRAC_1_SQRT_2,
@@ -86,14 +83,11 @@ impl Band {
 
     /// Lows, mids and highs, each louder or quieter by some decibels.
     pub fn equaliser(params: Params) -> [Self; 3] {
-        let band = |kind, name, hz, q| {
-            let decibels = params.number(name, -MOST_DECIBELS..=MOST_DECIBELS);
-            Self {
-                kind,
-                hz,
-                q,
-                boost: boost(decibels.unwrap_or(0.0)),
-            }
+        let band = |kind, name, hz, q| Self {
+            kind,
+            hz,
+            q,
+            boost: boost(params.number_or(name, -MOST_DECIBELS..=MOST_DECIBELS, 0.0)),
         };
         [
             band(Kind::LowShelf, "low", LOW, FRAC_1_SQRT_2),

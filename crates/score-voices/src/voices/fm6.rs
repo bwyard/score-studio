@@ -293,16 +293,11 @@ const SOUNDS: [(&str, Fm6Settings); 6] = [
 impl Operator {
     fn read(self, params: Params) -> Self {
         // Both are read, so that a ratio is not reported as unknown next to a fixed pitch.
-        let ratio = params.number("ratio", 0.0..=32.0);
+        let ratio = params.number_or("ratio", 0.0..=32.0, self.pitch);
         Self {
-            pitch: params
-                .number("fixed", FIXED)
-                .or(ratio)
-                .unwrap_or(self.pitch),
-            cents: params
-                .number("detune", -1200.0..=1200.0)
-                .unwrap_or(self.cents),
-            level: params.number("level", 0.0..=1.0).unwrap_or(self.level),
+            pitch: params.number("fixed", FIXED).unwrap_or(ratio),
+            cents: params.number_or("detune", -1200.0..=1200.0, self.cents),
+            level: params.number_or("level", 0.0..=1.0, self.level),
             envelope: params.envelope(self.envelope),
         }
     }
@@ -326,7 +321,7 @@ impl Fm6Settings {
     }
 
     pub fn read(params: Params) -> Self {
-        Self::read_or(params, params.one_of("sound", &SOUNDS).unwrap_or(PIANO))
+        Self::read_or(params, params.one_of_or("sound", &SOUNDS, PIANO))
     }
 
     fn read_or(params: Params, usual: Self) -> Self {
@@ -348,7 +343,7 @@ impl Fm6Settings {
                 fixed |= 1 << place;
             }
             *operator = operator.read(own);
-            *wave = own.one_of("wave", &WAVES).unwrap_or(*wave);
+            *wave = own.one_of_or("wave", &WAVES, *wave);
             // Where it stands still, the others are not centred.
             if operator.pitch <= 0.0 {
                 *wave = Wave::Sine;
@@ -356,19 +351,17 @@ impl Fm6Settings {
         }
         Self {
             level: params.group("envelope").envelope(usual.level),
-            layout: params
-                .number("algorithm", 1.0..=32.0)
-                .map_or(usual.layout, numbered),
+            layout: numbered(params.whole_or(
+                "algorithm",
+                1.0..=32.0,
+                f32::from(usual.layout) + 1.0,
+            )),
             fixed,
-            index: params.number("modIndex", 0.0..=40.0).unwrap_or(usual.index),
-            feedback: params
-                .number("feedback", 0.0..=7.0)
-                .unwrap_or(usual.feedback),
-            touch: params.number("touch", 0.0..=1.0).unwrap_or(usual.touch),
-            pitch_from: params
-                .number("pitchFrom", -48.0..=48.0)
-                .unwrap_or(usual.pitch_from),
-            pitch_fall: params.seconds("pitchFall").unwrap_or(usual.pitch_fall),
+            index: params.number_or("modIndex", 0.0..=40.0, usual.index),
+            feedback: params.number_or("feedback", 0.0..=7.0, usual.feedback),
+            touch: params.number_or("touch", 0.0..=1.0, usual.touch),
+            pitch_from: params.number_or("pitchFrom", -48.0..=48.0, usual.pitch_from),
+            pitch_fall: params.seconds_or("pitchFall", usual.pitch_fall),
             operators,
             waves,
         }

@@ -4,7 +4,7 @@
 use super::line::{EVERY, Line};
 use super::strike::{CURVED, fall};
 use super::synth::{Filter, Keep, Wave};
-use super::{Note, has_ended, moved, resonance};
+use super::{Note, decibels, has_ended, moved, resonance};
 use crate::convert::approximate;
 use crate::motion::Motion;
 use crate::params::Params;
@@ -183,30 +183,38 @@ fn recipe(name: &str) -> Option<StackSettings> {
 impl StackSettings {
     pub fn read(name: &str, params: Params) -> Option<Self> {
         let usual = recipe(name)?;
-        let only = |names: &[&str], read: &dyn Fn() -> Option<f32>| {
-            names.contains(&name).then(read).flatten()
+        let only = |names: &[&str], usual: f32, read: &dyn Fn(f32) -> f32| {
+            if names.contains(&name) {
+                read(usual)
+            } else {
+                usual
+            }
         };
         Some(Self {
             level: params.group("envelope").envelope(usual.level),
             // One oscillator has nothing to be out of tune with.
-            detune: (usual.count > 1)
-                .then(|| params.number("detune", 0.0..=CENTS))
-                .flatten()
-                .unwrap_or(usual.detune),
-            sub: only(&["reese", "hoover"], &|| params.number("sub", 0.0..=1.0))
-                .unwrap_or(usual.sub),
-            sync: only(&["synclead"], &|| params.number("sync", 1.0..=16.0)).unwrap_or(usual.sync),
+            detune: if usual.count > 1 {
+                params.number_or("detune", 0.0..=CENTS, usual.detune)
+            } else {
+                usual.detune
+            },
+            sub: only(&["reese", "hoover"], usual.sub, &|usual| {
+                params.number_or("sub", 0.0..=1.0, usual)
+            }),
+            sync: only(&["synclead"], usual.sync, &|usual| {
+                params.number_or("sync", 1.0..=16.0, usual)
+            }),
             opens: if name == "synclead" {
                 params.group("syncAdsr").envelope(usual.opens)
             } else {
                 usual.opens
             },
-            pitch_from: only(&["hoover", "synclead"], &|| {
-                params.number("pitchFrom", -48.0..=48.0)
-            })
-            .unwrap_or(usual.pitch_from),
-            pitch_fall: only(&["hoover", "synclead"], &|| params.seconds("pitchFall"))
-                .unwrap_or(usual.pitch_fall),
+            pitch_from: only(&["hoover", "synclead"], usual.pitch_from, &|usual| {
+                params.number_or("pitchFrom", -48.0..=48.0, usual)
+            }),
+            pitch_fall: only(&["hoover", "synclead"], usual.pitch_fall, &|usual| {
+                params.seconds_or("pitchFall", usual)
+            }),
             filter: moved_filter(params, usual.filter),
             ..usual
         })
@@ -215,18 +223,19 @@ impl StackSettings {
     /// `unison` counts pairs, and the filter opens by a number of Hz.
     pub fn subsynth(params: Params) -> Self {
         let filter = params.group("filter");
-        let place = Filter {
-            hz: filter.number("frequency", 1.0..=20_000.0).unwrap_or(800.0),
-            ..Filter::read(filter)
-        };
-        let depth = filter.number("envDepth", 0.0..=20_000.0).unwrap_or(800.0);
-        let pairs = params.number("unison", 1.0..=4.0).unwrap_or(1.0);
+        let place = Filter::read_or(
+            filter,
+            Filter {
+                hz: 800.0,
+                ..Filter::PLAIN
+            },
+        );
+        let depth = filter.number_or("envDepth", 0.0..=20_000.0, 800.0);
+        let pairs = params.number_of("unison", &[1.0, 2.0, 4.0], 1.0);
         Self {
             level: params.group("envelope").envelope(PLAIN.level),
             wave: Wave::read(params),
-            hz: params
-                .number("frequency", 1.0..=20_000.0)
-                .unwrap_or(PLAIN.hz),
+            hz: params.number_or("frequency", 1.0..=20_000.0, PLAIN.hz),
             count: if pairs < 2.0 {
                 2
             } else if pairs < 4.0 {
@@ -235,7 +244,7 @@ impl StackSettings {
                 8
             },
             // The setting is the distance between the outermost two.
-            detune: params.number("detune", 0.0..=CENTS).unwrap_or(8.0) / 2.0,
+            detune: params.number_or("detune", 0.0..=CENTS, 8.0) / 2.0,
             spread: 0.3,
             filter: place,
             opening: ((place.hz + depth) / place.hz).log2(),
@@ -262,10 +271,10 @@ impl StackSettings {
 fn moved_filter(params: Params, usual: Filter) -> Filter {
     let filter = params.group("filter");
     Filter {
-        hz: filter
-            .number("frequency", 1.0..=20_000.0)
-            .unwrap_or(usual.hz),
-        q: filter.number("Q", -30.0..=30.0).map_or(usual.q, resonance),
+        hz: filter.number_or("frequency", 1.0..=20_000.0, usual.hz),
+        q: filter
+            .number_like("Q", -30.0..=30.0, decibels(usual.q))
+            .map_or(usual.q, resonance),
         ..usual
     }
 }

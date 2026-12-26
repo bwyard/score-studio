@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { Bass303, commandFor, createStage, FM6, FMSynth, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
-import type { SongDefinition } from '@score/dsl'
+import { readFileSync } from 'node:fs'
+import { Bass303, commandFor, createStage, EFFECT_SETTINGS, FM6, FMSynth, INSTRUMENT_SETTINGS, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
+import type { Setting, SongDefinition } from '@score/dsl'
 import { INSTRUMENTS } from '@score/instruments'
 import { readLiveSong } from '@score/play'
 import { resolveBar } from '@score/resolver'
@@ -15,6 +15,9 @@ const optionCommands = Object.values(OPTIONS).flatMap(options => Object.keys(opt
 const everything = [...comments.groups.flatMap(({ methods }) => methods), ...comments.functions]
 
 const pages = Object.entries(generateDocs()).filter(([path]) => path.endsWith('.md'))
+
+/** The pitch of the notes says it already, or it would be another instrument. */
+const LEFT_OUT = ['arp filter.type', 'arp frequency', 'bass-303 frequency', 'donk algorithm', 'donk operators', 'dx7-lead frequency', 'sax filter.type']
 
 const SAYS_WITHOUT = /without (it|them|one)\b/i
 
@@ -106,12 +109,38 @@ describe('documentation', () => {
       .map(({ type, name }) => `${type}.${name}`)).toEqual([])
   })
 
-  it('explains every setting that an instrument of the engine reads', () => {
-    const folder = new URL('../../../crates/score-voices/src/voices/', import.meta.url)
-    const read = readdirSync(folder).flatMap(file => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\.(?:number|seconds|flag|choice|text|one_of|group)\(\s*"(\w+)"/g)].map(([, name = '']) => name))
-    const explained = new Set(comments.functions.flatMap(({ options }) => options.flatMap(({ name }) => name.split('.'))))
-    // `.glide()` sets this one.
-    expect([...new Set(read)].filter(name => !explained.has(name))).toEqual(['glide'])
+  it('says of every setting what the engine says', () => {
+    const plain = (usual: unknown): string | undefined => usual === undefined ? undefined : String(usual).replace(/^['`]+|['`]+$/g, '')
+    const differences = (owner: string, settings: Readonly<Record<string, Setting>>, options: ReadonlyArray<Option>): ReadonlyArray<string> => options.flatMap(({ name, usual, range, choices = [] }) => {
+      const setting = settings[name]
+      if (setting === undefined) return []
+      const isRight = 'choices' in setting
+        ? [...setting.choices].sort().join() === [...choices].sort().join()
+        : range === undefined || name.endsWith('Q') || (range[0] === setting.least && range[1] === setting.most)
+      return [
+        ...(isRight ? [] : [`${owner} ${name} can be something else`]),
+        ...(plain(usual) === plain(setting.usual) ? [] : [`${owner} ${name} is ${String(setting.usual)} without it`]),
+      ]
+    })
+    const instruments = comments.functions.filter(({ file, name }) => ['percussion', 'melodic'].includes(file) && /^[A-Z]/.test(name))
+      .map(({ name, options }) => [(runExample(`${name}('a4')`)[0] as { readonly instrumentType: string }).instrumentType, options] as const)
+    const effects = comments.functions.filter(({ file }) => file === 'descriptors')
+      .map(({ name, options }) => [(runExample(`${name}()`)[0] as { readonly effectType: string }).effectType, options] as const)
+    expect(effects.map(([type]) => type).sort()).toEqual(Object.keys(EFFECT_SETTINGS))
+    expect(effects.flatMap(([type, options]) => Object.keys(EFFECT_SETTINGS[type] ?? {}).filter(name => !options.some(option => option.name === name)).map(name => `${type} ${name}`)), 'not explained').toEqual([])
+    expect([
+      ...instruments.flatMap(([type, options]) => differences(type, INSTRUMENT_SETTINGS[type] ?? {}, options)),
+      ...effects.flatMap(([type, options]) => differences(type, EFFECT_SETTINGS[type] ?? {}, options)),
+    ]).toEqual(['reverb decay is 2 without it']) // Its text says that it goes with the size.
+  })
+
+  it('lets a song set all that the engine lets it set', () => {
+    const commands = Bass303() as unknown as Readonly<Record<string, unknown>>
+    const cannot = Object.entries(INSTRUMENT_SETTINGS).flatMap(([type, settings]) => Object.keys(settings)
+      .filter(path => OPTIONS[type]?.[path] === undefined && typeof commands[commandFor(path)] !== 'function')
+      .map(path => `${type} ${path.replace(/^op[1-6]..+/, 'operators')}`))
+    // What a song does not get, on purpose. A new setting of the engine has to become an option, or be added here.
+    expect([...new Set(cannot)]).toEqual(LEFT_OUT)
   })
 
   it('explains every word of a live song', () => {

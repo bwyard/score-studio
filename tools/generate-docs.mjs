@@ -35,7 +35,7 @@ export const FUNCTIONS = [
   ['Making your own', 'dsl', ['chain', 'sequence']],
 ]
 /** Exported for other packages: whole files, and single functions. Songs do not need them. */
-const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers', 'options', 'placeInText']
+const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers', 'options', 'settings.generated', 'placeInText']
 /** Shown as lists, next to the function that takes them. */
 const ONLY_LISTS = ['SCALE_NAMES', 'CHORD_TYPES']
 

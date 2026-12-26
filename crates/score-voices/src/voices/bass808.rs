@@ -28,9 +28,9 @@ impl Bass808Settings {
                 sustain: 0.0,
                 release: 0.06,
             }),
-            pitch_from: params.number("pitchFrom", -48.0..=48.0).unwrap_or(24.0),
-            pitch_fall: params.seconds("pitchFall").unwrap_or(0.05),
-            drive: params.number("drive", 0.0..=50.0).unwrap_or(2.0),
+            pitch_from: params.number_or("pitchFrom", -48.0..=48.0, 24.0),
+            pitch_fall: params.seconds_or("pitchFall", 0.05),
+            drive: params.number_or("drive", 0.0..=50.0, 2.0),
         }
     }
 }

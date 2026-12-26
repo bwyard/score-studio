@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createStage } from '../src/live.js'
 import { Clap909, Cowbell808, HiHat, Kick } from '../src/percussion.js'
 import { RANGES } from '../src/ranges.js'
+import { EFFECT_SETTINGS, INSTRUMENT_SETTINGS } from '../src/settings.generated.js'
 import { Song } from '../src/song.js'
 import type { SongProps } from '../src/types.js'
 
@@ -59,14 +60,12 @@ describe('an error', () => {
 
 describe('the engine', () => {
   it('stops an echo where the errors say', () => {
-    const space = 'score-engine/src/effects/space.rs'
-    expect(numbersIn(space, /LONGEST_DELAY: f32 = ([\d.]+);/)).toEqual([RANGES.echoTime.heard[1]])
-    expect(numbersIn(space, /MOST_FEEDBACK: f32 = ([\d.]+);/)).toEqual([RANGES.feedback.heard[1]])
+    expect(EFFECT_SETTINGS['delay']).toMatchObject({ time: { least: 0, most: RANGES.echoTime.heard[1] }, feedback: { least: 0, most: RANGES.feedback.heard[1] } })
   })
   it('plays every tempo that is taken', () => {
     expect(numbersIn('score-engine/src/bar.rs', /const TEMPO: .* = ([\d.]+)\.\.=([\d_.]+);/)).toEqual([RANGES.tempo.least, RANGES.tempo.most])
   })
   it.each([['snare', 20], ['snare909', 20], ['clap909', 100], ['cowbell808', 100]])('plays the tone of %s from %s', (voice, least) => {
-    expect(numbersIn(`score-voices/src/voices/${voice}.rs`, /"tone", ([\d._]+)\.\.=([\d_.]+)\)/)).toEqual([least, RANGES.tone.most])
+    expect(INSTRUMENT_SETTINGS[voice]?.['tone']).toMatchObject({ least, most: RANGES.tone.most })
   })
 })
