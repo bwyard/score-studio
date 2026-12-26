@@ -49,6 +49,7 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `piano` | a bright, short piano, as in house | [`Piano`](#pianopitch) |
 | `bowed` | a string under a bow: violin, viola, cello or double bass | [`Bowed`](#bowedpitch) |
 | `blown` | a pipe that is blown: flute or clarinet | [`Blown`](#blownpitch) |
+| `stringmachine` | the shimmering strings of a 1970s keyboard, for chords | [`StringMachine`](#stringmachinepitch) |
 | `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
@@ -1607,6 +1608,37 @@ Blown('d5@2 a4 f5').breath(0.7).air(0.6)
 Blown('d3 - a3 -').sound('clarinet').breath(0.2)
 ```
 
+### `StringMachine(pitch?)`
+
+The strings of a 1970s keyboard: saws an octave apart that swell slowly, and an ensemble that makes them shimmer. Good for chords.
+
+In a live song it is `stringmachine`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `cello` | `.cello()` | How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself. | `0` |
+| `viola` | `.viola()` | How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself. | `1` |
+| `violin` | `.violin()` | How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself. | `0.6` |
+| `ensemble` | `.ensemble()` | How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it. | `0.8` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.25` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.3` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.9` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.6` |
+
+```js
+StringMachine('<am f c g>').release(1.5).room(0.3)
+StringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))
+```
+
 ### `Pad(pitch?)`
 
 Slow, soft chords.
@@ -3001,8 +3033,8 @@ synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure and
-breath multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
+where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure,
+breath and ensemble multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
 
 ### `.wobble(perBar, depth?)`
 

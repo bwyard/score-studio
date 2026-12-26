@@ -30,6 +30,7 @@ const PITCHED: &[&str] = &[
     "piano",
     "bowed",
     "blown",
+    "stringmachine",
     "pluck",
     "karplus",
     "guitar",
@@ -162,6 +163,10 @@ fn the_same_note_again_is_as_loud_and_as_deep_as_before() {
                 "pluck" | "karplus" | "guitar" | "acoustic-guitar" | "bass-guitar" | "clavinet"
                 | "piano" => {
                     json!({ "envelope": { "release": 0.01 } })
+                }
+                // Its ensemble is there to change the sound from one moment to the next.
+                "stringmachine" => {
+                    json!({ "ensemble": 0, "envelope": { "attack": 0.005, "release": 0.01 } })
                 }
                 _ => json!({ "envelope": { "attack": 0.005, "release": 0.01 } }),
             };

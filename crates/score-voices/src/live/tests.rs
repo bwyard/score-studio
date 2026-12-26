@@ -101,7 +101,15 @@ fn every_instrument_sounds_and_ends_after_its_key_is_let_go() {
 #[test]
 fn a_key_can_be_held_for_as_long_as_one_likes_and_then_let_go() {
     for name in [
-        "hammond", "supersaw", "trumpet", "sax", "noise", "theremin", "bowed", "blown",
+        "hammond",
+        "supersaw",
+        "trumpet",
+        "sax",
+        "noise",
+        "theremin",
+        "bowed",
+        "blown",
+        "stringmachine",
     ] {
         let mut note = a3(&named(name, &[]));
         let held = heard(&mut note, 5 * 48_000);
@@ -816,8 +824,18 @@ fn a_note_that_is_cut_off_fades_evenly_in_3_ms() {
 #[test]
 fn a_note_that_is_bent_out_of_hearing_comes_back() {
     for name in [
-        "piano", "guitar", "rhodes", "clavinet", "hammond", "synth", "trumpet", "fmsynth", "fm6",
-        "bowed", "blown",
+        "piano",
+        "guitar",
+        "rhodes",
+        "clavinet",
+        "hammond",
+        "synth",
+        "trumpet",
+        "fmsynth",
+        "fm6",
+        "bowed",
+        "blown",
+        "stringmachine",
     ] {
         for (hz, rate) in [(3_520.0, 44_100.0), (880.0, 8_000.0)] {
             let mut note = LiveNote::start(&named(name, &[]), at(hz), STILL, rate);
@@ -912,7 +930,14 @@ fn a_fitted_sound_lasts_the_bars_that_were_asked_for() {
 #[test]
 fn the_longest_release_takes_a_minute_at_every_sample_rate() {
     for rate in [22_050.0, 192_000.0, 1e9] {
-        for name in ["synth", "bass-303", "pad", "bowed", "blown"] {
+        for name in [
+            "synth",
+            "bass-303",
+            "pad",
+            "bowed",
+            "blown",
+            "stringmachine",
+        ] {
             let instrument = named(name, &[("envelope.release", 60.0.into())]);
             let mut note = LiveNote::start(&instrument, at(220.0), STILL, rate);
             let real = note.sample_rate;

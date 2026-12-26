@@ -37,6 +37,7 @@ Every instrument of the song language has a voice. Settings follow the original.
 | Curves of our own | `kick`, `snare`, `hihat` |
 | One wave through one filter | `synth`, `arp`, `sax`, `theremin`, `bass-303` |
 | Up to eight waves a little out of tune, spread between left and right, through one filter | `subsynth`, `supersaw`, `pad`, `wobble`, `stab`, `wavetable`, `reese`, `hoover`, `synclead` |
+| Three saws an octave apart that never leave each other, two copies of them that run a little faster and slower, and one filter for each side | `stringmachine` |
 | 40 overtones, each as loud as the bell lets its pitch through, and brighter when louder | `trumpet`, `trombone`, `french-horn`, `flugelhorn` |
 | A sine that bends the phase of another | `fmsynth`, `dx7-lead` |
 | Six waves, each with its own pitch and envelope, that bend each other in one of 32 layouts | `fm6`, `donk` |
@@ -68,6 +69,16 @@ The brass and electric pianos are formulas with numbers fitted to recordings:
 - **The sounds** are our own settings, and follow no recording and no DX7 patch.
 
 A note played harder is brighter on the FM instruments: `touch` is the power of the velocity that `modIndex` is multiplied by. Songs that use `.vel()` on `fm` or `lead` sound a little softer than before it was there. `.touch(0)` brings that back.
+
+### A string machine
+
+`stringmachine` is built like the string keyboards of the 1970s, but is no copy of one:
+
+- **The registers** `cello`, `viola` and `violin` are saws an octave below the note, at it and an octave above. As in a machine that divides one clock, they are always in step.
+- **The ensemble** of such a machine is a set of delays that get longer and shorter, one swing slow (0.625 a second) and one fast (6 a second). A saw that is late is the same saw at another place in its wave. So nothing is kept: each late copy is a saw that runs up to 13 cents faster or slower, and comes back.
+- **The swings follow the time in the song**, not that of the note, so a whole chord shimmers together, and a song that starts in the middle is where it would have been. Played by hand, they start with each note.
+
+`ensemble` can move. The movement is multiplied with the setting, as with `pressure`.
 
 ### A bow and a breath
 
@@ -181,7 +192,7 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Filter | In octaves from where it is set. In every note of the instruments made with a filter, else in the first effect |
 | Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
 | Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
-| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune |
+| Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune, and the `ensemble` of a string machine |
 | Drive | Multiplied: how hard the 808 and hard kicks are pressed, the `pressure` of a bow and the `breath` in a pipe. At most the setting itself |
 
 The last four take at most 5 ms too, also into a bar where they do not move.

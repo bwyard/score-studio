@@ -32,6 +32,7 @@ fn apart(one: &[f32], other: &[f32]) -> f32 {
 
 #[test]
 fn half_of_a_setting_is_the_setting_halved() {
+    let ensemble = |share: f32| json!({ "ensemble": share });
     for (instrument, setting, whole, half) in [
         (
             "fmsynth",
@@ -57,6 +58,7 @@ fn half_of_a_setting_is_the_setting_halved() {
             json!({ "detune": 40 }),
             json!({ "detune": 20 }),
         ),
+        ("stringmachine", "detune", ensemble(0.8), ensemble(0.4)),
         (
             "kickHardstyle",
             "drive",

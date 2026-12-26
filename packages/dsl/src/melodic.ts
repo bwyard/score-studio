@@ -17,7 +17,7 @@ import type {
   SynthDSLProps, SubSynthDSLProps, FMSynthDSLProps, FM6Props, Operator,
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
-  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, SyncLeadProps,
+  Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, ReeseProps, StringMachineProps, SyncLeadProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -708,6 +708,21 @@ export const Bowed = (pitch?: string | BowedProps): ChainablePart =>
  */
 export const Blown = (pitch?: string | BlownProps): ChainablePart =>
   createPart({ instrumentType: 'blown', ...pitched(pitch) })
+
+/**
+ * The strings of a 1970s keyboard: saws an octave apart that swell slowly, and an ensemble that makes them shimmer. Good for chords.
+ *
+ * @param pitch - Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * StringMachine('<am f c g>').release(1.5).room(0.3)
+ * StringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))
+ * ```
+ */
+export const StringMachine = (pitch?: string | StringMachineProps): ChainablePart =>
+  createPart({ instrumentType: 'stringmachine', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.
