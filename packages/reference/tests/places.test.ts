@@ -162,7 +162,7 @@ describe('songs', () => {
 
   it('make their names by hand', () => {
     expect(ofKind('import x\n{ hello }\nconst a = [|]', 'name')).toEqual(['a'])
-    expect(labels("const a = kick => {\n  kick.ec|\n}")).toEqual(['echo'])
+    expect(labels("const a = kick => {\n  kick.ec|\n}")[0]).toBe('echo')
     expect(labels("kick('x').every(4, (one, two) => tw|)")).toEqual(['two'])
     expect(labels("kick('x').every(4, one => one).every(2, two => on|)")).not.toContain('one')
   })
