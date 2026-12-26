@@ -1,6 +1,6 @@
 import type { BarPlan } from '@score/bar-plan'
 import type { SongDefinition } from '@score/dsl'
-import { resolveBar, startsAfter } from '@score/resolver'
+import { resolveBar, risesIn, startsFrom } from '@score/resolver'
 import type { Starts } from '@score/resolver'
 
 /** Bars kept ready after the one playing. */
@@ -27,6 +27,22 @@ export type LiveUpdate = {
 }
 
 type Playing = Omit<LiveSession, 'nextUnsent'>
+
+/** What an edit has to know about the version before it. Plain data, so that version need not be there. */
+export type Before = Pick<LiveSession, 'writtenSeed' | 'starts' | 'bar'> & {
+  readonly seed: number
+  /** The swells and fade-ins it has. */
+  readonly rises: ReadonlyArray<string>
+}
+
+/**
+ * Tell what the next version has to know about this one.
+ *
+ * @param session - The session so far.
+ * @returns Plain data, for {@link songReplaced}.
+ */
+export const beforeEdit = ({ song, writtenSeed, starts, bar }: LiveSession): Before =>
+  ({ seed: song.seed, writtenSeed, starts, bar, rises: risesIn(song) })
 
 const sendFrom = (playing: Playing, first: number): LiveUpdate => {
   const end = playing.bar + BARS_AHEAD + 1
@@ -78,14 +94,28 @@ export const barStarted = (session: LiveSession, bar: number): LiveUpdate =>
 /**
  * The seed an edit will play: the one playing now, unless the edit writes a different one.
  *
- * @param session - The session so far.
- * @param edit    - The new version of the song.
+ * @param before - What is known of the version that plays.
+ * @param edit   - The new version of the song.
  * @returns The seed.
  */
-export const seedAfterEdit = (session: LiveSession, edit: SongDefinition): number => {
+export const seedAfterEdit = (before: Pick<Before, 'seed' | 'writtenSeed'>, edit: SongDefinition): number => {
   const written = writtenSeed(edit)
-  return written === undefined || written === session.writtenSeed ? session.song.seed : written
+  return written === undefined || written === before.writtenSeed ? before.seed : written
 }
+
+/**
+ * Play a new version of a song, without the version before it. It is heard from the next bar line.
+ *
+ * @param before - What is known of the version that plays.
+ * @param edit   - The new version of the song.
+ * @param seed   - Plays this seed instead.
+ * @returns The next session and the bars to send again.
+ * @throws When the edit cannot be played.
+ */
+export const songReplaced = (before: Before, edit: SongDefinition, seed: number = seedAfterEdit(before, edit)): LiveUpdate =>
+  sendFrom({
+    song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: before.bar, starts: startsFrom(before, edit, before.bar + 1),
+  }, before.bar + 1)
 
 /**
  * Change the song. The edit is heard from the next bar line.
@@ -104,14 +134,8 @@ export const seedAfterEdit = (session: LiveSession, edit: SongDefinition): numbe
  * songEdited(session, edit).plans.map(plan => plan.bar) // → [1, 2]
  * ```
  */
-export const songEdited = (
-  session: LiveSession,
-  edit: SongDefinition,
-  seed: number = seedAfterEdit(session, edit),
-): LiveUpdate =>
-  sendFrom({
-    song: { ...edit, seed }, writtenSeed: writtenSeed(edit), bar: session.bar, starts: startsAfter(session, edit, session.bar + 1),
-  }, session.bar + 1)
+export const songEdited = (session: LiveSession, edit: SongDefinition, seed?: number): LiveUpdate =>
+  songReplaced(beforeEdit(session), edit, seed)
 
 /**
  * Play the same song with other chances, from the next bar line.

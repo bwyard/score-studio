@@ -8,22 +8,22 @@ export type Step = { readonly bar: number } | { readonly code: string }
 export type TestRoom = { readonly ask: (what: RoomRequest) => Promise<Answer>; readonly close?: () => void }
 type NewRoom = () => TestRoom
 
-type Playing = { readonly room: TestRoom; readonly position: Position; readonly lines: ReadonlyArray<string> }
+type Playing = { readonly room: TestRoom; readonly song: SongCode; readonly position: Position; readonly lines: ReadonlyArray<string> }
 
 const plansIn = ({ bars }: Answer): ReadonlyArray<string> => bars.map(({ plan }) => plan)
 
-const step = (newRoom: NewRoom) => async ({ room, position, lines }: Playing, what: Step): Promise<Playing> => {
+const step = (newRoom: NewRoom) => async ({ room, song: before, position, lines }: Playing, what: Step): Promise<Playing> => {
   if ('bar' in what) {
     const answer = await room.ask({ type: 'bar', bar: what.bar })
-    return { room, position: { ...position, now: answer.now ?? '', bar: what.bar }, lines: [...lines, ...plansIn(answer)] }
+    return { room, song: before, position: { ...position, now: answer.now ?? '', bar: what.bar }, lines: [...lines, ...plansIn(answer)] }
   }
   const next = newRoom()
-  const song: SongCode = { ...position.song, code: what.code }
+  const song: SongCode = { ...before, code: what.code }
   const answer = await next.ask({ type: 'change', from: position, song })
   ;(answer.problem === undefined ? room : next).close?.()
   return answer.problem === undefined
-    ? { room: next, position: { song, now: answer.now ?? '', bar: position.bar }, lines: [...lines, ...plansIn(answer)] }
-    : { room, position, lines }
+    ? { room: next, song, position: { now: answer.now ?? '', bar: position.bar }, lines: [...lines, ...plansIn(answer)] }
+    : { room, song: before, position, lines }
 }
 
 /** Every line the app sends to the engine for a song and what happens to it. */
@@ -31,7 +31,7 @@ export const performedIn = (newRoom: NewRoom) => async (song: SongCode, steps: R
   const room = newRoom()
   const answer = await room.ask({ type: 'start', song })
   if (answer.problem !== undefined) throw new Error(answer.problem.message)
-  const start: Playing = { room, position: { song, now: answer.now ?? '', bar: 0 }, lines: plansIn(answer) }
+  const start: Playing = { room, song, position: { now: answer.now ?? '', bar: 0 }, lines: plansIn(answer) }
   const end = await steps.reduce(async (before, what) => step(newRoom)(await before, what), Promise.resolve(start))
   end.room.close?.()
   return end.lines

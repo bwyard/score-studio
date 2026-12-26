@@ -2,7 +2,8 @@ import { READY } from './orders.js'
 import type { Order } from './orders.js'
 import SongWorker from './worker.ts?worker&inline'
 
-// Tauri puts its doors in every page. This one has no business with the app, which refuses it as well.
+// Tauri puts its doors in every page. This one has no business with the app, which refuses it as well. Those of Tauri
+// itself cannot be taken away, but they lead nowhere without the ones of the browser: `chrome` or `webkit`.
 const DOORS = ['__TAURI_INTERNALS__', '__TAURI_EVENT_PLUGIN_INTERNALS__', '__TAURI__', 'ipc', 'chrome', 'webkit']
 DOORS.forEach(door => { Reflect.deleteProperty(window, door) })
 

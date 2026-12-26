@@ -85,7 +85,7 @@ describe('editing while it plays', () => {
   it('tries the edit in another room, from where the song is', () => {
     const trying = last(...PLAYING, bar(1), run(2))
     expect(asks(trying)).toEqual([[5, 6, {
-      type: 'change', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bar: 1 }, song: { code: 'song 2', version: 2 },
+      type: 'change', from: { now: 'after 1', bar: 1 }, song: { code: 'song 2', version: 2 },
     }]])
     expect(dismissed(trying)).toEqual([])
   })
@@ -153,7 +153,7 @@ describe('a song that fails later', () => {
     expect(hung.effects).toEqual([{ type: 'dismiss', room: 0 }])
     expect(hung.show.trouble).toMatchObject({ from: 'song' })
     const next = last(...PLAYING, bar(1), { type: 'lost', room: 0 }, bar(2))
-    expect(asks(next)).toEqual([[5, 6, { type: 'resume', from: { song: { code: 'song 1', version: 1 }, now: 'after 1', bar: 2 } }]])
+    expect(asks(next)).toEqual([[5, 6, { type: 'resume', from: { now: 'after 1', bar: 2 }, song: { code: 'song 1', version: 1 } }]])
     expect(play(...PLAYING, bar(1), { type: 'lost', room: 0 }, bar(2), answer(5, 6, [3, 4])).show.trouble).toBeUndefined()
   })
 
@@ -166,6 +166,13 @@ describe('a song that fails later', () => {
     const { show, effects } = last(...PLAYING, { type: 'lost', room: 0, why: 'broken' })
     expect(show.trouble).toMatchObject({ from: 'song', message: expect.stringContaining('cannot use') as string })
     expect(effects).toEqual([{ type: 'dismiss', room: 0 }])
+    // It would do it again, so it stays away until it is edited, from the bar that plays then.
+    const later = [...PLAYING, { type: 'lost', room: 0, why: 'broken' } as const, bar(3)]
+    expect(last(...later).effects).toEqual([])
+    expect(last(...later).show.trouble).toBeDefined()
+    const [edited] = asks(last(...later, run(2)))
+    expect(edited?.[2]).toMatchObject({ type: 'change', from: { bar: 3 } })
+    expect(asks(last(...later, run(2), answer(edited![0], edited![1], [4], { from: 4 }), bar(4)))).toHaveLength(1)
     expect(last(...TRYING, { type: 'lost', room: 3, why: 'broken' }).show.trouble).toMatchObject({ from: 'edit', message: expect.stringContaining('cannot use') as string })
   })
 

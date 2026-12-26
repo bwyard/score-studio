@@ -25,6 +25,8 @@ type Player = {
   /** The bar that started last. */
   readonly bar: number
   readonly open: ReadonlyArray<Open>
+  /** It sent something that nobody asked for, and would do it again. */
+  readonly isClosed?: boolean
 }
 
 /** A version that is being tried while the other one plays. */
@@ -116,7 +118,7 @@ const without = <T extends object, K extends keyof T>(value: T, key: K): Omit<T,
 const stopped = (show: Show, trouble?: Trouble): Show =>
   ({ stage: { is: 'stopped' }, next: show.next, ...(trouble === undefined ? {} : { trouble }) })
 
-const positionOf = ({ song, now, bar }: Player): Position => ({ song, now, bar })
+const positionOf = ({ now, bar }: Player): Position => ({ now, bar })
 
 // ── Running a version ─────────────────────────────────────────────────────────
 
@@ -222,9 +224,10 @@ const answered = (show: Show, room: number, answer: Answer): Step => {
 /** A version whose last room did not answer goes on in a new one. */
 const askPlayer = (show: Show, stage: Playing, bar: number): Step => {
   const { player } = stage
+  if (player.isClosed === true) return [{ ...show, stage: { ...stage, player: { ...player, bar } } }, []]
   const [room, request] = [player.room ?? show.next, show.next + 1]
   const next: Player = { ...player, room, bar, open: [...player.open, { request }] }
-  const what: RoomRequest = player.room === undefined ? { type: 'resume', from: positionOf(next) } : { type: 'bar', bar }
+  const what: RoomRequest = player.room === undefined ? { type: 'resume', from: positionOf(next), song: next.song } : { type: 'bar', bar }
   return [{ ...show, next: show.next + 2, stage: { ...stage, player: next } }, [askOf(room, request, what)]]
 }
 
@@ -286,7 +289,8 @@ const lost = (show: Show, event: Lost): Step => {
   const { candidate, player } = stage
   if (candidate?.room === room) return [{ ...show, stage: without(stage, 'candidate'), trouble: trouble('edit', candidate.song) }, dismiss(room)]
   if (player.room !== room) return [show, []]
-  return [{ ...show, stage: { ...stage, player: { ...without(player, 'room'), open: [] } }, trouble: show.trouble ?? trouble('song', player.song) }, dismiss(room)]
+  const left = { ...without(player, 'room'), open: [], isClosed: event.why === 'broken' }
+  return [{ ...show, stage: { ...stage, player: left }, trouble: show.trouble ?? trouble('song', player.song) }, dismiss(room)]
 }
 
 const end = (show: Show, how: 'fade' | 'silence'): Step => [

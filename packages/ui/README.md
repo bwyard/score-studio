@@ -10,5 +10,5 @@ call back.
 
 A layer only imports from the ones above it in this list.
 
-The sparks and glyphs started as copies of a component library under the MIT licence. Its notice is in
+The sparks and glyphs come from a component library by the same owner, which is under the MIT licence. Its notice is in
 [LICENSE-MIT](LICENSE-MIT). Everything else is under the licence of this repository.

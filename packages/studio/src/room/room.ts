@@ -1,5 +1,5 @@
 import type { BarPlan } from '@score/bar-plan'
-import { createLoader, isModule, perform, problemOf, readCode, resume, withFilesFrom } from '@score/perform'
+import { createLoader, isModule, perform, problemOf, readCode, resume, takeOver, withFilesFrom } from '@score/perform'
 import type { Continuation, News, Performance, Problem, Stage } from '@score/perform'
 import type { Answer, ReadyBar } from '../generated/song-room.js'
 import type { Asked, Position, RoomRequest, SongCode } from '../requests.js'
@@ -92,27 +92,20 @@ export const createRoom = ({ read, post, explain = problemOf }: RoomTools): ((as
     explain,
   }
 
-  const goOn = ({ song }: Position, now: Continuation): Promise<Performance> => {
-    state.version = { song }
-    return resume(stage, now)
-  }
-
   const run: { readonly [Type in RoomRequest['type']]: (what: Extract<RoomRequest, { readonly type: Type }>) => Promise<void> } = {
     start: async ({ song }) => {
       state.version = { song }
       state.performance = await perform(stage)
     },
-    resume: async ({ from }) => {
-      const performance = await goOn(from, readNow(from))
+    resume: async ({ from, song }) => {
+      state.version = { song }
+      const performance = await resume(stage, readNow(from))
       performance.bar(from.bar)
       state.performance = performance
     },
     change: async ({ from, song }) => {
-      // The old version works out no bar here, because that is what it may fail at.
-      const performance = await goOn(from, { ...readNow(from), bar: from.bar })
       state.version = { song }
-      await performance.edited()
-      state.performance = performance
+      state.performance = await takeOver(stage, { ...readNow(from), bar: from.bar })
     },
     bar: ({ bar }) => {
       state.performance?.bar(bar)

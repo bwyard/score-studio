@@ -169,6 +169,23 @@ kick('x*4')
     close()
   })
 
+  it.each([
+    ['never ends when it is read again', 'while (globalThis.read) {}'],
+    ['leaves something behind', ''],
+  ])('takes a correction of a song that %s', async (_, more) => {
+    const { heard, rooms, close } = ask(`${more}
+globalThis.read = true
+kick('x*4')`)
+    await expect.poll(() => heard.length, { timeout: 5_000 }).toBe(1)
+    const [first] = heard
+    const now = first?.type === 'answered' ? first.answer.now ?? '' : ''
+    const code = "if (globalThis.read) throw new Error('The version before it was here')\nkick('x*2')"
+    rooms.ask(2, { request: 8, what: { type: 'change', from: { now, bar: 6 }, song: { code } } }, 3_000)
+    await expect.poll(() => heard[1], { timeout: 5_000 }).toMatchObject({ room: 2, answer: { from: 7, bars: [{ score: { bar: 7 } }, { score: { bar: 8 } }] } })
+    expect(heard[1]).not.toHaveProperty('answer.problem')
+    close()
+  })
+
   it('cannot reach the page it is in', async () => {
     const { heard, close } = ask("throw new Error(typeof postMessage)")
     await expect.poll(() => heard[0], { timeout: 5_000 }).toMatchObject({ answer: { problem: { message: 'undefined' } } })

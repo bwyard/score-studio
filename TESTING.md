@@ -44,6 +44,7 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 
 - **Whether it sounds good.** The tests check numbers. Someone has to listen: `pnpm render` writes any song to a file.
 - **The app as a whole.** The tests of the window have a made-up Tauri behind them, and those of `score-host` a made-up window and device. Before a release, start the app on Windows, macOS and Linux, and play, edit, save and open a song.
+- **A window that is hidden on macOS.** The app asks the system not to slow it down there, because the window sends the next bars. That was not tried on a Mac: hide the window for a few minutes and listen.
 - **Real audio devices.** `conduct.rs` plays through a made-up one. Before a release, play a song on Windows, macOS and Linux.
 - **How fast it is on a real computer.** CI only compares: with `main` on the same machine, and all cores with one. Run the `load` example for real numbers: 32 tracks have to stay under 25% of real time.
 
@@ -56,7 +57,7 @@ The tests of the engine are one program, `crates/score-engine/tests/engine`, wit
 | `cargo xtask mutants` | After changing the engine. With `XTASK_BASE_REF=origin/main`, only what changed |
 | `pnpm test:window` | After changing the window. Needs its browsers once: `pnpm --filter @score/studio-app exec playwright install chromium webkit` |
 | `pnpm mutants` | After changing the resolver or `packages/studio`. The first time takes about half an hour, and after that only what changed is tried |
-| `cargo xtask coverage` | To find code no test reaches |
+| `cargo xtask coverage` | To find code no test reaches. `pnpm test:coverage` does it for TypeScript, without `packages/ui`: its tests run in a browser |
 | `cargo xtask fuzz plan 300` | After changing how plans are read. Linux and macOS only |
 | `pnpm typecheck && pnpm lint && pnpm test` | Before a push that touches TypeScript |
 

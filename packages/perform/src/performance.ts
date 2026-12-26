@@ -1,7 +1,7 @@
 import type { BarPlan } from '@score/bar-plan'
 import { newSeed } from '@score/dsl'
 import type { SongDefinition } from '@score/dsl'
-import { barStarted, seedAfterEdit, seedChanged, songEdited, startLive, writtenSeed } from '@score/live'
+import { barStarted, beforeEdit, seedAfterEdit, seedChanged, songEdited, songReplaced, startLive, writtenSeed } from '@score/live'
 import type { LiveSession, LiveUpdate } from '@score/live'
 import { unheard } from '@score/resolver'
 import { inWords } from './news.js'
@@ -28,6 +28,8 @@ export type Stage = {
 /** Everything that has to be known, besides the song, to go on with a performance somewhere else. Plain data. */
 export type Continuation = Omit<LiveSession, 'song' | 'writtenSeed'> & {
   readonly seed: number
+  /** The swells and fade-ins of the song, for an edit. */
+  readonly rises: ReadonlyArray<string>
   readonly writtenSeed?: number
   readonly usedChance: boolean
 }
@@ -70,7 +72,7 @@ export const openSong = (load: Stage['load'], seed?: number | 'new'): Promise<Lo
 type Change = { readonly update: () => LiveUpdate; readonly usedChance: boolean; readonly news: (bar: number) => News }
 
 type Playing = Performance & {
-  readonly begin: (first: LiveUpdate) => void
+  readonly begin: (first: LiveUpdate, news: News) => void
 }
 
 const playing = (stage: Stage, session: LiveSession, usedChance: boolean): Playing => {
@@ -121,16 +123,16 @@ const playing = (stage: Stage, session: LiveSession, usedChance: boolean): Playi
   }
 
   return {
-    begin: first => {
+    begin: (first, news) => {
       send(first)
-      stage.tell({ kind: 'playing', bpm: state.session.song.bpm, seed: state.session.song.seed })
+      stage.tell(news)
       tellUnheard()
-      finishAfter(0)
+      finishAfter(state.session.bar)
     },
 
     now: () => {
-      const { song: { seed }, writtenSeed: written, starts, bar, nextUnsent } = state.session
-      return { seed, starts, bar, nextUnsent, usedChance: state.usedChance, ...(written === undefined ? {} : { writtenSeed: written }) }
+      const { writtenSeed: written, ...before } = beforeEdit(state.session)
+      return { ...before, nextUnsent: state.session.nextUnsent, usedChance: state.usedChance, ...(written === undefined ? {} : { writtenSeed: written }) }
     },
 
     bar: bar => {
@@ -145,7 +147,7 @@ const playing = (stage: Stage, session: LiveSession, usedChance: boolean): Playi
 
     edited: () => change('edit', async () => {
       const before = state.session.song.seed
-      const edit = await loadFor(stage.load, before, song => seedAfterEdit(state.session, song))
+      const edit = await loadFor(stage.load, before, song => seedAfterEdit(beforeEdit(state.session), song))
       return {
         update: () => songEdited(state.session, edit.song, edit.seed),
         usedChance: edit.usedChance,
@@ -179,7 +181,25 @@ export const perform = async (stage: Stage, seed?: number | 'new'): Promise<Perf
   const loaded = await openSong(stage.load, seed)
   const first = startLive(loaded.song, loaded.seed)
   const { begin, ...performance } = playing(stage, first.session, loaded.usedChance)
-  begin(first)
+  begin(first, { kind: 'playing', bpm: loaded.song.bpm, seed: loaded.seed })
+  return performance
+}
+
+/**
+ * Go on with a performance somewhere else, with a new version of the song. The version before it is not needed, so it
+ * does not matter what that does.
+ *
+ * @param stage - Where the new version comes from and where the bars go.
+ * @param from - What {@link Performance} `now` gave, with the bar that plays now.
+ * @returns The performance. The new version is heard from the next bar.
+ * @throws When the new version cannot be played.
+ */
+export const takeOver = async (stage: Stage, from: Continuation): Promise<Performance> => {
+  const before = { ...from, writtenSeed: from.writtenSeed }
+  const edit = await loadFor(stage.load, from.seed, song => seedAfterEdit(before, song))
+  const first = songReplaced(before, edit.song, edit.seed)
+  const { begin, ...performance } = playing(stage, first.session, edit.usedChance)
+  begin(first, { kind: 'edited', bar: from.bar + 1, ...(edit.seed === from.seed ? {} : { seed: edit.seed }) })
   return performance
 }
 
@@ -192,7 +212,7 @@ export const perform = async (stage: Stage, seed?: number | 'new'): Promise<Perf
  * @throws When the song cannot be read.
  */
 export const resume = async (stage: Stage, from: Continuation): Promise<Performance> => {
-  const { seed, usedChance, writtenSeed: written, ...rest } = from
+  const { seed, usedChance, writtenSeed: written, rises: _rises, ...rest } = from
   const { song } = await stage.load(seed)
   const { begin: _, ...performance } = playing(stage, { ...rest, writtenSeed: written, song: { ...song, seed } }, usedChance)
   return performance

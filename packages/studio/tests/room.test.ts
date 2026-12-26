@@ -102,7 +102,7 @@ describe('the room', () => {
     const room = newRoom()
     const song: SongCode = { code: "kick('x*4')" }
     const { now = '' } = await room.ask({ type: 'start', song })
-    const from = { song, now, bar: 2 }
+    const from = { now, bar: 2 }
     const bad = await newRoom().ask({ type: 'change', from, song: { code: 'kick(' } })
     expect(bad.problem?.line).toBe(1)
     const good = await newRoom().ask({ type: 'change', from, song: { code: "kick('x*2')" } })
@@ -116,7 +116,7 @@ describe('the room', () => {
   ])('plays an edit of a song that %s in a bar that comes next', async (_, fails) => {
     const code = `kick('x*4').apply((steps, { bar }) => {\n  if (bar > 2) { ${fails} }\n  return steps\n})`
     const { now = '' } = await newRoom().ask({ type: 'start', song: { code } })
-    const good = await newRoom().ask({ type: 'change', from: { song: { code }, now, bar: 2 }, song: { code: "kick('x*2')" } })
+    const good = await newRoom().ask({ type: 'change', from: { now, bar: 2 }, song: { code: "kick('x*2')" } })
     expect(good.problem).toBeUndefined()
     expect(good.bars.map(({ score }) => score.bar)).toEqual([3, 4])
   })
@@ -136,6 +136,6 @@ describe('the room', () => {
   })
 
   it('answers a request it cannot use', async () => {
-    expect((await newRoom().ask({ type: 'resume', from: { song: { code: "kick('x')" }, now: 'not json', bar: 0 } })).problem).toBeDefined()
+    expect((await newRoom().ask({ type: 'resume', song: { code: "kick('x')" }, from: { now: 'not json', bar: 0 } })).problem).toBeDefined()
   })
 })

@@ -4,7 +4,7 @@ import type { ChainablePart, SongDefinition, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { createLoader } from '../src/load.js'
 import { inWords } from '../src/news.js'
-import { perform, resume } from '../src/performance.js'
+import { perform, resume, takeOver } from '../src/performance.js'
 import type { Stage } from '../src/performance.js'
 
 type Read = () => unknown
@@ -211,10 +211,29 @@ describe('going on somewhere else', () => {
     expect(moved.now().seed).toBe(5)
   })
 
+  it('takes a new version that sends the same, without reading the one before it', async () => {
+    const versions = [() => songOf([Kick(4)], { seed: 3 }), () => songOf([Kick(4).swell(8)], { seed: 3 }), () => songOf([Kick(4).swell(8), Kick(3).swell(2)], { seed: 8 })] as const
+    const stayed = await setup(versions[0], { seed: 5 })
+    const from = { now: stayed.performance.now() }
+    for (const [i, read] of versions.slice(1).entries()) {
+      const bar = i * 3 + 1
+      stayed.performance.bar(bar)
+      const { bars } = await stayed.save(read)
+      const moved: BarPlan[] = []
+      const performance = await takeOver({
+        load: createLoader(() => Promise.resolve(read())), send: plan => { moved.push(plan) }, finish: () => undefined, tell: () => undefined, bars: Infinity,
+      }, { ...JSON.parse(JSON.stringify(from.now)) as typeof from.now, bar })
+      expect(moved).toEqual(bars)
+      expect(moved).toHaveLength(2)
+      expect(performance.now()).toEqual(stayed.performance.now())
+      from.now = performance.now()
+    }
+  })
+
   it('sends nothing by itself', async () => {
     const plans: BarPlan[] = []
     const stage: Stage = { load: () => Promise.resolve({ song: songOf([Kick(4)]), usedChance: false }), send: plan => { plans.push(plan) }, finish: () => undefined, tell: () => undefined, bars: Infinity }
-    await resume(stage, { seed: 1, starts: {}, bar: 4, nextUnsent: 7, usedChance: false })
+    await resume(stage, { seed: 1, starts: {}, rises: [], bar: 4, nextUnsent: 7, usedChance: false })
     expect(plans).toEqual([])
   })
 })

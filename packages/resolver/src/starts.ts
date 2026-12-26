@@ -50,10 +50,34 @@ export const originsOf = (line: Line, look: Look, kindOf: (movement: Movement) =
 export const rampKind = ({ param, source }: Movement): string | undefined =>
   source.source === 'ramp' && !source.params.loop ? param : undefined
 
-const risesIn = (song: SongDefinition): ReadonlyArray<string> => [...new Set(sourceTracks(song, 0).flatMap(track => [
+/**
+ * Name every rise of a song.
+ *
+ * @param song - The song.
+ * @returns The names, for {@link startsFrom}.
+ */
+export const risesIn = (song: SongDefinition): ReadonlyArray<string> => [...new Set(sourceTracks(song, 0).flatMap(track => [
   ...(track.written._fadeInBars === undefined ? [] : [fadeInKey(track.moment.track)]),
   ...originsOf(track, ({ written }) => written, rampKind).flatMap(origin => origin === undefined ? [] : [origin.key]),
 ]))]
+
+/**
+ * Work out what {@link startsAfter} does, without the song before the edit.
+ *
+ * @param before - The rises of the song so far, from {@link risesIn}, and its starts.
+ * @param edit - The new version of the song.
+ * @param bar - The first bar that plays the edit.
+ * @returns The starts to give to `resolveBar`.
+ */
+export const startsFrom = (
+  { rises, starts }: { readonly rises: ReadonlyArray<string>; readonly starts: Starts }, edit: SongDefinition, bar: number,
+): Starts => {
+  const known = new Set(rises)
+  return Object.fromEntries(risesIn(edit).flatMap(key => {
+    const start = known.has(key) ? starts[key] : bar
+    return start === undefined ? [] : [[key, start]]
+  }))
+}
 
 /**
  * Work out from which bar every rise counts after an edit. New ones count from the edit. The others go on, also when
@@ -72,10 +96,4 @@ const risesIn = (song: SongDefinition): ReadonlyArray<string> => [...new Set(sou
  */
 export const startsAfter = (
   { song, starts }: { readonly song: SongDefinition; readonly starts: Starts }, edit: SongDefinition, bar: number,
-): Starts => {
-  const known = new Set(risesIn(song))
-  return Object.fromEntries(risesIn(edit).flatMap(key => {
-    const start = known.has(key) ? starts[key] : bar
-    return start === undefined ? [] : [[key, start]]
-  }))
-}
+): Starts => startsFrom({ rises: risesIn(song), starts }, edit, bar)
