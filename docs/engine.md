@@ -24,6 +24,8 @@ app thread                    all cores        audio thread, may not allocate or
 
 ## Instruments
 
+The voices are a crate of their own, `crates/score-voices`. Other programs can play them by hand, without a song: `Instrument::named` sets one up, and a `LiveNote` starts, follows its knobs, and is let go at any time. That never allocates, so it can run on their audio thread. The same key, knobs and seed give the same sound.
+
 Every instrument of the song language has a voice. Settings follow the original. `prepare` lists every setting or word that does nothing on its instrument, and an instrument that does not exist.
 
 | How it is made | Instruments |

@@ -2,6 +2,7 @@
 
 /// Settings and samples are stored as `f32`, which is finer than anyone can hear.
 #[expect(clippy::cast_possible_truncation, reason = "rounds to the nearest f32")]
+#[must_use]
 pub const fn narrow(value: f64) -> f32 {
     value as f32
 }
@@ -12,6 +13,7 @@ pub const fn narrow(value: f64) -> f32 {
     clippy::cast_sign_loss,
     reason = "`as` keeps the value within u32"
 )]
+#[must_use]
 pub const fn whole(samples: f64) -> u32 {
     samples as u32
 }
@@ -21,12 +23,14 @@ pub const fn whole(samples: f64) -> u32 {
     clippy::cast_precision_loss,
     reason = "exact for any count a song can reach"
 )]
+#[must_use]
 pub const fn exact(count: u64) -> f64 {
     count as f64
 }
 
 /// Exact up to 2^24, then rounded to the nearest `f32`.
 #[expect(clippy::cast_precision_loss, reason = "rounds to the nearest f32")]
+#[must_use]
 pub const fn approximate(count: u32) -> f32 {
     count as f32
 }
@@ -36,6 +40,7 @@ pub const fn approximate(count: u32) -> f32 {
     clippy::cast_possible_truncation,
     reason = "every bit of a hash is as good as any other"
 )]
+#[must_use]
 pub const fn lower_half(hash: u64) -> u32 {
     hash as u32
 }

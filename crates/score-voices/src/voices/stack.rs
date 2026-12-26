@@ -301,7 +301,7 @@ pub struct Stack {
     gain: Line,
     opening: Line,
     q: Line,
-    gate: u32,
+    pub gate: u32,
 }
 
 impl Stack {

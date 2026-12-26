@@ -68,6 +68,7 @@ const MIDDLE_C: f32 = 261.625_58;
 /// What a note asks of an instrument.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
+    /// In Hz. A drum has none, and other instruments play their usual pitch without one.
     pub frequency: Option<f32>,
     /// How many times higher than that it plays, or than the pitch of its own that a drum has.
     pub bend: f32,
@@ -75,8 +76,11 @@ pub struct Note {
     pub gate: u32,
     /// How hard it is played, where 1 is as usual. How loud that is has been worked out already.
     pub velocity: f32,
+    /// Louder and brighter on a bass-303.
     pub accent: bool,
+    /// Glides into the next note, if it is still held then.
     pub slide: bool,
+    /// For everything that is a little different in every hit.
     pub seed: u32,
     /// Seconds since the song began, at the tempo of its bar.
     pub time: f64,
@@ -85,12 +89,20 @@ pub struct Note {
 /// Why an instrument cannot be played.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Missing {
+    /// There is none with this name.
     Instrument,
-    Sound { path: String, reason: String },
+    /// The file it plays cannot be read.
+    Sound {
+        /// As the song has it.
+        path: String,
+        /// What went wrong.
+        reason: String,
+    },
 }
 
-/// An instrument with its settings read from the plan.
+/// An instrument with its settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[expect(missing_docs, reason = "each is named after what it plays")]
 pub enum Instrument {
     Kick(KickSettings),
     /// Also the hard ones, which are the same sine pressed into a distortion.
@@ -176,6 +188,8 @@ impl Instrument {
         }
     }
 
+    /// How loud it is unless a song says otherwise, so that all are about as loud as each other.
+    #[must_use]
     pub fn default_gain(&self) -> f32 {
         match self {
             Self::Kick(_) => 0.85,
@@ -205,6 +219,7 @@ impl Instrument {
     }
 
     /// Seconds until release when the plan does not say.
+    #[must_use]
     pub fn default_seconds(&self) -> f32 {
         match self {
             Self::Bass303(settings) => settings.amp.attack + settings.amp.decay,
@@ -227,11 +242,13 @@ impl Instrument {
     }
 
     /// True when its pitch can move while it plays.
+    #[must_use]
     pub fn can_bend(&self) -> bool {
         !matches!(self, Self::Bus)
     }
 
     /// The pitch in Hz that a drum or a sound file has by itself. The others play the pitch of their note.
+    #[must_use]
     pub fn own_pitch(&self) -> Option<f32> {
         match self {
             Self::Kick(settings) => Some(settings.hz),
@@ -252,10 +269,13 @@ impl Instrument {
     }
 
     /// True when it slides between notes in a way of its own, instead of the one all others share.
+    #[must_use]
     pub fn slides_by_itself(&self) -> bool {
         matches!(self, Self::Bass303(_) | Self::Theremin(_))
     }
 
+    /// True when it has a filter that can move.
+    #[must_use]
     pub fn has_filter(&self) -> bool {
         match self {
             Self::Synth(settings) | Self::Sax(settings) => settings.has_filter(),
@@ -265,6 +285,7 @@ impl Instrument {
     }
 
     /// How many of its notes sound together. One more ends the oldest.
+    #[must_use]
     pub fn most_notes(&self) -> u32 {
         match self {
             Self::Bass303(_)
@@ -287,11 +308,13 @@ impl Instrument {
     }
 
     /// True when a note goes on until the next one starts, whatever its length.
+    #[must_use]
     pub fn never_stops(&self) -> bool {
         matches!(self, Self::Sample(settings) if settings.is_looped())
     }
 
     /// The voice of a note, unless this plays none.
+    #[must_use]
     pub fn start(&self, note: Note) -> Option<Voice> {
         Some(match self {
             Self::Kick(settings) => Voice::Kick(Kick::start(*settings)),
@@ -328,6 +351,7 @@ impl Instrument {
 
 /// One sounding note.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[expect(missing_docs, reason = "each is named after what it plays")]
 pub enum Voice {
     Kick(Kick),
     Kick808(Kick808),
@@ -394,6 +418,38 @@ impl Voice {
             Self::Bass303(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Theremin(voice) => mono(voice, |voice| voice.step(sample_rate, motion)),
             Self::Sample(voice) => replace(voice, |voice| voice.step(sample_rate, motion)),
+        }
+    }
+
+    /// Let the key go now. A drum has nothing to let go of.
+    pub fn release(&mut self) {
+        match self {
+            Self::Bass303(voice) => voice.gate = 0,
+            Self::Bass808(voice) => voice.gate = 0,
+            Self::Brass(voice) => voice.gate = 0,
+            Self::Fm(voice) => voice.gate = 0,
+            Self::Fm6(voice) => voice.gate = 0,
+            Self::Noise(voice) => voice.gate = 0,
+            Self::Organ(voice) => voice.gate = 0,
+            Self::Stack(voice) => voice.gate = 0,
+            Self::Synth(voice) => voice.gate = 0,
+            Self::Theremin(voice) => voice.gate = 0,
+            // These fade by how long ago it was.
+            Self::Piano(voice) => voice.gate = voice.gate.min(voice.age),
+            Self::Pickup(voice) => voice.gate = voice.gate.min(voice.age),
+            Self::Plucked(voice) => voice.gate = voice.gate.min(voice.age),
+            Self::Sample(voice) => voice.release(),
+            Self::Kick(_)
+            | Self::Kick808(_)
+            | Self::Kick909(_)
+            | Self::Snare(_)
+            | Self::Snare909(_)
+            | Self::Clap909(_)
+            | Self::Cowbell808(_)
+            | Self::Hihat(_)
+            | Self::Hihat808(_)
+            | Self::Cymbal(_)
+            | Self::Skin(_) => {}
         }
     }
 
@@ -503,7 +559,8 @@ fn moved(hz: f32, ratio: f32) -> f32 {
 }
 
 /// A resonance with `times` the decibels.
-pub(crate) fn louder(q: f32, times: f32) -> f32 {
+#[must_use]
+pub fn louder(q: f32, times: f32) -> f32 {
     // Most filters stay as they are, and a power costs a lot.
     if (times - 1.0).abs() < f32::EPSILON {
         q

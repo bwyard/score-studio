@@ -3,9 +3,9 @@
 use crate::bar::pan;
 use crate::convert::{exact, narrow, whole};
 use crate::params::Params;
-use crate::sound::Frame;
 use prime_osc::{lfo_sine, lfo_triangle};
 use score_effects::Past;
+use score_voices::Frame;
 
 const FASTEST: f32 = 50.0;
 /// Seconds a chorus voice is late, and how far that moves at full depth.

@@ -101,6 +101,13 @@ impl Sample {
         (frame.map(|x| x * level), Some(next))
     }
 
+    /// Let it go now, if it goes round.
+    pub fn release(&mut self) {
+        if self.settings.is_looped() {
+            self.gate = Some(self.gate.map_or(self.age, |gate| gate.min(self.age)));
+        }
+    }
+
     /// Its level once it is let go, after its length.
     fn let_go(&self, sample_rate: f32) -> f32 {
         let Some(over) = self.gate.and_then(|gate| self.age.checked_sub(gate)) else {

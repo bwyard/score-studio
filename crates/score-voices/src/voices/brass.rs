@@ -105,7 +105,7 @@ pub struct Brass {
     phase: f32,
     level: AdsrState,
     age: u32,
-    gate: u32,
+    pub gate: u32,
     tones: [Line; OVERTONES],
 }
 

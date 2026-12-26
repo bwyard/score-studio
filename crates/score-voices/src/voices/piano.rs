@@ -76,8 +76,8 @@ pub struct Piano {
     knocked: f32,
     ready: [Frame; TOGETHER],
     seed: u32,
-    age: u32,
-    gate: u32,
+    pub age: u32,
+    pub gate: u32,
 }
 
 /// How much higher overtone `n` of a string is than its pitch.

@@ -4,8 +4,8 @@
 //! integration (Andrew Simper, "Solving the continuous SVF equations using trapezoidal integration", 2013).
 
 use crate::params::Params;
-use crate::sound::Frame;
-use crate::voices::louder;
+use score_voices::Frame;
+use score_voices::louder;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 const LOWEST: f32 = 20.0;

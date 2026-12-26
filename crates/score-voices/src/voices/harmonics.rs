@@ -85,8 +85,8 @@ pub struct Plucked {
     settings: StringSettings,
     hz: f32,
     phase: f32,
-    age: u32,
-    gate: u32,
+    pub age: u32,
+    pub gate: u32,
     /// How fast the lowest tone fades, and how much faster those above do, per second.
     fading: [f32; 2],
 }
@@ -152,7 +152,7 @@ pub struct Organ {
     hz: f32,
     phase: f32,
     level: f32,
-    gate: u32,
+    pub gate: u32,
 }
 
 impl Organ {

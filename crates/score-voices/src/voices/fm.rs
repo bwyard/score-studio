@@ -132,7 +132,7 @@ pub struct Fm {
     level: AdsrState,
     gain: Line,
     age: u32,
-    gate: u32,
+    pub gate: u32,
 }
 
 impl Fm {

@@ -81,7 +81,7 @@ pub struct Bass303 {
     filter: SvfState,
     filter_level: AdsrState,
     amp_level: AdsrState,
-    gate: u32,
+    pub gate: u32,
     boost: Glide,
     slide: bool,
 }

@@ -91,8 +91,8 @@ pub struct Pickup {
     hz: f32,
     phase: f32,
     ping: f32,
-    age: u32,
-    gate: u32,
+    pub age: u32,
+    pub gate: u32,
     /// Per second.
     fading: f32,
 }

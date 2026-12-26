@@ -9,12 +9,12 @@ mod swirl;
 
 use crate::convert::{narrow, whole};
 use crate::params::Params;
-use crate::sound::Frame;
 use colour::{Crusher, Width};
 use distortion::Curve;
 use dynamics::{Compressor, Gate, Limiter, Opening};
 use filter::{Band, Charge, Filter};
 use score_effects::{Echo, EchoSettings, Past, Reverb, ReverbSettings};
+use score_voices::Frame;
 pub use swirl::Time;
 use swirl::{AutoPan, Chorus, Flanger, Phaser, Stages};
 

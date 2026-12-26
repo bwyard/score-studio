@@ -1,10 +1,12 @@
 use crate::hits::hits;
-pub use score_effects::Frame;
 use std::collections::HashMap;
 use std::fmt;
 
 /// Far above full level, which is 1.
 const LOUDEST: f32 = 16.0;
+
+/// Left and right.
+pub type Frame = [f32; 2];
 
 /// A sound file in memory, at the engine's sample rate.
 ///

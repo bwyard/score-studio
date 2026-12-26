@@ -9,7 +9,7 @@ use std::ops::RangeInclusive;
 pub type Asked = RefCell<BTreeSet<String>>;
 
 /// Instrument settings as the song wrote them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Params<'a> {
     values: Option<&'a Map<String, Value>>,
     asked: Option<&'a Asked>,
@@ -18,6 +18,8 @@ pub struct Params<'a> {
 }
 
 impl<'a> Params<'a> {
+    /// The settings of one instrument or effect.
+    #[must_use]
     pub fn new(params: &'a Map<String, Value>) -> Self {
         Self {
             values: Some(params),
@@ -57,6 +59,8 @@ impl<'a> Params<'a> {
         found
     }
 
+    /// True when the song sets it.
+    #[must_use]
     pub fn has(self, name: &str) -> bool {
         self.value(name).is_some_and(|value| !value.is_null())
     }
@@ -67,6 +71,8 @@ impl<'a> Params<'a> {
         Some(narrow(value).clamp(*range.start(), *range.end()))
     }
 
+    /// True when it is on.
+    #[must_use]
     pub fn flag(self, name: &str) -> bool {
         self.choice(name).unwrap_or(false)
     }
@@ -76,6 +82,7 @@ impl<'a> Params<'a> {
         self.get(name, Value::as_bool)
     }
 
+    /// A setting that is a text.
     pub fn text(self, name: &str) -> Option<&'a str> {
         self.get(name, Value::as_str)
     }
@@ -89,10 +96,14 @@ impl<'a> Params<'a> {
         })
     }
 
+    /// A time, up to a minute.
+    #[must_use]
     pub fn seconds(self, name: &str) -> Option<f32> {
         self.number(name, 0.0..=60.0)
     }
 
+    /// The settings inside a setting.
+    #[must_use]
     pub fn group(self, name: &'a str) -> Self {
         Self {
             values: self.get(name, Value::as_object),
@@ -101,6 +112,8 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// An envelope, with `default` for what the song leaves out.
+    #[must_use]
     pub fn envelope(self, default: AdsrParams) -> AdsrParams {
         AdsrParams {
             attack: self.seconds("attack").unwrap_or(default.attack),

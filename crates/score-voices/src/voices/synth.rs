@@ -331,7 +331,7 @@ pub struct Synth {
     phase: f32,
     filter: SvfState,
     level: AdsrState,
-    gate: u32,
+    pub gate: u32,
 }
 
 impl Synth {

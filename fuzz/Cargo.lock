@@ -276,12 +276,11 @@ name = "score-engine"
 version = "0.0.1"
 dependencies = [
  "prime-osc",
- "prime-random",
- "prime-signal",
  "rayon",
  "rtrb",
  "score-effects",
  "score-plan",
+ "score-voices",
  "serde_json",
  "thiserror",
 ]
@@ -303,6 +302,16 @@ dependencies = [
  "serde_json",
  "thiserror",
  "typify",
+]
+
+[[package]]
+name = "score-voices"
+version = "0.0.1"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "serde_json",
 ]
 
 [[package]]
