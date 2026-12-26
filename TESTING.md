@@ -35,7 +35,8 @@ Every change starts with a test that fails. A bug fix keeps the test that showed
 | Work that is lost after a crash, a full disk or a click on another song | `files.rs` in `score-host`, `desk.test.ts`, `files.spec.ts` |
 | A song that reads files, uses the network or controls the app | `room.spec.ts` lets a song try |
 | A light in the code at the wrong step, or before it is heard | `lights.test.ts`, `editor.test.ts`, `seeing.spec.ts` |
-| A window that somebody cannot see, read or use with the keyboard | `everybody.spec.ts` checks nine states at three sizes with axe, in Chromium and WebKit |
+| A word from the guide that breaks the song | `placing.test.ts` puts words at every place in the first song |
+| A window that somebody cannot see, read or use with the keyboard | `everybody.spec.ts` checks every state at three sizes with axe, in Chromium and WebKit |
 | A test that passes whatever the code does | `cargo xtask mutants` for the engine, `pnpm mutants` for the resolver and what the window decides |
 
 The tests of the engine are one program, `crates/score-engine/tests/engine`, with a file for each subject. A new file is a `mod` in its `main.rs`. As programs of their own each had to be linked after every change, and mutation tests do that hundreds of times. `audio_thread.rs` stays apart, because it counts what the whole program allocates.
