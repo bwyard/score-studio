@@ -1,5 +1,5 @@
 import {
-  atDesk, conduct, explain, hasSwitches, intentOf, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, switchTrack, tempoIn, withChanges, withEdits, withTempo,
+  atDesk, conduct, explain, hasSwitches, intentOf, leftOut, newestOf, openDesk, SILENT, spoken, statusOf, switched, tempoIn, withChanges, withEdits, withTempo,
 } from '@score/studio'
 import type {
   Action, Desk, DeskEffect, DeskEvent, Destination, Explained, Heard, LastSession, OpenedSong, Show, ShowEffect, ShowEvent, SoundingBar, Spot, Status, Switch, TextChange, Trouble, Version,
@@ -11,8 +11,11 @@ import type { SongHelp } from './editor/help.js'
 import { createGuide } from './guide/guide.svelte.js'
 import type { Guide } from './guide/guide.svelte.js'
 import { EXAMPLES, newSong } from './examples.js'
+import { createHands } from './hands.svelte.js'
+import type { Hands } from './hands.svelte.js'
 import { soonAfter } from './keeper.js'
 import type { Outside } from './outside.js'
+import { createPreview } from './preview.js'
 import type { RoomEvent, Rooms } from './room/rooms.js'
 import { followSound } from './sounding.svelte.js'
 import type { Sounding } from './sounding.svelte.js'
@@ -24,6 +27,11 @@ export type Studio = {
   readonly desk: Desk
   readonly status: Status
   readonly sounding: Sounding
+  /** The bar on the screen: what is heard, or what the song starts with when nothing plays. */
+  readonly bar: SoundingBar | undefined
+  readonly hands: Hands
+  /** Whether a track can be added by a click. */
+  readonly canAdd: boolean
   readonly problem: Explained | undefined
   readonly leftOut: ReadonlyArray<string>
   /** Whether the text is another one than the version that plays. */
@@ -38,8 +46,7 @@ export type Studio = {
   readonly news: string
   readonly act: (action: Action) => void
   readonly tell: (event: DeskEvent) => void
-  readonly flip: (action: Switch, track: string) => void
-  /** Do what a click in the step grid is for. */
+  /** Go to a note of the step grid in the code. */
   readonly pick: (spot: Spot) => void
   /** Write another tempo in the song, and play it from the next bar. */
   readonly setTempo: (bpm: number) => void
@@ -65,6 +72,13 @@ const newsOf = (before: Status, now: Status): string | undefined => {
 /** A song can work its tempo out, and then only the music tells. */
 const tempoOf = (version: Version | undefined, bar: SoundingBar | undefined): number | undefined => tempoIn(version?.code ?? '') ?? bar?.score.bpm
 
+/** What the switches of the tracks change: the version that plays, or the text when nothing does. Nothing while another song plays. */
+const switchesIn = (newest: Version | undefined, isSameSong: boolean, text: string): Studio['switches'] => {
+  const code = newest === undefined ? text : newest.code
+  if ((newest !== undefined && !isSameSong) || !hasSwitches(code)) return undefined
+  return { mute: switched(code, 'mute'), solo: switched(code, 'solo') }
+}
+
 const heardIn = ({ stage }: Show): Heard | undefined => stage.is === 'playing' ? stage.heard : undefined
 
 const reasonOf = (error: unknown): string => typeof error === 'string' ? error : 'That did not work. Try it again.'
@@ -86,11 +100,19 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
   /** Which of the songs that were opened the newest version is from. */
   let ranFrom = $state(0)
   let written = $state(tempoIn(first.song.text))
+  /** What is on the screen now. */
+  let text = $state(first.song.text)
   const counted = { versions: 0 }
 
   // ── Playing ─────────────────────────────────────────────────────────────────
 
-  const rooms = roomsFor(event => { tellShow(event) })
+  /** What the song starts with, for when nothing plays. */
+  let start = $state.raw<SoundingBar>()
+  const rooms = roomsFor(event => { if (!preview.takes(event)) tellShow(event) })
+  const preview = createPreview(() => rooms, bar => {
+    start = bar
+    if (sounding.bar === undefined) editor.showing(bar.version)
+  })
 
   const doShow: { readonly [Type in ShowEffect['type']]: (effect: Extract<ShowEffect, { readonly type: Type }>) => void } = {
     ask: ({ room, asked, within }) => { rooms.ask(room, asked, within) },
@@ -109,7 +131,11 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     const [next, effects] = conduct(show, event)
     show = next
     effects.forEach(effect => { (doShow[effect.type] as (effect: ShowEffect) => void)(effect) })
-    if (heardIn(next) !== heardIn(before)) sounding.hear(heardIn(next))
+    const heard = heardIn(next)
+    if (heard !== heardIn(before)) {
+      sounding.hear(heard)
+      if (heard !== undefined) editor.showing(heard.version)
+    }
     if (next.trouble !== before.trouble) tellTrouble(next.trouble)
     else news = newsOf(was, status) ?? news
   }
@@ -142,6 +168,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     tellDesk({ type: 'rests', text })
     hasEdits = text !== newestOf(show)?.code
     written = tempoIn(text)
+    look()
     outside.keepWork(desk.song.name, desk.isUnsaved ? text : undefined).catch((error: unknown) => { tellDesk({ type: 'failed', text: reasonOf(error) }) })
   })
 
@@ -150,6 +177,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     label: 'Song',
     onedit: () => {
       hasEdits = true
+      text = editor.text()
       tellDesk({ type: 'edited' })
       check.soon()
     },
@@ -201,6 +229,9 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     if (next.opened !== before.opened) {
       editor.open(next.song.text)
       written = tempoIn(next.song.text)
+      text = next.song.text
+      start = undefined
+      look()
       hasEdits = true
       editor.focus()
     }
@@ -212,18 +243,19 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
 
   // ── What somebody can do ────────────────────────────────────────────────────
 
-  const flipVersion = (newest: Version, action: Switch, track: string): void => {
-    const isOn = !switched(newest.code, action).has(track)
-    writeInBoth(newest, code => switchTrack(code, action, track, isOn))
-  }
-
   /** What somebody typed and did not run yet stays as it is, and is still not heard. */
-  const writeInBoth = (newest: Version, change: (code: string) => ReadonlyArray<TextChange>): void => {
-    const changes = change(newest.code)
-    const [version, had] = [++counted.versions, hasEdits]
-    editor.vary(change(editor.text()), { from: newest.version, version, changes })
+  const write = (inText: ReadonlyArray<TextChange>, inVersion: ReadonlyArray<TextChange>): number => {
+    const had = hasEdits
+    if (newest === undefined || inVersion.length === 0) {
+      editor.vary(inText)
+      hasEdits = had
+      return counted.versions + 1
+    }
+    const [version, playing] = [++counted.versions, newest]
+    editor.vary(inText, { from: playing.version, version, changes: inVersion })
     hasEdits = had
-    tellShow({ type: 'run', song: { ...newest, version, code: withChanges(newest.code, changes) } })
+    tellShow({ type: 'run', song: { ...playing, version, code: withChanges(playing.code, inVersion) } })
+    return version
   }
 
   const newest = $derived(newestOf(show))
@@ -233,21 +265,35 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
 
   const setTempo = (bpm: number): void => {
     const change = (code: string): ReadonlyArray<TextChange> => withTempo(code, bpm)
-    if (newest !== undefined && isSameSong && change(newest.code).length > 0) writeInBoth(newest, change)
-    else editor.vary(change(editor.text()))
+    write(change(editor.text()), newest !== undefined && isSameSong ? change(newest.code) : [])
     written = tempoIn(editor.text())
   }
 
-  const switches = $derived(newest === undefined || !isSameSong || !hasSwitches(newest.code) ? undefined : {
-    mute: switched(newest.code, 'mute'),
-    solo: switched(newest.code, 'solo'),
-  })
+  const switches = $derived(switchesIn(newest, isSameSong, text))
+
+  const bar = $derived(sounding.bar ?? start)
+  const hands = createHands({ editor, text: () => text, bar: () => bar, newest: () => isSameSong ? newest : undefined, write })
+
+  /** Show what the song starts with, while nothing plays. */
+  const look = (): void => {
+    if (newest !== undefined) return
+    const version = ++counted.versions
+    const { folder } = desk.song
+    preview.look({ code: editor.mark(version), ...(folder === undefined ? {} : { folder }) }, version)
+  }
+  look()
 
   const goTo = (to: Destination) => (): void => { tellDesk({ type: 'goes', to }) }
   const actions: Readonly<Record<Action, () => void>> = {
     run,
-    stop: () => { tellShow({ type: 'stop' }) },
-    panic: () => { tellShow({ type: 'panic' }) },
+    stop: () => {
+      tellShow({ type: 'stop' })
+      look()
+    },
+    panic: () => {
+      tellShow({ type: 'panic' })
+      look()
+    },
     new: goTo({ from: 'new' }),
     open: goTo({ from: 'file' }),
     save: () => { tellDesk({ type: 'saves', as: 'here' }) },
@@ -261,6 +307,9 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     editor,
     guide,
     sounding,
+    hands,
+    get bar() { return bar },
+    get canAdd() { return hasSwitches(text) },
     get desk() { return desk },
     get status() { return isSameSong ? withEdits(status, hasEdits) : status },
     get problem() { return problem },
@@ -272,11 +321,10 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
     get news() { return news },
     act: action => { actions[action]() },
     tell: tellDesk,
-    flip: (action, track) => { if (newest !== undefined) flipVersion(newest, action, track) },
     setTempo,
     pick: spot => {
       const intent = intentOf(spot)
-      if (intent.is === 'go') editor.goToPlace(sounding.bar?.version ?? 0, intent.to)
+      if (intent.is === 'go') editor.goToPlace(bar?.version ?? 0, intent.to)
     },
     goToProblem: () => { if (show.trouble?.line !== undefined) editor.goTo(show.trouble.version ?? 0, show.trouble.line) },
     keep: check.now,

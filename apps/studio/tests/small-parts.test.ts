@@ -12,6 +12,7 @@ import { READY } from '../src/room/orders.js'
 import { createRooms } from '../src/room/rooms.js'
 import { openRooms } from './rooms-of-the-app.js'
 import type { RoomEvent } from '../src/room/rooms.js'
+import { still } from './hands.js'
 
 describe('what an example says about itself', () => {
   it('is the first thing after its name', () => {
@@ -118,12 +119,12 @@ describe('the app around the window', () => {
 it('says so when the tracks cannot be shown, and shows them again', async () => {
   const track = { id: 'kick-1', name: 'kick', family: 'kick' as const, silent: false, notes: [] }
   const bar = (...tracks: ReadonlyArray<typeof track>) => ({ score: { bar: 0, bpm: 120, beats: 4, tracks }, version: 1, since: 0 })
-  const props = { beat: 0, lit: new Map<string, ReadonlyArray<number>>(), onflip: () => undefined, onpick: () => undefined }
+  const props = { beat: 0, lit: new Map<string, ReadonlyArray<number>>(), hands: still, canAdd: false, onpick: () => undefined, ongo: () => undefined }
   const screen = await render(Tracks, { ...props, bar: bar(track, track) })
   await expect.element(page.getByText('The tracks cannot be shown.')).toBeVisible()
   await screen.rerender({ bar: bar(track) })
   await page.getByRole('button', { name: 'Show them again' }).click()
-  await expect.element(page.getByRole('listitem')).toHaveTextContent('kick 0 notes')
+  await expect.element(page.getByRole('listitem')).toHaveTextContent('kick, 0 notes')
 })
 
 describe('a room', () => {

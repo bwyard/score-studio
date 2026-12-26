@@ -64,6 +64,10 @@ const theme = EditorView.theme({
   '.cm-about code': { fontFamily: 'inherit', color: 'var(--color-code-pattern)' },
   '.cm-about .cm-warning': { color: 'var(--color-destructive)' },
   '.cm-about button': { minHeight: '1.5rem', padding: '0', color: 'inherit', backgroundColor: 'transparent', border: 'none', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', cursor: 'pointer' },
+  // In a narrow window they need the room above or below it.
+  '@media (max-width: 40rem)': {
+    '.cm-tooltip.cm-tooltip-autocomplete > ul': { maxHeight: '8rem' },
+  },
   // In a low window the details need the room beside the list.
   '@media (min-width: 40rem) and (max-height: 32rem)': {
     '.cm-tooltip.cm-tooltip-autocomplete > ul': { maxWidth: '19rem' },

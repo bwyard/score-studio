@@ -6,7 +6,7 @@ import '../src/app.css'
 import { createSongEditor } from '../src/editor/editor.js'
 import type { SongEditorOptions } from '../src/editor/editor.js'
 import type { About, Suggestion } from '../src/editor/help.js'
-import { asVersion, lineNow, markVersion, placesNow, varied, versions } from '../src/editor/versions.js'
+import { asVersion, lineNow, markVersion, placesNow, remembering, varied } from '../src/editor/versions.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(unmount => { unmount() }) })
@@ -25,15 +25,15 @@ const show = (text: string, more: Partial<SongEditorOptions> = {}) => {
 const lit = (): ReadonlyArray<string> => [...page.getByRole('textbox', { name: 'Song' }).element().querySelectorAll('.cm-lit')].map(({ textContent }) => textContent)
 
 const stateOf = (doc: string): EditorState => {
-  const state = EditorState.create({ doc, extensions: versions })
+  const state = EditorState.create({ doc, extensions: remembering })
   return state.update({ effects: markVersion.of(asVersion(state, 1)) }).state
 }
 
 describe('places in a version', () => {
   const edit = fc.record({ at: fc.nat(40), length: fc.nat(5), insert: fc.string({ maxLength: 5 }) })
 
-  it('are found again whatever was typed since, as long as nobody touched them', () => {
-    fc.assert(fc.property(fc.array(edit, { maxLength: 12 }), edits => {
+  it('are found again whatever was typed since, as long as nobody touched them', async () => {
+    await fc.assert(fc.property(fc.array(edit, { maxLength: 12 }), edits => {
       const start = stateOf('// the start\nkick("STEP")\n// the end\n')
       const from = start.doc.toString().indexOf('STEP')
       const end = edits.reduce((state, { at, length, insert }) => {

@@ -7,6 +7,7 @@ import { render } from 'vitest-browser-svelte'
 import '../src/app.css'
 import Tracks from '../src/lib/sigils/Tracks.svelte'
 import { paintLit, paintSteps } from '../src/paint-steps.js'
+import { still } from './hands.js'
 
 const track = (id: string, notes: ScoreTrack['notes'], more: Partial<ScoreTrack> = {}): ScoreTrack => ({ id, name: id, family: 'kick', silent: false, notes, ...more })
 const scoreWith = (...tracks: ReadonlyArray<ScoreTrack>): Score => ({ bar: 0, bpm: 120, beats: 4, tracks })
@@ -66,8 +67,8 @@ describe('the tracks', () => {
 
   const show = async (more: object = {}) => {
     const onpick = vi.fn<(spot: Spot) => void>()
-    const screen = await render(Tracks, { bar, beat: 0, lit: new Map(), onflip: () => undefined, onpick, ...more })
-    Object.assign((screen.container as HTMLElement).style, { width: '600px', height: '300px', display: 'grid' })
+    const screen = await render(Tracks, { bar, beat: 0, lit: new Map(), hands: still, canAdd: false, onpick, ongo: () => undefined, ...more })
+    Object.assign((screen.container as HTMLElement).style, { width: '600px', height: '420px', display: 'grid' })
     return { screen, picked: () => onpick.mock.calls.map(([{ row, step, cell }]) => [row.track.id, step, cell?.beat]) }
   }
 
@@ -76,11 +77,13 @@ describe('the tracks', () => {
   it('say how much they play, or that they are silent', async () => {
     await show()
     const words = page.getByRole('listitem').elements().map(row => row.textContent.replace(/\s+/g, ' ').trim())
-    expect(words).toEqual([expect.stringContaining('kick 2 notes'), expect.stringContaining('empty 0 notes'), expect.stringContaining('hat silent')])
+    expect(words).toEqual([expect.stringContaining('kick, 2 notes'), expect.stringContaining('empty, 0 notes'), expect.stringContaining('hat, silent')])
   })
 
   it('go from note to note and from track to track with the arrow keys, and Enter picks', async () => {
     const { picked } = await show()
+    // The name of the track comes first.
+    await userEvent.tab()
     await userEvent.tab()
     await expect.element(lane('kick')).toHaveFocus()
     await expect.element(lane('kick').getByRole('option')).toHaveTextContent('Beat 1')
@@ -106,7 +109,7 @@ describe('the tracks', () => {
   it('are painted with the colour of their sound', async () => {
     await show()
     const { ink, box } = await vi.waitFor(() => {
-      const canvas = page.getByRole('region').element().querySelector('canvas')!
+      const canvas = page.getByRole('region', { name: 'Tracks' }).element().querySelector('canvas')!
       const { height } = canvas
       const pixel = canvas.getContext('2d')!.getImageData(5, Math.round(height / 6), 1, 1).data
       expect(pixel[3]).toBe(255)
@@ -122,9 +125,9 @@ describe('the tracks', () => {
     await show()
     const heights = () => page.getByRole('listitem').elements().map(row => Math.round(row.getBoundingClientRect().height))
     expect(new Set(heights()).size).toBe(1)
-    expect(heights()[0]).toBeGreaterThan(70)
-    const list = page.getByRole('region').element()
-    ;(list.parentElement as HTMLElement).style.height = '80px'
+    expect(heights()[0]).toBeGreaterThan(60)
+    const list = page.getByRole('region', { name: 'Tracks' }).element()
+    ;(list.parentElement?.parentElement as HTMLElement).style.height = '160px'
     await vi.waitFor(() => { expect(heights()[0]).toBe(36) })
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
   })

@@ -19,7 +19,8 @@ test('plays the song that is there, follows it, and stops', async ({ studio }) =
   await studio.page.getByRole('button', { name: 'Stop' }).click()
 
   await expect(studio.status).toHaveText('Stopped')
-  await expect(studio.tracks).toBeHidden()
+  await expect(studio.tracks.getByRole('listitem')).toHaveCount(4)
+  await expect(studio.tracks.locator('[data-now=true]')).toHaveCount(0)
   expect(await studio.commands()).toContain('stop')
 })
 

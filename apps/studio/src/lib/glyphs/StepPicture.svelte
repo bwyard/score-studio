@@ -9,9 +9,11 @@
     bar: SoundingBar
     rows: ReadonlyArray<Row>
     lit: ReadonlyMap<string, ReadonlyArray<number>>
+    /** A line goes over it while it plays. */
+    isPlaying: boolean
   }
 
-  const { bar, rows, lit }: Props = $props()
+  const { bar, rows, lit, isPlaying }: Props = $props()
 
   const beats = $derived(bar.score.beats)
 
@@ -26,6 +28,6 @@
 <!-- What sounds is on a canvas of its own, because it changes many times in a bar. -->
 <canvas class="absolute inset-0 size-full" {@attach drawing(pen => { paintSteps({ pen, rows, beats }) })}></canvas>
 <canvas data-lit={[...lit.keys()].join(' ')} class="absolute inset-0 size-full" {@attach drawing(pen => { paintLit({ pen, rows, beats }, lit) })}></canvas>
-{#if !prefersReducedMotion.current}
+{#if isPlaying && !prefersReducedMotion.current}
   <span class="absolute inset-0 border-l-2 border-foreground" {@attach goes(bar)}></span>
 {/if}

@@ -88,23 +88,23 @@ test('has no mute for a song with imports, which has no word for it', async ({ s
   await studio.play()
   await studio.nextBar()
   await expect(studio.tracks).toBeVisible()
-  await expect(studio.tracks.getByRole('button')).toHaveCount(0)
+  await expect(studio.tracks.getByRole('button', { name: /^(Mute|Solo) / })).toHaveCount(0)
 })
 
 test('a click on a step puts the cursor on its note, also after somebody typed', async ({ studio }) => {
   const { page } = studio
-  await studio.write("bpm(60)\nkick('x ~ x ~')\nhat('x' + ' ~')\n")
+  await studio.write("bpm(60)\nbass('a2 ~ c3 ~')\nhat('x' + ' ~')\n")
   await studio.play()
   await studio.nextBar()
   await studio.code.focus()
   await page.keyboard.press('Control+Home')
   await page.keyboard.insertText('// new\n')
-  const lane = page.getByRole('listbox', { name: 'Notes of kick' })
+  const lane = page.getByRole('listbox', { name: 'Notes of bass' })
   const { width } = (await lane.boundingBox())!
   await lane.click({ position: { x: width / 2 + 4, y: 8 } })
   await expect(studio.code).toBeFocused()
   await page.keyboard.insertText('?')
-  await expect(studio.code).toContainText("kick('x ~ ?x ~')")
+  await expect(studio.code).toContainText("bass('a2 ~ ?c3 ~')")
 
   // A function made this one, so there is only its track.
   await page.getByRole('listbox', { name: 'Notes of hat' }).focus()
