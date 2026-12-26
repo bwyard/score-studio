@@ -139,16 +139,13 @@ const settingAt = ({ takes }: Entry, index: number): Setting | undefined => {
   return takes[index] ?? (last?.isRest ? last : undefined)
 }
 
-const narrowest = (range: Setting['range'], own: Setting['range']): Setting['range'] =>
-  range === undefined || own === undefined ? own ?? range : [Math.max(range[0], own[0]), Math.min(range[1], own[1])]
-
-/** What a command takes on an instrument, which can have a default and a range of its own. */
+/** What a command takes on an instrument, which can have a default and choices of its own. */
 const settingOn = (owner: Entry, instrument: string | undefined, index: number): Setting | undefined => {
   const setting = settingAt(owner, index)
   const live = owner.takes.length === 1 && instrument !== undefined ? wordCalled(instrument, 'live') : undefined
   const own = owner.kind === 'command' ? live?.options?.find(({ command }) => command === owner.name) : undefined
   if (setting === undefined || own === undefined) return setting
-  return { ...setting, ...defined({ usual: own.usual, range: narrowest(setting.range, own.range), choices: own.choices }) }
+  return { ...setting, ...defined({ usual: own.usual, choices: own.choices }) }
 }
 
 const slotOfCall = (place: Place, frame: Frame): Slot => {

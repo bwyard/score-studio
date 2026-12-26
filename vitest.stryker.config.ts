@@ -5,5 +5,5 @@ import base from './vitest.config.js'
 // programs or compare written files, which is slow there or does not work. Those that go through every example would take
 // hours.
 export default mergeConfig(base, {
-  test: { exclude: ['packages/play/tests/**', 'packages/resolver/tests/docs.test.ts', 'packages/bar-plan/tests/generated.test.ts', ...['generated', 'words', 'examples', 'any-text', 'speed'].map(name => `packages/reference/tests/${name}.test.ts`)] },
+  test: { exclude: ['packages/play/tests/**', 'packages/resolver/tests/docs.test.ts', 'packages/bar-plan/tests/generated.test.ts', ...['generated', 'words', 'examples', 'any-text', 'speed', 'ranges'].map(name => `packages/reference/tests/${name}.test.ts`)] },
 })

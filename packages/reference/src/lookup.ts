@@ -39,6 +39,9 @@ export const commandOn = (name: string, instrument?: string): Entry | undefined 
   return own ?? entries.find(({ on }) => on === undefined) ?? (instrument === undefined ? entries[0] : undefined)
 }
 
+/** The instruments that have a command, when not all do. */
+export const instrumentsWith = (name: string): ReadonlyArray<string> => (COMMANDS_BY_NAME.get(name) ?? []).flatMap(({ on = [] }) => on)
+
 /** Every word that stands without a dot. */
 export const WORDS: ReadonlyArray<Entry> = REFERENCE.filter(({ kind }) => kind !== 'command' && kind !== 'text')
 

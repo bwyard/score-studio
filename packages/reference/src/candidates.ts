@@ -1,4 +1,4 @@
-import { entryOf, fitOf, namesOf } from './lookup.js'
+import { entryOf, fitOf, instrumentsWith, namesOf } from './lookup.js'
 import type { Entry, Kind, Setting } from './types.js'
 
 /** What sort of completion it is: a word of the language, a name of the song, an option, or a value. */
@@ -103,7 +103,10 @@ const inWords = (names: ReadonlyArray<string>): string =>
 const WHY = {
   works: ({ what }: Entry): string => what,
   silent: ({ isSilent, what }: Entry, instrument: string | undefined): string => `Does nothing ${isSilent ? 'yet' : `on ${instrument ?? 'this'}`}. ${what}`,
-  missing: ({ on = [], what }: Entry): string => `Only on ${inWords(on.slice(0, 4))}${on.length > 4 ? ' and others' : ''}. ${what}`,
+  missing: ({ name, what }: Entry): string => {
+    const on = instrumentsWith(name)
+    return `Only on ${inWords(on.slice(0, 4))}${on.length > 4 ? ' and others' : ''}. ${what}`
+  },
 }
 
 /** A command after the dot of an instrument. Those that have no use there say so. */

@@ -8,7 +8,7 @@ import { readLiveSong } from '@score/play'
 import { resolveBar } from '@score/resolver'
 import ts from 'typescript'
 import {
-  COMMANDS, commandOf, drums, FUNCTIONS, inRepo, isAgain, isInstrument, keyOf, liveNames, NOTATION, placeOf, played, readComments, SAME_AS, silentKeys, UNTIL, usualIn,
+  aboutOneValue, COMMANDS, commandOf, drums, FUNCTIONS, inRepo, isAgain, isInstrument, isWholeIn, keyOf, liveNames, NOTATION, partsIn, placeOf, played, rangeIn, readComments, SAME_AS, silentKeys, UNTIL, usualIn,
 } from './generate-docs.mjs'
 
 export const outputPath = inRepo('packages/reference/src/generated.ts')
@@ -66,22 +66,6 @@ const FIXED = { '.hits.steps': { usual: undefined, inside: [{ name: 'of', about:
 /** Functions that take a list of text. */
 const LISTS_OF_TEXT = new Set(['.notes.notes', 'progression.chords', 'Progression.chords'])
 
-const NUMBER = '`?(-?\\d*\\.?\\d+)`?'
-const FROM_TO = new RegExp(`[Ff]rom ${NUMBER}(?:, [^,.\\d]*,)? to ${NUMBER}`)
-
-/** What comes before the part about text and movement. */
-const aboutOneValue = about => about.split(/ Or (?:text|a movement)/)[0]
-
-const rangeIn = about => {
-  const text = aboutOneValue(about)
-  const [, least, most] = FROM_TO.exec(text) ?? []
-  // The depth of a wave means something else for a pitch.
-  if (least !== undefined) return text.includes('for everything else') ? undefined : [Number(least), Number(most)]
-  if (text.startsWith('0 is silent')) return [0, 2]
-  const upTo = /, up to (\d+)/.exec(text)?.[1]
-  return upTo === undefined ? undefined : [0, Number(upTo)]
-}
-
 const UNITS = [
   [/millisecond/i, 'ms'], [/hundredths of a semitone/i, 'cents'], [/semitone/i, 'semitones'], [/\bdB\b|decibel/, 'dB'],
   [/\bin Hz|times a second|sweeps a second/i, 'Hz'], [/\bseconds\b/i, 's'], [/in one bar/i, 'per bar'], [/beats (?:a|per) minute/i, 'BPM'],
@@ -92,10 +76,7 @@ const UNIT_OF = { bars: 'bars', seconds: 's', semitones: 'semitones', octaves: '
 const unitOf = (name, about) => about.includes('for everything else') ? undefined : UNIT_OF[name] ?? UNITS.find(([words]) => words.test(aboutOneValue(about)))?.[1]
 
 /** Several values in one object are written as `name`: what it is. */
-const partsOf = about => about.split(/\s*(?=`\w+`: )/).flatMap(text => {
-  const [, name, inside] = /^`(\w+)`: ([\s\S]*)$/.exec(text) ?? []
-  return name === undefined ? [] : [{ name, about: asSentence(inside.replace(/,(?: and)?$/, '').replace(/\. [^.]* are$/, '.')) }]
-})
+const partsOf = about => partsIn(about).map(({ name, about: inside }) => ({ name, about: asSentence(inside.replace(/,(?: and)?$/, '').replace(/\. [^.]* are$/, '.')) }))
 
 const takenBy = ({ choices = [], isNumber }) => {
   if (choices.length === 0) return isNumber ? ['number'] : undefined
@@ -107,7 +88,7 @@ const optionSetting = (option, extra = {}) => {
   const { name, about, optional, usual, range, isNumber = false, choices = [] } = option
   return compact({
     name, about: tidy(about), isOptional: optional, takes: takenBy(option) ?? [], choices: choices.filter(choice => typeof choice !== 'boolean'), usual,
-    range: range ?? (isNumber ? rangeIn(about) : undefined), isWhole: about.includes('A whole number.'), unit: isNumber ? unitOf(name, about) : undefined, ...extra,
+    range: range ?? (isNumber ? rangeIn(about) : undefined), checked: option.checked, isWhole: isNumber && isWholeIn(about), unit: isNumber ? unitOf(name, about) : undefined, ...extra,
   })
 }
 
@@ -128,7 +109,8 @@ const optionsFor = (options, isForInstrument) => options.filter(option => !isAga
 /** What an object between brackets can have, by its type or by what is written about it. */
 const insideOf = (inside, written) => (inside.length > 0 ? inside : written).map(option => {
   const text = written.find(({ name }) => name === option.name)?.about ?? option.about
-  const isNumber = option.choices === undefined || option.isNumber === true
+  // A name that is only in the explanation is a number, unless it says its choices.
+  const isNumber = inside.length > 0 ? option.isNumber === true : true
   return withTakes(optionSetting({ optional: true, usual: usualIn(text)?.value, ...option, isNumber, about: text }, HOLDS[option.name]))
 })
 
@@ -144,7 +126,8 @@ const settingOf = (key, params, seen) => ({ name, optional, rest, kinds, isSetti
     name, about, isOptional: optional, isRest: rest, takes,
     text: isText ? MEANS[path] ?? (isValues ? 'values' : words.length > 0 ? 'free' : MEANS[name]) : undefined,
     choices: words, usual: takes.includes('options') && partsOf(about).length > 0 ? undefined : usualIn(about)?.value,
-    ...(takes.includes('number') && MEANS[path] !== 'notation' ? { range: rangeIn(about), isWhole: /\bwhole (?:number|semitones|octaves)/i.test(about), unit: unitOf(name, about) } : {}),
+    ...(takes.includes('number') && MEANS[path] !== 'notation' ? { range: rangeIn(about), unit: unitOf(name, about) } : {}),
+    isWhole: takes.includes('number') && isWholeIn(about),
     seen: seen(key, place), inside: takes.includes('options') ? insideOf(inside, partsOf(about)) : [], ...FIXED[path],
   })
 }
@@ -212,12 +195,6 @@ const quietOn = item => [
   ...(['name', 'solo', 'use'].includes(item.name) || worksOnBus(item) ? [] : ['bus']),
 ]
 
-const withRange = (setting, item, live, place) => {
-  if (!setting.takes.includes('number') || setting.isRest || setting.range !== undefined || setting.text === 'notation') return setting
-  const range = acceptedBy(item, live, place)
-  return range === undefined ? setting : { ...setting, range }
-}
-
 const commandEntry = ({ silent, seen, uses }) => ({ title, instrument }) => item => {
   const isShared = instrument === undefined
   const live = isShared ? undefined : liveNames({ name: instrument })
@@ -229,57 +206,24 @@ const commandEntry = ({ silent, seen, uses }) => ({ title, instrument }) => item
     what, more: [more, isShared ? UNTIL[item.name]?.trim() : undefined].filter(Boolean).join('\n\n') || undefined,
     // In a live song `seed` is a line of its own.
     places: item.name === 'seed' ? ['instrument'] : ['instrument', 'change'], songs: ['live', 'imports'],
-    takes: item.parameters.map(settingOf(id, item.params, seen)).map((setting, place) => withRange(setting, item, live?.[0] ?? 'synth', place)),
+    takes: item.parameters.map(settingOf(id, item.params, seen)),
     examples: item.examples, on: live, nothingOn: isShared && !isSilent ? quietOn(item) : [], isSilent,
     uses: uses(`.${item.name}`) + (isShared ? uses(item.name) : 0),
   })
 }
 
-const NO_LIMIT = 1e5
-
-/** The furthest number from `from` that a song accepts in the direction of `step`, or nothing when there is no limit. */
-const furthest = (accepts, from, step) => {
-  if (Math.abs(step) > NO_LIMIT) return undefined
-  if (accepts(from + step)) return furthest(accepts, from + step, 2 * step)
-  const narrow = (inside, outside) => {
-    if (Math.abs(outside - inside) < 1e-9 * Math.max(1, Math.abs(inside))) return inside
-    const middle = (inside + outside) / 2
-    return accepts(middle) ? narrow(middle, outside) : narrow(inside, middle)
-  }
-  return narrow(from, from + step)
-}
-
-/** The range of numbers a song accepts for one value of a command. Only its explanation knows more, when it takes every number. */
-const acceptedBy = (item, live, place) => {
-  const { call } = placeOf(item)
-  const part = readPart(live)
-  const values = call.arguments.map(node => literalIn(node) ?? node.getText().replace(/^\{.*\}$/s, ''))
-  const accepts = value => {
-    try { return part[item.name](...values.slice(0, place), value) !== undefined } catch { return false }
-  }
-  const start = [values[place], 1, 0].find(value => typeof value === 'number' && accepts(value))
-  if (start === undefined) return undefined
-  // Some take only whole numbers, so a step is one.
-  const isWhole = !accepts(start + 0.5) && !accepts(start - 0.5) && !accepts(start + 0.01) && !accepts(start - 0.01)
-  const near = isWhole ? value => accepts(Math.round(value)) : accepts
-  const range = [furthest(near, start, isWhole ? -1 : -0.01), furthest(near, start, isWhole ? 1 : 0.01)]
-  return range.includes(undefined) ? undefined : range.map(end => isWhole || (Math.abs(end - Math.round(end)) < 1e-4 && accepts(Math.round(end))) ? Math.round(end) : Number(end.toFixed(6)))
-}
-
-const readPart = live => dsl.LIVE_INSTRUMENTS[live].make('a2')
-
 /** Values to show in an example, where twice the usual one says little. */
 const SHOWN = {
-  pitchFrom: 12, pitchFall: 0.2, bell: 0.8, fit: 2, rate: 0.5, frequency: 220, op1Fixed: 440, op1Detune: 7, detune: 20, sync: 3, modIndex: 6, sub: 0.8, drive: 10, filterEnvDepth: 4000, envDepth: 5000,
+  'arp.rate': 2,  pitchFrom: 12, pitchFall: 0.2, bell: 0.8, fit: 2, rate: 0.5, frequency: 220, op1Fixed: 440, op1Detune: 7, detune: 20, sync: 3, modIndex: 6, sub: 0.8, drive: 10, filterEnvDepth: 4000, envDepth: 5000,
 }
 
-const shownFor = ({ command, choices = [], takes, usual, range = [0, 1] }) => {
-  if (SHOWN[command] !== undefined) return SHOWN[command]
+const shownFor = (live, { command, choices = [], takes, usual, range = [0, 1] }) => {
+  const shown = SHOWN[`${live}.${command}`] ?? SHOWN[command]
+  if (shown !== undefined) return shown
   if (takes[0] === 'switch') return true
   if (choices.length > 0) return choices.find(choice => choice !== usual)
   const doubled = 2 * (usual || range[1] / 4)
-  const shown = [doubled, usual / 2, range[1]].find(value => value >= range[0] && value <= range[1])
-  return Number(shown.toPrecision(3))
+  return Number([doubled, usual / 2, range[1]].find(value => value >= range[0] && value <= range[1]).toPrecision(3))
 }
 
 const PLAYING = { sample: "'loop.wav', 'x x'", arp: "'c4 e4 g4', 'x*8'" }
@@ -297,20 +241,27 @@ const inPlace = (name, text) => {
 
 /** Commands named after options, which no comment explains by themselves. */
 const optionEntries = ({ instruments, commands, uses }) => {
+  // A command is checked in a song with imports too.
+  const asCommand = ({ checked, ...option }) => compact({ ...option, range: checked ?? option.range })
   const has = (live, name) => commands.some(entry => entry.name === name && (entry.on === undefined || entry.on.includes(live)))
   const all = LIVE.flatMap(live => (instruments.get(live)?.options ?? [])
-    .filter(({ command }) => command !== undefined && !has(live, command)).map(option => ({ live, option })))
-  return [...Map.groupBy(all, ({ option }) => option.command)].map(([name, group]) => {
+    .filter(({ command }) => command !== undefined && !has(live, command)).map(option => ({ live, option: asCommand(option) })))
+  // The same command can go further on one instrument than on another.
+  const sameOf = ({ command, choices, range }) => JSON.stringify([command, choices, range])
+  const groups = [...Map.groupBy(all, ({ option }) => sameOf(option)).values()]
+  return groups.map((group, place) => {
     const [{ live, option }] = group
+    const name = option.command
+    const isFirst = groups.findIndex(([other]) => other.option.command === name) === place
     const { name: path, about, isOptional: _isOptional, command: _command, takes, ...setting } = option
     const isOperator = name.startsWith('op1')
     const { what, more } = inSentences(about)
     return compact({
-      id: `.${name}`, name, kind: 'command', group: 'Settings of an instrument', others: isOperator ? [2, 3, 4, 5, 6].map(number => name.replace('1', number)) : [],
+      id: isFirst ? `.${name}` : `${live}.${name}`, name, kind: 'command', group: 'Settings of an instrument', others: isOperator ? [2, 3, 4, 5, 6].map(number => name.replace('1', number)) : [],
       what: inPlace(name, what), more,
       places: ['instrument', 'change'], songs: ['live', 'imports'],
       takes: [{ name: path.split('.').at(-1), about, ...setting, takes: [...new Set([...takes, 'text'])], text: 'values' }],
-      examples: [`${playing(live)}.${name}(${inCode(shownFor(option))})`], on: group.map(one => one.live), uses: uses(`.${name}`),
+      examples: [`${playing(live)}.${name}(${inCode(shownFor(live, option))})`], on: group.map(one => one.live), uses: uses(`.${name}`),
     })
   })
 }
@@ -322,7 +273,7 @@ const givenTo = (name, long, seen) => {
   const isDrum = drums.includes(name)
   const plays = {
     name: 'what', about: isDrum ? 'Its hits as text, or how many to spread over the bar. Its usual pattern without it.' : 'Its notes as text. Its usual pattern without it.', isOptional: true,
-    takes: isDrum ? ['text', 'number', 'list', 'function'] : ['text', 'list', 'function'], text: 'notation',
+    takes: isDrum ? ['text', 'number', 'list', 'function'] : ['text', 'list', 'function'], text: 'notation', isWhole: isDrum,
   }
   const [first] = long.takes
   const given = {
@@ -431,30 +382,21 @@ const withNames = commands => commands.map(entry => {
   return { ...entry, takes: [{ ...setting, inside }] }
 })
 
-/** Options and values that are the same as a command or a line, which says their range. */
-const SAME_RANGE = { volume: '.volume', pan: '.pan', bpm: 'bpm', seed: 'seed' }
-
 const withRanges = entries => {
-  const ranged = setting => {
-    const { range, unit, isWhole } = setting.takes.includes('number') && setting.range === undefined ? entries.find(({ id }) => id === SAME_RANGE[setting.name])?.takes[0] ?? {} : {}
-    return range === undefined ? setting : { ...setting, ...compact({ range, unit, isWhole }) }
-  }
-  // In a live song an option goes through its command, which can take less than the instrument does.
-  const narrowed = live => option => {
-    const command = live === undefined ? undefined : entries.find(({ kind, name, on }) => kind === 'command' && name === option.command && (on === undefined || on.includes(live)))
-    const { range } = command?.takes[0] ?? {}
-    if (range === undefined || option.range === undefined) return option
-    return { ...option, range: [Math.max(range[0], option.range[0]), Math.min(range[1], option.range[1])] }
+  // A live song checks its options. One with imports gives them to the engine as they are.
+  const ranged = live => ({ checked, ...option }) => {
+    const range = live === undefined ? option.range : checked ?? option.range
+    return range === undefined ? option : { ...option, range }
   }
   // Instruments with the same options share one list, which is written once.
   const lists = new Map()
   const listFor = (options, live) => {
-    const list = options.map(ranged).map(narrowed(live))
+    const list = options.map(ranged(live))
     const text = JSON.stringify(list)
     if (!lists.has(text)) lists.set(text, list)
     return lists.get(text)
   }
-  return entries.map(entry => ({ ...entry, takes: entry.takes.map(ranged), ...(entry.options === undefined ? {} : { options: listFor(entry.options, entry.id === entry.live ? entry.live : undefined) }) }))
+  return entries.map(entry => ({ ...entry, ...(entry.options === undefined ? {} : { options: listFor(entry.options, entry.id === entry.live ? entry.live : undefined) }) }))
 }
 
 export const readReference = () => {

@@ -120,10 +120,14 @@ describe('brackets', () => {
     expect(help("synth('a4').echo(|, 1)")?.index).toBe(0)
   })
 
-  it('take the narrowest range of the command and the instrument', () => {
+  it('take the range that the command has on the instrument', () => {
     expect(help("lead('a4').feedback(|)")?.setting?.range).toEqual([0, 1])
     expect(help("sub('a4').envDepth(|)")?.setting?.range).toEqual([0, 20000])
-    expect(help("clap('x').tone(|)")?.setting?.range).toEqual([100, 20000])
+    expect(help("clap('x').tone(|)")?.setting?.range).toEqual([20, 20000])
+    expect(help("arp('a4').rate(|)")?.setting?.range).toEqual([1, 10000])
+    expect(help("sample('a.wav').rate(|)")?.setting?.range).toEqual([0.01, 100])
+    expect(help("synth('a4').res(|)")?.setting?.range).toEqual([0.1, 30])
+    expect(help("synth('a4', { filter: { Q: | } })")?.setting?.range).toEqual([-30, 100])
     expect(help("bass('a4').filter(|)")?.setting?.range).toEqual([20, 20000])
     expect(help("synth('a4').echo('8', |)")?.setting?.range).toBeDefined()
   })
