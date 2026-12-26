@@ -412,7 +412,7 @@ const arranged = ({ tracks, inside }: Layered) => ({ sectionType, bars, names }:
   }
 }
 
-const tempoFrom = (tempo: unknown): number => inRange('bpm', tempo, RANGES.tempo, 'bpm(128)')
+const tempoFrom = (tempo: unknown): number => inRange(RANGES.tempo, tempo, { setting: 'bpm', example: 'bpm(128)' })
 
 const seedFrom = (seed: unknown): number =>
   Number.isSafeInteger(seed) && Number(seed) >= 0 ? Number(seed) : refuse('seed needs a whole number of 0 or more', 'Write e.g. seed(42).')

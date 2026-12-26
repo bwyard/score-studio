@@ -276,7 +276,7 @@ export const validateVolume = (v: unknown, method = 'volume'): number =>
 
 /** `.tone(hz)` — bandpass filter frequency in Hz. */
 export const validateTone = (hz: unknown): number =>
-  inRange('tone', hz, RANGES.tone, '.tone(4000)')
+  inRange(RANGES.tone, hz, { setting: 'tone', example: '.tone(4000)' })
 
 /** `.attack(s)` / `.decay(s)` / `.release(s)` — seconds &gt;= 0. */
 export const validateAdsrTime = (s: unknown, method: string): number =>
@@ -356,11 +356,13 @@ export const validateReverbWet = (wet: unknown): number =>
 
 const isNoteLength = (time: unknown): time is string => typeof time === 'string' && NOTE_LENGTH.test(time)
 
-/** `.delay(time, feedback?)` — time: seconds or note value string. */
-export const validateDelay = (time: unknown, feedback: unknown): { time: string | number; feedback?: number } => ({
-  time: isNoteLength(time) ? time : inRange('delay time', time, RANGES.echoTime, ".delay(0.375), or a note length: 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted, e.g. .delay('8n')"),
+const LENGTHS = 'a note length: 1, 2, 4, 8, 16, 32 or 64, then n, t for a triplet or . for dotted'
+
+/** `.delay(time, feedback?)` / `.echo(time?, feedback?)` — time: seconds or note value string. */
+export const validateDelay = (time: unknown, feedback: unknown, method = 'delay'): { time: string | number; feedback?: number } => ({
+  time: isNoteLength(time) ? time : inRange(RANGES.echoTime, time, { setting: `${method} time`, or: LENGTHS, example: `.${method}('8.')` }),
   ...(feedback !== undefined
-    ? { feedback: inRange('delay feedback', feedback, RANGES.feedback, ".delay('8n', 0.4)") }
+    ? { feedback: inRange(RANGES.feedback, feedback, { setting: `${method} feedback`, example: `.${method}('8.', 0.4)` }) }
     : {}),
 })
 

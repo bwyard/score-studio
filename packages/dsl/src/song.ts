@@ -63,7 +63,7 @@ export const Song = (
   const props: SongProps = typeof propsOrBpm === 'number'
     ? { bpm: propsOrBpm, tracks: (shorthandTracks ?? []) as ReadonlyArray<TrackComponent | InstrumentDescriptor> }
     : propsOrBpm
-  const bpm = inRange('Song bpm', props.bpm, RANGES.tempo, 'Song({ bpm: 140, tracks: [...] })')
+  const bpm = inRange(RANGES.tempo, props.bpm, { setting: 'Song bpm', example: 'Song({ bpm: 140, tracks: [...] })' })
   if (props.tracks.length === 0) {
     throw ScoreError('Song requires at least one track', {
       received: props.tracks,
