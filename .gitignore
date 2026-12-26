@@ -9,4 +9,6 @@ target
 !.env.example
 .claude/
 mutants.out*
+.stryker-tmp
+reports
 lcov.info
