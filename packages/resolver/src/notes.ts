@@ -1,6 +1,7 @@
 import type { NotePlan } from '@score/bar-plan'
 import { isPhrase } from '@score/dsl'
 import type { PartDescriptor } from '@score/dsl'
+import { findInstrument } from '@score/instruments'
 import type { EnvelopeTimes, InstrumentEntry } from '@score/instruments'
 import { DRONE_PITCH, inTurnFrom, pitchesOf } from './pitch.js'
 import type { Voice } from './pitch.js'
@@ -59,9 +60,10 @@ const stepFlag = (part: PartDescriptor, prop: 'accentSteps' | 'slideSteps', step
 type Own = (place: number) => Pick<NotePlan, 'params'>
 
 /** A piece of the bar, with the part that plays there and its track. */
-type Playing = { readonly piece: Piece; readonly track: SourceTrack; readonly moment: Moment; readonly own: Own }
+type Playing = { readonly piece: Piece; readonly track: SourceTrack; readonly moment: Moment; readonly own: Own; readonly rests: ReadonlySet<number> }
 
-const isIn = ({ piece: { from, to }, moment }: Playing, place: number): boolean => {
+const isIn = ({ piece: { from, to }, moment, rests }: Playing, place: number): boolean => {
+  if (rests.has(place)) return false
   const tick = place - moment.bar * STEPS_PER_BAR
   return tick > from - NEARLY && tick < to - NEARLY
 }
@@ -190,16 +192,23 @@ const hitsBefore = (track: SourceTrack, own: ReadonlyArray<number>): number => {
   return hits
 }
 
-const arpeggioNotes = (pitched: Pitched, before: number): ReadonlyArray<NotePlan> => {
-  const { playing, part, pattern } = pitched
-  const { moment } = playing
-  const voice = voiceOf(pitched, moment)
+/** The note an arpeggio takes at each hit since the start of the song. */
+const turnsOf = (voice: Voice, moment: Moment): (count: number) => StepValue | undefined => {
+  const { part } = voice
   // A chord is as many notes as it has.
   const notes = notesOf(part, moment).flatMap(note => isHit(note) ? inTurnFrom(note, voice) : [note])
   const { mode = 'up', rate = 1 } = part.props as { readonly mode?: string; readonly rate?: number }
   const pick = ARPEGGIOS[mode] ?? wrap
+  return count => notes[pick(Math.floor(count / rate), notes.length, moment.seed)]
+}
+
+const arpeggioNotes = (pitched: Pitched, before: number): ReadonlyArray<NotePlan> => {
+  const { playing, part, pattern } = pitched
+  const { moment } = playing
+  const voice = voiceOf(pitched, moment)
+  const turnAt = turnsOf(voice, moment)
   return hitsInBar(part, pattern, moment).flatMap((hit, i) => {
-    const note = notes[pick(Math.floor((before + i) / rate), notes.length, moment.seed)]
+    const note = turnAt(before + i)
     if (!isHit(note)) return []
     return withPitches(playing.piece, voice, hit.place, note)
       .flatMap(pitch => plan(playing, hit, { ...pitch, ...lengthIn(pitched, hit, moment) }))
@@ -227,16 +236,33 @@ const droneNotes = (playing: Playing, instrument: InstrumentEntry): ReadonlyArra
 const patternOf = (part: PartDescriptor, own: ReadonlyArray<number>): Source =>
   part._pattern as Source | undefined ?? [...own]
 
+const usualHits = (instrument: InstrumentEntry): ReadonlyArray<number> => instrument.kind === 'drone' ? [] : instrument.pattern
+
 /** How long a note of an instrument lasts when nothing else says so. */
 const usualLength = (instrument: InstrumentEntry): Length => part =>
   'envelope' in instrument ? { seconds: secondsFor(part, instrument.envelope) } : heldFor(part)
+
+const NO_RESTS: ReadonlySet<number> = new Set()
+
+/** Where a layer with only the rhythm of an arpeggio rests with it. */
+const restsIn = (track: SourceTrack, { part }: Piece): ReadonlySet<number> => {
+  const { arpeggio, moment } = track
+  const whole = arpeggio?.(moment.bar)
+  const instrument = whole === undefined ? undefined : findInstrument(whole.instrumentType)
+  if (whole === undefined || instrument === undefined || notesOf(whole, moment).every(isHit)) return NO_RESTS
+  const usual = usualHits(track.instrument)
+  const before = hitsBefore(track, usual)
+  const turnAt = turnsOf(voiceOf({ part: whole, instrument }, moment), moment)
+  return new Set(hitsInBar(part, patternOf(part, usual), moment).filter((_, i) => !isHit(turnAt(before + i))).map(({ place }) => place))
+}
 
 type Notate = (track: SourceTrack, piece: Piece, own: Own) => ReadonlyArray<NotePlan>
 
 const inPiece: Notate = (track, piece, own) => {
   const { instrument, moment } = track
-  const playing = { piece, track, moment, own }
-  if (instrument.kind === 'drone') return droneNotes(playing, instrument)
+  // A held note has no hits to leave out.
+  if (instrument.kind === 'drone') return droneNotes({ piece, track, moment, own, rests: NO_RESTS }, instrument)
+  const playing = { piece, track, moment, own, rests: restsIn(track, piece) }
   const { part } = piece
   const pattern = patternOf(part, instrument.pattern)
   return instrument.kind === 'drum'
@@ -246,12 +272,12 @@ const inPiece: Notate = (track, piece, own) => {
 
 /** Counted from the start of the song on purpose: the position is then a function of the bar alone. */
 const inTurn = (track: SourceTrack): Notate => {
-  const usual = track.instrument.kind === 'drone' ? [] : track.instrument.pattern
+  const usual = usualHits(track.instrument)
   const before = hitsBefore(track, usual)
   return ({ instrument, moment }, piece, own) => {
     const { part } = piece
     const isHeld = instrument.kind === 'drone'
-    const notes = arpeggioNotes({ playing: { piece, track, moment, own }, part, instrument, pattern: patternOf(part, usual), lengthOf: isHeld ? held : usualLength(instrument) }, before)
+    const notes = arpeggioNotes({ playing: { piece, track, moment, own, rests: NO_RESTS }, part, instrument, pattern: patternOf(part, usual), lengthOf: isHeld ? held : usualLength(instrument) }, before)
     return isHeld ? notes.map(note => ({ ...note, slide: true })) : notes
   }
 }
