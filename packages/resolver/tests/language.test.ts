@@ -405,7 +405,7 @@ describe('settings that reach the engine', () => {
 
   it('leaves seconds alone', () => { expect(effect(Kick(4).delay(0.3, 0.4))).toEqual({ time: 0.3, feedback: 0.4 }) })
 
-  it('refuses a length nobody writes', () => { expect(() => Kick(4).delay('7n')).toThrow(/delay\(\)/) })
+  it('refuses a length nobody writes', () => { expect(() => Kick(4).delay('7n')).toThrow("delay time cannot be '7n'") })
 
   it('does not guess one that comes from an effect object', () => {
     expect(effect(Kick({ effects: [Delay({ time: '7n' } as never), Delay({ time: '8n' } as never)] }))?.['time']).toBe('7n')

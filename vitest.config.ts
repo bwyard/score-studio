@@ -7,6 +7,11 @@ export default defineConfig({
   resolve: { alias: [{ find: /^@score\/([a-z-]+)$/, replacement: `${packages}/$1/src/index.ts` }] },
   test: {
     include: ['packages/*/tests/**/*.test.ts'],
+    // These fail when the computer has other work, so they run by themselves: pnpm test:speed.
+    exclude: ['packages/*/tests/speed.test.ts'],
+    // Only for a test that hangs. How long anything may take is up to the speed tests.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**'],

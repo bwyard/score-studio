@@ -186,14 +186,14 @@ const filterOf = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDes
   const filter = layer._filter?.frequency === undefined ? whole._values?.filter : undefined
   const { _filter: usual } = hasOwnFilter(layer.instrumentType) ? whole : partAtFirst(whole)
   return {
-    ...(usual === undefined && layer._filter === undefined ? {} : { _filter: { ...usual, ...layer._filter } }),
+    ...(usual === undefined ? {} : { _filter: { ...usual, ...layer._filter } }),
     _values: { ...(filter === undefined ? {} : { filter }), ...layer._values },
   }
 }
 
 const soundsLike = (layer: PartDescriptor, whole: PartDescriptor): Partial<PartDescriptor> => {
   const movements = [...(whole._modulations ?? []).filter(isShared).map(movement => taken(layer, movement)), ...(layer._modulations ?? [])]
-  return { ...filterOf(layer, whole), ...(movements.length === 0 ? {} : { _modulations: movements }) }
+  return { ...filterOf(layer, whole), _modulations: movements }
 }
 
 /** The bars that a sample fits count for its layers as well. */

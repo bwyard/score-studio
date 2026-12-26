@@ -876,7 +876,7 @@ export type SoundMethods<T> = {
   /**
    * Set how bright the noise of a snare or clap is, or the sound of a cowbell.
    *
-   * @param frequency - In Hz, from 20 to 20000. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
+   * @param frequency - In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
    * @example `snare(2).tone(4000)`
    */
   readonly tone:        (frequency: Values) => T

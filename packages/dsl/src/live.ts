@@ -13,6 +13,7 @@ import {
   Clap909, Conga, Cowbell808, Crash, HiHat, Hihat808, Hihat909, HihatOpen808, HihatOpen909, Kick, Kick808, Kick909, KickHardcore, KickHardstyle,
   Ride, Rimshot, Shaker, Snare, Snare909, Tambourine, Tom,
 } from './percussion.js'
+import { inRange, RANGES } from './ranges.js'
 import { Song } from './song.js'
 import { chord, readKey } from './theory.js'
 import type { SectionDefinition, SectionType, SongDefinition, SongProps } from './types.js'
@@ -413,8 +414,7 @@ const arranged = ({ tracks, inside }: Layered) => ({ sectionType, bars, names }:
   }
 }
 
-const tempoFrom = (tempo: unknown): number =>
-  typeof tempo === 'number' && Number.isFinite(tempo) && tempo > 0 ? tempo : refuse('bpm needs a tempo above 0', 'Write beats per minute, e.g. bpm(128).')
+const tempoFrom = (tempo: unknown): number => inRange(RANGES.tempo, tempo, { setting: 'bpm', example: 'bpm(128)' })
 
 const seedFrom = (seed: unknown): number =>
   Number.isSafeInteger(seed) && Number(seed) >= 0 ? Number(seed) : refuse('seed needs a whole number of 0 or more', 'Write e.g. seed(42).')
