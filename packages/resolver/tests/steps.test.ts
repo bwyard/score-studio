@@ -1,6 +1,6 @@
 import { Arp, Bass303, HiHat, Sample, Song, SubSynth, SuperSaw } from '@score/dsl'
 import type { ChainablePart, SongProps } from '@score/dsl'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { resolveBar } from '../src/index.js'
 
 const trackIn = (part: ChainablePart, bar = 0) => {
@@ -102,5 +102,23 @@ describe('rests in a list', () => {
 describe('steps in text', () => {
   it('are counted in 16ths from 0', () => {
     expect(trackIn(Bass303('a2*4').accent([0, 8])).notes.map(({ accent }) => accent === true)).toEqual([true, false, true, false])
+  })
+})
+
+describe('.apply()', () => {
+  it('is not asked about a pattern without steps', () => {
+    const asked = vi.fn((steps: number[]) => steps)
+    expect(beats(HiHat({ pattern: [] }).apply(asked))).toEqual([])
+    expect(asked).not.toHaveBeenCalled()
+  })
+})
+
+describe('changes inside changes', () => {
+  /** A change that comes with another one inside it, this many deep. The cutoff says how many of them were made. */
+  const nested = (deep: number, part: ChainablePart, made = 1): ChainablePart =>
+    made > deep ? part : part.every(1, inner => nested(deep, inner.cut(1_000 + made), made + 1))
+
+  it.each([[1, 1], [7, 7], [8, 8], [9, 8], [10, 8]])('%i deep, %i of them count', (deep, counted) => {
+    expect(trackIn(nested(deep, Bass303('a2')))).toMatchObject({ params: { cutoff: 1_000 + counted } })
   })
 })
