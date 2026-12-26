@@ -6,6 +6,9 @@ use crate::motion::Motion;
 use crate::sound::Frame;
 use crate::voices::{Note, Voice};
 
+mod notes;
+pub use notes::LiveNotes;
+
 /// Seconds in which a knob covers about two thirds of the way.
 const TURNED: f32 = 0.02;
 /// Seconds to cut a note off without a click.
@@ -163,6 +166,35 @@ fn closer(now: f32, wanted: f32, share: f32) -> f32 {
     }
 }
 
+/// Holds sound back that is too loud: it gives way at once, and comes back once its waves have been lower for a while.
+#[derive(Clone, Copy, Debug)]
+struct Reins {
+    /// What is left of its level, 1 for all of it, and samples before it comes back.
+    held: f32,
+    held_for: f32,
+}
+
+impl Reins {
+    const LOOSE: Self = Self {
+        held: 1.0,
+        held_for: 0.0,
+    };
+
+    /// How much of its level a sound keeps that wants to be as loud as `peak`.
+    fn held_back(&mut self, peak: f32, full: f32, sample_rate: f32) -> f32 {
+        let now = peak * self.held;
+        if now > full {
+            self.held = bent(peak, full).min(now) / peak;
+            self.held_for = HELD * sample_rate;
+        } else if self.held_for > 0.0 {
+            self.held_for -= 1.0;
+        } else if self.held < 1.0 {
+            self.held = closer(self.held, 1.0, 1.0 / (FREED * sample_rate));
+        }
+        self.held
+    }
+}
+
 /// One note, played by hand.
 ///
 /// Nothing here allocates, and no value makes it panic, so all of it can run on an audio thread.
@@ -197,9 +229,7 @@ pub struct LiveNote {
     level: f32,
     /// The level at which its filter is held back, next to that of the note.
     ringing: f32,
-    /// What is left of its level after it was too loud, 1 for all of it, and samples before it comes back.
-    held: f32,
-    held_for: f32,
+    reins: Reins,
     now: Motion,
     wanted: Motion,
     is_turning: bool,
@@ -262,8 +292,7 @@ impl LiveNote {
             decibels,
             level: velocity * instrument.default_gain(),
             ringing: instrument.ringing(),
-            held: 1.0,
-            held_for: 0.0,
+            reins: Reins::LOOSE,
             now,
             wanted: now,
             is_turning: false,
@@ -312,7 +341,7 @@ impl LiveNote {
     ///
     /// Full level is 1, and one note can pass it: as usual a bass-303 gets to 1.6, or 1.8 while it is held at its full
     /// level, and a rimshot to 1.5. Harder hits and turned knobs get to 2.2 at most. Notes add up, so 24 that start together
-    /// can reach about 20: put a limiter behind the sum.
+    /// can reach about 20: put a limiter behind the sum, or play them with [`LiveNotes`], which holds it back.
     pub fn step(&mut self) -> Frame {
         if self.is_turning {
             self.move_on();
@@ -340,27 +369,13 @@ impl LiveNote {
             self.voice = None;
         }
         if is_sound {
-            let held = self.held_back(level * frame[0].abs().max(frame[1].abs()));
+            let full = FULL.min(self.ringing * self.level * self.now.level);
+            let peak = level * frame[0].abs().max(frame[1].abs());
+            let held = self.reins.held_back(peak, full, self.sample_rate);
             frame.map(|x| x * level * held * left)
         } else {
             [0.0; 2]
         }
-    }
-
-    /// How much of its level a note keeps that wants to be so loud. It gives way at once, and comes back once its waves have
-    /// been lower for a while.
-    fn held_back(&mut self, peak: f32) -> f32 {
-        let full = FULL.min(self.ringing * self.level * self.now.level);
-        let now = peak * self.held;
-        if now > full {
-            self.held = bent(peak, full).min(now) / peak;
-            self.held_for = HELD * self.sample_rate;
-        } else if self.held_for > 0.0 {
-            self.held_for -= 1.0;
-        } else if self.held < 1.0 {
-            self.held = closer(self.held, 1.0, 1.0 / (FREED * self.sample_rate));
-        }
-        self.held
     }
 
     fn move_on(&mut self) {

@@ -1,6 +1,6 @@
 //! Playing a note by hand never allocates or frees memory.
 
-use score_voices::{Instrument, Key, Knobs, LiveNote, Setting, Sound};
+use score_voices::{Instrument, Key, Knobs, LiveNote, LiveNotes, Setting, Sound};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -82,4 +82,30 @@ fn a_note_starts_turns_and_ends_without_allocating() {
     }
     assert_eq!(CALLS.with(Cell::get), before);
     assert!(loudest > 0.1);
+}
+
+#[test]
+fn many_notes_start_steal_and_end_without_allocating() {
+    let synth = Instrument::named("synth", &[]).expect("a synth");
+    let mut both = [
+        LiveNotes::many(&synth, 4, 48_000.0),
+        LiveNotes::one(&synth, 48_000.0),
+    ];
+    let mut block = [[0.0; 2]; 64];
+    let before = CALLS.with(Cell::get);
+    for notes in &mut both {
+        for id in 0..200 {
+            notes.press(id, Key::default());
+            notes.turn_one(id, Knobs::default());
+            notes.play(&mut block);
+            notes.sustain(id % 7 == 0);
+            notes.release(id / 2);
+        }
+        notes.turn(Knobs::default());
+        notes.release_all();
+        notes.cut_all();
+        notes.play(&mut block);
+        notes.step();
+    }
+    assert_eq!(CALLS.with(Cell::get), before);
 }

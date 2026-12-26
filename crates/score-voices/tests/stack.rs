@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, reason = "a failure here is a failed test")]
 
-use score_voices::{Instrument, Key, Knobs, LiveNote};
+use score_voices::{Instrument, Key, Knobs, LiveNote, LiveNotes};
 
 /// A player may hold many in one array, and copies one each time it starts.
 #[test]
@@ -16,6 +16,11 @@ fn every_instrument_plays_on_a_small_stack() {
     let play = || {
         for name in Instrument::names() {
             let instrument = Instrument::named(name, &[]).expect(name);
+            let mut many = LiveNotes::many(&instrument, 16, 48_000.0);
+            for id in 0..32 {
+                many.press(id, Key::default());
+                many.play(&mut [[0.0; 2]; 256]);
+            }
             let mut notes: [LiveNote; 16] = std::array::from_fn(|_| {
                 LiveNote::start(&instrument, Key::default(), Knobs::default(), 48_000.0)
             });

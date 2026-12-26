@@ -1,0 +1,364 @@
+//! Many notes that are played by hand, by their keys.
+
+use super::{CUT, FULL, Key, Knobs, LiveNote, Reins, within};
+use crate::convert::whole;
+use crate::instrument::Instrument;
+use crate::sound::Frame;
+
+/// The most notes that anybody can ask for.
+const MOST_NOTES: usize = 64;
+/// Places for notes that are being cut off to make room.
+const SPARE: usize = 8;
+/// Keys that are remembered while one note is played at a time.
+const MOST_KEYS: usize = 32;
+/// Seconds in which a held note may still be getting louder. How well it is heard says nothing yet.
+const YOUNG: f32 = 0.5;
+/// Seconds in which what was heard of a note counts about a third.
+const FORGOTTEN: f32 = 0.05;
+/// Nobody hears less than this.
+const NOTHING: f32 = 1e-6;
+
+#[derive(Clone, Debug)]
+struct Sounding {
+    id: u32,
+    note: LiveNote,
+    /// Counts up with every note.
+    order: u64,
+    is_down: bool,
+    /// How loud it was lately.
+    heard: f32,
+    last: Frame,
+}
+
+impl Sounding {
+    fn is_young(&self) -> bool {
+        let young = whole(f64::from(YOUNG * self.note.sample_rate));
+        !self.note.is_let_go && self.note.sounded < u64::from(young)
+    }
+
+    /// Add its next frames, until it is over.
+    fn add_to(&mut self, frames: &mut [Frame], fades: f32) {
+        for frame in frames {
+            if self.note.is_over() {
+                break;
+            }
+            let [left, right] = self.note.step();
+            self.last = [left, right];
+            self.heard = (self.heard * fades).max(left.abs()).max(right.abs());
+            if self.heard < NOTHING {
+                self.heard = 0.0;
+            }
+            *frame = [frame[0] + left, frame[1] + right];
+        }
+    }
+}
+
+/// Keys that are down, for a player who hears only one of them.
+#[derive(Clone, Copy, Debug)]
+struct Keys([Option<(u64, u32, Key)>; MOST_KEYS]);
+
+impl Keys {
+    const NONE: Self = Self([None; MOST_KEYS]);
+
+    /// Of too many keys, the oldest is forgotten.
+    fn press(&mut self, order: u64, id: u32, key: Key) {
+        self.release(id);
+        let oldest = self
+            .0
+            .iter_mut()
+            .min_by_key(|down| down.as_ref().map(|(order, ..)| *order));
+        if let Some(place) = oldest {
+            *place = Some((order, id, key));
+        }
+    }
+
+    fn release(&mut self, id: u32) {
+        for down in &mut self.0 {
+            if down.is_some_and(|(_, other, _)| other == id) {
+                *down = None;
+            }
+        }
+    }
+
+    fn newest(&self) -> Option<(u32, Key)> {
+        let newest = self.0.iter().flatten().max_by_key(|(order, ..)| *order);
+        newest.map(|(_, id, key)| (*id, *key))
+    }
+}
+
+/// The notes of one instrument, played by hand and added up.
+///
+/// A key has a number of your choice, such as that of a MIDI note, and holds one note. All memory is set aside at the start:
+/// nothing but [`Self::many`], [`Self::one`] and a clone allocates, and no value or order of calls makes it panic. So all else
+/// can run on an audio thread.
+///
+/// The sum gets no louder than a single note can, which is 2.2. Up to 1.85 it is the plain sum.
+///
+/// ```
+/// use score_voices::{Instrument, Key, LiveNotes};
+///
+/// let mut notes = LiveNotes::many(&Instrument::named("piano", &[])?, 16, 48_000.0);
+/// for (id, hz) in [(60, 261.6), (64, 329.6), (67, 392.0)] {
+///     notes.press(id, Key { hz: Some(hz), seed: id, ..Key::default() });
+/// }
+/// let mut block = [[0.0; 2]; 256];
+/// notes.play(&mut block);
+/// assert_eq!(notes.sounding(), 3);
+///
+/// notes.release_all();
+/// while notes.sounding() > 0 {
+///     notes.play(&mut block);
+/// }
+/// # Ok::<(), score_voices::Unknown>(())
+/// ```
+#[derive(Clone, Debug)]
+pub struct LiveNotes {
+    instrument: Instrument,
+    sample_rate: f32,
+    knobs: Knobs,
+    /// Notes that sound at once, without those being cut off.
+    most: usize,
+    slots: Box<[Option<Sounding>]>,
+    /// Notes so far.
+    count: u64,
+    is_sustained: bool,
+    /// Whether only the newest key is heard, and the key of the note that plays then.
+    is_one: bool,
+    playing: Option<u32>,
+    keys: Keys,
+    /// The end of a note that had to give its place away before it had faded, and what is left of it.
+    tail: Frame,
+    left: f32,
+    reins: Reins,
+}
+
+impl LiveNotes {
+    /// Room for `most` notes at once, from 1 to 64. One more cuts off the least heard in 3 ms. A held note counts as heard for
+    /// its first half second, because it may still be rising. When all are that young, the oldest goes.
+    ///
+    /// The cost is at most that of `most` notes, and of 8 more while they are being cut off. The sample rate is that of
+    /// [`LiveNote::start`].
+    #[must_use]
+    pub fn many(instrument: &Instrument, most: usize, sample_rate: f32) -> Self {
+        let most = most.clamp(1, MOST_NOTES);
+        Self {
+            instrument: *instrument,
+            sample_rate: within(sample_rate, 1_000.0, 192_000.0, 1_000.0),
+            knobs: Knobs::default(),
+            most,
+            slots: vec![None; most + SPARE].into(),
+            count: 0,
+            is_sustained: false,
+            is_one: false,
+            playing: None,
+            keys: Keys::NONE,
+            tail: [0.0; 2],
+            left: 0.0,
+            reins: Reins::LOOSE,
+        }
+    }
+
+    /// One note at a time: the newest key that is down. When it is let go, the one before it starts again if it is still down.
+    /// Drums and sound files without `loop` are only hit by pressing a key.
+    ///
+    /// ```
+    /// use score_voices::{Instrument, Key, LiveNotes};
+    ///
+    /// let mut notes = LiveNotes::one(&Instrument::named("bass-303", &[])?, 48_000.0);
+    /// notes.press(1, Key { hz: Some(55.0), ..Key::default() });
+    /// notes.press(2, Key { hz: Some(82.5), ..Key::default() });
+    /// notes.release(2); // Plays 55 Hz again.
+    /// # Ok::<(), score_voices::Unknown>(())
+    /// ```
+    #[must_use]
+    pub fn one(instrument: &Instrument, sample_rate: f32) -> Self {
+        Self {
+            is_one: true,
+            ..Self::many(instrument, 1, sample_rate)
+        }
+    }
+
+    /// Press a key. If it is already down, or held by the pedal, its note is let go and starts again.
+    pub fn press(&mut self, id: u32, key: Key) {
+        for sounding in self.slots.iter_mut().flatten().filter(|note| note.id == id) {
+            sounding.is_down = false;
+            sounding.note.release();
+        }
+        self.start(id, key);
+        self.keys.press(self.count, id, key);
+    }
+
+    /// Let a key go. Its note goes on while the pedal is down. A key that is not down does nothing.
+    pub fn release(&mut self, id: u32) {
+        self.keys.release(id);
+        for sounding in self.slots.iter_mut().flatten().filter(|note| note.id == id) {
+            sounding.is_down = false;
+        }
+        self.settle();
+    }
+
+    /// Press the sustain pedal, or let it go. While it is down, notes go on after their keys are let go.
+    pub fn sustain(&mut self, is_down: bool) {
+        self.is_sustained = is_down;
+        self.settle();
+    }
+
+    /// Turn the knobs of every note, and of those to come.
+    pub fn turn(&mut self, knobs: Knobs) {
+        self.knobs = knobs;
+        for sounding in self.slots.iter_mut().flatten() {
+            sounding.note.turn(knobs);
+        }
+    }
+
+    /// Turn the knobs of the last note of one key, until the next [`Self::turn`].
+    pub fn turn_one(&mut self, id: u32, knobs: Knobs) {
+        let notes = self.slots.iter_mut().flatten().filter(|note| note.id == id);
+        if let Some(sounding) = notes.max_by_key(|sounding| sounding.order) {
+            sounding.note.turn(knobs);
+        }
+    }
+
+    /// Let every key and the pedal go. Drums, and sound files without `loop`, play on to their end.
+    pub fn release_all(&mut self) {
+        self.keys = Keys::NONE;
+        self.playing = None;
+        self.is_sustained = false;
+        for sounding in self.slots.iter_mut().flatten() {
+            sounding.is_down = false;
+            sounding.note.release();
+        }
+    }
+
+    /// End every note in 3 ms, whatever it plays, and let every key and the pedal go.
+    pub fn cut_all(&mut self) {
+        self.release_all();
+        for sounding in self.slots.iter_mut().flatten() {
+            sounding.note.cut();
+        }
+    }
+
+    /// How many notes are to be heard, without those that are being cut off.
+    #[must_use]
+    pub fn sounding(&self) -> usize {
+        let notes = self.slots.iter().flatten();
+        notes.filter(|sounding| !sounding.note.is_cut).count()
+    }
+
+    /// The next frame.
+    pub fn step(&mut self) -> Frame {
+        let mut frames = [[0.0; 2]];
+        self.play(&mut frames);
+        let [frame] = frames;
+        frame
+    }
+
+    /// Fill `frames` with what comes next. The sound is the same however many are asked for at a time.
+    pub fn play(&mut self, frames: &mut [Frame]) {
+        frames.fill([0.0; 2]);
+        let fades = (-1.0 / (FORGOTTEN * self.sample_rate)).exp();
+        for slot in &mut self.slots {
+            if let Some(sounding) = slot {
+                sounding.add_to(frames, fades);
+                if sounding.note.is_over() {
+                    *slot = None;
+                }
+            }
+        }
+        for frame in frames {
+            if self.left > 0.0 {
+                let [left, right] = self.tail.map(|side| side * self.left);
+                *frame = [frame[0] + left, frame[1] + right];
+                self.left -= 1.0 / (CUT * self.sample_rate);
+            }
+            let peak = frame[0].abs().max(frame[1].abs());
+            let held = self.reins.held_back(peak, FULL, self.sample_rate);
+            *frame = frame.map(|side| side * held);
+        }
+    }
+
+    /// Let go of what neither a key nor the pedal holds.
+    fn settle(&mut self) {
+        if self.is_sustained {
+            return;
+        }
+        if self.is_one {
+            let newest = self.keys.newest();
+            if self.playing == newest.map(|(id, _)| id) {
+                return;
+            }
+            if let Some((id, key)) = newest
+                && self.goes_back()
+            {
+                return self.start(id, key);
+            }
+            self.playing = newest.map(|(id, _)| id);
+        }
+        for sounding in self.slots.iter_mut().flatten().filter(|note| !note.is_down) {
+            sounding.note.release();
+        }
+    }
+
+    /// Lifting a finger does not hit a drum.
+    fn goes_back(&self) -> bool {
+        let kind = &self.instrument.kind;
+        kind.own_pitch().is_none() || kind.never_stops()
+    }
+
+    fn start(&mut self, id: u32, key: Key) {
+        if self.sounding() >= self.most {
+            self.make_room();
+        }
+        self.count += 1;
+        self.playing = Some(id);
+        let sounding = Sounding {
+            id,
+            note: LiveNote::start(&self.instrument, key, self.knobs, self.sample_rate),
+            order: self.count,
+            is_down: true,
+            heard: 0.0,
+            last: [0.0; 2],
+        };
+        let weight = |slot: &Option<Sounding>| match slot {
+            None => -1.0,
+            Some(old) if old.note.is_cut => old.heard * old.note.left,
+            Some(_) => f32::INFINITY,
+        };
+        let lightest = self
+            .slots
+            .iter_mut()
+            .min_by(|a, b| weight(a).total_cmp(&weight(b)));
+        if let Some(old) = lightest.and_then(|slot| slot.replace(sounding)) {
+            let [left, right] = self.tail.map(|side| side * self.left.max(0.0));
+            self.tail = [left + old.last[0], right + old.last[1]];
+            self.left = 1.0;
+        }
+    }
+
+    /// Cut off the least heard note.
+    fn make_room(&mut self) {
+        let notes = self.slots.iter_mut().filter_map(|slot| {
+            let sounding = slot.as_ref().filter(|sounding| !sounding.note.is_cut)?;
+            let is_young = sounding.is_young();
+            let heard = if is_young { 0.0 } else { sounding.heard };
+            Some(((is_young, heard, sounding.order), slot))
+        });
+        let least = notes.min_by(|((young, heard, order), _), ((younger, other, later), _)| {
+            young
+                .cmp(younger)
+                .then(heard.total_cmp(other))
+                .then(order.cmp(later))
+        });
+        match least {
+            // Nothing of it was heard yet.
+            Some((_, slot)) if slot.as_ref().is_some_and(|new| new.note.sounded == 0) => {
+                *slot = None;
+            }
+            Some((_, Some(sounding))) => sounding.note.cut(),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
