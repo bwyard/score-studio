@@ -196,6 +196,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
   if (option === undefined) return {}
   const moves = own(MOVES, path)
   if (moves !== undefined && isMovement(given)) return moving(desc, moves, validateMovement(moves, given))
+  if (isMovement(given)) return problem(command, given, "This one cannot move by itself. Write text with a value for each note, or '<…>' with one for each bar.")
   const isForAll = (OF_THE_PATTERN[desc.instrumentType] ?? []).includes(path)
   return (isForAll ? inTurn : forNotes)(desc, command, given, (part, one) => {
     const value = checked(command, option, isForAll ? "'<…>' with one for each bar" : 'text with several', one)

@@ -1561,9 +1561,9 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `sound` | `.sound()` | Which instrument the string is on. A larger one has a deeper body. | `'violin'` |
-| `pressure` | `.pressure()` | How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move, e.g. `.pressure(lfo(1))`. | `0.5` |
-| `position` | `.position()` | Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. | `0.4` |
-| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. | `0.5` |
+| `pressure` | `.pressure()` | How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `position` | `.position()` | Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself. | `0.4` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
 | `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
 | `envelope` |  | How each note swells and dies away. |  |
 | `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.06` |
@@ -1592,9 +1592,9 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `sound` | `.sound()` | What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow. | `'flute'` |
-| `breath` | `.breath()` | How hard it is blown. From 0 to 1. More is brighter. It can move, e.g. `.breath(lfo(1))`. | `0.5` |
-| `air` | `.air()` | How much of the breath itself is heard. From 0 to 1. | `0.3` |
-| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. | `0.5` |
+| `breath` | `.breath()` | How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `air` | `.air()` | How much of the breath itself is heard. From 0 to 1. It cannot move by itself. | `0.3` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
 | `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
 | `envelope` |  | How each note swells and dies away. |  |
 | `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.04` |
@@ -3001,7 +3001,8 @@ synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 ## Movement
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
-where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune and drive multiply.
+where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure and
+breath multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and never above it.
 
 ### `.wobble(perBar, depth?)`
 

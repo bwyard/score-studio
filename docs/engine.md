@@ -73,15 +73,17 @@ A note played harder is brighter on the FM instruments: `touch` is the power of 
 
 `bowed` and `blown` are physical models: a wave goes round in a loop, and a bow, a reed or a jet of air keeps it going. They follow no recording.
 
-- **The loop always has the same whole number of steps**, 256 for low notes and 64 for high ones. The pitch is how fast the steps follow each other, and the output is read between them. So a note is within 3 cents at every key, setting and sample rate, all it has are true overtones, and it needs no memory from outside.
-- **The string** has the friction of rosin from [Serafin, Smith and Woodhouse](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf) (1999), which falls as the string slips faster. `position` puts the bow at 6 to 20% of the string. `pressure` goes from the least to the most pull that keeps the note on its pitch there, so there is no setting at which it croaks or whistles. On a real string both exist, and a hard pressed note goes a little flat.
+- **The loop always has the same whole number of steps**, 256 for low notes and 64 for high ones. The pitch is how fast the steps follow each other, and the output is read between them. So a note is within 3 cents at every key, setting and sample rate, and it needs no memory from outside.
+- **False tones.** All that arises in the loop are true overtones. Those that are too high for the output are filtered out before it is read. What is left comes back as false lower tones at least 46 dB below the pitch, up to the highest key of a piano with `brightness` at 1.
+- **A note that is turned far up** by a knob or a movement stops at 2,000 Hz if it began at 200 Hz or lower, at 4,000 Hz up to 400 Hz, and else at 8,000 Hz. Its loop has more steps, and would take too long to work out above that.
+- **The string** has the friction of rosin from [Serafin, Smith and Woodhouse](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf) (1999), which falls as the string slips faster. How soon it falls is our own choice. `position` puts the bow at 6 to 20% of the string. `pressure` goes from the least to the most pull that keeps the note on its pitch there, so there is no setting at which it croaks or whistles. On a real string both exist, and a hard pressed note goes a little flat.
 - **The string is as wide at every place of the bow.** On a real one a bow near the bridge is louder.
 - **The string remembers.** After `pressure` or `position` was turned, it can keep a little of how bright it was, up to 2 dB of its highs, until the next note.
-- **The clarinet** has a reed that lets in less air the further the breath shuts it, after [Taillard and Kergomard](https://arxiv.org/abs/1307.6325) (2015). Its even overtones are 60 dB or more below the pitch. A real one has more of them, from its bell and its holes.
-- **The flute** has a jet of air whose edge is off its middle, as in Fletcher and Douglas (1980), which makes the even overtones. Blown harder it gets brighter, but never jumps an octave up as a real one does.
-- **Both start in motion**, as after a perfect attack. The note is on its pitch from the first wave on.
+- **The clarinet** has a reed that lets in less air the further the breath shuts it, after [Taillard and Kergomard](https://arxiv.org/abs/1307.6325) (2015). Its even overtones are 60 dB or more below the pitch. A real one has more of them, from its bell and its holes. The model sounds as hollow in every register. A real one does so in its low notes, and much less in its high ones, from about A4 on (the clarino register).
+- **The flute** has a jet of air whose edge is off its middle, as in Fletcher and Douglas (1980), which makes the even overtones. High overtones get out of the pipe better than low ones. With the usual `breath`, the second and third overtone are 5 to 13 dB below the pitch at C4 and C5, and closer when it is blown harder. [Fletcher](https://www.phys.unsw.edu.au/music/people/publications/Fletcher1975.pdf) (1975) measured them within about 10 dB. In loud low notes he found the pitch itself weaker than its overtones, which the model does not reach: there the pitch stays the loudest. Its fifth overtone is weaker than on a real one. Blown harder it gets brighter, but never jumps an octave up as a real one does.
+- **Both start in motion**, as after a perfect attack. The note is on its pitch from the first wave on, and a low one is at its level after about 0.1 seconds.
 
-`pressure` and `breath` can move, as in `.pressure(lfo(1))`. In a song `position` is set for a note or a bar. Played by hand it can be turned while the note sounds.
+`pressure` and `breath` can move. The movement is multiplied with the setting, so `.pressure(lfo(1))` goes from 0 to the setting and never above it: for the whole range, write `.pressure(1).pressure(lfo(1))`. The other settings cannot move. In a song `position` is set for a note or a bar. Played by hand it can be turned while the note sounds.
 
 The finished sounds were then compared with 22 recorded notes that no number was fitted to. This is how far their overtones are from the recording on average. "Earlier" is the first version of these instruments, a filtered wave or two FM sines. The last column compares two recordings of the same note: two takes on the trumpet, a loud and a softer hit on the pianos.
 
@@ -180,7 +182,7 @@ When the next bar is late, the last one plays again. Waves go on through that. S
 | Resonance | Multiplied, in decibels. Where the resonance is a ratio, as in a band-pass, the ratio is. Decibels below 0 go up to 0 |
 | Index | Multiplied: how far one sine bends another in the FM sounds. In `lead` it moves both pairs, and `.modIndex()` sets the first |
 | Detune | Multiplied: how far the waves of pads, supersaws and the like are apart, and the operators of `fm6` out of tune |
-| Drive | Multiplied: how hard the 808 and hard kicks are pressed |
+| Drive | Multiplied: how hard the 808 and hard kicks are pressed, the `pressure` of a bow and the `breath` in a pipe. At most the setting itself |
 
 The last four take at most 5 ms too, also into a bar where they do not move.
 

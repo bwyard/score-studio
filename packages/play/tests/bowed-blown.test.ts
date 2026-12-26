@@ -33,7 +33,9 @@ describe('a bowed string and a blown pipe', () => {
 
   it.each([
     ["bowed('a3').pressure(2)", 'from 0 to 1'],
-    ["bowed('a3').position(lfo(1))", 'from 0 to 1'],
+    ["bowed('a3').position(lfo(1))", 'cannot move by itself'],
+    ["bowed('a3').brightness(lfo(1))", 'cannot move by itself'],
+    ["blown('a4').air(lfo(1))", 'cannot move by itself'],
     ["bowed('a3').sound('flute')", "'violin', 'viola', 'cello', 'bass'"],
     ["blown('a4').sound('oboe')", "'flute', 'clarinet'"],
     ["blown('a4', { pressure: 1 })", 'sound, breath, air, brightness, touch'],

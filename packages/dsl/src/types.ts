@@ -1164,19 +1164,19 @@ export type BowedProps = Melodic & {
    */
   readonly sound?: 'violin' | 'viola' | 'cello' | 'bass'
   /**
-   * How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move, e.g. `.pressure(lfo(1))`.
+   * How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.
    *
    * @defaultValue 0.5
    */
   readonly pressure?: number
   /**
-   * Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow.
+   * Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.
    *
    * @defaultValue 0.4
    */
   readonly position?: number
   /**
-   * How much of the highs is heard. From 0 to 1.
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
    *
    * @defaultValue 0.5
    */
@@ -1204,19 +1204,19 @@ export type BlownProps = Melodic & {
    */
   readonly sound?: 'flute' | 'clarinet'
   /**
-   * How hard it is blown. From 0 to 1. More is brighter. It can move, e.g. `.breath(lfo(1))`.
+   * How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.
    *
    * @defaultValue 0.5
    */
   readonly breath?: number
   /**
-   * How much of the breath itself is heard. From 0 to 1.
+   * How much of the breath itself is heard. From 0 to 1. It cannot move by itself.
    *
    * @defaultValue 0.3
    */
   readonly air?: number
   /**
-   * How much of the highs is heard. From 0 to 1.
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
    *
    * @defaultValue 0.5
    */
