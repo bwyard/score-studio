@@ -1557,7 +1557,7 @@ Its options. Write them after the notes, or use the command.
 
 | Option | Command | What it does | Default |
 |---|---|---|---|
-| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `sound` | `.sound()` | Which instrument the string is on. A larger one has a deeper body. | `'violin'` |
@@ -1588,7 +1588,7 @@ Its options. Write them after the notes, or use the command.
 
 | Option | Command | What it does | Default |
 |---|---|---|---|
-| `volume` | `.volume()` | How loud, as in `.vol()`. Its usual volume without it. |  |
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `sound` | `.sound()` | What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow. | `'flute'` |
