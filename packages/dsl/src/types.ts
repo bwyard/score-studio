@@ -1239,7 +1239,7 @@ export type BlownProps = Melodic & {
 export type ArpDSLProps = Common & {
   /** When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it. */
   readonly pattern?: (number | string)[]
-  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. */
+  /** The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest. */
   readonly notes: string[]
   /**
    * The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.

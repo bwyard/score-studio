@@ -4,6 +4,7 @@ import type { ChainablePart, SongDefinition, SongProps } from '@score/dsl'
 import { describe, expect, it } from 'vitest'
 import { createLoader } from '../src/load.js'
 import { perform } from '../src/performance.js'
+import { readLiveSong } from '../src/song-file.js'
 
 type Read = () => unknown
 
@@ -97,6 +98,15 @@ describe('saving', () => {
     expect(said[0]?.startsWith(`Edit not played: ${problem}`)).toBe(true)
     expect(await save(edit)).toEqual({ bars: [], said: [] })
     expect((await after(() => { performance.bar(1) })).bars[0]?.bpm).toBe(120)
+  })
+
+  it('leaves the music as it is when an arp in a live line has no notes', async () => {
+    const lines = (...more: ReadonlyArray<string>): Read => () => readLiveSong(["kick('x*4')", ...more].join('\n'))
+    const { performance, plans, save, after } = await setup(lines(), { seed: 5 })
+    const { bars, said } = await save(lines('arp([]).layer(clap())'))
+    expect(bars).toEqual([])
+    expect(said).toEqual([expect.stringMatching(/^Edit not played: line 2: arp — it has no notes\..*arp\('c4 e4 g4'\)/)])
+    expect(notes((await after(() => { performance.bar(1) })).bars)).toEqual(notes(plans.slice(0, 1)))
   })
 
   it('plays only the last of several quick saves', async () => {
