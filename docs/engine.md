@@ -188,7 +188,8 @@ All of these work in the order the song lists them. A track's volume comes after
 
 - **A delay is the sound's own past:** `y(t) = x(t) + feedback × y(t − d)`. It keeps a list of recent values that is only ever added to. Effects take their state and return the next one, as voices do.
 - **Echoes carry on** over bar lines, and after their track is removed. An effect has ended when nothing above -100 dB can follow.
-- **Edits do not click.** The step an edit would cause is spread over 5 ms. A new delay time keeps the echoes, unless it needs more memory than the effect has. An effect that stays keeps its past when others are added or taken away around it.
+- **Edits do not click.** The step an edit would cause is spread over 5 ms. Delays and reverbs glide to new settings instead: levels go two thirds of the way in 20 ms, and a new delay time or room size fades in over 50 ms, so no pitch bends. A new delay time keeps the echoes, unless it needs more memory than the effect has.
+- **Delay and reverb are a crate of their own,** `crates/score-effects`, with typed settings. Other programs can use them without the engine, on their audio thread too. An effect that stays keeps its past when others are added or taken away around it.
 - **Memory comes with the bar.** `prepare` sets it aside, and the audio thread swaps it with what it no longer needs. That goes back with the bar and is freed on the app thread.
 - **Distortion adds few false tones.** It uses the average of the curve between two samples (antiderivative anti-aliasing).
 

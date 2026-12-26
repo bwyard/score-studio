@@ -197,6 +197,42 @@ fn changing_effects_while_they_sound_does_not_click() {
     }
 }
 
+/// A click is a sharp bend in the wave, even where the wave does not jump.
+#[test]
+fn turning_a_delay_or_reverb_bends_a_tone_hardly_more_than_the_tone_itself() {
+    let reverb = |params: Value| json!({ "effect": "reverb", "params": params });
+    let turns = [
+        (delay(0.5, 0.2, 0.2), delay(0.5, 0.7, 0.2)),
+        (delay(0.5, 0.2, 0.2), delay(0.31, 0.2, 0.2)),
+        (delay(0.5, 0.2, 0.2), delay(0.5, 0.2, 0.6)),
+        (reverb(json!({ "mix": 0.2 })), reverb(json!({ "mix": 0.6 }))),
+        (reverb(json!({ "decay": 1 })), reverb(json!({ "decay": 4 }))),
+        (
+            reverb(json!({ "size": 0.3, "decay": 2 })),
+            reverb(json!({ "size": 0.8, "decay": 2 })),
+        ),
+    ];
+    for (before, after) in turns {
+        // One long note, which plays on over the bar line.
+        let held = |notes: Value, effect: &Value| {
+            let params = json!({ "wave": "sine", "envelope": { "attack": 0.1, "sustain": 1 } });
+            with_effects("a", params, notes, json!([effect]))
+        };
+        let note = json!([{ "beat": 0, "frequency": 220, "seconds": 3.8 }]);
+        let heard = song(vec![
+            vec![held(note, &before)],
+            vec![held(json!([]), &after)],
+        ]);
+        let bend = |part: &[f32]| {
+            part.windows(3).fold(0.0_f32, |most, x| {
+                most.max((x[2] - 2.0 * x[1] + x[0]).abs())
+            })
+        };
+        let change = bend(&heard[at(1.99)..at(2.3)]) / bend(&heard[at(1.5)..at(1.99)]);
+        assert!(change < 3.0, "{change} from {before} to {after}");
+    }
+}
+
 #[test]
 fn a_repeated_bar_keeps_its_effects() {
     let effects = json!([delay(0.3, 0.5, 0.5)]);

@@ -1,0 +1,543 @@
+//! A room.
+//!
+//! Eight delays feed back into each other through a matrix that keeps the energy (a feedback delay network, after
+//! Jot and Chaigne, "Digital delay networks for designing artificial reverberators", 1991). Each loop loses just
+//! enough for the sound to fall by 60 dB in the time that `length` says.
+
+use crate::glide::{Fade, Pace};
+use crate::{Frame, Past, clean, heard, mix, playable, samples, within};
+
+/// For left and right.
+type Pair<T> = [T; 2];
+
+const PAIRS: usize = 4;
+/// Seconds each delay takes in the largest room. Unrelated lengths, so that few echoes fall together.
+const SECONDS: [Pair<f32>; PAIRS] = [
+    [0.040_1, 0.046_9],
+    [0.053_3, 0.059_3],
+    [0.067_9, 0.073_7],
+    [0.083_9, 0.090_7],
+];
+/// How each pair enters the room and is heard. Other signs, so that the sides are not alike.
+const SIGNS: [f32; PAIRS] = [0.5, -0.5, 0.5, -0.5];
+/// Seconds of the filters that smear the sound before it enters the room.
+const SMEAR: [Pair<f32>; 2] = [[0.004_77, 0.003_59], [0.012_73, 0.009_31]];
+const SMEARED: f32 = 0.6;
+const LONGEST_WAIT: f32 = 0.5;
+/// A third of the highs is left in each loop at no brightness.
+const MOST_DAMPING: f32 = 0.7;
+
+/// How the room sounds. A value out of its range counts as the nearest one within it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReverbSettings {
+    /// How much is heard of the room, from 0 to 1. At 1 the sound itself is gone.
+    pub amount: f32,
+    /// Seconds until the sound has fallen by 60 dB, from 0.05 to 30.
+    pub length: f32,
+    /// How long the highs stay, from 0, where they go first, to 1, where they go with the rest.
+    pub brightness: f32,
+    /// From 0 for a small room to 1 for a hall. Says how close the echoes are, not how long they last.
+    pub size: f32,
+    /// Seconds before the room answers, up to 0.5.
+    pub wait: f32,
+}
+
+impl Default for ReverbSettings {
+    fn default() -> Self {
+        Self {
+            amount: 0.3,
+            length: 2.0,
+            brightness: 0.6,
+            size: 0.5,
+            wait: 0.0,
+        }
+    }
+}
+
+impl ReverbSettings {
+    fn within_reach(self) -> Self {
+        Self {
+            amount: within(self.amount, 0.0, 1.0),
+            length: within(self.length, 0.05, 30.0),
+            brightness: within(self.brightness, 0.0, 1.0),
+            size: within(self.size, 0.0, 1.0),
+            wait: within(self.wait, 0.0, LONGEST_WAIT),
+        }
+    }
+
+    /// How long the loops are next to those of the largest room.
+    fn scale(self) -> f32 {
+        0.3 + 0.7 * self.size
+    }
+
+    /// The most samples that the room can be silent before it sounds again.
+    #[must_use]
+    pub fn longest_silence(self, sample_rate: f32) -> usize {
+        let settings = self.within_reach();
+        let longest = |seconds: &Pair<f32>| seconds[0].max(seconds[1]);
+        let line = SECONDS.iter().map(longest).fold(0.0, f32::max) * settings.scale();
+        let smears = SMEAR.iter().map(longest).sum::<f32>();
+        samples(settings.wait + line + smears, sample_rate)
+    }
+}
+
+/// What glides.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Levels {
+    amount: f32,
+    /// How much of the sound is left after each loop.
+    left: [Pair<f32>; PAIRS],
+    /// How much of the highs each loop lets through.
+    bright: f32,
+}
+
+impl Levels {
+    fn of(settings: ReverbSettings) -> Self {
+        let left =
+            |seconds: f32| 10.0_f32.powf(-3.0 * seconds * settings.scale() / settings.length);
+        Self {
+            amount: settings.amount,
+            left: SECONDS.map(|pair| pair.map(left)),
+            bright: 1.0 - (1.0 - settings.brightness) * MOST_DAMPING,
+        }
+    }
+
+    fn toward(&mut self, wanted: &Self, pace: Pace) {
+        self.amount = pace.toward(self.amount, wanted.amount);
+        self.bright = pace.toward(self.bright, wanted.bright);
+        for (left, wanted) in self
+            .left
+            .iter_mut()
+            .flatten()
+            .zip(wanted.left.iter().flatten())
+        {
+            *left = pace.toward(*left, *wanted);
+        }
+    }
+}
+
+/// What fades.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Lengths {
+    loops: [Pair<usize>; PAIRS],
+    wait: usize,
+}
+
+impl Lengths {
+    fn of(settings: ReverbSettings, sample_rate: f32) -> Self {
+        let around = |seconds: f32| samples(seconds * settings.scale(), sample_rate).max(1);
+        Self {
+            loops: SECONDS.map(|pair| pair.map(around)),
+            wait: samples(settings.wait, sample_rate) + 1,
+        }
+    }
+}
+
+/// A room, and the sound that is still in it.
+#[derive(Clone, Debug)]
+pub struct Reverb {
+    sample_rate: f32,
+    pace: Pace,
+    settings: ReverbSettings,
+    /// Where the settings lead.
+    wanted: (Levels, Lengths),
+    /// False when everything has arrived there.
+    is_moving: bool,
+    levels: Levels,
+    lengths: [Pair<Fade<usize>>; PAIRS],
+    wait: Fade<usize>,
+    lines: [Pair<Past<f32>>; PAIRS],
+    smears: [Pair<(Past<f32>, usize)>; 2],
+    waits: Pair<Past<f32>>,
+    /// What each line gave last, without some of its highs.
+    dull: [Pair<f32>; PAIRS],
+}
+
+impl Reverb {
+    /// An empty room. It has memory for every setting, so that a change while it plays needs none.
+    #[must_use]
+    pub fn new(settings: ReverbSettings, sample_rate: f32) -> Self {
+        let sample_rate = playable(sample_rate);
+        let line = |seconds: f32| Past::silent(samples(seconds, sample_rate) + 1);
+        let smear = |seconds: f32| (line(seconds), samples(seconds, sample_rate).max(1));
+        let reachable = settings.within_reach();
+        let wanted = (Levels::of(reachable), Lengths::of(reachable, sample_rate));
+        Self {
+            sample_rate,
+            pace: Pace::at(sample_rate),
+            settings,
+            wanted,
+            levels: wanted.0,
+            is_moving: false,
+            lengths: wanted.1.loops.map(|pair| pair.map(Fade::still)),
+            wait: Fade::still(wanted.1.wait),
+            lines: SECONDS.map(|pair| pair.map(line)),
+            smears: SMEAR.map(|pair| pair.map(smear)),
+            waits: [LONGEST_WAIT; 2].map(line),
+            dull: [[0.0; 2]; PAIRS],
+        }
+    }
+
+    /// The next frame.
+    pub fn step(&mut self, input: Frame, settings: ReverbSettings) -> Frame {
+        self.turn(settings);
+        let input = clean(input);
+        let entering = self.enter(input);
+        let mut leaving = [[0.0; 2]; PAIRS];
+        for ((((leaving, lines), dull), left), lengths) in leaving
+            .iter_mut()
+            .zip(&self.lines)
+            .zip(&mut self.dull)
+            .zip(self.levels.left)
+            .zip(&self.lengths)
+        {
+            for ((((leaving, line), dull), left), length) in leaving
+                .iter_mut()
+                .zip(lines)
+                .zip(dull)
+                .zip(left)
+                .zip(lengths)
+            {
+                let late = length.hear(|length| line.ago(*length));
+                *dull = heard(*dull + (late - *dull) * self.levels.bright);
+                *leaving = *dull * left;
+            }
+        }
+        // A Householder matrix: every line hears all the others, and no energy is lost or added.
+        let shared = leaving.iter().flatten().sum::<f32>() * 2.0 / 8.0;
+        let mut room = [0.0; 2];
+        for ((lines, leaving), sign) in self.lines.iter_mut().zip(leaving).zip(SIGNS) {
+            for (((line, leaving), entering), room) in
+                lines.iter_mut().zip(leaving).zip(entering).zip(&mut room)
+            {
+                line.append(heard(leaving - shared + entering * sign));
+                *room += leaving * sign;
+            }
+        }
+        mix(input, room, self.levels.amount)
+    }
+
+    /// Bring everything one sample closer to the settings.
+    fn turn(&mut self, settings: ReverbSettings) {
+        if self.settings != settings {
+            self.settings = settings;
+            let reachable = settings.within_reach();
+            self.wanted = (
+                Levels::of(reachable),
+                Lengths::of(reachable, self.sample_rate),
+            );
+            self.is_moving = true;
+        }
+        if self.is_moving {
+            self.move_on();
+        }
+    }
+
+    fn move_on(&mut self) {
+        let (levels, lengths) = &self.wanted;
+        self.levels.toward(levels, self.pace);
+        self.wait.toward(lengths.wait, self.pace);
+        let mut has_arrived = self.levels == *levels && self.wait.is_at(lengths.wait);
+        let loops = self.lengths.iter_mut().flatten();
+        for (length, wanted) in loops.zip(lengths.loops.iter().flatten()) {
+            length.toward(*wanted, self.pace);
+            has_arrived &= length.is_at(*wanted);
+        }
+        self.is_moving = !has_arrived;
+    }
+
+    /// The sound as it enters the room: later, and smeared.
+    fn enter(&mut self, input: Frame) -> Frame {
+        let mut sides = input;
+        for (side, line) in sides.iter_mut().zip(&mut self.waits) {
+            line.append(*side);
+            *side = self.wait.hear(|wait| line.ago(*wait));
+        }
+        for smears in &mut self.smears {
+            for (side, (line, length)) in sides.iter_mut().zip(smears) {
+                // An all-pass filter: every pitch stays as loud, but not at once.
+                let late = line.ago(*length);
+                let fed = heard(*side - SMEARED * late);
+                line.append(fed);
+                *side = late + SMEARED * fed;
+            }
+        }
+        sides
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{RATE, sharpest_bend};
+
+    const ROOM: ReverbSettings = ReverbSettings {
+        amount: 1.0,
+        length: 2.0,
+        brightness: 0.5,
+        size: 0.5,
+        wait: 0.0,
+    };
+
+    /// What the room answers to one click.
+    fn answer(settings: ReverbSettings, seconds: f32) -> Vec<Frame> {
+        let mut room = Reverb::new(settings, RATE);
+        (0..samples(seconds, RATE))
+            .map(|n| room.step([if n == 0 { 1.0 } else { 0.0 }; 2], settings))
+            .collect()
+    }
+
+    fn energy(frames: &[Frame]) -> f32 {
+        frames.iter().flatten().map(|x| x * x).sum()
+    }
+
+    #[test]
+    fn the_sound_falls_by_60_decibels_in_the_time_given() {
+        for seconds in [0.5_f32, 2.0, 6.0] {
+            let params = ReverbSettings {
+                length: seconds,
+                brightness: 1.0,
+                ..ROOM
+            };
+            let heard = answer(params, seconds + 0.2);
+            let at = |moment: f32| {
+                let start = samples(moment * seconds, RATE);
+                energy(&heard[start..start + 4_800])
+            };
+            let fallen = 10.0 * (at(0.1) / at(0.8)).log10();
+            let measured = 60.0 * 0.7 / fallen;
+            assert!((measured - 1.0).abs() < 0.08, "{measured} of {seconds} s");
+        }
+    }
+
+    #[test]
+    fn it_knows_how_long_it_can_be_silent() {
+        // The wait, the longest delay in a room of this size, and the longest of each smear.
+        for (size, wait, seconds) in [
+            (1.0, 0.5, 0.5 + 0.090_7 + 0.004_77 + 0.012_73),
+            (0.5, 0.0, 0.65 * 0.090_7 + 0.004_77 + 0.012_73),
+        ] {
+            let settings = ReverbSettings { size, wait, ..ROOM };
+            assert!(
+                settings
+                    .longest_silence(RATE)
+                    .abs_diff(samples(seconds, RATE))
+                    <= 1
+            );
+        }
+    }
+
+    /// An all-pass filter gives back all the energy that enters it.
+    #[test]
+    fn smearing_neither_adds_nor_takes_energy() {
+        let mut room = Reverb::new(ROOM, RATE);
+        let heard: Vec<Frame> = (0..samples(0.5, RATE))
+            .map(|n| room.enter(if n == 0 { [1.0, -0.5] } else { [0.0; 2] }))
+            .collect();
+        let side = |side: usize| heard.iter().map(|frame| frame[side].powi(2)).sum::<f32>();
+        assert!((side(0) - 1.0).abs() < 1e-3, "{}", side(0));
+        assert!((side(1) - 0.25).abs() < 1e-3, "{}", side(1));
+    }
+
+    #[test]
+    fn the_room_is_as_loud_as_its_loops_say() {
+        for (decay, seconds) in [(0.5_f32, 1.0), (2.0, 3.0)] {
+            // On the way round, about 42 ms in a room of this size, a click loses this much of its energy.
+            let lost = 1.0 - 10.0_f32.powf(-6.0 * 0.65 * 0.064_5 / decay);
+            // Each side hears its four lines at half their level: a quarter of the energy.
+            // Echoes that fall together make it a little more or less.
+            let expected = 2.0 * 0.25 * (1.0 - lost) / lost;
+            let heard = energy(&answer(
+                ReverbSettings {
+                    length: decay,
+                    brightness: 1.0,
+                    ..ROOM
+                },
+                seconds,
+            ));
+            assert!(
+                (0.67..1.5).contains(&(heard / expected)),
+                "{heard}, not {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shorter_length_is_heard_at_once() {
+        let long = ReverbSettings {
+            length: 10.0,
+            ..ROOM
+        };
+        let short = ReverbSettings {
+            length: 0.1,
+            ..ROOM
+        };
+        let mut room = Reverb::new(long, RATE);
+        let mut left_over = |settings: ReverbSettings| {
+            (0..samples(0.3, RATE))
+                .map(|n| room.step(if n == 0 { [1.0; 2] } else { [0.0; 2] }, settings))
+                .collect::<Vec<_>>()
+        };
+        left_over(long);
+        let heard = left_over(short);
+        let end = &heard[samples(0.25, RATE)..];
+        assert!(energy(end) < 1e-6, "{}", energy(end));
+    }
+
+    #[test]
+    fn highs_go_first() {
+        let bright = |brightness: f32| {
+            let heard = answer(ReverbSettings { brightness, ..ROOM }, 1.0);
+            let late = &heard[samples(0.6, RATE)..];
+            let changes = late.windows(2).map(|two| (two[1][0] - two[0][0]).powi(2));
+            changes.sum::<f32>() / energy(late)
+        };
+        assert!(bright(0.0) < 0.3 * bright(1.0));
+    }
+
+    #[test]
+    fn the_room_answers_after_the_wait_and_not_before() {
+        let first = |params: ReverbSettings| {
+            let heard = answer(params, 0.5);
+            let first = heard.iter().position(|frame| energy(&[*frame]) > 1e-9);
+            first.expect("a sound")
+        };
+        let soon = first(ReverbSettings { size: 0.0, ..ROOM });
+        let later = first(ReverbSettings {
+            size: 0.0,
+            wait: 0.1,
+            ..ROOM
+        });
+        assert_eq!(later - soon, 4_800);
+        assert!(soon > 400 && soon < 1_500, "{soon}");
+    }
+
+    #[test]
+    fn echoes_become_too_dense_to_tell_apart() {
+        let heard = answer(
+            ReverbSettings {
+                brightness: 1.0,
+                ..ROOM
+            },
+            0.5,
+        );
+        let window = &heard[samples(0.3, RATE)..samples(0.35, RATE)];
+        let usual = energy(window) / 4_800.0;
+        // Noise has about a third of its samples beyond its usual level. Separate echoes have far fewer.
+        let beyond = window.iter().flatten().filter(|x| x.powi(2) > usual);
+        let beyond = beyond.count();
+        assert!(beyond > 1_100, "{beyond} of 4800");
+    }
+
+    #[test]
+    fn left_and_right_are_not_alike() {
+        let heard = answer(ROOM, 1.0);
+        let together: f32 = heard.iter().map(|[a, b]| a * b).sum();
+        assert!((2.0 * together / energy(&heard)).abs() < 0.2);
+    }
+
+    #[test]
+    fn nothing_grows_whatever_the_settings() {
+        for params in [
+            ReverbSettings {
+                length: 30.0,
+                size: 1.0,
+                brightness: 1.0,
+                ..ROOM
+            },
+            ReverbSettings {
+                length: 0.0,
+                size: 0.0,
+                brightness: 0.0,
+                ..ROOM
+            },
+        ] {
+            let heard = answer(params, 3.0);
+            assert!(heard.iter().flatten().all(|x| x.abs() < 1.0));
+        }
+    }
+
+    #[test]
+    fn nothing_clicks_when_a_setting_is_turned() {
+        let still = ReverbSettings {
+            amount: 0.3,
+            ..ROOM
+        };
+        for turned in [
+            ReverbSettings {
+                amount: 0.8,
+                ..still
+            },
+            ReverbSettings {
+                length: 6.0,
+                ..still
+            },
+            ReverbSettings {
+                brightness: 1.0,
+                ..still
+            },
+            ReverbSettings { size: 0.9, ..still },
+            ReverbSettings { wait: 0.1, ..still },
+        ] {
+            let mut room = Reverb::new(still, RATE);
+            let bend = sharpest_bend(|input, is_turned| {
+                room.step(input, if is_turned { turned } else { still })
+            });
+            assert!(bend < 3.0, "{turned:?}: {bend}");
+        }
+    }
+
+    /// A room that was turned to its settings is the same as one that began with them.
+    #[test]
+    fn a_turned_setting_arrives() {
+        let turned = ReverbSettings {
+            amount: 0.7,
+            length: 1.0,
+            brightness: 0.9,
+            size: 0.8,
+            wait: 0.05,
+        };
+        let mut room = Reverb::new(ROOM, RATE);
+        for _ in 0..48_000 {
+            room.step([0.0; 2], turned);
+        }
+        let heard: Vec<Frame> = (0..samples(0.5, RATE))
+            .map(|n| room.step([if n == 0 { 1.0 } else { 0.0 }; 2], turned))
+            .collect();
+        assert!(heard == answer(turned, 0.5));
+    }
+
+    #[test]
+    fn values_that_are_no_numbers_do_no_harm() {
+        for wild in [f32::NAN, f32::INFINITY, -1.0, 1e30] {
+            let settings = ReverbSettings {
+                amount: wild,
+                length: wild,
+                brightness: wild,
+                size: wild,
+                wait: wild,
+            };
+            let mut room = Reverb::new(settings, RATE);
+            for input in [f32::NAN, f32::INFINITY, 0.1].repeat(5_000) {
+                let frame = room.step([input; 2], settings);
+                assert!(frame.iter().all(|x| x.abs() < 20.0), "{wild}: {frame:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn in_the_end_it_is_silent() {
+        let heard = answer(
+            ReverbSettings {
+                length: 0.3,
+                ..ROOM
+            },
+            4.0,
+        );
+        assert!(
+            heard[samples(3.5, RATE)..]
+                .iter()
+                .all(|frame| *frame == [0.0; 2])
+        );
+    }
+}
