@@ -31,12 +31,25 @@ export type Studio = {
   readonly choose: (file: OpenedSong | undefined) => Promise<void>
   /** The edit that was run is ready for the next bar. */
   readonly expectWaiting: () => Promise<void>
+  /** A screen reader was told this, at any time since the window opened. */
+  readonly expectTold: (words: RegExp) => Promise<void>
   /** Nothing moves any more after it. */
   readonly expectAccessible: () => Promise<void>
 }
 
 export const inWorld = <T>(page: Page, act: (world: World) => T): Promise<T> =>
   page.evaluate(`(${act.toString()})(window.world)`)
+
+/** Keeps what the editor tells a screen reader, because the editor takes it away again after a moment. */
+const keepWhatIsTold = (code: Element): void => {
+  const told: string[] = []
+  Object.assign(window, { told })
+  new MutationObserver(changes => {
+    told.push(...changes
+      .filter(({ target }) => target instanceof Element && target.matches('.cm-announced'))
+      .flatMap(({ addedNodes }) => [...addedNodes].map(({ textContent }) => textContent ?? '')))
+  }).observe(code.getRootNode(), { childList: true, subtree: true })
+}
 
 const sentIn = ({ calls }: World): string[] => calls.flatMap(({ given }) => (given['lines'] ?? []) as string[])
 
@@ -81,6 +94,7 @@ const studioIn = (page: Page): Studio => {
     commands: () => inWorld(page, ({ calls }) => calls.map(({ command }) => command)),
     choose: file => page.evaluate(chosen => { window.world.choose(chosen) }, file),
     expectWaiting: () => expect(page.locator('p[data-status]')).toContainText('Edit plays from bar'),
+    expectTold: words => expect.poll(() => page.evaluate(() => (window as unknown as { told: string[] }).told)).toContainEqual(expect.stringMatching(words)),
     expectAccessible: async () => {
       // The lights stay as they are, because the check fails when a step it looks at goes away.
       await page.evaluate(() => new Promise<void>(done => {
@@ -106,6 +120,7 @@ export const test = base.extend<{ studio: Studio }>({
     await page.goto('/')
     const studio = studioIn(page)
     await expect(studio.code).toBeFocused()
+    await studio.code.evaluate(keepWhatIsTold)
     await use(studio)
     expect(complaints).toEqual([])
   },
