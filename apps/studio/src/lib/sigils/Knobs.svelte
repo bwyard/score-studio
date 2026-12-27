@@ -9,7 +9,7 @@
     track: ScoreTrack
     /** Absent when the track is made in a way that a knob cannot write. */
     controls?: ReadonlyArray<Control>
-    /** Whether its code was taken out, and it is only still heard. */
+    /** Whether its code was taken out or replaced, and it is only still heard. */
     isGone: boolean
     onturn: (command: string, value: number) => void
     onrest: (keep: boolean) => void
@@ -33,7 +33,7 @@
     {track.name}
   </h2>
   {#if isGone}
-    <p class="px-1 text-sm text-muted-foreground">This track is not in the code any more.</p>
+    <p class="px-1 text-sm text-muted-foreground">The code of this track was taken out or replaced. Run the song to go on from the new code.</p>
   {:else if controls === undefined}
     <p class="px-1 text-sm text-muted-foreground">This track is made in a way that knobs cannot change. Change it in the code.</p>
   {:else}

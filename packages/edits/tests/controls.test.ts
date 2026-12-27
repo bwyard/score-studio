@@ -12,7 +12,7 @@ const nameIn = (code: string, name: string): Place => {
   return { from, to: from + name.length }
 }
 
-const set = (code: string, name: string, command: string, value: number): string => changed(code, withValue(code, nameIn(code, name), command, value))
+const set = (code: string, name: string, command: string, value: number): string => changed(code, withValue(code, nameIn(code, name), { command, value }))
 
 const control = (code: string, name: string, command: string): Control | undefined => controlsOf(code, nameIn(code, name))?.find(one => one.command === command)
 const read = (code: string, name: string, command: string): Control['reading'] | undefined => control(code, name, command)?.reading
@@ -61,7 +61,7 @@ describe('writing a number', () => {
   })
 
   it('writes nothing when the song says that already', () => {
-    expect(withValue('kick(4).vol(.8)', { from: 0, to: 4 }, 'vol', 0.8)).toEqual([])
+    expect(withValue('kick(4).vol(.8)', { from: 0, to: 4 }, { command: 'vol', value: 0.8 })).toEqual([])
   })
 })
 
@@ -113,7 +113,7 @@ describe('on every instrument', () => {
   it.each([0, 0.37, 1])('writes a number that the song plays, turned to %s', share => {
     all.forEach(({ word, code, one }) => {
       const value = valueAt(one, share)
-      const next = changed(code, withValue(code, { from: 0, to: 1 }, one.command, value))
+      const next = changed(code, withValue(code, { from: 0, to: 1 }, { command: one.command, value }))
       expect(() => readLiveSong(next), next).not.toThrow()
       expect([volumeOf(next, { from: 0, to: 1 }), ...controlsOf(next, { from: 0, to: 1 }) ?? []].find(now => now?.command === one.command)?.reading, `${word} ${one.command}`)
         .toEqual({ is: 'written', value })
@@ -170,6 +170,12 @@ describe('turning', () => {
       if (value === (by > 0 ? span.most : span.least)) expect(next).toBe(value)
       else expect(Math.sign(next - value)).toBe(Math.sign(by))
     }))
+  })
+
+  it('writes a number as another text does, when that is asked for', () => {
+    const code = "kick('x*4').vol(1)"
+    expect(withValue(code, { from: 0, to: 4 }, { command: 'vol', value: 0.5, like: "kick('x*4').vol(.8)" })).toEqual([{ from: 16, to: 17, insert: '.5' }])
+    expect(withValue(code, { from: 0, to: 4 }, { command: 'vol', value: 0.5 })).toEqual([{ from: 16, to: 17, insert: '0.5' }])
   })
 
   it('writes a number as the song around it does', () => {

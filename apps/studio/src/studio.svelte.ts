@@ -166,7 +166,8 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
   const check = soonAfter(() => {
     const text = editor.text()
     tellDesk({ type: 'rests', text })
-    hasEdits = text !== newestOf(show)?.code
+    if (hands.isWaiting()) check.soon()
+    else hasEdits = text !== newestOf(show)?.code
     written = tempoIn(text)
     look()
     outside.keepWork(desk.song.name, desk.isUnsaved ? text : undefined).catch((error: unknown) => { tellDesk({ type: 'failed', text: reasonOf(error) }) })
@@ -243,17 +244,21 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
 
   // ── What somebody can do ────────────────────────────────────────────────────
 
+  /** Change the text for a control, which is not an edit that waits to be run. */
+  const vary = (act: () => void): void => {
+    const had = hasEdits
+    act()
+    hasEdits = had
+  }
+
   /** What somebody typed and did not run yet stays as it is, and is still not heard. */
   const write = (inText: ReadonlyArray<TextChange>, inVersion: ReadonlyArray<TextChange>): number => {
-    const had = hasEdits
     if (newest === undefined || inVersion.length === 0) {
-      editor.vary(inText)
-      hasEdits = had
+      vary(() => { editor.vary(inText) })
       return counted.versions + 1
     }
     const [version, playing] = [++counted.versions, newest]
-    editor.vary(inText, { from: playing.version, version, changes: inVersion })
-    hasEdits = had
+    vary(() => { editor.vary(inText, { from: playing.version, version, changes: inVersion }) })
     tellShow({ type: 'run', song: { ...playing, version, code: withChanges(playing.code, inVersion) } })
     return version
   }
@@ -272,7 +277,7 @@ export const createStudio = ({ outside, roomsFor, session, help }: StudioParts):
   const switches = $derived(switchesIn(newest, isSameSong, text))
 
   const bar = $derived(sounding.bar ?? start)
-  const hands = createHands({ editor, text: () => text, bar: () => bar, newest: () => isSameSong ? newest : undefined, write })
+  const hands = createHands({ editor, text: () => text, bar: () => bar, newest: () => isSameSong ? newest : undefined, write, release: keep => { vary(() => { editor.release(keep) }) } })
 
   /** Show what the song starts with, while nothing plays. */
   const look = (): void => {
