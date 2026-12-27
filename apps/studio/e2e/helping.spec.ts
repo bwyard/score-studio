@@ -30,7 +30,7 @@ test('a screen reader follows the list from the code', async ({ studio }) => {
   await studio.write('')
   await page.keyboard.type('kic')
   await expect(studio.code).toHaveAttribute('aria-controls', (await list(studio).getAttribute('id'))!)
-  await expect(page.locator('.cm-announced')).toHaveText(/^\d+ suggestions?$/)
+  await studio.expectTold(/^\d+ suggestions?$/)
   await page.keyboard.press('ArrowDown')
   const id = await list(studio).getByRole('option', { selected: true }).getAttribute('id')
   await expect(studio.code).toHaveAttribute('aria-activedescendant', id!)
@@ -100,7 +100,7 @@ test('F2 tells and says what the word by the cursor does', async ({ studio }) =>
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('F2')
   await expect(page.getByRole('button', { name: 'Read more' })).toBeVisible()
-  await expect(page.locator('.cm-announced')).toContainText('.degrade')
+  await studio.expectTold(/\.degrade/)
   await expect(studio.code).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Read more' })).toBeHidden()
@@ -204,7 +204,7 @@ test('the arrow keys go to a word of the list right after a letter', async ({ st
 test('F2 behind a command tells about that command', async ({ studio }) => {
   await studio.write("kick('x*4').vol(.5)")
   await studio.page.keyboard.press('F2')
-  await expect(studio.page.locator('.cm-announced')).toContainText('.vol')
+  await studio.expectTold(/\.vol/)
 })
 
 test('details never cover the list, however small the window is', async ({ studio }) => {

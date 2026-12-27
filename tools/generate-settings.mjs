@@ -1,4 +1,4 @@
-// Writes what a song and every instrument and effect let you set from schema/settings.json, which the engine writes.
+// Writes what a song and every instrument and effect let you set from schema/settings.json, which the engine writes. It is copied from there.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
