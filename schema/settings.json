@@ -3098,5 +3098,12 @@
         "usual": 0.15
       }
     }
+  },
+  "song": {
+    "tempo": {
+      "least": 10,
+      "most": 1000,
+      "unit": "bpm"
+    }
   }
 }

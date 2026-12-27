@@ -1,15 +1,10 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createStage } from '../src/live.js'
 import { Clap909, Cowbell808, HiHat, Kick } from '../src/percussion.js'
 import { RANGES } from '../src/ranges.js'
-import { EFFECT_SETTINGS, INSTRUMENT_SETTINGS } from '../src/settings.generated.js'
+import { EFFECT_SETTINGS, INSTRUMENT_SETTINGS, SONG_SETTINGS } from '../src/settings.generated.js'
 import { Song } from '../src/song.js'
 import type { SongProps } from '../src/types.js'
-
-const engine = (path: string): string => readFileSync(new URL(`../../../crates/${path}`, import.meta.url), 'utf8')
-/** The numbers that a pattern finds in the source of the engine. */
-const numbersIn = (path: string, pattern: RegExp): ReadonlyArray<number> => (pattern.exec(engine(path)) ?? []).slice(1).map(text => Number(text.replaceAll('_', '')))
 
 const bpm = (tempo: unknown): unknown => (createStage().scope['bpm'] as (tempo: unknown) => unknown)(tempo)
 const songAt = (tempo: unknown): unknown => Song({ bpm: tempo as number, seed: 1, tracks: [Kick(4)] as unknown as SongProps['tracks'] })
@@ -63,7 +58,7 @@ describe('the engine', () => {
     expect(EFFECT_SETTINGS['delay']).toMatchObject({ time: { least: 0, most: RANGES.echoTime.heard[1] }, feedback: { least: 0, most: RANGES.feedback.heard[1] } })
   })
   it('plays every tempo that is taken', () => {
-    expect(numbersIn('score-engine/src/bar.rs', /const TEMPO: .* = ([\d.]+)\.\.=([\d_.]+);/)).toEqual([RANGES.tempo.least, RANGES.tempo.most])
+    expect(SONG_SETTINGS['tempo']).toMatchObject({ least: RANGES.tempo.least, most: RANGES.tempo.most })
   })
   it.each([['snare', 20], ['snare909', 20], ['clap909', 100], ['cowbell808', 100]])('plays the tone of %s from %s', (voice, least) => {
     expect(INSTRUMENT_SETTINGS[voice]?.['tone']).toMatchObject({ least, most: RANGES.tone.most })

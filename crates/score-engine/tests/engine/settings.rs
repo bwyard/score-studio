@@ -1,6 +1,6 @@
 //! The list of everything that can be set, which the song language and other programs read.
 
-use score_engine::{EFFECTS, effect_settings};
+use score_engine::{EFFECTS, TEMPO, effect_settings};
 use score_voices::{Accepts, Instrument, Listed, Unit, Usual};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
@@ -8,8 +8,8 @@ use std::{env, fs};
 
 /// As short as it is written in the code: 0.7 and not 0.699999988. Five digits are more than anybody hears, and the last
 /// one of a logarithm is not the same on every system.
-fn short(number: f32) -> Value {
-    let number: f64 = format!("{number:.4e}").parse().expect("a number");
+fn short(number: impl Into<f64>) -> Value {
+    let number: f64 = format!("{:.4e}", number.into()).parse().expect("a number");
     if number.fract() == 0.0 {
         json!(format!("{number}").parse::<i64>().expect("a whole number"))
     } else {
@@ -71,6 +71,7 @@ fn everything() -> Value {
         ((*name).to_owned(), rows(&settings))
     });
     json!({
+        "song": { "tempo": { "least": short(*TEMPO.start()), "most": short(*TEMPO.end()), "unit": "bpm" } },
         "instruments": instruments.collect::<Map<_, _>>(),
         "effects": effects.collect::<Map<_, _>>(),
     })

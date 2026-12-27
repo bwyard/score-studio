@@ -6,13 +6,18 @@ export type Setting = (
   | { readonly choices: ReadonlyArray<string | number | boolean> }
 ) & {
   /** What the number counts. Nothing for one without a unit, such as a ratio. A share is a part of the whole. */
-  readonly unit?: 'Hz' | 's' | 'cents' | 'semitones' | 'dB' | 'share'
+  readonly unit?: 'Hz' | 's' | 'cents' | 'semitones' | 'dB' | 'share' | 'bpm'
   /** What it is when nobody sets it. Nothing when no value stands for that. */
   readonly usual?: number | string | boolean
 }
 
 /** Settings by name. One inside a group has a dot in its name. */
 export type Settings = Readonly<Record<string, Setting>>
+
+/** What the engine lets you set on a song. */
+export const SONG_SETTINGS: Settings = {
+  tempo: { least: 10, most: 1000, unit: 'bpm' },
+}
 
 /** Everything the engine lets you set on an instrument. */
 export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {

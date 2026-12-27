@@ -17,7 +17,8 @@ pub const MAX_TRACKS: usize = 128;
 /// The most buses one track can send to.
 pub(crate) const MAX_SENDS: usize = 4;
 
-const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
+/// The tempos that the engine plays, in beats per minute.
+pub const TEMPO: std::ops::RangeInclusive<f64> = 10.0..=1_000.0;
 const MOST_SECONDS: f64 = 600.0;
 /// The group of a part with layers can need this to bring a quiet instrument up to a loud volume.
 const MOST_GAIN: f32 = 16.0;
