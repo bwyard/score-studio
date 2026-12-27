@@ -17,6 +17,7 @@ Songs, seeds and live editing work. The engine plays all 60 instruments and ever
 | 5. The app | Write and play in a window with an editor and visuals. Then the listening test in [ADR 032](adr/032-rust-engine-svelte-studio.md) | A first version works. The listening test is still to come |
 | 6. All instruments | Use every instrument the original has, and record a set. Export to a file works | All instruments play. Recording a set is still to come |
 | 7. On stage | Control Score with MIDI hardware and sample live. Then play the first real set | |
+| 8. Your own synths | Write a new sound in the song itself, as a formula of its phase and the time. The engine works it out, so it plays without dropouts and sounds the same every time | |
 
 Later: DJ decks, clips, the Produce mode, plugins, playing together.
 
@@ -78,7 +79,7 @@ Its ideas are not covered by the licence, and four of them are worth taking:
 | Work out slow-moving signals less often than every sample | 2 |
 | Buses and groups that are processed in a fixed order | 3 |
 | Render to a file with exactly the code that plays live | 6 |
-| Describe a new sound in the song language | 6, open question 5 in ADR 032 |
+| Describe a new sound in the song language | 8, open question 5 in ADR 032 |
 
 Sending notes from Score to a running SuperCollider would be a small addition later, through OSC. It would be an output, like MIDI.
 
