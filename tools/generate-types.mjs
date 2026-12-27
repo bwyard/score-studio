@@ -1,5 +1,5 @@
 // Writes the TypeScript types of everything in schema/.
-// The Rust types come from the same files at compile time (crates/score-plan and crates/score-host).
+// The Rust types come from the same files at compile time (in the engine and in crates/score-host).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { compile } from 'json-schema-to-typescript'

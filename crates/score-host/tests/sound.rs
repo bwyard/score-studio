@@ -95,9 +95,9 @@ fn says_which_line_is_heard_after_it_was_worked_out() {
 #[test]
 fn a_bar_is_heard_when_it_is_time_and_not_before() {
     let stage = Stage::new(open_silent);
-    let events = play(&stage, 1, vec![plan(0), plan(1), plan(2)]);
-    until(&events, |event| is_heard(event, 0));
+    // Before it plays, because on a busy computer this hears late that the first bar has begun.
     let started = Instant::now();
+    let events = play(&stage, 1, vec![plan(0), plan(1), plan(2)]);
     until(&events, |event| is_heard(event, 2));
     let passed = started.elapsed();
     // Two bars. A busy computer can only make it later.

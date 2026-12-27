@@ -26,20 +26,14 @@ A song is a function of time. The resolver asks it what happens in a bar and get
 | `packages/ui` | The buttons, menus and dialogs of the window, and its colours |
 | `packages/play` | The `pnpm play` and `pnpm render` commands |
 | `packages/resolver` | Turns a song and a bar number into a `BarPlan` |
-| `crates/score-theory` | Note names, scales and chords. The song language gets its tables from here |
-| `packages/bar-plan`, `crates/score-plan` | `BarPlan` types for TypeScript and Rust |
-| `crates/score-engine` | Turns bar plans into sound |
-| `crates/score-effects` | Reverb, delay, chorus, flanger, phaser, distortion, limiter, grains and a body that rings, also for other programs |
-| `crates/score-voices` | The instruments, also one note at a time for other programs |
-| `crates/score-samples` | Reads sound files |
-| `crates/score-device` | Sends the sound to the speakers or to a file |
+| `packages/bar-plan` | `BarPlan` types for TypeScript |
 | `crates/score-host` | The engine and the song files, for the window, and the programs behind `pnpm play` and `pnpm render` |
-| `schema/bar-plan.schema.json` | The `BarPlan` format. Both sets of types are generated from it |
-| `schema/settings.json` | Everything that can be set on an instrument or effect: range or words, unit, and what it is when nobody sets it. The engine writes it, and the song language is generated from it |
+| `schema/bar-plan.schema.json` | The `BarPlan` format, copied from the engine. The types are generated from it |
+| `schema/settings.json` | Everything that can be set on an instrument or effect: range or words, unit, and what it is when nobody sets it. Copied from the engine, and the song language is generated from it |
 | `examples` | Songs |
 | `fixtures` | Reference data for tests. JSON only, no audio |
 
-The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. [Engine](docs/engine.md) explains how sound is made and how edits take effect.
+The [commands](docs/commands.md) and [functions](docs/functions.md) pages explain everything a song can use. They are generated from the code. The [roadmap](docs/ROADMAP.md) lists what comes next and which libraries are used. [ADR 032](docs/adr/032-rust-engine-svelte-studio.md) explains why the port exists and the order of work. [Resolver differences](docs/resolver.md) lists where songs play differently from the original. The engine is [a repository of its own](https://github.com/bwyard/score-engine), which explains [how sound is made and how edits take effect](https://github.com/bwyard/score-engine/blob/main/docs/engine.md).
 
 ## Working on it
 
@@ -56,15 +50,26 @@ cargo xtask check
 
 ### Rust rules, and where they are broken
 
-No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no public item without documentation. `Cargo.toml` and `clippy.toml` hold the full list. The exceptions:
+No `unsafe`, no panics, no unchecked indexing, no silent number conversions, no public item without documentation. `Cargo.toml` and `clippy.toml` hold the full list. Tests may use `unwrap`, `expect`, `panic`, indexing and exact comparisons, because a failure there is a failed test. CI runs on GitHub's machines, because the repository is public.
 
-| Where | What | Why |
-|---|---|---|
-| `tests/audio_thread.rs` | `unsafe` | The only way to count allocations |
-| `src/convert.rs` | Number conversions that can lose something | Sound needs them. All of them are here, each with its reason |
-| `Effect::step`, `Slot::advance`, `Slot::fill`, `Slot::give`, `Sounding::advance`, `Voice::advance`, `Engine::fill`, `Player::fill` | Change memory in place | Copying every track and note for every sample costs too much. Each instrument still takes its state and returns the next |
-| Tests and examples | `unwrap`, `expect`, `panic`, indexing, exact comparisons | A failure there is a failed test |
-| CI | Runs on GitHub's machines | Public repository |
+### Another version of the engine
+
+`Cargo.toml` names it. After changing that, copy its lists and see what sounds different:
+
+```
+SCORE_UPDATE=1 cargo test -p score-host --test language
+pnpm generate
+```
+
+A change that is on `main` of the engine and in no version yet can be used with `rev = "<commit>"` in place of `tag`. To try one that is only on your computer, add this to `Cargo.toml`, and take it out again before you commit:
+
+```toml
+[patch."https://github.com/bwyard/score-engine"]
+score-device = { path = "../score-engine/crates/score-device" }
+score-engine = { path = "../score-engine/crates/score-engine" }
+score-plan = { path = "../score-engine/crates/score-plan" }
+score-samples = { path = "../score-engine/crates/score-samples" }
+```
 
 ## Playing a song
 

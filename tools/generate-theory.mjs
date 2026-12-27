@@ -1,5 +1,5 @@
 // Writes the notes, scales and chords of the song language from fixtures/theory.json,
-// which the engine's crates/score-theory writes.
+// which the engine writes. It is copied from there.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 

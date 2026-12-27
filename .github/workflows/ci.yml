@@ -94,41 +94,7 @@ jobs:
           window: true
       - run: cargo xtask coverage
 
-  fuzz:
-    name: Rust fuzzing
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/rust
-      - run: cargo xtask fuzz-smoke ${{ github.event_name == 'schedule' && 1800 || 60 }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: fuzz-crashes
-          path: fuzz/artifacts
-          if-no-files-found: ignore
-
-  # Fails when the engine got a quarter slower than on main.
-  speed:
-    name: Rust speed
-    if: >-
-      (github.event_name == 'push' && github.ref != 'refs/heads/main')
-      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/rust
-      - run: node tools/speed.mjs origin/main
-
-  # The same as below for the resolver and for what the window decides, once a week. Reports, never fails on a break.
+  # Breaks the resolver and what the window decides in small ways, once a week, and lists the breaks no test noticed.
   resolver-mutations:
     name: TypeScript mutations
     if: github.event_name == 'schedule'
@@ -152,35 +118,3 @@ jobs:
           path: reports/mutations.json
           if-no-files-found: ignore
 
-  # Breaks the code in small ways and lists the breaks no test noticed. Reports, never fails.
-  # Each machine takes its share. On one it took five hours.
-  mutations:
-    name: Rust mutations
-    if: >-
-      github.event_name == 'schedule'
-      || (github.event_name == 'push' && github.ref != 'refs/heads/main')
-      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    env:
-      # Every mutation is a build of its own, and nobody debugs those.
-      CARGO_PROFILE_DEV_DEBUG: 0
-      XTASK_SHARD: ${{ strategy.job-index }}/${{ strategy.job-total }}
-      XTASK_BASE_REF: ${{ github.event_name != 'schedule' && 'origin/main' || '' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/rust
-      - run: cargo xtask mutants
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: mutations-${{ matrix.share }}
-          path: mutants.out
-          if-no-files-found: ignore

@@ -1,6 +1,0 @@
-target
-artifacts
-coverage
-# Kept: the plans the search starts from.
-corpus/plan/*
-!corpus/plan/seed-*.json

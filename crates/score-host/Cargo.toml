@@ -17,5 +17,9 @@ tempfile.workspace = true
 thiserror.workspace = true
 typify.workspace = true
 
+[dev-dependencies]
+prime-signal.workspace = true
+score-plan.workspace = true
+
 [lints]
 workspace = true

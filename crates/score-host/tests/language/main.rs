@@ -1,4 +1,4 @@
-//! All tests of the engine in one program. As one for each file they took longer to build than to run.
+//! What the song language writes, played by the version of the engine that is used here.
 
 #![allow(
     clippy::expect_used,
@@ -19,30 +19,9 @@
     reason = "small known numbers, exact comparisons on purpose, failures that must not print every sample, and helpers that read like a plan"
 )]
 
-mod bars;
-mod basic_voices;
-mod buses;
 mod commands;
 mod common;
-mod cores;
-mod ducking;
-mod edm_synths;
-mod effects;
+mod engine_files;
 mod examples;
-mod fm6;
-mod instruments;
-mod manners;
-mod movement;
-mod moving_settings;
 mod options;
-mod properties;
-mod rain;
-mod real_drums;
-mod samples;
-mod settings;
 mod songs;
-mod thesis;
-mod timbres;
-mod touch;
-mod tuning;
-mod voices;
