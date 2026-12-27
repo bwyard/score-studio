@@ -1,6 +1,6 @@
 [package]
 name = "score-host"
-description = "What the app does outside its window: it plays bars and keeps songs in files"
+description = "What Score Studio does outside its window: it plays bars, writes them to a file and keeps songs in files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

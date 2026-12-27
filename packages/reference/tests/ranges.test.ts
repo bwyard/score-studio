@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs'
+import { EFFECT_SETTINGS, SONG_SETTINGS } from '@score/dsl'
+import type { Setting as Listed } from '@score/dsl'
 import { readLiveSong } from '@score/play'
 import { entryOf, REFERENCE } from '@score/reference'
 import type { Entry, Setting } from '@score/reference'
@@ -71,6 +73,9 @@ const ofFunction = (entry: Entry): ReadonlyArray<Case> => [
 const cases = REFERENCE.filter(({ kind }) => kind !== 'text').flatMap(entry => entry.kind === 'command' ? ofCommand(entry) : ofFunction(entry))
 const ranged = cases.flatMap(one => one.setting.range === undefined ? [] : [{ ...one, range: one.setting.range }])
 
+/** The ends of a setting in the list of the engine. */
+const endsOf = (listed: Listed | undefined): ReadonlyArray<number> => listed !== undefined && 'least' in listed ? [listed.least, listed.most] : []
+
 const isAccepted = ({ make }: Case, value: number): boolean => {
   try { return make(value) !== undefined } catch { return false }
 }
@@ -95,9 +100,8 @@ describe('every range', () => {
   })
 
   it('of a tempo is that of the engine', () => {
-    const source = readFileSync(new URL('../../../crates/score-engine/src/bar.rs', import.meta.url), 'utf8')
-    const range = /const TEMPO: .* = ([\d.]+)\.\.=([\d_.]+);/.exec(source)?.slice(1).map(end => Number(end.replaceAll('_', '')))
-    expect(range).toBeDefined()
+    const range = endsOf(SONG_SETTINGS['tempo'])
+    expect(range).toHaveLength(2)
     expect([entryOf('bpm')?.takes[0]?.range, entryOf('Song')?.takes[0]?.range, entryOf('Song')?.options?.find(({ name }) => name === 'bpm')?.range]).toEqual([range, range, range])
   })
 })
@@ -125,10 +129,10 @@ describe('a number that sounds the same past some point', () => {
 
   it.each(level.map(one => [one.name, one] as const))('is played by the engine: %s', (_name, one) => { expect(heardByTheEngine).toContain(one.key) })
   it('goes as far as the engine does', () => {
-    const source = readFileSync(new URL('../../../crates/score-engine/src/effects/space.rs', import.meta.url), 'utf8')
-    const most = (name: string): number => Number(new RegExp(`const ${name}: f32 = ([\\d.]+);`).exec(source)?.[1])
+    const most = ['time', 'feedback'].map(name => endsOf(EFFECT_SETTINGS['delay']?.[name])[1])
+    expect(most.every(Number.isFinite)).toBe(true)
     const said = (id: string): ReadonlyArray<number> => (entryOf(id)?.takes ?? []).map(({ about }) => Number(LEVELS.exec(about)?.[1]))
-    expect([said('.delay'), said('.echo')]).toEqual([[most('LONGEST_DELAY'), most('MOST_FEEDBACK')], [most('LONGEST_DELAY'), most('MOST_FEEDBACK')]])
+    expect([said('.delay'), said('.echo')]).toEqual([most, most])
   })
   it('is there', () => { expect(level.map(({ name }) => name)).toEqual(expect.arrayContaining(['synth().delay feedback', 'synth().echo time'])) })
 })
