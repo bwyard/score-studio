@@ -34,8 +34,8 @@ export const FUNCTIONS = [
   ['Math', 'math', ['transforms', 'polyrhythm', 'fibonacci', 'stochastic', 'ouprocess', 'entropy', 'logistic', 'lorenz', 'lsystem', 'lyapunov', 'wolfram', 'circle', 'tuning', 'rk4']],
   ['Making your own', 'dsl', ['chain', 'sequence']],
 ]
-/** Exported for other packages. Songs do not need them. */
-const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers', 'options', 'settings.generated']
+/** Exported for other packages: whole files, and single functions. Songs do not need them. */
+const NOT_FOR_SONGS = ['validators', 'genre', 'groove', 'live', 'layers', 'options', 'settings.generated', 'placeInText']
 /** Shown as lists, next to the function that takes them. */
 const ONLY_LISTS = ['SCALE_NAMES', 'CHORD_TYPES']
 
@@ -191,7 +191,7 @@ export const readComments = () => {
     const source = program.getSourceFile(entry)
     return checker.getExportsOfModule(checker.getSymbolAtLocation(source))
       .map(symbol => ({ pack: ['dsl', 'pattern', 'effects', 'math'][i], ...describeValue(checker, symbol) }))
-      .filter(({ name, file }) => name !== undefined && !NOT_FOR_SONGS.includes(file) && !ONLY_LISTS.includes(name))
+      .filter(({ name, file }) => name !== undefined && ![file, name].some(one => NOT_FOR_SONGS.includes(one)) && !ONLY_LISTS.includes(name))
   })
 
   const types = program.getSourceFile(inRepo('packages/dsl/src/chain.types.ts'))

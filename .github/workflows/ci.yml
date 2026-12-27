@@ -40,6 +40,25 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm test:speed
 
+  # The window in two browsers: that of the app on Windows, and that of the app on Linux and macOS.
+  window:
+    name: Window
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @score/studio-app exec playwright install --with-deps chromium webkit
+      - run: pnpm test:window
+
   engine:
     name: Rust
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
@@ -50,6 +69,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
+        with:
+          window: true
       - run: cargo xtask check
       - run: cargo xtask build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -69,6 +90,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/rust
+        with:
+          window: true
       - run: cargo xtask coverage
 
   fuzz:
@@ -105,9 +128,9 @@ jobs:
       - uses: ./.github/actions/rust
       - run: node tools/speed.mjs origin/main
 
-  # The same as below for the resolver, once a week. Reports, never fails on a break.
+  # The same as below for the resolver and for what the window decides, once a week. Reports, never fails on a break.
   resolver-mutations:
-    name: Resolver mutations
+    name: TypeScript mutations
     if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 180

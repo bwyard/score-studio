@@ -218,7 +218,7 @@ export type NotePlan = {
 /** The most tracks one bar can hold. */
 export const MOST_TRACKS = 128
 
-/** The schema itself, to check plans against. */
+/** The schema itself, to check values against. */
 export const barPlanSchema: object = {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://score.dev/schema/bar-plan.json",

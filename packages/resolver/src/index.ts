@@ -9,14 +9,17 @@ import { movementOf } from './movement.js'
 import { notesInBar } from './notes.js'
 import { effectsOf, paramsOf } from './params.js'
 import { BEATS_PER_BAR } from './steps.js'
+import { risesOf } from './starts.js'
 import type { Starts } from './starts.js'
 import { settle } from './time.js'
 import { sourceTracks } from './tracks.js'
 import type { SourceTrack } from './tracks.js'
 
+export { originOf } from './notes.js'
 export { chanceFrom } from './random.js'
 export type { Chance } from './random.js'
-export { startsAfter } from './starts.js'
+export { risesIn, startsAfter, startsFrom } from './starts.js'
+export type { Origin } from './steps.js'
 export type { Starts } from './starts.js'
 export { unheard } from './unheard.js'
 
@@ -35,6 +38,29 @@ const routed = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: 
   if (sends === undefined) return routes
   const level = levelAround(track, tracks, starts)
   return { ...routes, sends: sends.map(({ to, amount }) => ({ to, amount: settle(amount * level) })) }
+}
+
+const planOf = (song: SongDefinition, bar: number, starts: Starts, tracks: ReadonlyArray<SourceTrack>): BarPlan => {
+  const muted = mutedTracks(song, tracks, bar)
+  return checkPlan({
+    version: BAR_PLAN_VERSION,
+    bar,
+    bpm: song.bpm,
+    beatsPerBar: BEATS_PER_BAR,
+    seed: song.seed,
+    tracks: inOrder(tracks.map((track, index) => ({
+      id: track.id,
+      instrument: track.part.instrumentType,
+      muted: muted[index] ?? false,
+      ...mixOf(track, tracks, starts),
+      ...duckOf(track, tracks),
+      ...movementOf(track, tracks, song, starts),
+      ...routed(track, tracks, starts),
+      params: paramsOf(track),
+      effects: effectsOf(track, tracks),
+      notes: notesInBar(track),
+    }))),
+  })
 }
 
 /**
@@ -56,26 +82,17 @@ const routed = (track: SourceTrack, tracks: ReadonlyArray<SourceTrack>, starts: 
  * resolveBar(song, 0).tracks[0]?.notes // → [{ beat: 0 }, { beat: 1 }, { beat: 2 }, { beat: 3 }]
  * ```
  */
-export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {}): BarPlan => {
-  const tracks = checkCount(sourceTracks(song, bar))
-  const muted = mutedTracks(song, tracks, bar)
-  return checkPlan({
-    version: BAR_PLAN_VERSION,
-    bar,
-    bpm: song.bpm,
-    beatsPerBar: BEATS_PER_BAR,
-    seed: song.seed,
-    tracks: inOrder(tracks.map((track, index) => ({
-      id: track.id,
-      instrument: track.part.instrumentType,
-      muted: muted[index] ?? false,
-      ...mixOf(track, tracks, starts),
-      ...duckOf(track, tracks),
-      ...movementOf(track, tracks, song, starts),
-      ...routed(track, tracks, starts),
-      params: paramsOf(track),
-      effects: effectsOf(track, tracks),
-      notes: notesInBar(track),
-    }))),
-  })
+export const resolveBar = (song: SongDefinition, bar: number, starts: Starts = {}): BarPlan =>
+  planOf(song, bar, starts, checkCount(sourceTracks(song, bar)))
+
+/**
+ * Work out bar 0 of a song and name its rises, with one run of its functions.
+ *
+ * @param song - The song to play.
+ * @returns The plan for bar 0, and the names for {@link startsFrom}.
+ * @throws `ScoreError` as {@link resolveBar} does.
+ */
+export const resolveFirstBar = (song: SongDefinition): { readonly plan: BarPlan; readonly rises: ReadonlyArray<string> } => {
+  const tracks = checkCount(sourceTracks(song, 0))
+  return { plan: planOf(song, 0, {}, tracks), rises: risesOf(tracks) }
 }

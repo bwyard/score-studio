@@ -13,8 +13,7 @@
   "dependencies": {
     "@score/bar-plan": "workspace:*",
     "@score/dsl": "workspace:*",
-    "@score/live": "workspace:*",
-    "@score/resolver": "workspace:*",
-    "acorn": "^8.19.2"
+    "@score/perform": "workspace:*",
+    "@score/resolver": "workspace:*"
   }
 }

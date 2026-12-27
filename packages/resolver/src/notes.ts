@@ -8,7 +8,7 @@ import type { Voice } from './pitch.js'
 import { ownParamsOf } from './params.js'
 import { roll } from './random.js'
 import { BEATS_PER_BAR, chancesOf, hitsInBar, hitsUntil, isHit, nudge } from './steps.js'
-import type { Hit, Lead, Moment, Notes, Piece, Source, StepValue } from './steps.js'
+import type { Hit, Lead, Moment, Notes, Origin, Piece, Source, StepValue } from './steps.js'
 import { NEARLY, settle, STEPS_PER_BAR } from './time.js'
 import type { SourceTrack } from './tracks.js'
 import { partAt, pitchAt, touchAt } from './values.js'
@@ -51,11 +51,27 @@ const isIn = ({ piece: { from, to }, moment, isLed }: Playing, place: number): b
   return tick > from - NEARLY && tick < to - NEARLY
 }
 
+/** Where notes were written. Beside them, because the plan is for the engine, which has no use for it. */
+const written = new WeakMap<NotePlan, Origin>()
+
+/**
+ * Find what a person wrote to get a note, to show it while it sounds.
+ *
+ * @param note - A note of a plan that `resolveBar` gave, not a copy of it.
+ * @returns A place in a text or a step of a list, or `undefined` when the note comes from somewhere else, such as a function.
+ */
+export const originOf = (note: NotePlan): Origin | undefined => written.get(note)
+
+const from = (origin: Origin | undefined, note: NotePlan): NotePlan => {
+  if (origin !== undefined) written.set(note, origin)
+  return note
+}
+
 const plan = (playing: Playing, hit: Hit, note: Omit<NotePlan, 'beat'>): ReadonlyArray<NotePlan> => {
   if (!isIn(playing, hit.place)) return []
   const { piece, track, own } = playing
   const { part } = piece
-  return hit.beats.map(beat => ({
+  return hit.beats.map(beat => from(hit.origin, {
     beat,
     ...note,
     ...touchAt(piece, track.part, hit.place),
@@ -210,6 +226,8 @@ const arpeggioNotes = (pitched: Pitched, before: number): ReadonlyArray<NotePlan
   })
 }
 
+const slid = (note: NotePlan): NotePlan => from(originOf(note), { ...note, slide: true })
+
 /** It sounds until the next note. */
 const held: Length = ({ _dur: seconds = 0 }) => ({ seconds })
 
@@ -218,7 +236,7 @@ const droneNotes = (playing: Playing, instrument: InstrumentEntry): ReadonlyArra
   const { part } = piece
   // A melody in text glides from note to note.
   if (isPhrase(part._pattern)) {
-    return pitchedNotes({ playing, part, instrument, pattern: part._pattern, lengthOf: held }).map(note => ({ ...note, slide: true }))
+    return pitchedNotes({ playing, part, instrument, pattern: part._pattern, lengthOf: held }).map(slid)
   }
   const notes = notesOf(part, moment)
   if (isEmptied(part, notes)) return []
@@ -300,7 +318,7 @@ const inTurn = (track: SourceTrack): Notate => {
     const { part } = piece
     const isHeld = instrument.kind === 'drone'
     const notes = arpeggioNotes({ playing: { piece, track, moment, own, isLed: ledBy(track, piece) }, part, instrument, pattern: patternOf(part, usual), lengthOf: isHeld ? held : usualLength(instrument) }, before)
-    return isHeld ? notes.map(note => ({ ...note, slide: true })) : notes
+    return isHeld ? notes.map(slid) : notes
   }
 }
 

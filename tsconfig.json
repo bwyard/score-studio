@@ -32,10 +32,19 @@
       "path": "packages/live"
     },
     {
+      "path": "packages/perform"
+    },
+    {
       "path": "packages/play"
     },
     {
       "path": "packages/reference"
+    },
+    {
+      "path": "packages/edits"
+    },
+    {
+      "path": "packages/studio"
     }
   ]
 }

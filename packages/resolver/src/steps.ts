@@ -1,5 +1,5 @@
-import { isPhrase, isRest, shiftedPhrase, withSteps } from '@score/dsl'
-import type { PartDescriptor, Phrase, Variation } from '@score/dsl'
+import { isPhrase, isRest, placeInText, shiftedPhrase, withSteps } from '@score/dsl'
+import type { PartDescriptor, Phrase, TextPlace, Variation } from '@score/dsl'
 import { resolvePattern } from '@score/pattern'
 import type { PatternInput } from '@score/pattern'
 import { chanceFrom, roll, withChance } from './random.js'
@@ -48,7 +48,12 @@ export type Hit = {
   readonly beats: ReadonlyArray<number>
   /** How many beats it lasts, when the text says so. */
   readonly length?: number
+  /** Where it was written, if that is known. */
+  readonly origin?: Origin
 }
+
+/** What somebody wrote to get a note: characters in a text, or a step of a list. */
+export type Origin = TextPlace | { readonly list: ReadonlyArray<StepValue>; readonly step: number }
 
 type Pattern = ReadonlyArray<StepValue>
 type Transform = (pattern: Pattern) => Pattern
@@ -264,7 +269,7 @@ const placesIn = (bar: number, speed: number): ReadonlyArray<Place> => {
 }
 
 /** A step that may sound, before chance and masks have had their say. */
-type Candidate = Place & Pick<Hit, 'value' | 'step' | 'order' | 'length'> & {
+type Candidate = Place & Pick<Hit, 'value' | 'step' | 'order' | 'length' | 'origin'> & {
   /** How many steps into the bar it is, so the repeats of a short pattern get chances of their own. */
   readonly count: number
   readonly chance?: number
@@ -329,11 +334,14 @@ const listCandidates = (part: PartDescriptor, source: PatternInput<StepValue>, m
   const bars = [...new Set(places.map(({ position }) => barOf(position)))]
   const patterns = new Map(bars.map(bar => [bar, isFixed(bar) ? here : patternAt(bar)]))
 
+  // A command that made another list out of it leaves no step to point at.
+  const originIn = (pattern: Pattern, step: number): Pick<Hit, 'origin'> => pattern === source ? { origin: { list: pattern, step } } : {}
+
   return places.flatMap(({ position, tick }, count) => {
     const pattern = patterns.get(barOf(position)) ?? []
     const step = position % pattern.length
     const value = pattern[step]
-    return isHit(value) ? [{ value, step, position, tick, count, order: pattern.slice(0, step).filter(isHit).length }] : []
+    return isHit(value) ? [{ value, step, position, tick, count, order: pattern.slice(0, step).filter(isHit).length, ...originIn(pattern, step) }] : []
   })
 }
 
@@ -355,11 +363,11 @@ const phraseCandidates = (part: PartDescriptor, source: Phrase, moment: Moment):
   const to = from + STEPS_PER_BAR * speed
   const first = Math.floor(from / total)
   const found = range(Math.floor(to / total) - first + 1)
-    .flatMap(i => phrase.events.map((event, order) => ({ ...event, order, place: (first + i) * total + event.at })))
+    .flatMap(i => phrase.events.map((event, order) => ({ ...event, order, place: (first + i) * total + event.at, origin: placeInText(event) })))
     .filter(({ place }) => place >= from && place < to)
   // The notes of a chord count as one step, so chance and jitter treat them alike.
   const places = [...new Set(found.map(({ place }) => tidy(place)))]
-  return found.map(({ value, at, length, chance, order, place }) => ({
+  return found.map(({ value, at, length, chance, order, place, origin }) => ({
     value,
     step: Math.floor(at + TINY),
     position: Math.round(place * POSITIONS_PER_STEP),
@@ -368,6 +376,7 @@ const phraseCandidates = (part: PartDescriptor, source: Phrase, moment: Moment):
     order,
     length: tidy(length / speed) / STEPS_PER_BEAT,
     ...(chance === undefined ? {} : { chance }),
+    ...(origin === undefined ? {} : { origin }),
   }))
 }
 
@@ -385,8 +394,11 @@ const findHits = (part: PartDescriptor, source: Source, moment: Moment): Readonl
       && passesMask(part, tick, moment)
       && passesChance(part, step, position, moment)
   }).map(candidate => {
-    const { value, step, order, tick, length } = candidate
-    return { value, step, order, place: moment.bar * STEPS_PER_BAR + tick, beats: startTimes(part, candidate, pace, moment), ...(length === undefined ? {} : { length }) }
+    const { value, step, order, tick, length, origin } = candidate
+    return {
+      value, step, order, place: moment.bar * STEPS_PER_BAR + tick, beats: startTimes(part, candidate, pace, moment),
+      ...(length === undefined ? {} : { length }), ...(origin === undefined ? {} : { origin }),
+    }
   })
 }
 

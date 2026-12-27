@@ -1,0 +1,20 @@
+{
+  "name": "@score/edits",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "What the controls of a window write in the text of a song.",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@score/dsl": "workspace:*",
+    "@score/instruments": "workspace:*",
+    "@score/reference": "workspace:*"
+  }
+}

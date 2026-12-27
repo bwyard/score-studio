@@ -1,0 +1,79 @@
+@import '@fontsource-variable/jetbrains-mono';
+
+@theme {
+  --font-sans: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-mono: var(--font-sans);
+
+  --color-background: oklch(0.165 0.008 270);
+  --color-foreground: oklch(0.94 0.008 90);
+  --color-muted: oklch(0.255 0.012 270);
+  --color-muted-foreground: oklch(0.74 0.012 270);
+  --color-popover: oklch(0.205 0.01 270);
+  --color-popover-foreground: var(--color-foreground);
+  --color-border: oklch(0.32 0.012 270);
+  /* The edge of something that can be pressed: 3:1 on the background. */
+  --color-input: oklch(0.55 0.014 270);
+
+  /* Light: what sounds, what plays, and where the keyboard is. */
+  --color-primary: oklch(0.86 0.15 92);
+  --color-primary-foreground: oklch(0.2 0.03 92);
+  --color-ring: var(--color-primary);
+  --color-destructive: oklch(0.72 0.17 25);
+
+  /* Code. What makes the rhythm is the brightest. */
+  --color-code-pattern: oklch(0.9 0.09 95);
+  --color-code-call: oklch(0.82 0.07 235);
+  --color-code-number: oklch(0.82 0.09 320);
+  --color-code-word: oklch(0.8 0.08 170);
+  --color-code-comment: oklch(0.65 0.012 270);
+
+  --text-code: 1rem;
+  --leading-code: 1.75;
+}
+
+/* The colour of each sort of sound. A test proves that people who see fewer colours can tell every two of them apart. */
+@theme static {
+  --color-sound-kick: oklch(0.81 0.126 72);
+  --color-sound-snare: oklch(0.619 0.06 22);
+  --color-sound-hat: oklch(0.83 0.06 136);
+  --color-sound-bass: oklch(0.624 0.068 288);
+  --color-sound-lead: oklch(0.75 0.094 236);
+  --color-sound-keys: oklch(0.837 0.082 213);
+  --color-sound-sample: oklch(0.702 0.089 68);
+  --color-sound-other: oklch(0.72 0 255);
+
+  /* The step grid: a step that is heard, one that nobody hears, the row of a track, and the start of a beat. */
+  --color-lit: var(--color-foreground);
+  --color-hushed: oklch(0.5 0.01 270);
+  --color-lane: oklch(0.205 0.01 270);
+  --color-beat: oklch(0.34 0.012 270);
+}
+
+/* A canvas does not get the colours of the system by itself. */
+@media (forced-colors: active) {
+  :root {
+    --color-sound-kick: CanvasText;
+    --color-sound-snare: CanvasText;
+    --color-sound-hat: CanvasText;
+    --color-sound-bass: CanvasText;
+    --color-sound-lead: CanvasText;
+    --color-sound-keys: CanvasText;
+    --color-sound-sample: CanvasText;
+    --color-sound-other: CanvasText;
+    --color-lit: Highlight;
+    --color-hushed: GrayText;
+    --color-lane: Canvas;
+    --color-beat: GrayText;
+    --color-input: GrayText;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-variant-ligatures: none;
+  }
+}

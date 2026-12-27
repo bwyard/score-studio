@@ -1,0 +1,9 @@
+{
+  "extends": "../../packages/ui/tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": false,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "vitest/browser", "node"]
+  },
+  "include": ["src", "build", "tests", "e2e", "*.config.ts"]
+}

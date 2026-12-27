@@ -3,12 +3,9 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { SongDefinition } from '@score/dsl'
 import { resolveBar, unheard } from '@score/resolver'
-import { withFilesFrom } from './files.js'
+import { createLoader, openSong, reason, withFilesFrom } from '@score/perform'
 import type { EngineProcess, Surroundings } from './index.js'
-import { createLoader } from './load.js'
 import { readRenderOptions, RENDER_USAGE } from './options.js'
-import { openSong } from './performance.js'
-import { reason } from './reason.js'
 import { readSongFile } from './song-file.js'
 
 /** What the render command needs from the program that runs it. */
