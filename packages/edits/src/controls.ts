@@ -204,25 +204,33 @@ export const controlsOf = (code: string, nameAt: Place): ReadonlyArray<Control> 
   return namesFor(word, plays).flatMap(name => controlOf(chain, word, name))
 }
 
+/** A number for a setting. */
+export type Turned = {
+  /** What to set, without its dot. */
+  readonly command: string
+  readonly value: number
+  /** A text that writes numbers in the way to follow, when that is another one than the song. */
+  readonly like?: string
+}
+
 /**
  * Write a number in a track.
  *
  * @param code - The text of the song. It can have mistakes elsewhere.
  * @param nameAt - Where the name of the track is.
- * @param command - What to set, without its dot.
- * @param value - The number.
+ * @param turned - What to set, and to which number.
  * @returns What to change in the text. Nothing when it says that already, or when the code works it out itself.
  *
  * @example
  * ```ts
- * withValue("kick('x*4').vol(.8)", { from: 0, to: 4 }, 'vol', 0.5) // → [{ from: 16, to: 18, insert: '.5' }]
+ * withValue("kick('x*4').vol(.8)", { from: 0, to: 4 }, { command: 'vol', value: 0.5 }) // → [{ from: 16, to: 18, insert: '.5' }]
  * ```
  */
-export const withValue = (code: string, nameAt: Place, command: string, value: number): ReadonlyArray<TextChange> => {
+export const withValue = (code: string, nameAt: Place, { command, value, like = code }: Turned): ReadonlyArray<TextChange> => {
   const chain = chainAt(code, nameAt)
   if (chain === undefined) return []
   const said = saidIn(chain, command)
-  const number = written(value, code)
+  const number = written(value, like)
   if (said === undefined) return [{ from: chain.end, to: chain.end, insert: `.${command}(${number})` }]
   const isFree = said.isEmpty || (said.number !== undefined && said.number !== value)
   return isFree ? [{ from: said.at.from, to: said.at.to, insert: number }] : []

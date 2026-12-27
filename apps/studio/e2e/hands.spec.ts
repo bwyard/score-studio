@@ -78,6 +78,12 @@ test('a knob writes its number, and all of a drag is one step to undo', async ({
   await expect.poll(() => textIn(studio)).toContain('.cut(800)')
 })
 
+test('a drag writes numbers as the song did before it', async ({ studio }) => {
+  await pull(studio, slider(studio, 'Volume of kick'))
+  await studio.page.mouse.up()
+  await expect.poll(() => textIn(studio)).toMatch(/^kick\('x\*4'\)\.vol\(\.\d+\)/)
+})
+
 test('Escape puts a knob back, in the code and in what plays', async ({ studio }) => {
   const { page } = studio
   await studio.play()
@@ -170,6 +176,38 @@ test('what somebody typed and did not run stays as it is when a knob is turned',
   await studio.expectWaiting()
 })
 
+test('a knob that is turned is heard, so the window never asks to run it', async ({ studio }) => {
+  const { page } = studio
+  await studio.play()
+  await studio.nextBar()
+  await studio.status.evaluate(status => {
+    const said: string[] = []
+    Object.assign(window, { said })
+    new MutationObserver(() => { said.push(status.textContent ?? '') }).observe(status, { childList: true, characterData: true, subtree: true })
+  })
+  await pull(studio, slider(studio, 'Volume of kick'))
+  await page.mouse.up()
+  await studio.expectWaiting()
+  await studio.nextBar()
+  await expect(studio.status).toHaveText('Playing')
+  // The window looks at the text again a moment after a change.
+  await page.waitForTimeout(700)
+  await expect(studio.status).toHaveText('Playing')
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).not.toContainEqual(expect.stringContaining('Run plays your edit'))
+})
+
+test('what somebody typed still asks to be run after a knob was turned', async ({ studio }) => {
+  await studio.play()
+  await studio.nextBar()
+  await studio.add("clap('~ x ~ x')\n")
+  await slider(studio, 'Volume of kick').focus()
+  await studio.page.keyboard.press('Home')
+  await studio.expectWaiting()
+  await studio.nextBar()
+  await studio.page.waitForTimeout(700)
+  await expect(studio.status).toHaveText('Run plays your edit')
+})
+
 test('a knob never writes over what the code works out', async ({ studio }) => {
   await studio.write("line = synth('a2*8').cut(lfo(1))\n")
   await studio.page.getByRole('button', { name: 'cut of line, set in the code. Go there.' }).click()
@@ -177,11 +215,11 @@ test('a knob never writes over what the code works out', async ({ studio }) => {
   await expect.poll(() => textIn(studio)).toContain('.cut(lfo(1))')
 })
 
-test('a track that was taken out of the code says so while it is still heard', async ({ studio }) => {
+test('a track whose code was taken out or replaced says so while it is still heard', async ({ studio }) => {
   await studio.play()
   await studio.nextBar()
   await studio.write("hat('x ~ x ~')\n")
-  await expect(studio.page.getByText('This track is not in the code any more.')).toBeVisible()
+  await expect(studio.page.getByText('The code of this track was taken out or replaced. Run the song to go on from the new code.')).toBeVisible()
   await studio.run()
   await studio.expectWaiting()
   await studio.nextBar()

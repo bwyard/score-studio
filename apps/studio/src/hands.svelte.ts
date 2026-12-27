@@ -16,6 +16,8 @@ export type Hands = {
   readonly turn: (track: ScoreTrack, command: string, value: number) => void
   /** The control is let go. All of it is one step to undo, or without `keep` nothing happened. */
   readonly rest: (keep: boolean) => void
+  /** Whether the text has a number of a control that is played in a moment. */
+  readonly isWaiting: () => boolean
   /** Whether a click switches the steps of a row. */
   readonly canSwitch: (row: Row) => boolean
   readonly switchStep: (row: Row, step: number) => void
@@ -36,6 +38,8 @@ export type HandsParts = {
   readonly newest: () => Version | undefined
   /** Give the text and the version that plays their changes, and play that. Gives the number of the new version. */
   readonly write: (inText: ReadonlyArray<TextChange>, inVersion: ReadonlyArray<TextChange>) => number
+  /** Make all that was turned one step to undo, or without `keep` take it back. */
+  readonly release: (keep: boolean) => void
 }
 
 /** Milliseconds between two versions while something is turned. Each is heard from the next bar. */
@@ -65,10 +69,10 @@ const NOTHING: ReadonlyArray<TextChange> = []
  * @param parts - What it needs.
  * @returns What can be done.
  */
-export const createHands = ({ editor, text, bar, newest, write }: HandsParts): Hands => {
+export const createHands = ({ editor, text, bar, newest, write, release }: HandsParts): Hands => {
   const clicked = new SvelteMap<string, Clicked>()
-  /** What to play next, and what was played before the control was taken. */
-  const held: { next?: Next; timer?: ReturnType<typeof setTimeout>; before?: Before } = {}
+  /** What to play next, what was played before the control was taken, and the text of then. */
+  const held: { next?: Next; timer?: ReturnType<typeof setTimeout>; before?: Before; text?: string } = {}
 
   const placeOf = ({ nameAt }: ScoreTrack): Place | undefined => {
     const now = text()
@@ -116,7 +120,9 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
   const turn = (track: ScoreTrack, command: string, value: number): void => {
     const [at, shown, name] = [placeOf(track), bar()?.version, track.nameAt]
     if (at === undefined || shown === undefined || name === undefined) return
-    const change: Change = (code, nameAt) => withValue(code, nameAt, command, value)
+    // Numbers are written as they were before, because on its way a `.8` can be a `1`.
+    const like = held.text ??= text()
+    const change: Change = (code, nameAt) => withValue(code, nameAt, { command, value, like })
     const changes = change(text(), at)
     if (changes.length === 0) return
     const control = `${track.id} ${command}`
@@ -142,7 +148,8 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
     rest: keep => {
       const { before } = held
       delete held.before
-      editor.release(keep)
+      delete held.text
+      release(keep)
       // It is played when its time comes.
       if (keep) return
       delete held.next
@@ -153,6 +160,7 @@ export const createHands = ({ editor, text, bar, newest, write }: HandsParts): H
       const back = changeBetween(playing.code, wanted)
       if (back.length > 0) write(NOTHING, back)
     },
+    isWaiting: () => held.next !== undefined,
     canSwitch: row => {
       const at = placeOf(row.track)
       return at !== undefined && switchStep(text(), at, 0, hitsOf(row)).length > 0

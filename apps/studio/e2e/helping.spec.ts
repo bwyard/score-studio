@@ -191,6 +191,16 @@ test('Tab leaves the code while nothing in the list is picked', async ({ studio 
   await expect(lastLine(studio)).toHaveText(/^kick\(/)
 })
 
+test('the arrow keys go to a word of the list right after a letter', async ({ studio }) => {
+  const { page } = studio
+  await studio.write("bass('a2')")
+  await page.keyboard.type('.')
+  await expect(list(studio)).toBeVisible()
+  await page.keyboard.type('c')
+  await page.keyboard.press('ArrowDown')
+  await expect(list(studio).getByRole('option', { selected: true })).toHaveText(/^c/)
+})
+
 test('F2 behind a command tells about that command', async ({ studio }) => {
   await studio.write("kick('x*4').vol(.5)")
   await studio.page.keyboard.press('F2')

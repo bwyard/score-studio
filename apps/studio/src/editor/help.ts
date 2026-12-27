@@ -1,7 +1,7 @@
 import {
   acceptCompletion, autocompletion, completionStatus, currentCompletions, pickedCompletion, selectedCompletion,
 } from '@codemirror/autocomplete'
-import type { Completion } from '@codemirror/autocomplete'
+import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { isolateHistory } from '@codemirror/commands'
 import { EditorState, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -111,6 +111,16 @@ const inList = ({ word, insert = word, cursor, importFrom, short, details, sort,
   ...(short === undefined ? {} : { detail: short }),
   ...(details === undefined ? {} : { info: () => detailsBox(details) }),
 })
+
+/** The list for a place in the code. It is made again with every letter, so the arrow keys work at once. */
+const listFor = (suggest: SongHelp['suggest']) => ({ state, pos, explicit }: CompletionContext): CompletionResult | null => {
+  const found = suggest(state.doc.toString(), pos, explicit)
+  // They are in order already.
+  return found === undefined ? null : {
+    from: found.from, to: found.to, options: found.words.map(inList), filter: false,
+    update: (...[, , , context]) => listFor(suggest)(context),
+  }
+}
 
 /** The least room, in pixels, that the details need beside the list. */
 const BESIDE = 200
@@ -223,11 +233,7 @@ const countWords = EditorView.updateListener.of(({ startState, state, view }) =>
  */
 export const helpIn = ({ suggest, explain }: SongHelp, onmore: (id: string) => void): Extension => [
   autocompletion({
-    override: [({ state, pos, explicit }) => {
-      const found = suggest(state.doc.toString(), pos, explicit)
-      // They are in order already.
-      return found === undefined ? null : { from: found.from, to: found.to, options: found.words.map(inList), filter: false }
-    }],
+    override: [listFor(suggest)],
     icons: false,
     positionInfo: placeDetails,
     selectOnOpen: false,

@@ -6,7 +6,7 @@ export const still: Hands = {
   controls: () => undefined,
   turn: () => undefined,
   rest: () => undefined,
-  isGone: () => false,
+  isGone: () => false, isWaiting: () => false,
   canSwitch: () => false,
   switchStep: () => undefined,
   asClicked: row => row,
