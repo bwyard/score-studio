@@ -42,7 +42,7 @@ The engine has [tests of its own](https://github.com/bwyard/score-engine/blob/ma
 |---|---|
 | `cargo xtask check` | Before a push. Format, lints, tests, dependencies |
 | `cargo xtask test-repeat 5` | After adding a test that uses threads or time |
-| `cargo xtask mutants` | After changing `score-host`. With `XTASK_BASE_REF=origin/main`, only what changed |
+| `cargo xtask mutants` | After changing `score-host`. With `XTASK_BASE_REF=origin/dev`, only what changed |
 | `pnpm test:window` | After changing the window. Needs its browsers once: `pnpm --filter @score/studio-app exec playwright install chromium webkit` |
 | `pnpm mutants` | After changing the resolver or `packages/studio`. The first time takes about half an hour, and after that only what changed is tried |
 | `pnpm mutants:reference` | After changing completion, help or search |
