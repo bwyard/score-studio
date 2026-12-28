@@ -37,6 +37,8 @@ The [commands](docs/commands.md) and [functions](docs/functions.md) pages explai
 
 ## Working on it
 
+Pull requests go to `dev`, one small one for each feature. When there is enough for a release, `dev` is merged into `main` and gets its tag there.
+
 Needs Node 22.15+, pnpm 10 and Rust. On Linux, also `libasound2-dev` and `libwebkit2gtk-4.1-dev`.
 
 ```
@@ -61,7 +63,7 @@ SCORE_UPDATE=1 cargo test -p score-host --test language
 pnpm generate
 ```
 
-A change that is on `main` of the engine and in no version yet can be used with `rev = "<commit>"` in place of `tag`. To try one that is only on your computer, add this to `Cargo.toml`, and take it out again before you commit:
+A change that is on `dev` of the engine and in no version yet can be used with `rev = "<commit>"` in place of `tag`. To try one that is only on your computer, add this to `Cargo.toml`, and take it out again before you commit:
 
 ```toml
 [patch."https://github.com/bwyard/score-engine"]

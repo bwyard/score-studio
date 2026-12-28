@@ -3,7 +3,11 @@ all-features = true
 
 [advisories]
 unmaintained = "workspace"
-ignore = []
+ignore = [
+    # Only on Linux, where the app uses it to notice that it is already open. Another program on the same computer could
+    # break that. Repaired in zbus 6, which tauri-plugin-single-instance 2 does not take yet.
+    { id = "RUSTSEC-2026-0724", reason = "tauri-plugin-single-instance 2 needs zbus 5. Remove once it takes zbus 6" },
+]
 
 [licenses]
 allow = [
