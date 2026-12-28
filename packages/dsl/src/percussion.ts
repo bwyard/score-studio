@@ -13,6 +13,7 @@ import type {
   Kick808DSLProps, Kick909DSLProps, Hihat808DSLProps, HihatOpen808DSLProps, Snare909DSLProps,
   Hihat909Props, HihatOpen909Props, CrashProps, RideProps, TomProps, CongaProps, RimshotProps, ShakerProps, TambourineProps,
   Clap909Props, Cowbell808Props, KickHardstyleProps, KickHardcoreProps,
+  Snare808Props, Clap808Props, Tom808Props, Conga808Props, Rimshot808Props, Claves808Props, Maracas808Props, Cymbal808Props,
 } from './types.js'
 
 const drum = (instrumentType: string, hits: number | string | object | undefined): ChainablePart =>
@@ -157,6 +158,116 @@ export const Snare909 = (hits?: number | string | Snare909DSLProps): ChainablePa
  */
 export const Clap909 = (hits?: number | string | Clap909Props): ChainablePart =>
   drum('clap909', hits)
+
+// ── TR-808 ────────────────────────────────────────────────────────────────────
+
+/**
+ * A snare like a TR-808: two tones and the rattle of the wires.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Snare808('- x - x').snappy(0.7)
+ * Snare808({ brightness: 0.8, decay: 0.3 })
+ * ```
+ */
+export const Snare808 = (hits?: number | string | Snare808Props): ChainablePart => Snare(hits).model('808')
+
+/**
+ * A clap like a TR-808.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Clap808('- x - x').room(0.2)
+ * ```
+ */
+export const Clap808 = (hits?: number | string | Clap808Props): ChainablePart => drum('clap808', hits)
+
+/**
+ * A tom like a TR-808: low, middle or high. It plays notes too.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Tom808('---- ---- --x- x-x-').sound('low')
+ * Tom808('x*3').sound('high mid low')
+ * ```
+ */
+export const Tom808 = (hits?: number | string | Tom808Props): ChainablePart => drum('tom808', hits)
+
+/**
+ * A conga like a TR-808: low, middle or high. It plays notes too. `Conga` starts higher and falls to its pitch.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Conga808('x--x --x-').sound('high')
+ * Conga808('x x*2').sound('low high')
+ * ```
+ */
+export const Conga808 = (hits?: number | string | Conga808Props): ChainablePart => drum('conga808', hits)
+
+/**
+ * The edge of a snare hit by a stick, like a TR-808: a short, hard click.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Rimshot808('---x --x- ---x --x-')
+ * ```
+ */
+export const Rimshot808 = (hits?: number | string | Rimshot808Props): ChainablePart => drum('rimshot808', hits)
+
+/**
+ * Two sticks of wood hit together, like a TR-808.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Claves808('x--x --x- --x- x---')
+ * ```
+ */
+export const Claves808 = (hits?: number | string | Claves808Props): ChainablePart => drum('claves808', hits)
+
+/**
+ * Maracas like a TR-808: a very short hiss.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Maracas808('x*16').vel('1 .4')
+ * ```
+ */
+export const Maracas808 = (hits?: number | string | Maracas808Props): ChainablePart => drum('maracas808', hits)
+
+/**
+ * A cymbal like a TR-808, which rings for a few seconds.
+ *
+ * @param hits - Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Cymbal808('x').decay(3)
+ * Cymbal808({ brightness: 0.9 })
+ * ```
+ */
+export const Cymbal808 = (hits?: number | string | Cymbal808Props): ChainablePart => drum('cymbal808', hits)
 
 // ── Cowbell808 ────────────────────────────────────────────────────────────────
 

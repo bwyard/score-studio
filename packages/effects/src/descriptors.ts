@@ -2,7 +2,7 @@
 
 import type { EffectDescriptor } from '@score/core'
 import type {
-  AutoPanProps, BitCrusherProps, ChorusProps, CompressorProps, DelayProps, DistortionProps, EQProps, FilterProps, FlangerProps, GateProps, LimiterProps, PhaserProps, ReverbProps, SaturationProps, StereoWidenerProps,
+  AutoPanProps, BitCrusherProps, ChorusProps, CompressorProps, DelayProps, DistortionProps, EQProps, FilterProps, FlangerProps, GateProps, LimiterProps, PhaserProps, ReverbProps, RotaryProps, SaturationProps, StereoWidenerProps,
 } from './types.js'
 
 const makeDescriptor = (effectType: string, props: Record<string, unknown>): EffectDescriptor => ({
@@ -153,6 +153,19 @@ export const Phaser = (props?: PhaserProps): EffectDescriptor => makeDescriptor(
  * ```
  */
 export const Flanger = (props?: FlangerProps): EffectDescriptor => makeDescriptor('flanger', props ?? {})
+
+/**
+ * Play the sound through a speaker that turns, as in the cabinet of an electric organ. The command is `.rotary()`.
+ *
+ * @param props - Its options. Each has a default.
+ * @returns An effect for the `effects` list of an instrument.
+ *
+ * @example
+ * ```ts
+ * Synth({ effects: [Rotary({ speed: 0.2, depth: 0.7 })] })
+ * ```
+ */
+export const Rotary = (props?: RotaryProps): EffectDescriptor => makeDescriptor('rotary', props ?? {})
 
 /**
  * Make the sound wider or narrower between left and right. The command is `.widen()`.

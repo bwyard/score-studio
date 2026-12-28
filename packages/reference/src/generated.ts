@@ -36,198 +36,236 @@ const setting31: Setting = {"name":"toneDecay","about":"Seconds the drum itself 
 const setting32: Setting = {"name":"noiseDecay","about":"Seconds the rattle lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.28,"range":[0,60],"unit":"s","command":"noiseDecay","line":"Seconds the rattle lasts. From 0 to 60 s."}
 const setting33: Setting = {"name":"toneNoiseRatio","about":"How much of the drum to hear next to the rattle. 1 is only the drum. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"toneNoiseRatio"}
 const setting34: Setting = {"name":"tone","about":"How bright the rattle is, in Hz. From 20 to 20000.","isOptional":true,"takes":["number"],"usual":6500,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright the rattle is, in Hz. From 20 to 20000 Hz."}
-const setting35: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting36: Setting = {"name":"open","about":"`true` lets it ring.","isOptional":true,"takes":["switch"],"command":"open"}
-const setting37: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. An open one has 0.3 without it.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting38: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting39: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. An open one has 0.6 without it.","isOptional":true,"takes":["number"],"usual":0.12,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting40: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":1.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting41: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":1.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting42: Setting = {"name":"bell","about":"How much of its tones to hear next to the hiss. 1 is only the tones. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"bell"}
-const setting43: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting44: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":5,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
-const setting45: Setting = {"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to fall there. From 0 to 60 s."}
-const setting46: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.21,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting47: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":4,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
-const setting48: Setting = {"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.012,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to fall there. From 0 to 60 s."}
-const setting49: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting50: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting51: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.17,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting52: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.55,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
-const setting53: Setting = {"name":"q","about":"How much it sounds like one note. From 0.1 to 30.","isOptional":true,"takes":["number"],"usual":4.5,"range":[0.1,30],"command":"q"}
-const setting54: Setting = {"name":"path","about":"The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text"],"text":"free","line":"The sound file, from the folder the song is in."}
-const setting55: Setting = {"name":"rate","about":"How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100.","isOptional":true,"takes":["number"],"usual":1,"range":[0.01,100],"command":"rate"}
-const setting56: Setting = {"name":"fit","about":"The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it.","isOptional":true,"takes":["number"],"range":[0.0625,1024],"unit":"bars","command":"fit","line":"The bars it lasts, at every tempo: `2` for a loop of two bars. From 0.0625 to 1024 bars."}
-const setting57: Setting = {"name":"keyLock","about":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false` plays it as a record. With `fit` it is on unless you say `false`.","isOptional":true,"takes":["switch"],"command":"keyLock","line":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player."}
-const setting58: Setting = {"name":"loop","about":"`true` plays it over and over until the next hit.","isOptional":true,"takes":["switch"],"command":"loop"}
-const setting59: Setting = {"name":"attack","about":"Seconds it takes to fade in. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0,"range":[0,60],"unit":"s","command":"attack","line":"Seconds it takes to fade in. From 0 to 60 s."}
-const setting60: Setting = {"name":"decay","about":"Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`.","isOptional":true,"takes":["number"],"range":[0,60],"unit":"s","command":"decay","line":"Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60 s."}
-const setting61: Setting = {"name":"sustain","about":"The level it falls to. From 0 to 1. With a `decay` it falls to silence without it.","isOptional":true,"takes":["number"],"range":[0,1],"command":"sustain","line":"The level it falls to. From 0 to 1."}
-const setting62: Setting = {"name":"release","about":"Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it.","isOptional":true,"takes":["number"],"range":[0,60],"unit":"s","command":"release","line":"Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60 s."}
-const setting63: Setting = {"name":"pattern","about":"Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it.","isOptional":true,"takes":["list","text"],"command":"pattern","text":"notation","line":"Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest."}
-const setting64: Setting = {"name":"wave","about":"The wave it plays. A square one sounds hollow.","isOptional":true,"takes":["text"],"choices":["sawtooth","square"],"usual":"sawtooth","command":"wave","line":"The wave it plays."}
-const setting65: Setting = {"name":"resonance","about":"As `.resonance()`: how much the filter squeals. From 0 to 30. The command takes 0.1 to 30.","isOptional":true,"takes":["number"],"usual":12,"range":[0,30],"command":"res","line":"As `.resonance()`: how much the filter squeals. From 0 to 30."}
-const setting66: Setting = {"name":"envDepth","about":"How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000.","isOptional":true,"takes":["number"],"usual":3000,"range":[-20000,20000],"unit":"Hz","command":"envDepth","line":"How far the filter opens at the start of each note, in Hz. From -20000 to 20000 Hz."}
-const setting67: Setting = {"name":"filterAdsr","about":"When the filter opens and closes.","isOptional":true,"takes":["options"]}
-const setting68: Setting = {"name":"filterAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.005,"range":[0,60],"unit":"s","command":"filterAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting69: Setting = {"name":"filterAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"filterDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting70: Setting = {"name":"filterAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"filterSustain"}
-const setting71: Setting = {"name":"filterAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"filterRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting72: Setting = {"name":"accentAmount","about":"How much louder and brighter the steps of `.accent()` are. From 1 to 2.","isOptional":true,"takes":["number"],"usual":1.5,"range":[1,2],"command":"accentAmount"}
-const setting73: Setting = {"name":"slideTime","about":"Seconds a slide takes, for the steps of `.slide()`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"glide","line":"Seconds a slide takes, for the steps of `.slide()`. From 0 to 60 s."}
-const setting74: Setting = {"name":"ampAdsr","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
-const setting75: Setting = {"name":"ampAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.003,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting76: Setting = {"name":"ampAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting77: Setting = {"name":"ampAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"sustain"}
-const setting78: Setting = {"name":"ampAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting79: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":24,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
-const setting80: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
-const setting81: Setting = {"name":"drive","about":"How hard it is distorted, so that small speakers play it too. From 0 to 50. 0 is a plain sine.","isOptional":true,"takes":["number"],"usual":2,"range":[0,50],"command":"drive","line":"How hard it is distorted, so that small speakers play it too. From 0 to 50."}
-const setting82: Setting = {"name":"envelope","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
-const setting83: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.002,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting84: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting85: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"sustain"}
-const setting86: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting87: Setting = {"name":"detune","about":"How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":25,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200 cents."}
-const setting88: Setting = {"name":"sub","about":"How loud a sine one octave down is, which keeps the low end steady. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"sub"}
-const setting89: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting90: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting91: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"sustain"}
-const setting92: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.12,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting93: Setting = {"name":"modIndex","about":"How bright the knock is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":9,"range":[0,40],"command":"modIndex"}
-const setting94: Setting = {"name":"feedback","about":"How rough it is. From 0 to 7.","isOptional":true,"takes":["number"],"usual":0,"range":[0,7],"command":"feedback"}
-const setting95: Setting = {"name":"touch","about":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"touch","line":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1."}
-const setting96: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":12,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
-const setting97: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.02,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
-const setting98: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting99: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.55,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting100: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting101: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":17,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting102: Setting = {"name":"sub","about":"How loud a square wave one octave down is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sub"}
-const setting103: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":7,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
-const setting104: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.15,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
-const setting105: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.006,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting106: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.18,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting107: Setting = {"name":"detune","about":"How far the two waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":7,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the two waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting108: Setting = {"name":"sync","about":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16. With 1 they are plain saws.","isOptional":true,"takes":["number"],"usual":6,"range":[1,16],"command":"sync","line":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16."}
-const setting109: Setting = {"name":"syncAdsr","about":"When they sweep up to there and back down.","isOptional":true,"takes":["options"]}
-const setting110: Setting = {"name":"syncAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"syncAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting111: Setting = {"name":"syncAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.9,"range":[0,60],"unit":"s","command":"syncDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting112: Setting = {"name":"syncAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"syncSustain"}
-const setting113: Setting = {"name":"syncAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"syncRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting114: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":0,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
-const setting115: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.003,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting116: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.85,"range":[0,1],"command":"sustain"}
-const setting117: Setting = {"name":"sound","about":"Which instrument the string is on. A larger one has a deeper body.","isOptional":true,"takes":["text"],"choices":["bass","violin","viola","cello"],"usual":"violin","command":"sound","line":"Which instrument the string is on."}
-const setting118: Setting = {"name":"pressure","about":"How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"pressure","line":"How hard the bow is pressed on the string. From 0 to 1."}
-const setting119: Setting = {"name":"position","about":"Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"position","line":"Where the bow is. From 0 to 1."}
-const setting120: Setting = {"name":"brightness","about":"How much of the highs is heard. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness","line":"How much of the highs is heard. From 0 to 1."}
-const setting121: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting122: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.15,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting123: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.9,"range":[0,1],"command":"sustain"}
-const setting124: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting125: Setting = {"name":"sound","about":"What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","isOptional":true,"takes":["text"],"choices":["flute","clarinet"],"usual":"flute","command":"sound","line":"What is blown."}
-const setting126: Setting = {"name":"breath","about":"How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"breath","line":"How hard it is blown. From 0 to 1."}
-const setting127: Setting = {"name":"air","about":"How much of the breath itself is heard. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"air","line":"How much of the breath itself is heard. From 0 to 1."}
-const setting128: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.04,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting129: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting130: Setting = {"name":"density","about":"How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"density","line":"How many drops fall. From 0 to 1."}
-const setting131: Setting = {"name":"spread","about":"How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"unit":"octaves","command":"spread","line":"How far the drops are from the pitch. From 0 to 1 octaves."}
-const setting132: Setting = {"name":"ring","about":"How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"ring","line":"How long each drop rings. From 0 to 1."}
-const setting133: Setting = {"name":"brightness","about":"How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness","line":"How bright a drop is. From 0 to 1."}
-const setting134: Setting = {"name":"envelope","about":"How each shower swells and dies away.","isOptional":true,"takes":["options"]}
-const setting135: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting136: Setting = {"name":"cello","about":"How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"cello","line":"How loud the saw an octave below the note is. From 0 to 1."}
-const setting137: Setting = {"name":"viola","about":"How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"viola","line":"How loud the saw at the note itself is. From 0 to 1."}
-const setting138: Setting = {"name":"violin","about":"How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"violin","line":"How loud the saw an octave above the note is. From 0 to 1."}
-const setting139: Setting = {"name":"ensemble","about":"How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"ensemble","line":"How much the sound shimmers, and how wide it is. From 0 to 1."}
-const setting140: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting141: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting142: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting143: Setting = {"name":"filter","about":"The filter it goes through.","isOptional":true,"takes":["options"]}
-const setting144: Setting = {"name":"filter.type","about":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","isOptional":true,"takes":["text"],"choices":["lowpass","highpass","bandpass"],"usual":"lowpass","command":"filterType"}
-const setting145: Setting = {"name":"filter.Q","about":"How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.","isOptional":true,"takes":["number"],"usual":1,"range":[-30,100],"most":30,"unit":"dB","command":"res","line":"How much it boosts the sound just there, in decibels. From -30 to 100 dB."}
-const setting146: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting147: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
-const setting148: Setting = {"name":"wave","about":"The wave it plays.","isOptional":true,"takes":["text"],"choices":["sawtooth","sine","triangle","square"],"usual":"sawtooth","command":"wave"}
-const setting149: Setting = {"name":"frequency","about":"The pitch of a note without a name, in Hz. From 1 to 20000.","isOptional":true,"takes":["number"],"usual":440,"range":[1,20000],"unit":"Hz","command":"frequency","line":"The pitch of a note without a name, in Hz. From 1 to 20000 Hz."}
-const setting150: Setting = {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."}
-const setting151: Setting = {"name":"sequence","about":"Notes from `Sequence`, instead of `pattern`. None without it.","isOptional":true,"takes":["list"],"line":"Notes from `Sequence`, instead of `pattern`."}
-const setting152: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.005,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting153: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting154: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.7,"range":[0,1],"command":"sustain"}
-const setting155: Setting = {"name":"filter","about":"Takes some of the sound away. No filter without it.","isOptional":true,"takes":["options"],"line":"Takes some of the sound away."}
-const setting156: Setting = {"name":"frequency","about":"The pitch of a note without a name, in Hz. From 1 to 20000.","isOptional":true,"takes":["number"],"usual":220,"range":[1,20000],"unit":"Hz","command":"frequency","line":"The pitch of a note without a name, in Hz. From 1 to 20000 Hz."}
-const setting157: Setting = {"name":"detune","about":"How far apart the outermost waves are tuned, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":8,"range":[0,1200],"unit":"cents","command":"detune","line":"How far apart the outermost waves are tuned, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting158: Setting = {"name":"unison","about":"Pairs of waves that play together: 1, 2 or 4.","isOptional":true,"takes":["number"],"choices":[1,2,4],"usual":1,"command":"unison"}
-const setting159: Setting = {"name":"filter","about":"The filter each note goes through.","isOptional":true,"takes":["options"]}
-const setting160: Setting = {"name":"filter.envDepth","about":"How far it opens at the start of each note, in Hz. From 0 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[0,20000],"unit":"Hz","command":"envDepth","line":"How far it opens at the start of each note, in Hz. From 0 to 20000 Hz."}
-const setting161: Setting = {"name":"filter.adsr","about":"When it opens and closes.","isOptional":true,"takes":["options"]}
-const setting162: Setting = {"name":"filter.adsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"filterAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting163: Setting = {"name":"filter.adsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"filterDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting164: Setting = {"name":"filter.adsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"filterSustain"}
-const setting165: Setting = {"name":"filter.adsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"filterRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting166: Setting = {"name":"adsr","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
-const setting167: Setting = {"name":"adsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting168: Setting = {"name":"adsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting169: Setting = {"name":"adsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
-const setting170: Setting = {"name":"adsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting171: Setting = {"name":"modRatio","about":"As `.ratio()`: how much higher the wave you do not hear is. From 0 to 32.","isOptional":true,"takes":["number"],"usual":1.273,"range":[0,32],"command":"ratio"}
-const setting172: Setting = {"name":"modIndex","about":"As `.modIndex()`: how bright it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":3,"range":[0,40],"command":"modIndex"}
-const setting173: Setting = {"name":"feedback","about":"As `.feedback()`: how rough it is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"feedback"}
-const setting174: Setting = {"name":"ampAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting175: Setting = {"name":"ampAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting176: Setting = {"name":"ampAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
-const setting177: Setting = {"name":"ampAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting178: Setting = {"name":"modAdsr","about":"When each note is bright.","isOptional":true,"takes":["options"]}
-const setting179: Setting = {"name":"modAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"modAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting180: Setting = {"name":"modAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"modDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting181: Setting = {"name":"modAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"modSustain"}
-const setting182: Setting = {"name":"modAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"modRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting183: Setting = {"name":"sound","about":"The sound to start from. It decides what every other option is without it.","isOptional":true,"takes":["text"],"choices":["epiano","bell","bass","organ","brass","pluck"],"usual":"epiano","command":"sound","line":"The sound to start from."}
-const setting184: Setting = {"name":"algorithm","about":"How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. From 1 to 32. A whole number.","isOptional":true,"takes":["number"],"usual":5,"range":[1,32],"isWhole":true,"command":"algorithm","line":"How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. Whole, from 1 to 32."}
-const setting185: Setting = {"name":"modIndex","about":"How far a wave at `level` 1 bends another, so how bright all of it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":5,"range":[0,40],"command":"modIndex"}
-const setting186: Setting = {"name":"feedback","about":"How far one wave bends itself. From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise.","isOptional":true,"takes":["number"],"usual":0,"range":[0,7],"command":"feedback","line":"How far one wave bends itself. From 0 to 7."}
-const setting187: Setting = {"name":"envelope","about":"How each note swells and dies away, on top of the envelopes of the six.","isOptional":true,"takes":["options"]}
-const setting188: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting189: Setting = {"name":"op1","about":"The first operator: one wave with its own pitch and envelope.","isOptional":true,"takes":["options"]}
-const setting190: Setting = {"name":"op1.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"op1Attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting191: Setting = {"name":"op1.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":9,"range":[0,60],"unit":"s","command":"op1Decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting192: Setting = {"name":"op1.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"op1Sustain"}
-const setting193: Setting = {"name":"op1.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"op1Release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting194: Setting = {"name":"op1.ratio","about":"Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal.","isOptional":true,"takes":["number"],"usual":1,"range":[0,32],"command":"op1Ratio","line":"Its pitch as a multiple of the note. From 0 to 32."}
-const setting195: Setting = {"name":"op1.detune","about":"How far it is out of tune, in hundredths of a semitone. From -1200 to 1200.","isOptional":true,"takes":["number"],"usual":0,"range":[-1200,1200],"unit":"cents","command":"op1Detune","line":"How far it is out of tune, in hundredths of a semitone. From -1200 to 1200 cents."}
-const setting196: Setting = {"name":"op1.fixed","about":"A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000. Without it, its pitch follows the note.","isOptional":true,"takes":["number"],"range":[0.1,20000],"unit":"Hz","command":"op1Fixed","line":"A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000 Hz."}
-const setting197: Setting = {"name":"op1.level","about":"How loud it is, or how far it bends the ones it is connected to. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"op1Level"}
-const setting198: Setting = {"name":"op1.wave","about":"Its shape: `'half'` is a sine with silence in place of its lower half, `'full'` one with that half turned up.","isOptional":true,"takes":["text"],"choices":["sine","triangle","half","full"],"usual":"sine","command":"op1Wave"}
-const setting199: Setting = {"name":"op2","about":"Operator 2, with the same options as `op1`.","isOptional":true,"takes":["options"]}
-const setting200: Setting = {"name":"op3","about":"Operator 3, with the same options as `op1`.","isOptional":true,"takes":["options"]}
-const setting201: Setting = {"name":"op4","about":"Operator 4, with the same options as `op1`.","isOptional":true,"takes":["options"]}
-const setting202: Setting = {"name":"op5","about":"Operator 5, with the same options as `op1`.","isOptional":true,"takes":["options"]}
-const setting203: Setting = {"name":"op6","about":"Operator 6, with the same options as `op1`.","isOptional":true,"takes":["options"]}
-const setting204: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":22,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting205: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":12,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting206: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":14,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting207: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":10,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting208: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":6,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
-const setting209: Setting = {"name":"modRatio","about":"How much higher the wave you do not hear is. From 0 to 32.","isOptional":true,"takes":["number"],"usual":1,"range":[0,32],"command":"ratio"}
-const setting210: Setting = {"name":"modIndex","about":"How bright it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":2.2,"range":[0,40],"command":"modIndex"}
-const setting211: Setting = {"name":"feedback","about":"How rough it is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"feedback"}
-const setting212: Setting = {"name":"modAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"modAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
-const setting213: Setting = {"name":"modAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,60],"unit":"s","command":"modDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
-const setting214: Setting = {"name":"modAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"modSustain"}
-const setting215: Setting = {"name":"modAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"modRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
-const setting216: Setting = {"name":"note","about":"The pitch of a note without a name, e.g. `'c4'`.","isOptional":true,"takes":["text"],"usual":"a4","command":"note","text":"note"}
-const setting217: Setting = {"name":"note","about":"The pitch it plays, e.g. `'c4'`.","isOptional":true,"takes":["text"],"usual":"a4","command":"note","text":"note"}
-const setting218: Setting = {"name":"vibratoRate","about":"How often its pitch goes up and down, in times a second. From 0 to 100.","isOptional":true,"takes":["number"],"usual":5,"range":[0,100],"unit":"Hz","command":"vibratoRate","line":"How often its pitch goes up and down, in times a second. From 0 to 100 Hz."}
-const setting219: Setting = {"name":"vibratoDepth","about":"How far, in Hz. From 0 to 2000.","isOptional":true,"takes":["number"],"usual":8,"range":[0,2000],"unit":"Hz","command":"vibratoDepth","line":"How far, in Hz. From 0 to 2000 Hz."}
-const setting220: Setting = {"name":"pattern","about":"When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it.","isOptional":true,"takes":["list","text"],"command":"pattern","text":"notation","line":"When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest."}
-const setting221: Setting = {"name":"notes","about":"The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest.","takes":["list","text"],"command":"notes","text":"notation","line":"The notes it goes through, e.g. `['c4', 'e4', 'g4']`."}
-const setting222: Setting = {"name":"mode","about":"The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.","isOptional":true,"takes":["text"],"choices":["up","down","pingpong","random"],"usual":"up","command":"mode"}
-const setting223: Setting = {"name":"wave","about":"The wave it plays.","isOptional":true,"takes":["text"],"choices":["sawtooth","sine","triangle","square"],"usual":"triangle","command":"wave"}
-const setting224: Setting = {"name":"volume","about":"How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it.","isOptional":true,"takes":["number"],"command":"volume","line":"How loud, as in `.vol()`."}
-const setting225: Setting = {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.25,"line":"How loud it is, as `volume`: 0 or more."}
-const setting226: Setting = {"name":"filter.Q","about":"How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.","isOptional":true,"takes":["number"],"usual":1,"range":[-30,30],"most":30,"unit":"dB","command":"res","line":"How much it boosts the sound just there, in decibels. From -30 to 30 dB."}
+const setting35: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.23,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting36: Setting = {"name":"brightness","about":"Which of its two tones is louder. From 0 to 1. 0 is the low one, 1 the high one.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness","line":"Which of its two tones is louder. From 0 to 1."}
+const setting37: Setting = {"name":"snappy","about":"How loud the rattle is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"snappy"}
+const setting38: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting39: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.7,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting40: Setting = {"name":"open","about":"`true` lets it ring.","isOptional":true,"takes":["switch"],"command":"open"}
+const setting41: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. An open one has 0.3 without it.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting42: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting43: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. An open one has 0.6 without it.","isOptional":true,"takes":["number"],"usual":0.12,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting44: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":1.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting45: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":2.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting46: Setting = {"name":"brightness","about":"How much of the highs is heard next to the lows. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness"}
+const setting47: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":1.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting48: Setting = {"name":"bell","about":"How much of its tones to hear next to the hiss. 1 is only the tones. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"bell"}
+const setting49: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting50: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":5,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
+const setting51: Setting = {"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to fall there. From 0 to 60 s."}
+const setting52: Setting = {"name":"sound","about":"Which of the three toms.","isOptional":true,"takes":["text"],"choices":["low","mid","high"],"usual":"mid","command":"sound"}
+const setting53: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. A low one has 0.6 without it, and a high one 0.3.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting54: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":0.5,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
+const setting55: Setting = {"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to fall there. From 0 to 60 s."}
+const setting56: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.21,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting57: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":4,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
+const setting58: Setting = {"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.012,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to fall there. From 0 to 60 s."}
+const setting59: Setting = {"name":"sound","about":"Which of the three congas.","isOptional":true,"takes":["text"],"choices":["low","mid","high"],"usual":"mid","command":"sound"}
+const setting60: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60. A low one has 0.53 without it, and a high one 0.24.","isOptional":true,"takes":["number"],"usual":0.27,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting61: Setting = {"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","isOptional":true,"takes":["number"],"usual":0.05,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}
+const setting62: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting63: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.013,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting64: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.036,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting65: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.03,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting66: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting67: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.17,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting68: Setting = {"name":"decay","about":"Seconds it lasts. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.55,"range":[0,60],"unit":"s","command":"decay","line":"Seconds it lasts. From 0 to 60 s."}
+const setting69: Setting = {"name":"q","about":"How much it sounds like one note. From 0.1 to 30.","isOptional":true,"takes":["number"],"usual":4.5,"range":[0.1,30],"command":"q"}
+const setting70: Setting = {"name":"path","about":"The sound file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text"],"text":"free","line":"The sound file, from the folder the song is in."}
+const setting71: Setting = {"name":"rate","about":"How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100.","isOptional":true,"takes":["number"],"usual":1,"range":[0.01,100],"command":"rate"}
+const setting72: Setting = {"name":"fit","about":"The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it.","isOptional":true,"takes":["number"],"range":[0.0625,1024],"unit":"bars","command":"fit","line":"The bars it lasts, at every tempo: `2` for a loop of two bars. From 0.0625 to 1024 bars."}
+const setting73: Setting = {"name":"keyLock","about":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false` plays it as a record. With `fit` it is on unless you say `false`.","isOptional":true,"takes":["switch"],"command":"keyLock","line":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player."}
+const setting74: Setting = {"name":"loop","about":"`true` plays it over and over until the next hit.","isOptional":true,"takes":["switch"],"command":"loop"}
+const setting75: Setting = {"name":"attack","about":"Seconds it takes to fade in. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0,"range":[0,60],"unit":"s","command":"attack","line":"Seconds it takes to fade in. From 0 to 60 s."}
+const setting76: Setting = {"name":"decay","about":"Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60. It stays at full level without it, or takes 0.1 when there is a `sustain`.","isOptional":true,"takes":["number"],"range":[0,60],"unit":"s","command":"decay","line":"Seconds it takes to fall to the level of `sustain`, or to silence. From 0 to 60 s."}
+const setting77: Setting = {"name":"sustain","about":"The level it falls to. From 0 to 1. With a `decay` it falls to silence without it.","isOptional":true,"takes":["number"],"range":[0,1],"command":"sustain","line":"The level it falls to. From 0 to 1."}
+const setting78: Setting = {"name":"release","about":"Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60. It stops at once without it.","isOptional":true,"takes":["number"],"range":[0,60],"unit":"s","command":"release","line":"Seconds it fades out for: at the end of the file, or after the time of `.dur()`. From 0 to 60 s."}
+const setting79: Setting = {"name":"pattern","about":"Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it.","isOptional":true,"takes":["list","text"],"command":"pattern","text":"notation","line":"Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest."}
+const setting80: Setting = {"name":"wave","about":"The wave it plays. A square one sounds hollow.","isOptional":true,"takes":["text"],"choices":["sawtooth","square"],"usual":"sawtooth","command":"wave","line":"The wave it plays."}
+const setting81: Setting = {"name":"filterType","about":"The filter it goes through. `'diode'` is that of a TB-303: softer above the cutoff, and it squeals in another way.","isOptional":true,"takes":["text"],"choices":["lowpass","diode"],"usual":"lowpass","command":"filterType","line":"The filter it goes through."}
+const setting82: Setting = {"name":"resonance","about":"As `.resonance()`: how much the filter squeals. From 0 to 30. The command takes 0.1 to 30.","isOptional":true,"takes":["number"],"usual":12,"range":[0,30],"command":"res","line":"As `.resonance()`: how much the filter squeals. From 0 to 30."}
+const setting83: Setting = {"name":"envDepth","about":"How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000.","isOptional":true,"takes":["number"],"usual":3000,"range":[-20000,20000],"unit":"Hz","command":"envDepth","line":"How far the filter opens at the start of each note, in Hz. From -20000 to 20000 Hz."}
+const setting84: Setting = {"name":"filterAdsr","about":"When the filter opens and closes.","isOptional":true,"takes":["options"]}
+const setting85: Setting = {"name":"filterAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.005,"range":[0,60],"unit":"s","command":"filterAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting86: Setting = {"name":"filterAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"filterDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting87: Setting = {"name":"filterAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"filterSustain"}
+const setting88: Setting = {"name":"filterAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"filterRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting89: Setting = {"name":"accentAmount","about":"How much louder and brighter the steps of `.accent()` are. From 1 to 2.","isOptional":true,"takes":["number"],"usual":1.5,"range":[1,2],"command":"accentAmount"}
+const setting90: Setting = {"name":"slideTime","about":"Seconds a slide takes, for the steps of `.slide()`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"glide","line":"Seconds a slide takes, for the steps of `.slide()`. From 0 to 60 s."}
+const setting91: Setting = {"name":"ampAdsr","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
+const setting92: Setting = {"name":"ampAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.003,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting93: Setting = {"name":"ampAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting94: Setting = {"name":"ampAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"sustain"}
+const setting95: Setting = {"name":"ampAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting96: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":24,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
+const setting97: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
+const setting98: Setting = {"name":"drive","about":"How hard it is distorted, so that small speakers play it too. From 0 to 50. 0 is a plain sine.","isOptional":true,"takes":["number"],"usual":2,"range":[0,50],"command":"drive","line":"How hard it is distorted, so that small speakers play it too. From 0 to 50."}
+const setting99: Setting = {"name":"envelope","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
+const setting100: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.002,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting101: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting102: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"sustain"}
+const setting103: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting104: Setting = {"name":"detune","about":"How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":25,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the two waves are tuned away from the note, in hundredths of a semitone: further apart beats faster. From 0 to 1200 cents."}
+const setting105: Setting = {"name":"sub","about":"How loud a sine one octave down is, which keeps the low end steady. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"sub"}
+const setting106: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting107: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting108: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"sustain"}
+const setting109: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.12,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting110: Setting = {"name":"modIndex","about":"How bright the knock is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":9,"range":[0,40],"command":"modIndex"}
+const setting111: Setting = {"name":"feedback","about":"How rough it is. From 0 to 7.","isOptional":true,"takes":["number"],"usual":0,"range":[0,7],"command":"feedback"}
+const setting112: Setting = {"name":"touch","about":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"touch","line":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1."}
+const setting113: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":12,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
+const setting114: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.02,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
+const setting115: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting116: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.55,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting117: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting118: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":17,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting119: Setting = {"name":"sub","about":"How loud a square wave one octave down is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sub"}
+const setting120: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":7,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
+const setting121: Setting = {"name":"pitchFall","about":"Seconds it takes to get to its pitch from there. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.15,"range":[0,60],"unit":"s","command":"pitchFall","line":"Seconds it takes to get to its pitch from there. From 0 to 60 s."}
+const setting122: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.006,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting123: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.18,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting124: Setting = {"name":"detune","about":"How far the two waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":7,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the two waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting125: Setting = {"name":"sync","about":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16. With 1 they are plain saws.","isOptional":true,"takes":["number"],"usual":6,"range":[1,16],"command":"sync","line":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16."}
+const setting126: Setting = {"name":"syncAdsr","about":"When they sweep up to there and back down.","isOptional":true,"takes":["options"]}
+const setting127: Setting = {"name":"syncAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"syncAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting128: Setting = {"name":"syncAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.9,"range":[0,60],"unit":"s","command":"syncDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting129: Setting = {"name":"syncAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"syncSustain"}
+const setting130: Setting = {"name":"syncAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"syncRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting131: Setting = {"name":"pitchFrom","about":"How far from its pitch a note starts, in semitones. From -48 to 48.","isOptional":true,"takes":["number"],"usual":0,"range":[-48,48],"unit":"semitones","command":"pitchFrom","line":"How far from its pitch a note starts, in semitones. From -48 to 48 semitones."}
+const setting132: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.003,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting133: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.85,"range":[0,1],"command":"sustain"}
+const setting134: Setting = {"name":"sound","about":"Which instrument the string is on. A larger one has a deeper body.","isOptional":true,"takes":["text"],"choices":["bass","violin","viola","cello"],"usual":"violin","command":"sound","line":"Which instrument the string is on."}
+const setting135: Setting = {"name":"pressure","about":"How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"pressure","line":"How hard the bow is pressed on the string. From 0 to 1."}
+const setting136: Setting = {"name":"position","about":"Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"position","line":"Where the bow is. From 0 to 1."}
+const setting137: Setting = {"name":"brightness","about":"How much of the highs is heard. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness","line":"How much of the highs is heard. From 0 to 1."}
+const setting138: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.06,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting139: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.15,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting140: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.9,"range":[0,1],"command":"sustain"}
+const setting141: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting142: Setting = {"name":"sound","about":"What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","isOptional":true,"takes":["text"],"choices":["flute","clarinet"],"usual":"flute","command":"sound","line":"What is blown."}
+const setting143: Setting = {"name":"breath","about":"How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"breath","line":"How hard it is blown. From 0 to 1."}
+const setting144: Setting = {"name":"air","about":"How much of the breath itself is heard. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"air","line":"How much of the breath itself is heard. From 0 to 1."}
+const setting145: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.04,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting146: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting147: Setting = {"name":"density","about":"How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"density","line":"How many drops fall. From 0 to 1."}
+const setting148: Setting = {"name":"spread","about":"How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"unit":"octaves","command":"spread","line":"How far the drops are from the pitch. From 0 to 1 octaves."}
+const setting149: Setting = {"name":"ring","about":"How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"ring","line":"How long each drop rings. From 0 to 1."}
+const setting150: Setting = {"name":"brightness","about":"How bright a drop is. From 0 to 1. 0 is a soft tone, 1 has a sharp splash. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"brightness","line":"How bright a drop is. From 0 to 1."}
+const setting151: Setting = {"name":"envelope","about":"How each shower swells and dies away.","isOptional":true,"takes":["options"]}
+const setting152: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting153: Setting = {"name":"cello","about":"How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"cello","line":"How loud the saw an octave below the note is. From 0 to 1."}
+const setting154: Setting = {"name":"viola","about":"How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"viola","line":"How loud the saw at the note itself is. From 0 to 1."}
+const setting155: Setting = {"name":"violin","about":"How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"violin","line":"How loud the saw an octave above the note is. From 0 to 1."}
+const setting156: Setting = {"name":"ensemble","about":"How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"ensemble","line":"How much the sound shimmers, and how wide it is. From 0 to 1."}
+const setting157: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting158: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting159: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting160: Setting = {"name":"gusts","about":"How much the wind comes in gusts, which are louder and higher. From 0 to 1. With 0 it blows steadily. It can move: `.gusts(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"gusts","line":"How much the wind comes in gusts, which are louder and higher. From 0 to 1."}
+const setting161: Setting = {"name":"speed","about":"As `.pace()`: how quickly the gusts follow each other. From 0 to 1. 0 is one in ten seconds, 1 about four a second. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,1],"unit":"s","command":"pace","line":"As `.pace()`: how quickly the gusts follow each other. From 0 to 1 s."}
+const setting162: Setting = {"name":"whistle","about":"How much it whistles at its pitch. From 0 to 1. 0 is a rush of air, 1 nearly a tone. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"whistle","line":"How much it whistles at its pitch. From 0 to 1."}
+const setting163: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting164: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting165: Setting = {"name":"spread","about":"How far the saws wander from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to an octave to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.35,"range":[0,1],"command":"spread","line":"How far the saws wander from the pitch. From 0 to 1."}
+const setting166: Setting = {"name":"speed","about":"As `.pace()`: how quickly they wander. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"pace","line":"As `.pace()`: how quickly they wander. From 0 to 1."}
+const setting167: Setting = {"name":"brightness","about":"How much of the highs is heard. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"brightness","line":"How much of the highs is heard. From 0 to 1."}
+const setting168: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting169: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
+const setting170: Setting = {"name":"fold","about":"How often the wave folds back, which makes it brighter. From 0 to 1. With 0 it is a sine. It can move: `.fold(lfo(1))` goes from 0 to this value and never above it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"fold","line":"How often the wave folds back, which makes it brighter. From 0 to 1."}
+const setting171: Setting = {"name":"lean","about":"How much more it folds on one side, which makes it fuller. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,1],"command":"lean","line":"How much more it folds on one side, which makes it fuller. From 0 to 1."}
+const setting172: Setting = {"name":"sweep","about":"How much the folds open and close with the volume of each note. From 0 to 1. With 0 they stay. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"sweep","line":"How much the folds open and close with the volume of each note. From 0 to 1."}
+const setting173: Setting = {"name":"envelope.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.005,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting174: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting175: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"sustain"}
+const setting176: Setting = {"name":"kind","about":"As `.sound()`: what is struck.","isOptional":true,"takes":["text"],"choices":["marimba","vibraphone","glockenspiel"],"usual":"marimba","command":"sound"}
+const setting177: Setting = {"name":"hardness","about":"How hard the mallet is. From 0 to 1. 0 is soft wool, 1 bright metal. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"hardness","line":"How hard the mallet is. From 0 to 1."}
+const setting178: Setting = {"name":"position","about":"Where the bar is struck. From 0 to 1. 0 is its middle, 1 close to where it rests, which is thinner. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"position","line":"Where the bar is struck. From 0 to 1."}
+const setting179: Setting = {"name":"ring","about":"How long it rings. From 0 to 1. 1 is eight times as long as 0.5, and 0 an eighth. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"command":"ring","line":"How long it rings. From 0 to 1."}
+const setting180: Setting = {"name":"tremolo","about":"As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"motor","line":"As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1."}
+const setting181: Setting = {"name":"speed","about":"As `.pace()`: how quickly the motor turns. From 0 to 1. 0 is once a second, 1 ten times. It cannot move by itself.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"pace","line":"As `.pace()`: how quickly the motor turns. From 0 to 1."}
+const setting182: Setting = {"name":"envelope","about":"How it stops after the time of `.dur()`. Without that it rings out.","isOptional":true,"takes":["options"],"line":"How it stops after the time of `.dur()`."}
+const setting183: Setting = {"name":"envelope.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":1,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting184: Setting = {"name":"filter","about":"The filter it goes through.","isOptional":true,"takes":["options"]}
+const setting185: Setting = {"name":"filter.type","about":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","isOptional":true,"takes":["text"],"choices":["lowpass","highpass","bandpass"],"usual":"lowpass","command":"filterType"}
+const setting186: Setting = {"name":"filter.Q","about":"How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.","isOptional":true,"takes":["number"],"usual":1,"range":[-30,100],"most":30,"unit":"dB","command":"res","line":"How much it boosts the sound just there, in decibels. From -30 to 100 dB."}
+const setting187: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting188: Setting = {"name":"wave","about":"The wave it plays.","isOptional":true,"takes":["text"],"choices":["sawtooth","sine","triangle","square"],"usual":"sawtooth","command":"wave"}
+const setting189: Setting = {"name":"frequency","about":"The pitch of a note without a name, in Hz. From 1 to 20000.","isOptional":true,"takes":["number"],"usual":440,"range":[1,20000],"unit":"Hz","command":"frequency","line":"The pitch of a note without a name, in Hz. From 1 to 20000 Hz."}
+const setting190: Setting = {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."}
+const setting191: Setting = {"name":"sequence","about":"Notes from `Sequence`, instead of `pattern`. None without it.","isOptional":true,"takes":["list"],"line":"Notes from `Sequence`, instead of `pattern`."}
+const setting192: Setting = {"name":"envelope.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.08,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting193: Setting = {"name":"envelope.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.7,"range":[0,1],"command":"sustain"}
+const setting194: Setting = {"name":"filter","about":"Takes some of the sound away. No filter without it.","isOptional":true,"takes":["options"],"line":"Takes some of the sound away."}
+const setting195: Setting = {"name":"frequency","about":"The pitch of a note without a name, in Hz. From 1 to 20000.","isOptional":true,"takes":["number"],"usual":220,"range":[1,20000],"unit":"Hz","command":"frequency","line":"The pitch of a note without a name, in Hz. From 1 to 20000 Hz."}
+const setting196: Setting = {"name":"detune","about":"How far apart the outermost waves are tuned, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":8,"range":[0,1200],"unit":"cents","command":"detune","line":"How far apart the outermost waves are tuned, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting197: Setting = {"name":"unison","about":"Pairs of waves that play together: 1, 2 or 4.","isOptional":true,"takes":["number"],"choices":[1,2,4],"usual":1,"command":"unison"}
+const setting198: Setting = {"name":"filter","about":"The filter each note goes through.","isOptional":true,"takes":["options"]}
+const setting199: Setting = {"name":"filter.envDepth","about":"How far it opens at the start of each note, in Hz. From 0 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[0,20000],"unit":"Hz","command":"envDepth","line":"How far it opens at the start of each note, in Hz. From 0 to 20000 Hz."}
+const setting200: Setting = {"name":"filter.adsr","about":"When it opens and closes.","isOptional":true,"takes":["options"]}
+const setting201: Setting = {"name":"filter.adsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"filterAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting202: Setting = {"name":"filter.adsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"filterDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting203: Setting = {"name":"filter.adsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"command":"filterSustain"}
+const setting204: Setting = {"name":"filter.adsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"filterRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting205: Setting = {"name":"adsr","about":"How each note swells and dies away.","isOptional":true,"takes":["options"]}
+const setting206: Setting = {"name":"adsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting207: Setting = {"name":"adsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting208: Setting = {"name":"adsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
+const setting209: Setting = {"name":"adsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting210: Setting = {"name":"modRatio","about":"As `.ratio()`: how much higher the wave you do not hear is. From 0 to 32.","isOptional":true,"takes":["number"],"usual":1.273,"range":[0,32],"command":"ratio"}
+const setting211: Setting = {"name":"modIndex","about":"As `.modIndex()`: how bright it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":3,"range":[0,40],"command":"modIndex"}
+const setting212: Setting = {"name":"feedback","about":"As `.feedback()`: how rough it is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"feedback"}
+const setting213: Setting = {"name":"ampAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting214: Setting = {"name":"ampAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,60],"unit":"s","command":"decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting215: Setting = {"name":"ampAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1],"command":"sustain"}
+const setting216: Setting = {"name":"ampAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting217: Setting = {"name":"modAdsr","about":"When each note is bright.","isOptional":true,"takes":["options"]}
+const setting218: Setting = {"name":"modAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,60],"unit":"s","command":"modAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting219: Setting = {"name":"modAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"modDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting220: Setting = {"name":"modAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"modSustain"}
+const setting221: Setting = {"name":"modAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"modRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting222: Setting = {"name":"sound","about":"The sound to start from. It decides what every other option is without it.","isOptional":true,"takes":["text"],"choices":["epiano","bell","bass","organ","brass","pluck"],"usual":"epiano","command":"sound","line":"The sound to start from."}
+const setting223: Setting = {"name":"algorithm","about":"How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. From 1 to 32. A whole number.","isOptional":true,"takes":["number"],"usual":5,"range":[1,32],"isWhole":true,"command":"algorithm","line":"How the six are connected, with the numbers that the DX7 has: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. Whole, from 1 to 32."}
+const setting224: Setting = {"name":"modIndex","about":"How far a wave at `level` 1 bends another, so how bright all of it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":5,"range":[0,40],"command":"modIndex"}
+const setting225: Setting = {"name":"feedback","about":"How far one wave bends itself. From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise.","isOptional":true,"takes":["number"],"usual":0,"range":[0,7],"command":"feedback","line":"How far one wave bends itself. From 0 to 7."}
+const setting226: Setting = {"name":"envelope","about":"How each note swells and dies away, on top of the envelopes of the six.","isOptional":true,"takes":["options"]}
+const setting227: Setting = {"name":"op1","about":"The first operator: one wave with its own pitch and envelope.","isOptional":true,"takes":["options"]}
+const setting228: Setting = {"name":"op1.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"op1Attack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting229: Setting = {"name":"op1.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":9,"range":[0,60],"unit":"s","command":"op1Decay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting230: Setting = {"name":"op1.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0,"range":[0,1],"command":"op1Sustain"}
+const setting231: Setting = {"name":"op1.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","command":"op1Release","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting232: Setting = {"name":"op1.ratio","about":"Its pitch as a multiple of the note. From 0 to 32. Whole numbers sound like a string, others like metal.","isOptional":true,"takes":["number"],"usual":1,"range":[0,32],"command":"op1Ratio","line":"Its pitch as a multiple of the note. From 0 to 32."}
+const setting233: Setting = {"name":"op1.detune","about":"How far it is out of tune, in hundredths of a semitone. From -1200 to 1200.","isOptional":true,"takes":["number"],"usual":0,"range":[-1200,1200],"unit":"cents","command":"op1Detune","line":"How far it is out of tune, in hundredths of a semitone. From -1200 to 1200 cents."}
+const setting234: Setting = {"name":"op1.fixed","about":"A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000. Without it, its pitch follows the note.","isOptional":true,"takes":["number"],"range":[0.1,20000],"unit":"Hz","command":"op1Fixed","line":"A pitch in Hz that stays the same for every note, instead of `ratio`: the one that is written last counts. From 0.1 to 20000 Hz."}
+const setting235: Setting = {"name":"op1.level","about":"How loud it is, or how far it bends the ones it is connected to. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"command":"op1Level"}
+const setting236: Setting = {"name":"op1.wave","about":"Its shape: `'half'` is a sine with silence in place of its lower half, `'full'` one with that half turned up.","isOptional":true,"takes":["text"],"choices":["sine","triangle","half","full"],"usual":"sine","command":"op1Wave"}
+const setting237: Setting = {"name":"op2","about":"Operator 2, with the same options as `op1`.","isOptional":true,"takes":["options"]}
+const setting238: Setting = {"name":"op3","about":"Operator 3, with the same options as `op1`.","isOptional":true,"takes":["options"]}
+const setting239: Setting = {"name":"op4","about":"Operator 4, with the same options as `op1`.","isOptional":true,"takes":["options"]}
+const setting240: Setting = {"name":"op5","about":"Operator 5, with the same options as `op1`.","isOptional":true,"takes":["options"]}
+const setting241: Setting = {"name":"op6","about":"Operator 6, with the same options as `op1`.","isOptional":true,"takes":["options"]}
+const setting242: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":22,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting243: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":12,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting244: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":14,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting245: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":10,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting246: Setting = {"name":"detune","about":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200.","isOptional":true,"takes":["number"],"usual":6,"range":[0,1200],"unit":"cents","command":"detune","line":"How far the outermost waves are tuned away from the note, in hundredths of a semitone. From 0 to 1200 cents."}
+const setting247: Setting = {"name":"modRatio","about":"How much higher the wave you do not hear is. From 0 to 32.","isOptional":true,"takes":["number"],"usual":1,"range":[0,32],"command":"ratio"}
+const setting248: Setting = {"name":"modIndex","about":"How bright it is. From 0 to 40.","isOptional":true,"takes":["number"],"usual":2.2,"range":[0,40],"command":"modIndex"}
+const setting249: Setting = {"name":"feedback","about":"How rough it is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1],"command":"feedback"}
+const setting250: Setting = {"name":"modAdsr.attack","about":"Seconds until it is at its highest. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s","command":"modAttack","line":"Seconds until it is at its highest. From 0 to 60 s."}
+const setting251: Setting = {"name":"modAdsr.decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,60],"unit":"s","command":"modDecay","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}
+const setting252: Setting = {"name":"modAdsr.sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.6,"range":[0,1],"command":"modSustain"}
+const setting253: Setting = {"name":"modAdsr.release","about":"Seconds it takes to end after the note. From 0 to 60.","isOptional":true,"takes":["number"],"usual":0.2,"range":[0,60],"unit":"s","command":"modRelease","line":"Seconds it takes to end after the note. From 0 to 60 s."}
+const setting254: Setting = {"name":"note","about":"The pitch of a note without a name, e.g. `'c4'`.","isOptional":true,"takes":["text"],"usual":"a4","command":"note","text":"note"}
+const setting255: Setting = {"name":"note","about":"The pitch it plays, e.g. `'c4'`.","isOptional":true,"takes":["text"],"usual":"a4","command":"note","text":"note"}
+const setting256: Setting = {"name":"vibratoRate","about":"How often its pitch goes up and down, in times a second. From 0 to 100.","isOptional":true,"takes":["number"],"usual":5,"range":[0,100],"unit":"Hz","command":"vibratoRate","line":"How often its pitch goes up and down, in times a second. From 0 to 100 Hz."}
+const setting257: Setting = {"name":"vibratoDepth","about":"How far, in Hz. From 0 to 2000.","isOptional":true,"takes":["number"],"usual":8,"range":[0,2000],"unit":"Hz","command":"vibratoDepth","line":"How far, in Hz. From 0 to 2000 Hz."}
+const setting258: Setting = {"name":"pattern","about":"When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. A hit on every 16th without it.","isOptional":true,"takes":["list","text"],"command":"pattern","text":"notation","line":"When it plays the next of its notes, one number for each 16th: 1 is a hit and 0 a rest."}
+const setting259: Setting = {"name":"notes","about":"The notes it goes through, e.g. `['c4', 'e4', 'g4']`. `'-'` is a rest.","takes":["list","text"],"command":"notes","text":"notation","line":"The notes it goes through, e.g. `['c4', 'e4', 'g4']`."}
+const setting260: Setting = {"name":"mode","about":"The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.","isOptional":true,"takes":["text"],"choices":["up","down","pingpong","random"],"usual":"up","command":"mode"}
+const setting261: Setting = {"name":"wave","about":"The wave it plays.","isOptional":true,"takes":["text"],"choices":["sawtooth","sine","triangle","square"],"usual":"triangle","command":"wave"}
+const setting262: Setting = {"name":"volume","about":"How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it.","isOptional":true,"takes":["number"],"command":"volume","line":"How loud, as in `.vol()`."}
+const setting263: Setting = {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.25,"line":"How loud it is, as `volume`: 0 or more."}
+const setting264: Setting = {"name":"filter.Q","about":"How much it boosts the sound just there, in decibels. From -30 to 30. For `'bandpass'` it is how narrow that is, from 0.01 to 100. Live songs and `.set()` take -30 to 100, and the command 0.1 to 30. More than 30 sounds the same for the others.","isOptional":true,"takes":["number"],"usual":1,"range":[-30,30],"most":30,"unit":"dB","command":"res","line":"How much it boosts the sound just there, in decibels. From -30 to 30 dB."}
 
 const options1: ReadonlyArray<Setting> = [
   setting1,
@@ -307,37 +345,39 @@ const options8: ReadonlyArray<Setting> = [
   setting2,
   setting3,
   setting35,
-  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":1150,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 20 to 20000 Hz."},
+  setting36,
+  setting37,
 ]
 
 const options9: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting36,
-  setting37,
+  setting38,
+  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":1150,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 20 to 20000 Hz."},
 ]
 
 const options10: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting38,
+  setting39,
+  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":1250,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 20 to 20000 Hz."},
 ]
 
 const options11: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting36,
-  setting39,
+  setting40,
+  setting41,
 ]
 
 const options12: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting35,
+  setting42,
 ]
 
 const options13: ReadonlyArray<Setting> = [
@@ -345,90 +385,132 @@ const options13: ReadonlyArray<Setting> = [
   setting2,
   setting3,
   setting40,
+  setting43,
 ]
 
 const options14: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting41,
-  setting42,
+  setting38,
 ]
 
 const options15: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting43,
   setting44,
-  setting45,
 ]
 
 const options16: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
+  setting45,
   setting46,
-  setting47,
-  setting48,
 ]
 
 const options17: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting49,
+  setting47,
+  setting48,
 ]
 
 const options18: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
+  setting49,
   setting50,
+  setting51,
 ]
 
 const options19: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting51,
+  setting52,
+  setting53,
+  setting54,
+  setting55,
 ]
 
 const options20: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting52,
-  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":850,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 20 to 20000 Hz."},
-  setting53,
+  setting56,
+  setting57,
+  setting58,
 ]
 
 const options21: ReadonlyArray<Setting> = [
   setting1,
   setting2,
   setting3,
-  setting54,
-  setting55,
-  setting56,
-  setting57,
-  setting58,
   setting59,
   setting60,
   setting61,
-  setting62,
+  setting16,
 ]
 
 const options22: ReadonlyArray<Setting> = [
   setting1,
   setting2,
+  setting3,
+  setting62,
+]
+
+const options23: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting63,
+]
+
+const options24: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting64,
-  {"name":"cutoff","about":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":400,"range":[20,20000],"unit":"Hz","command":"cut","line":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 20 to 20000 Hz."},
+]
+
+const options25: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting65,
+]
+
+const options26: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting66,
+]
+
+const options27: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting67,
+]
+
+const options28: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting68,
+  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":850,"range":[20,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 20 to 20000 Hz."},
   setting69,
+]
+
+const options29: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting3,
   setting70,
   setting71,
   setting72,
@@ -440,353 +522,434 @@ const options22: ReadonlyArray<Setting> = [
   setting78,
 ]
 
-const options23: ReadonlyArray<Setting> = [
+const options30: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
   setting79,
   setting80,
   setting81,
+  {"name":"cutoff","about":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":400,"range":[20,20000],"unit":"Hz","command":"cut","line":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 20 to 20000 Hz."},
   setting82,
   setting83,
   setting84,
   setting85,
   setting86,
-]
-
-const options24: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
   setting87,
   setting88,
-  setting82,
   setting89,
   setting90,
   setting91,
   setting92,
-]
-
-const options25: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
   setting93,
   setting94,
   setting95,
-  setting96,
-  setting97,
-  setting82,
-  setting98,
-  setting99,
-  setting85,
-  setting100,
-]
-
-const options26: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting101,
-  setting102,
-  setting103,
-  setting104,
-  setting82,
-  setting105,
-  setting90,
-  setting91,
-  setting106,
-]
-
-const options27: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting107,
-  setting108,
-  setting109,
-  setting110,
-  setting111,
-  setting112,
-  setting113,
-  setting114,
-  setting80,
-  setting82,
-  setting115,
-  setting90,
-  setting116,
-  setting92,
-]
-
-const options28: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting95,
-]
-
-const options29: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting117,
-  setting118,
-  setting119,
-  setting120,
-  setting95,
-  setting82,
-  setting121,
-  setting122,
-  setting123,
-  setting124,
-]
-
-const options30: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting125,
-  setting126,
-  setting127,
-  setting120,
-  setting95,
-  setting82,
-  setting128,
-  setting122,
-  setting123,
-  setting129,
 ]
 
 const options31: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
-  setting130,
-  setting131,
-  setting132,
-  setting133,
-  setting134,
-  setting83,
-  setting90,
-  setting123,
-  setting135,
+  setting79,
+  setting96,
+  setting97,
+  setting98,
+  setting99,
+  setting100,
+  setting101,
+  setting102,
+  setting103,
 ]
 
 const options32: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
-  setting136,
-  setting137,
-  setting138,
-  setting139,
-  setting120,
-  setting82,
-  setting140,
-  setting141,
-  setting123,
-  setting142,
+  setting79,
+  setting104,
+  setting105,
+  setting99,
+  setting106,
+  setting107,
+  setting108,
+  setting109,
 ]
 
 const options33: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
-  setting143,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":8000,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
-  setting145,
-  setting82,
-  setting89,
-  setting146,
-  setting147,
-  setting135,
+  setting79,
+  setting110,
+  setting111,
+  setting112,
+  setting113,
+  setting114,
+  setting99,
+  setting115,
+  setting116,
+  setting102,
+  setting117,
 ]
 
 const options34: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
-  setting148,
-  setting149,
-  setting150,
-  setting151,
-  setting82,
-  setting152,
-  setting153,
-  setting154,
-  setting100,
-  setting155,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":2000,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
-  setting145,
+  setting79,
+  setting118,
+  setting119,
+  setting120,
+  setting121,
+  setting99,
+  setting122,
+  setting107,
+  setting108,
+  setting123,
 ]
 
 const options35: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
-  setting148,
-  setting156,
-  setting157,
-  setting158,
-  setting159,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
-  setting145,
-  setting160,
-  setting161,
-  setting162,
-  setting163,
-  setting164,
-  setting165,
-  setting166,
-  setting167,
-  setting168,
-  setting169,
-  setting170,
+  setting79,
+  setting124,
+  setting125,
+  setting126,
+  setting127,
+  setting128,
+  setting129,
+  setting130,
+  setting131,
+  setting97,
+  setting99,
+  setting132,
+  setting107,
+  setting133,
+  setting109,
 ]
 
 const options36: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting63,
+  setting79,
+  setting112,
+]
+
+const options37: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting134,
+  setting135,
+  setting136,
+  setting137,
+  setting112,
+  setting99,
+  setting138,
+  setting139,
+  setting140,
+  setting141,
+]
+
+const options38: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting142,
+  setting143,
+  setting144,
+  setting137,
+  setting112,
+  setting99,
+  setting145,
+  setting139,
+  setting140,
+  setting146,
+]
+
+const options39: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting147,
+  setting148,
+  setting149,
+  setting150,
+  setting151,
+  setting100,
+  setting107,
+  setting140,
+  setting152,
+]
+
+const options40: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting153,
+  setting154,
+  setting155,
   setting156,
+  setting137,
+  setting99,
+  setting157,
+  setting158,
+  setting140,
+  setting159,
+]
+
+const options41: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting160,
+  setting161,
+  setting162,
+  setting137,
+  setting99,
+  setting163,
+  setting107,
+  setting108,
+  setting164,
+]
+
+const options42: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting165,
+  setting166,
+  setting167,
+  setting99,
+  setting168,
+  setting107,
+  setting169,
+  setting152,
+]
+
+const options43: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting170,
   setting171,
   setting172,
+  setting99,
   setting173,
-  setting95,
-  setting74,
   setting174,
   setting175,
+  setting141,
+]
+
+const options44: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
   setting176,
   setting177,
   setting178,
   setting179,
   setting180,
   setting181,
+  setting112,
   setting182,
-  setting150,
-]
-
-const options37: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
   setting183,
-  setting184,
-  setting185,
-  setting186,
-  setting95,
-  setting114,
-  setting80,
-  setting187,
-  setting83,
-  setting188,
-  setting91,
-  setting135,
-  setting189,
-  setting190,
-  setting191,
-  setting192,
-  setting193,
-  setting194,
-  setting195,
-  setting196,
-  setting197,
-  setting198,
-  setting199,
-  setting200,
-  setting201,
-  setting202,
-  setting203,
-]
-
-const options38: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting204,
-]
-
-const options39: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting205,
-]
-
-const options40: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting206,
-]
-
-const options41: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting207,
-]
-
-const options42: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting208,
-]
-
-const options43: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting209,
-  setting210,
-  setting211,
-  setting95,
-  setting178,
-  setting212,
-  setting213,
-  setting214,
-  setting215,
-]
-
-const options44: ReadonlyArray<Setting> = [
-  setting1,
-  setting2,
-  setting63,
-  setting216,
-  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."},
-  {"name":"duration","about":"Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it.","isOptional":true,"takes":["number"],"unit":"s","command":"dur","range":[0,60],"line":"Seconds each note is held, as in `.dur()`. From 0 to 60 s."},
 ]
 
 const options45: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting217,
-  setting218,
-  setting219,
-  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.17,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."},
+  setting79,
+  setting184,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":8000,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
+  setting186,
+  setting99,
+  setting106,
+  setting187,
+  setting169,
+  setting152,
 ]
 
 const options46: ReadonlyArray<Setting> = [
   setting1,
   setting2,
-  setting220,
-  setting221,
-  setting222,
-  {"name":"rate","about":"How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.","isOptional":true,"takes":["number"],"usual":1,"command":"rate","range":[1,10000],"line":"How many hits each note stays: 1 or more. From 1 to 10000."},
-  setting223,
-  setting150,
-  setting82,
-  setting152,
-  setting153,
-  setting154,
-  setting100,
+  setting79,
+  setting188,
+  setting189,
+  setting190,
+  setting191,
+  setting99,
+  setting173,
+  setting192,
+  setting193,
+  setting117,
+  setting194,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":2000,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
+  setting186,
 ]
 
 const options47: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting188,
+  setting195,
+  setting196,
+  setting197,
+  setting198,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[20,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 20 to 20000 Hz."},
+  setting186,
+  setting199,
+  setting200,
+  setting201,
+  setting202,
+  setting203,
+  setting204,
+  setting205,
+  setting206,
+  setting207,
+  setting208,
+  setting209,
+]
+
+const options48: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting195,
+  setting210,
+  setting211,
+  setting212,
+  setting112,
+  setting91,
+  setting213,
+  setting214,
+  setting215,
+  setting216,
+  setting217,
+  setting218,
+  setting219,
+  setting220,
+  setting221,
+  setting190,
+]
+
+const options49: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting222,
+  setting223,
+  setting224,
+  setting225,
+  setting112,
+  setting131,
+  setting97,
+  setting226,
+  setting100,
+  setting174,
+  setting108,
+  setting152,
+  setting227,
+  setting228,
+  setting229,
+  setting230,
+  setting231,
+  setting232,
+  setting233,
+  setting234,
+  setting235,
+  setting236,
+  setting237,
+  setting238,
+  setting239,
+  setting240,
+  setting241,
+]
+
+const options50: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting242,
+]
+
+const options51: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting243,
+]
+
+const options52: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting244,
+]
+
+const options53: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting245,
+]
+
+const options54: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting246,
+]
+
+const options55: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting247,
+  setting248,
+  setting249,
+  setting112,
+  setting217,
+  setting250,
+  setting251,
+  setting252,
+  setting253,
+]
+
+const options56: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting79,
+  setting254,
+  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."},
+  {"name":"duration","about":"Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it.","isOptional":true,"takes":["number"],"unit":"s","command":"dur","range":[0,60],"line":"Seconds each note is held, as in `.dur()`. From 0 to 60 s."},
+]
+
+const options57: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting255,
+  setting256,
+  setting257,
+  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.17,"range":[0,2],"line":"How loud it is, as `volume`: 0 or more. From 0 to 2."},
+]
+
+const options58: ReadonlyArray<Setting> = [
+  setting1,
+  setting2,
+  setting258,
+  setting259,
+  setting260,
+  {"name":"rate","about":"How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.","isOptional":true,"takes":["number"],"usual":1,"command":"rate","range":[1,10000],"line":"How many hits each note stays: 1 or more. From 1 to 10000."},
+  setting261,
+  setting190,
+  setting99,
+  setting173,
+  setting192,
+  setting193,
+  setting117,
+]
+
+const options59: ReadonlyArray<Setting> = [
   {"name":"bpm","about":"The tempo in beats a minute. From 10 to 1000. Four beats are a bar.","takes":["number"],"range":[10,1000],"unit":"BPM","line":"The tempo in beats a minute. From 10 to 1000 BPM."},
   {"name":"tracks","about":"Its parts.","takes":["list"],"holds":"parts"},
   {"name":"arrangement","about":"The sections it goes through, e.g. `[Intro(8, [kick]), Drop(16, [kick, bass])]`. Every part plays all the time without it.","isOptional":true,"takes":["list"],"holds":"sections","line":"The sections it goes through, e.g. `[Intro(8, [kick]), Drop(16, [kick, bass])]`."},
@@ -800,15 +963,15 @@ const options47: ReadonlyArray<Setting> = [
   {"name":"palette","about":"The colours of the visuals. Does nothing yet.","isOptional":true,"takes":[],"line":"The colours of the visuals."},
 ]
 
-const options48: ReadonlyArray<Setting> = [
+const options60: ReadonlyArray<Setting> = [
   {"name":"volume","about":"Makes the part louder or quieter: 0.5 is half as loud as it was. As loud as the part is without it.","isOptional":true,"takes":["number"],"line":"Makes the part louder or quieter: 0.5 is half as loud as it was."},
   {"name":"pan","about":"Where it is between left, -1, and right, 1. Where the part is without it.","isOptional":true,"takes":["number"],"line":"Where it is between left, -1, and right, 1."},
   {"name":"mute","about":"`true` silences it. As the part is without it.","isOptional":true,"takes":["switch"],"line":"`true` silences it."},
   {"name":"solo","about":"`true` silences all others. As the part is without it.","isOptional":true,"takes":["switch"],"line":"`true` silences all others."},
 ]
 
-const options49: ReadonlyArray<Setting> = [
-  setting224,
+const options61: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting4,
@@ -817,24 +980,24 @@ const options49: ReadonlyArray<Setting> = [
   setting7,
 ]
 
-const options50: ReadonlyArray<Setting> = [
-  setting224,
+const options62: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting29,
   setting30,
 ]
 
-const options51: ReadonlyArray<Setting> = [
-  setting224,
+const options63: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
-  setting36,
-  setting37,
+  setting40,
+  setting41,
 ]
 
-const options52: ReadonlyArray<Setting> = [
-  setting224,
+const options64: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting14,
@@ -844,8 +1007,8 @@ const options52: ReadonlyArray<Setting> = [
   setting18,
 ]
 
-const options53: ReadonlyArray<Setting> = [
-  setting224,
+const options65: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting8,
@@ -856,15 +1019,15 @@ const options53: ReadonlyArray<Setting> = [
   setting13,
 ]
 
-const options54: ReadonlyArray<Setting> = [
-  setting224,
+const options66: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
-  setting38,
+  setting42,
 ]
 
-const options55: ReadonlyArray<Setting> = [
-  setting224,
+const options67: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting31,
@@ -873,94 +1036,94 @@ const options55: ReadonlyArray<Setting> = [
   setting34,
 ]
 
-const options56: ReadonlyArray<Setting> = [
-  setting224,
+const options68: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
-  setting35,
+  setting38,
   {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":1150,"range":[100,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 100 to 20000 Hz."},
 ]
 
-const options57: ReadonlyArray<Setting> = [
-  setting224,
+const options69: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
-  setting52,
+  setting68,
   {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":850,"range":[100,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 100 to 20000 Hz."},
-  setting53,
+  setting69,
 ]
 
-const options58: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
-  setting36,
-  setting39,
-]
-
-const options59: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
-  setting35,
-]
-
-const options60: ReadonlyArray<Setting> = [
-  setting224,
+const options70: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting40,
-]
-
-const options61: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
-  setting41,
-  setting42,
-]
-
-const options62: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
   setting43,
-  setting44,
-  setting45,
 ]
 
-const options63: ReadonlyArray<Setting> = [
-  setting224,
+const options71: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
-  setting46,
+  setting38,
+]
+
+const options72: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting44,
+]
+
+const options73: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
   setting47,
   setting48,
 ]
 
-const options64: ReadonlyArray<Setting> = [
-  setting224,
+const options74: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting49,
-]
-
-const options65: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
   setting50,
-]
-
-const options66: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting3,
   setting51,
 ]
 
-const options67: ReadonlyArray<Setting> = [
-  setting224,
+const options75: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting56,
+  setting57,
+  setting58,
+]
+
+const options76: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting62,
+]
+
+const options77: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting66,
+]
+
+const options78: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting67,
+]
+
+const options79: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting19,
@@ -970,8 +1133,8 @@ const options67: ReadonlyArray<Setting> = [
   setting23,
 ]
 
-const options68: ReadonlyArray<Setting> = [
-  setting224,
+const options80: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
   setting24,
@@ -981,85 +1144,95 @@ const options68: ReadonlyArray<Setting> = [
   setting28,
 ]
 
-const options69: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting148,
-  setting149,
-  setting225,
-  setting151,
-  setting82,
-  setting152,
-  setting153,
-  setting154,
-  setting100,
-  setting155,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":2000,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
-  setting226,
-]
-
-const options70: ReadonlyArray<Setting> = [
-  setting224,
+const options81: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
   setting3,
+  setting35,
+  setting36,
+  setting37,
+]
+
+const options82: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting39,
+  {"name":"tone","about":"How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.","isOptional":true,"takes":["number"],"usual":1250,"range":[100,20000],"unit":"Hz","command":"tone","line":"How bright it is, in Hz. From 100 to 20000 Hz."},
+]
+
+const options83: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting52,
+  setting53,
   setting54,
   setting55,
-  setting56,
-  setting57,
-  setting58,
+]
+
+const options84: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
   setting59,
   setting60,
   setting61,
-  setting62,
+  setting16,
 ]
 
-const options71: ReadonlyArray<Setting> = [
-  setting224,
+const options85: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting217,
-  setting218,
-  setting219,
-  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.17,"line":"How loud it is, as `volume`: 0 or more."},
-]
-
-const options72: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
+  setting3,
   setting63,
-  setting216,
-  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.8,"line":"How loud it is, as `volume`: 0 or more."},
-  {"name":"duration","about":"Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it.","isOptional":true,"takes":["number"],"unit":"s","command":"dur","line":"Seconds each note is held, as in `.dur()`."},
 ]
 
-const options73: ReadonlyArray<Setting> = [
-  setting224,
+const options86: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting220,
-  setting221,
-  setting222,
-  {"name":"rate","about":"How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.","isOptional":true,"takes":["number"],"usual":1,"command":"rate","line":"How many hits each note stays: 1 or more."},
-  setting223,
-  setting225,
-  setting82,
-  setting152,
-  setting153,
-  setting154,
-  setting100,
-]
-
-const options74: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
+  setting3,
   setting64,
-  {"name":"cutoff","about":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":400,"range":[1,20000],"unit":"Hz","command":"cut","line":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000 Hz."},
+]
+
+const options87: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
   setting65,
-  setting66,
-  setting67,
-  setting68,
-  setting69,
+]
+
+const options88: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
+  setting45,
+  setting46,
+]
+
+const options89: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting188,
+  setting189,
+  setting263,
+  setting191,
+  setting99,
+  setting173,
+  setting192,
+  setting193,
+  setting117,
+  setting194,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":2000,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
+  setting264,
+]
+
+const options90: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting3,
   setting70,
   setting71,
   setting72,
@@ -1071,306 +1244,421 @@ const options74: ReadonlyArray<Setting> = [
   setting78,
 ]
 
-const options75: ReadonlyArray<Setting> = [
-  setting224,
+const options91: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
+  setting255,
+  setting256,
+  setting257,
+  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.17,"line":"How loud it is, as `volume`: 0 or more."},
+]
+
+const options92: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting254,
+  {"name":"gain","about":"How loud it is, as `volume`: 0 or more. Live songs and `.set()` take 0 to 2. With both, they are multiplied.","isOptional":true,"takes":["number"],"usual":0.8,"line":"How loud it is, as `volume`: 0 or more."},
+  {"name":"duration","about":"Seconds each note is held, as in `.dur()`. Live songs and `.set()` take 0 to 60. Its usual length without it.","isOptional":true,"takes":["number"],"unit":"s","command":"dur","line":"Seconds each note is held, as in `.dur()`."},
+]
+
+const options93: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting258,
+  setting259,
+  setting260,
+  {"name":"rate","about":"How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.","isOptional":true,"takes":["number"],"usual":1,"command":"rate","line":"How many hits each note stays: 1 or more."},
+  setting261,
+  setting263,
+  setting99,
+  setting173,
+  setting192,
+  setting193,
+  setting117,
+]
+
+const options94: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting80,
+  setting81,
+  {"name":"cutoff","about":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":400,"range":[1,20000],"unit":"Hz","command":"cut","line":"As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000 Hz."},
+  setting82,
+  setting83,
+  setting84,
+  setting85,
+  setting86,
+  setting87,
+  setting88,
+  setting89,
+  setting90,
+  setting91,
+  setting92,
+  setting93,
+  setting94,
+  setting95,
+]
+
+const options95: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting188,
+  setting195,
+  setting196,
+  setting197,
+  setting198,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
+  setting264,
+  setting199,
+  setting200,
+  setting201,
+  setting202,
+  setting203,
+  setting204,
+  setting205,
+  setting206,
+  setting207,
+  setting208,
+  setting209,
+]
+
+const options96: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting195,
+  setting210,
+  setting211,
+  setting212,
+  setting112,
+  setting91,
+  setting213,
+  setting214,
+  setting215,
+  setting216,
+  setting217,
+  setting218,
+  setting219,
+  setting220,
+  setting221,
+  setting263,
+]
+
+const options97: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting222,
+  setting223,
+  setting224,
+  setting225,
+  setting112,
+  setting131,
+  setting97,
+  setting226,
+  setting100,
+  setting174,
+  setting108,
+  setting152,
+  setting227,
+  setting228,
+  setting229,
+  setting230,
+  setting231,
+  setting232,
+  setting233,
+  setting234,
+  setting235,
+  setting236,
+  setting237,
+  setting238,
+  setting239,
+  setting240,
+  setting241,
+]
+
+const options98: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting104,
+  setting105,
+  setting99,
+  setting106,
+  setting107,
+  setting108,
+  setting109,
+]
+
+const options99: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting96,
+  setting97,
+  setting98,
+  setting99,
+  setting100,
+  setting101,
+  setting102,
+  setting103,
+]
+
+const options100: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting110,
+  setting111,
+  setting112,
+  setting113,
+  setting114,
+  setting99,
+  setting115,
+  setting116,
+  setting102,
+  setting117,
+]
+
+const options101: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting184,
+  setting185,
+  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":8000,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
+  setting264,
+  setting99,
+  setting106,
+  setting187,
+  setting169,
+  setting152,
+]
+
+const options102: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting118,
+  setting119,
+  setting120,
+  setting121,
+  setting99,
+  setting122,
+  setting107,
+  setting108,
+  setting123,
+]
+
+const options103: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting124,
+  setting125,
+  setting126,
+  setting127,
+  setting128,
+  setting129,
+  setting130,
+  setting131,
+  setting97,
+  setting99,
+  setting132,
+  setting107,
+  setting133,
+  setting109,
+]
+
+const options104: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting112,
+]
+
+const options105: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting134,
+  setting135,
+  setting136,
+  setting137,
+  setting112,
+  setting99,
+  setting138,
+  setting139,
+  setting140,
+  setting141,
+]
+
+const options106: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting142,
+  setting143,
+  setting144,
+  setting137,
+  setting112,
+  setting99,
+  setting145,
+  setting139,
+  setting140,
+  setting146,
+]
+
+const options107: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting147,
   setting148,
+  setting149,
+  setting150,
+  setting151,
+  setting100,
+  setting107,
+  setting140,
+  setting152,
+]
+
+const options108: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
+  setting153,
+  setting154,
+  setting155,
   setting156,
+  setting137,
+  setting99,
   setting157,
   setting158,
+  setting140,
   setting159,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":800,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
-  setting226,
+]
+
+const options109: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
   setting160,
   setting161,
   setting162,
+  setting137,
+  setting99,
   setting163,
+  setting107,
+  setting108,
   setting164,
+]
+
+const options110: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
   setting165,
   setting166,
   setting167,
+  setting99,
   setting168,
+  setting107,
   setting169,
-  setting170,
+  setting152,
 ]
 
-const options76: ReadonlyArray<Setting> = [
-  setting224,
+const options111: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting156,
+  setting79,
+  setting170,
   setting171,
   setting172,
+  setting99,
   setting173,
-  setting95,
-  setting74,
   setting174,
   setting175,
+  setting141,
+]
+
+const options112: ReadonlyArray<Setting> = [
+  setting262,
+  setting2,
+  setting79,
   setting176,
   setting177,
   setting178,
   setting179,
   setting180,
   setting181,
-  setting182,
-  setting225,
-]
-
-const options77: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting183,
-  setting184,
-  setting185,
-  setting186,
-  setting95,
-  setting114,
-  setting80,
-  setting187,
-  setting83,
-  setting188,
-  setting91,
-  setting135,
-  setting189,
-  setting190,
-  setting191,
-  setting192,
-  setting193,
-  setting194,
-  setting195,
-  setting196,
-  setting197,
-  setting198,
-  setting199,
-  setting200,
-  setting201,
-  setting202,
-  setting203,
-]
-
-const options78: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting87,
-  setting88,
-  setting82,
-  setting89,
-  setting90,
-  setting91,
-  setting92,
-]
-
-const options79: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting79,
-  setting80,
-  setting81,
-  setting82,
-  setting83,
-  setting84,
-  setting85,
-  setting86,
-]
-
-const options80: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting93,
-  setting94,
-  setting95,
-  setting96,
-  setting97,
-  setting82,
-  setting98,
-  setting99,
-  setting85,
-  setting100,
-]
-
-const options81: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting143,
-  setting144,
-  {"name":"filter.frequency","about":"Where it works, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.","isOptional":true,"takes":["number"],"usual":8000,"range":[1,20000],"unit":"Hz","command":"cut","line":"Where it works, in Hz. From 1 to 20000 Hz."},
-  setting226,
-  setting82,
-  setting89,
-  setting146,
-  setting147,
-  setting135,
-]
-
-const options82: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting101,
-  setting102,
-  setting103,
-  setting104,
-  setting82,
-  setting105,
-  setting90,
-  setting91,
-  setting106,
-]
-
-const options83: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting107,
-  setting108,
-  setting109,
-  setting110,
-  setting111,
   setting112,
-  setting113,
-  setting114,
-  setting80,
-  setting82,
-  setting115,
-  setting90,
-  setting116,
-  setting92,
+  setting182,
+  setting183,
 ]
 
-const options84: ReadonlyArray<Setting> = [
-  setting224,
+const options113: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting95,
+  setting79,
+  setting243,
 ]
 
-const options85: ReadonlyArray<Setting> = [
-  setting224,
+const options114: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting117,
-  setting118,
-  setting119,
-  setting120,
-  setting95,
-  setting82,
-  setting121,
-  setting122,
-  setting123,
-  setting124,
+  setting79,
+  setting245,
 ]
 
-const options86: ReadonlyArray<Setting> = [
-  setting224,
+const options115: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting125,
-  setting126,
-  setting127,
-  setting120,
-  setting95,
-  setting82,
-  setting128,
-  setting122,
-  setting123,
-  setting129,
+  setting79,
+  setting247,
+  setting248,
+  setting249,
+  setting112,
+  setting217,
+  setting250,
+  setting251,
+  setting252,
+  setting253,
 ]
 
-const options87: ReadonlyArray<Setting> = [
-  setting224,
+const options116: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting130,
-  setting131,
-  setting132,
-  setting133,
-  setting134,
-  setting83,
-  setting90,
-  setting123,
-  setting135,
+  setting79,
+  setting246,
 ]
 
-const options88: ReadonlyArray<Setting> = [
-  setting224,
+const options117: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting136,
-  setting137,
-  setting138,
-  setting139,
-  setting120,
-  setting82,
-  setting140,
-  setting141,
-  setting123,
-  setting142,
+  setting79,
+  setting242,
 ]
 
-const options89: ReadonlyArray<Setting> = [
-  setting224,
+const options118: ReadonlyArray<Setting> = [
+  setting262,
   setting2,
-  setting63,
-  setting205,
+  setting79,
+  setting244,
 ]
 
-const options90: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting207,
-]
-
-const options91: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting209,
-  setting210,
-  setting211,
-  setting95,
-  setting178,
-  setting212,
-  setting213,
-  setting214,
-  setting215,
-]
-
-const options92: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting208,
-]
-
-const options93: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting204,
-]
-
-const options94: ReadonlyArray<Setting> = [
-  setting224,
-  setting2,
-  setting63,
-  setting206,
-]
-
-const options95: ReadonlyArray<Setting> = [
+const options119: ReadonlyArray<Setting> = [
   {"name":"time","about":"Time between the echoes: seconds, or a note length such as `'8n'`, `'8.'` for dotted or `'8t'` for a triplet. From 0 to 5.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,5],"unit":"s","line":"Time between the echoes: seconds, or a note length such as `'8n'`, `'8.'` for dotted or `'8t'` for a triplet. From 0 to 5 s."},
   {"name":"feedback","about":"How much of each echo is repeated again. From 0 to 0.95.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,0.95]},
   {"name":"mix","about":"How much of the echo to hear. 0 is only the plain sound, 1 only the echo. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
 ]
 
-const options96: ReadonlyArray<Setting> = [
+const options120: ReadonlyArray<Setting> = [
   {"name":"decay","about":"Seconds until the room is silent. From 0.05 to 30. Without it, a larger `size` rings for longer.","isOptional":true,"takes":["number"],"range":[0.05,30],"unit":"s","line":"Seconds until the room is silent. From 0.05 to 30 s."},
   {"name":"size","about":"How large the room is. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"damp","about":"How much faster the highs fade than the lows, as with carpet and curtains. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1]},
@@ -1378,14 +1666,14 @@ const options96: ReadonlyArray<Setting> = [
   {"name":"preDelay","about":"Seconds before the room answers. A little keeps the sound itself clear. From 0 to 0.5.","isOptional":true,"takes":["number"],"usual":0,"range":[0,0.5],"unit":"s","line":"Seconds before the room answers. From 0 to 0.5 s."},
 ]
 
-const options97: ReadonlyArray<Setting> = [
+const options121: ReadonlyArray<Setting> = [
   {"name":"type","about":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency, and `'notch'` everything else. `'peaking'`, `'lowshelf'` and `'highshelf'` make a part of the sound louder or quieter by `gain`. `'allpass'` keeps everything and only delays some of it, for use next to the plain sound.","isOptional":true,"takes":["text"],"choices":["lowpass","highpass","bandpass","notch","allpass","peaking","lowshelf","highshelf"],"usual":"lowpass","line":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency, and `'notch'` everything else."},
   {"name":"frequency","about":"Where it works, in Hz. From 20 to 20000.","isOptional":true,"takes":["number"],"usual":1000,"range":[20,20000],"unit":"Hz","line":"Where it works, in Hz. From 20 to 20000 Hz."},
   {"name":"Q","about":"How much it boosts the sound just at the frequency, in decibels, for `'lowpass'` and `'highpass'`. For the others, how narrow it is, and 1 without it. The shelves do not use it. From 0 to 30. No boost without it.","isOptional":true,"takes":["number"],"range":[0,30],"unit":"dB","line":"How much it boosts the sound just at the frequency, in decibels, for `'lowpass'` and `'highpass'`. From 0 to 30 dB."},
   {"name":"gain","about":"How much louder, in decibels, for `'peaking'` and the shelves. From -40 to 40.","isOptional":true,"takes":["number"],"usual":0,"range":[-40,40],"unit":"dB","line":"How much louder, in decibels, for `'peaking'` and the shelves. From -40 to 40 dB."},
 ]
 
-const options98: ReadonlyArray<Setting> = [
+const options122: ReadonlyArray<Setting> = [
   {"name":"threshold","about":"The level it starts at, in decibels. From -120 to 0.","isOptional":true,"takes":["number"],"usual":-24,"range":[-120,0],"unit":"dB","line":"The level it starts at, in decibels. From -120 to 0 dB."},
   {"name":"ratio","about":"How strong it is. With 4, a sound 4 dB above the threshold comes out 1 dB above it. From 1 to 100.","isOptional":true,"takes":["number"],"usual":4,"range":[1,100],"unit":"dB","line":"How strong it is. From 1 to 100 dB."},
   {"name":"knee","about":"How gradually it starts around the threshold, in decibels. From 0 to 40.","isOptional":true,"takes":["number"],"usual":6,"range":[0,40],"unit":"dB","line":"How gradually it starts around the threshold, in decibels. From 0 to 40 dB."},
@@ -1394,36 +1682,36 @@ const options98: ReadonlyArray<Setting> = [
   {"name":"release","about":"Seconds it takes to let go again. From 0 to 5.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,5],"unit":"s","line":"Seconds it takes to let go again. From 0 to 5 s."},
 ]
 
-const options99: ReadonlyArray<Setting> = [
+const options123: ReadonlyArray<Setting> = [
   {"name":"low","about":"How much louder the lows get, below about 320 Hz, in decibels. From -40 to 40.","isOptional":true,"takes":["number"],"usual":0,"range":[-40,40],"unit":"dB","line":"How much louder the lows get, below about 320 Hz, in decibels. From -40 to 40 dB."},
   {"name":"mid","about":"How much louder the mids get, around 1000 Hz, in decibels. From -40 to 40.","isOptional":true,"takes":["number"],"usual":0,"range":[-40,40],"unit":"dB","line":"How much louder the mids get, around 1000 Hz, in decibels. From -40 to 40 dB."},
   {"name":"high","about":"How much louder the highs get, above about 3200 Hz, in decibels. From -40 to 40.","isOptional":true,"takes":["number"],"usual":0,"range":[-40,40],"unit":"dB","line":"How much louder the highs get, above about 3200 Hz, in decibels. From -40 to 40 dB."},
 ]
 
-const options100: ReadonlyArray<Setting> = [
+const options124: ReadonlyArray<Setting> = [
   {"name":"amount","about":"How much. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"mode","about":"`'soft'` rounds the peaks like a tube, `'hard'` cuts them off, and `'foldback'` folds them back, which is harsh and metallic.","isOptional":true,"takes":["text"],"choices":["soft","hard","foldback"],"usual":"soft"},
   {"name":"mix","about":"How much of the distorted sound to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
 ]
 
-const options101: ReadonlyArray<Setting> = [
+const options125: ReadonlyArray<Setting> = [
   {"name":"ceiling","about":"The loudest it can get, in decibels. From -60 to 0.","isOptional":true,"takes":["number"],"usual":-0.3,"range":[-60,0],"unit":"dB","line":"The loudest it can get, in decibels. From -60 to 0 dB."},
   {"name":"release","about":"Seconds it takes to let go again. From 0 to 5.","isOptional":true,"takes":["number"],"usual":0.1,"range":[0,5],"unit":"s","line":"Seconds it takes to let go again. From 0 to 5 s."},
 ]
 
-const options102: ReadonlyArray<Setting> = [
+const options126: ReadonlyArray<Setting> = [
   {"name":"bits","about":"How many bits are left. 8 is an old sampler, 4 hardly holds together. From 1 to 32.","isOptional":true,"takes":["number"],"usual":8,"range":[1,32]},
   {"name":"mix","about":"How much of the crushed sound to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1]},
 ]
 
-const options103: ReadonlyArray<Setting> = [
+const options127: ReadonlyArray<Setting> = [
   {"name":"rate","about":"How often the voices go back and forth, in times a second. From 0 to 50.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,50],"unit":"Hz","line":"How often the voices go back and forth, in times a second. From 0 to 50 Hz."},
   {"name":"depth","about":"How far they drift out of tune. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"mix","about":"How much of the voices to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"voices","about":"How many voices. More is thicker. From 2 to 4.","isOptional":true,"takes":["number"],"usual":3,"range":[2,4],"line":"How many voices. From 2 to 4."},
 ]
 
-const options104: ReadonlyArray<Setting> = [
+const options128: ReadonlyArray<Setting> = [
   {"name":"rate","about":"How often it goes back and forth, in times a second. From 0 to 50.","isOptional":true,"takes":["number"],"usual":1,"range":[0,50],"unit":"Hz","line":"How often it goes back and forth, in times a second. From 0 to 50 Hz."},
   {"name":"depth","about":"How far it moves. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"stages","about":"How many filters it has. More of them take more out of the sound. From 2 to 12.","isOptional":true,"takes":["number"],"usual":4,"range":[2,12],"line":"How many filters it has. From 2 to 12."},
@@ -1431,36 +1719,42 @@ const options104: ReadonlyArray<Setting> = [
   {"name":"mix","about":"How much of the moved sound to hear. The sweep is strongest at 0.5. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"line":"How much of the moved sound to hear. From 0 to 1."},
 ]
 
-const options105: ReadonlyArray<Setting> = [
+const options129: ReadonlyArray<Setting> = [
   {"name":"rate","about":"How often it goes back and forth, in times a second. From 0 to 50.","isOptional":true,"takes":["number"],"usual":0.25,"range":[0,50],"unit":"Hz","line":"How often it goes back and forth, in times a second. From 0 to 50 Hz."},
   {"name":"depth","about":"How far the copy drifts. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"feedback","about":"How metallic it sounds. From 0 to 0.95.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,0.95]},
   {"name":"mix","about":"How much of the copy to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
 ]
 
-const options106: ReadonlyArray<Setting> = [
+const options130: ReadonlyArray<Setting> = [
+  {"name":"speed","about":"How fast the speaker turns. From 0 to 1. 0 is 48 turns a minute, 1 is 400.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"line":"How fast the speaker turns. From 0 to 1."},
+  {"name":"depth","about":"How much softer and duller it gets when it points away. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
+  {"name":"mix","about":"How much of the speaker to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1]},
+]
+
+const options131: ReadonlyArray<Setting> = [
   {"name":"width","about":"How wide. 0 puts everything in the middle, 1 changes nothing, 2 is as wide as it gets. From 0 to 2.","isOptional":true,"takes":["number"],"usual":1,"range":[0,2]},
 ]
 
-const options107: ReadonlyArray<Setting> = [
+const options132: ReadonlyArray<Setting> = [
   {"name":"threshold","about":"Sound below this level is turned down, in decibels. From -120 to 0.","isOptional":true,"takes":["number"],"usual":-40,"range":[-120,0],"unit":"dB","line":"Sound below this level is turned down, in decibels. From -120 to 0 dB."},
   {"name":"ratio","about":"How strongly. With 10, a sound 1 dB below the threshold comes out 10 dB below it. From 1 to 100.","isOptional":true,"takes":["number"],"usual":10,"range":[1,100],"unit":"dB","line":"How strongly. From 1 to 100 dB."},
   {"name":"attack","about":"Seconds it takes to open when the sound gets loud. From 0 to 5.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,5],"unit":"s","line":"Seconds it takes to open when the sound gets loud. From 0 to 5 s."},
   {"name":"release","about":"Seconds it takes to close afterwards. From 0 to 5.","isOptional":true,"takes":["number"],"usual":0.05,"range":[0,5],"unit":"s","line":"Seconds it takes to close afterwards. From 0 to 5 s."},
 ]
 
-const options108: ReadonlyArray<Setting> = [
+const options133: ReadonlyArray<Setting> = [
   {"name":"drive","about":"How hard it is pushed. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1]},
   {"name":"mix","about":"How much of the saturated sound to hear. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
 ]
 
-const options109: ReadonlyArray<Setting> = [
+const options134: ReadonlyArray<Setting> = [
   {"name":"rate","about":"How often it goes from side to side and back, in times a second. From 0 to 50.","isOptional":true,"takes":["number"],"usual":1,"range":[0,50],"unit":"Hz","line":"How often it goes from side to side and back, in times a second. From 0 to 50 Hz."},
   {"name":"depth","about":"How far it goes. 1 reaches both sides. From 0 to 1.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},
   {"name":"shape","about":"`'sine'` slows down at the sides, `'triangle'` moves evenly.","isOptional":true,"takes":["text"],"choices":["sine","triangle"],"usual":"sine"},
 ]
 
-const options110: ReadonlyArray<Setting> = [
+const options135: ReadonlyArray<Setting> = [
   {"name":"sigma","about":"How quickly it turns. 0 or more.","isOptional":true,"takes":["number"],"usual":10},
   {"name":"rho","about":"How wild it is. Below 24.7 it settles in one place. 0 or more.","isOptional":true,"takes":["number"],"usual":28,"line":"How wild it is."},
   {"name":"beta","about":"How flat its loops are. 0 or more.","isOptional":true,"takes":["number"],"usual":2.6666666666666665},
@@ -1475,51 +1769,63 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"hardcore","name":"hardcore","kind":"instrument","group":"Drums and samples","others":["KickHardcore"],"what":"A harder and shorter kick than `hardstyle`.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hardcore('x*4')"],"plays":"hits","live":"hardcore","uses":0,"related":["KickHardcore","hardstyle",".drive"],"options":options5},
   {"id":"snare","name":"snare","kind":"instrument","group":"Drums and samples","others":["Snare"],"what":"A snare.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":[2,"- x - x","~ x ~ x","x*16",4,"x*4"],"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["snare('x*4')","snare(2).room(0.4)","snare(2).punch()"],"plays":"hits","live":"snare","uses":26,"related":["Snare",".model"],"options":options6},
   {"id":"snare909","name":"snare909","kind":"instrument","group":"Drums and samples","others":["Snare909"],"what":"A snare with a lot of rattle, like a TR-909.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["snare909('x*4')"],"plays":"hits","live":"snare909","uses":0,"related":["Snare909",".toneDecay",".noiseDecay",".toneNoiseRatio"],"options":options7},
-  {"id":"clap","name":"clap","kind":"instrument","group":"Drums and samples","others":["Clap909"],"what":"A clap.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":["~ x ~ x"],"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["clap('x*4')"],"plays":"hits","live":"clap","uses":1,"related":["Clap909",".tone",".layer"],"options":options8},
-  {"id":"hat","name":"hat","kind":"instrument","group":"Drums and samples","others":["HiHat"],"what":"A closed hi-hat.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":["x*8",8,16,"x*16",4,"x*16?"],"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat('x*4')","hat('x*8').vol(0.3)","hat('x*16').vol('.8 .3 .5 .3')"],"plays":"hits","live":"hat","uses":41,"related":["HiHat",".vol",".model"],"options":options9},
-  {"id":"hat808","name":"hat808","kind":"instrument","group":"Drums and samples","others":["Hihat808"],"what":"A closed hi-hat like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat808('x*4')"],"plays":"hits","live":"hat808","uses":0,"related":["Hihat808"],"options":options9},
-  {"id":"ohat","name":"ohat","kind":"instrument","group":"Drums and samples","others":["HihatOpen808"],"what":"An open hi-hat like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ohat('x*4')","ohat().hits(14).chokeGroup('hats')"],"plays":"hits","live":"ohat","uses":1,"related":["HihatOpen808"],"options":options10},
-  {"id":"hat909","name":"hat909","kind":"instrument","group":"Drums and samples","others":["Hihat909"],"what":"A closed hi-hat like a TR-909.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat909('x*4')"],"plays":"hits","live":"hat909","uses":0,"related":["Hihat909"],"options":options11},
-  {"id":"ohat909","name":"ohat909","kind":"instrument","group":"Drums and samples","others":["HihatOpen909"],"what":"An open hi-hat like a TR-909.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ohat909('x*4')"],"plays":"hits","live":"ohat909","uses":0,"related":["HihatOpen909"],"options":options12},
-  {"id":"crash","name":"crash","kind":"instrument","group":"Drums and samples","others":["Crash"],"what":"A crash cymbal, for the first beat of a part.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["crash('x*4')"],"plays":"hits","live":"crash","uses":0,"related":["Crash"],"options":options13},
-  {"id":"ride","name":"ride","kind":"instrument","group":"Drums and samples","others":["Ride"],"what":"A ride cymbal.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ride('x*4')"],"plays":"hits","live":"ride","uses":0,"related":["Ride",".bell"],"options":options14},
-  {"id":"tom","name":"tom","kind":"instrument","group":"Drums and samples","others":["Tom"],"what":"A tom, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tom('x*4')"],"plays":"hits","live":"tom","uses":0,"related":["Tom",".pitchFrom"],"options":options15},
-  {"id":"conga","name":"conga","kind":"instrument","group":"Drums and samples","others":["Conga"],"what":"A conga like a TR-808, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["conga('x*4')"],"plays":"hits","live":"conga","uses":0,"related":["Conga",".pitchFrom"],"options":options16},
-  {"id":"rim","name":"rim","kind":"instrument","group":"Drums and samples","others":["Rimshot"],"what":"The edge of a snare, hit by a stick.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["rim('x*4')"],"plays":"hits","live":"rim","uses":0,"related":["Rimshot"],"options":options17},
-  {"id":"shaker","name":"shaker","kind":"instrument","group":"Drums and samples","others":["Shaker"],"what":"A shaker.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["shaker('x*4')"],"plays":"hits","live":"shaker","uses":0,"related":["Shaker"],"options":options18},
-  {"id":"tamb","name":"tamb","kind":"instrument","group":"Drums and samples","others":["Tambourine"],"what":"A tambourine.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tamb('x*4')"],"plays":"hits","live":"tamb","uses":0,"related":["Tambourine"],"options":options19},
-  {"id":"cowbell","name":"cowbell","kind":"instrument","group":"Drums and samples","others":["Cowbell808"],"what":"A cowbell like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["cowbell('x*4')"],"plays":"hits","live":"cowbell","uses":0,"related":["Cowbell808",".q",".tone"],"options":options20},
-  {"id":"sample","name":"sample","kind":"instrument","group":"Drums and samples","others":["Sample"],"what":"A sound file: its path, then what it plays.","places":["line"],"songs":["live"],"takes":[{"name":"path","about":"The file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text"],"text":"free","line":"The file, from the folder the song is in."},{"name":"what","about":"Its hits as text. Once a bar without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its hits as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sample('loop.wav', 'x x')"],"plays":"hits","live":"sample","uses":0,"related":["Sample",".rate",".fit",".keyLock",".loop",".res",".chunk"],"options":options21},
-  {"id":"bass","name":"bass","kind":"instrument","group":"Melodic instruments","others":["Bass303"],"what":"An acid bass like a TB-303.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2*8","a2","a2 - - a2 - - c3 -","a2 - - a2","a2 - c3 e3","a2 ~ c3 [a2 e3]"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bass('a2 ~ c3 [a2 e3]')","bass().play('a2 ~ c3 [a2 e3]')","bass('a2*8').cut(500)"],"plays":"notes","live":"bass","uses":48,"related":["Bass303","bass.cutoff","bass.filter","bass.resonance","bass.accent","bass.slide",".wave",".envDepth"],"options":options22},
-  {"id":"bass808","name":"bass808","kind":"instrument","group":"Melodic instruments","others":["Bass808"],"what":"The long, deep bass of an 808 kick, as notes.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bass808('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"bass808","uses":0,"related":["Bass808",".pitchFrom"],"options":options23},
-  {"id":"reese","name":"reese","kind":"instrument","group":"Melodic instruments","others":["Reese"],"what":"A dark bass of two saws that beat against each other.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["reese('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"reese","uses":0,"related":["Reese",".sub",".detune"],"options":options24},
-  {"id":"donk","name":"donk","kind":"instrument","group":"Melodic instruments","others":["Donk"],"what":"A short, hollow knock for offbeats.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["donk('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"donk","uses":0,"related":["Donk",".modIndex",".feedback",".touch"],"options":options25},
-  {"id":"hoover","name":"hoover","kind":"instrument","group":"Melodic instruments","others":["Hoover"],"what":"The growling lead of early rave, which falls into its note.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hoover('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"hoover","uses":0,"related":["Hoover",".sub",".detune"],"options":options26},
-  {"id":"synclead","name":"synclead","kind":"instrument","group":"Melodic instruments","others":["SyncLead"],"what":"A tearing lead whose overtones sweep down.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["synclead('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"synclead","uses":0,"related":["SyncLead",".sync",".syncAttack",".syncDecay",".syncSustain",".syncRelease",".detune"],"options":options27},
-  {"id":"piano","name":"piano","kind":"instrument","group":"Melodic instruments","others":["Piano"],"what":"A bright, short piano, as in house.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["piano('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"piano","uses":0,"related":["Piano",".touch"],"options":options28},
-  {"id":"bowed","name":"bowed","kind":"instrument","group":"Melodic instruments","others":["Bowed"],"what":"A string under a bow: violin, viola, cello or double bass.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bowed('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"bowed","uses":0,"related":["Bowed",".sound",".pressure",".position",".touch",".brightness"],"options":options29},
-  {"id":"blown","name":"blown","kind":"instrument","group":"Melodic instruments","others":["Blown"],"what":"A pipe that is blown: flute or clarinet.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["blown('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"blown","uses":0,"related":["Blown","blown.sound",".breath",".air",".brightness"],"options":options30},
-  {"id":"rain","name":"rain","kind":"instrument","group":"Melodic instruments","others":["Rain"],"what":"Rain, from single drops to a downpour.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["rain('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"rain","uses":0,"related":["Rain",".density",".spread",".ring",".brightness"],"options":options31},
-  {"id":"stringmachine","name":"stringmachine","kind":"instrument","group":"Melodic instruments","others":["StringMachine"],"what":"The shimmering strings of a 1970s keyboard, for chords.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["stringmachine('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"stringmachine","uses":0,"related":["StringMachine",".cello",".viola",".violin",".ensemble"],"options":options32},
-  {"id":"noise","name":"noise","kind":"instrument","group":"Melodic instruments","others":["Noise"],"what":"Noise through a filter, for risers and sweeps.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["noise('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"noise","uses":0,"related":["Noise",".filterType"],"options":options33},
-  {"id":"synth","name":"synth","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a saw wave.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["c3","a4 c5","c4","a3 ~","a2 c3 e3 g3","a4 ~ ~ ~"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["synth('a2 ~ c3 [a2 e3]')","synth('a2 c3 e3 g3').oct(1)","synth('a4 ~ ~ ~').echo('8.', 0.5)"],"plays":"notes","live":"synth","uses":22,"related":["Synth",".frequency",".filterType","synth.wave"],"options":options34},
-  {"id":"square","name":"square","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a square wave: hollow.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["square('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"square","uses":0,"related":["Synth",".frequency",".filterType","synth.wave"],"options":options34},
-  {"id":"tri","name":"tri","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a triangle wave: soft.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3 - c4 -","a3 c4 e4 g4","a3 b3 c#4 d4","a3 c4 e4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tri('a2 ~ c3 [a2 e3]')","tri('a3 c4 e4 g4').palindrome()","tri('a3 c4 e4 g4').augment(4)"],"plays":"notes","live":"tri","uses":7,"related":["Synth","synth.wave"],"options":options34},
-  {"id":"sine","name":"sine","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a sine wave: pure.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":[0.1],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sine('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"sine","uses":1,"related":["Synth"],"options":options34},
-  {"id":"sub","name":"sub","kind":"instrument","group":"Melodic instruments","others":["SubSynth"],"what":"A thicker synth with detuned waves.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sub('a2 ~ c3 [a2 e3]')","sub('a2').unison(4)","sub('a2').unison(2).detune(15)"],"plays":"notes","live":"sub","uses":3,"related":["SubSynth","sub.unison","sub.detune",".filterAttack",".filterDecay",".filterSustain",".filterRelease","sub.envDepth"],"options":options35},
-  {"id":"fm","name":"fm","kind":"instrument","group":"Melodic instruments","others":["FMSynth"],"what":"A glassy or metallic FM synth.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2*4","a3","a3*4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["fm('a2 ~ c3 [a2 e3]')","fm('a2*4').set({ modIndex: '1 4 8 2' })","fm('a3').ratio(2)"],"plays":"notes","live":"fm","uses":7,"related":["FMSynth","fm.ratio","fm.modIndex","fm.feedback","fm.touch",".modAttack",".modDecay",".modSustain"],"options":options36},
-  {"id":"fm6","name":"fm6","kind":"instrument","group":"Melodic instruments","others":["FM6"],"what":"Six waves that bend each other, like a DX7: pianos, bells, basses and brass.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2","a2*4","a3 - c4 -","c4 e4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["fm6('a2 ~ c3 [a2 e3]')","fm6('a3 - c4 -').sound('bell')","fm6('a2').algorithm(1)"],"plays":"notes","live":"fm6","uses":8,"related":["FM6","fm6.sound","fm6.algorithm","fm6.modIndex","fm6.feedback","fm6.touch","fm6.pitchFrom","fm6.pitchFall"],"options":options37},
-  {"id":"supersaw","name":"supersaw","kind":"instrument","group":"Melodic instruments","others":["SuperSaw"],"what":"A wide stack of saws.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3 c4 e4 c4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["supersaw('a2 ~ c3 [a2 e3]')","supersaw('a3 c4 e4 c4').layer(sub().octave(-1))"],"plays":"notes","live":"supersaw","uses":1,"related":["SuperSaw"],"options":options38},
-  {"id":"pad","name":"pad","kind":"instrument","group":"Melodic instruments","others":["Pad"],"what":"Slow, soft chords.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["pad('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"pad","uses":2,"related":["Pad"],"options":options39},
+  {"id":"snare808","name":"snare808","kind":"instrument","group":"Drums and samples","others":["Snare808"],"what":"A snare like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["snare808('x*4')"],"plays":"hits","live":"snare808","uses":0,"related":["Snare808",".snappy",".brightness"],"options":options8},
+  {"id":"clap","name":"clap","kind":"instrument","group":"Drums and samples","others":["Clap909"],"what":"A clap.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":["~ x ~ x"],"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["clap('x*4')"],"plays":"hits","live":"clap","uses":1,"related":["Clap909",".tone",".layer"],"options":options9},
+  {"id":"clap808","name":"clap808","kind":"instrument","group":"Drums and samples","others":["Clap808"],"what":"A clap like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["clap808('x*4')"],"plays":"hits","live":"clap808","uses":0,"related":["Clap808"],"options":options10},
+  {"id":"hat","name":"hat","kind":"instrument","group":"Drums and samples","others":["HiHat"],"what":"A closed hi-hat.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":["x*8",8,16,"x*16",4,"x*16?"],"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat('x*4')","hat('x*8').vol(0.3)","hat('x*16').vol('.8 .3 .5 .3')"],"plays":"hits","live":"hat","uses":41,"related":["HiHat",".vol",".model"],"options":options11},
+  {"id":"hat808","name":"hat808","kind":"instrument","group":"Drums and samples","others":["Hihat808"],"what":"A closed hi-hat like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat808('x*4')"],"plays":"hits","live":"hat808","uses":0,"related":["Hihat808"],"options":options11},
+  {"id":"ohat","name":"ohat","kind":"instrument","group":"Drums and samples","others":["HihatOpen808"],"what":"An open hi-hat like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ohat('x*4')","ohat().hits(14).chokeGroup('hats')"],"plays":"hits","live":"ohat","uses":1,"related":["HihatOpen808"],"options":options12},
+  {"id":"hat909","name":"hat909","kind":"instrument","group":"Drums and samples","others":["Hihat909"],"what":"A closed hi-hat like a TR-909.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hat909('x*4')"],"plays":"hits","live":"hat909","uses":0,"related":["Hihat909"],"options":options13},
+  {"id":"ohat909","name":"ohat909","kind":"instrument","group":"Drums and samples","others":["HihatOpen909"],"what":"An open hi-hat like a TR-909.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ohat909('x*4')"],"plays":"hits","live":"ohat909","uses":0,"related":["HihatOpen909"],"options":options14},
+  {"id":"crash","name":"crash","kind":"instrument","group":"Drums and samples","others":["Crash"],"what":"A crash cymbal, for the first beat of a part.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["crash('x*4')"],"plays":"hits","live":"crash","uses":0,"related":["Crash"],"options":options15},
+  {"id":"cymbal","name":"cymbal","kind":"instrument","group":"Drums and samples","others":["Cymbal808"],"what":"A cymbal like a TR-808, which rings for long.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["cymbal('x*4')"],"plays":"hits","live":"cymbal","uses":0,"related":["Cymbal808",".brightness"],"options":options16},
+  {"id":"ride","name":"ride","kind":"instrument","group":"Drums and samples","others":["Ride"],"what":"A ride cymbal.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["ride('x*4')"],"plays":"hits","live":"ride","uses":0,"related":["Ride",".bell"],"options":options17},
+  {"id":"tom","name":"tom","kind":"instrument","group":"Drums and samples","others":["Tom"],"what":"A tom, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tom('x*4')"],"plays":"hits","live":"tom","uses":0,"related":["Tom",".pitchFrom"],"options":options18},
+  {"id":"tom808","name":"tom808","kind":"instrument","group":"Drums and samples","others":["Tom808"],"what":"A low, middle or high tom like a TR-808, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tom808('x*4')"],"plays":"hits","live":"tom808","uses":0,"related":["Tom808",".sound",".pitchFrom"],"options":options19},
+  {"id":"conga","name":"conga","kind":"instrument","group":"Drums and samples","others":["Conga"],"what":"A conga like a TR-808, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["conga('x*4')"],"plays":"hits","live":"conga","uses":0,"related":["Conga",".pitchFrom"],"options":options20},
+  {"id":"conga808","name":"conga808","kind":"instrument","group":"Drums and samples","others":["Conga808"],"what":"A low, middle or high conga like a TR-808, which plays notes too.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["conga808('x*4')"],"plays":"hits","live":"conga808","uses":0,"related":["Conga808",".sound"],"options":options21},
+  {"id":"rim","name":"rim","kind":"instrument","group":"Drums and samples","others":["Rimshot"],"what":"The edge of a snare, hit by a stick.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["rim('x*4')"],"plays":"hits","live":"rim","uses":0,"related":["Rimshot"],"options":options22},
+  {"id":"rim808","name":"rim808","kind":"instrument","group":"Drums and samples","others":["Rimshot808"],"what":"The same like a TR-808: a short, hard click.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["rim808('x*4')"],"plays":"hits","live":"rim808","uses":0,"related":["Rimshot808"],"options":options23},
+  {"id":"claves","name":"claves","kind":"instrument","group":"Drums and samples","others":["Claves808"],"what":"Two sticks of wood hit together, like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["claves('x*4')"],"plays":"hits","live":"claves","uses":0,"related":["Claves808"],"options":options24},
+  {"id":"maracas","name":"maracas","kind":"instrument","group":"Drums and samples","others":["Maracas808"],"what":"Maracas like a TR-808: a very short hiss.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["maracas('x*4')"],"plays":"hits","live":"maracas","uses":0,"related":["Maracas808"],"options":options25},
+  {"id":"shaker","name":"shaker","kind":"instrument","group":"Drums and samples","others":["Shaker"],"what":"A shaker.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["shaker('x*4')"],"plays":"hits","live":"shaker","uses":0,"related":["Shaker"],"options":options26},
+  {"id":"tamb","name":"tamb","kind":"instrument","group":"Drums and samples","others":["Tambourine"],"what":"A tambourine.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tamb('x*4')"],"plays":"hits","live":"tamb","uses":0,"related":["Tambourine"],"options":options27},
+  {"id":"cowbell","name":"cowbell","kind":"instrument","group":"Drums and samples","others":["Cowbell808"],"what":"A cowbell like a TR-808.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its hits as text, or how many to spread over the bar. Its usual pattern without it.","isOptional":true,"takes":["text","number","list","function"],"text":"notation","isWhole":true,"line":"Its hits as text, or how many to spread over the bar."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["cowbell('x*4')"],"plays":"hits","live":"cowbell","uses":0,"related":["Cowbell808",".q",".tone"],"options":options28},
+  {"id":"sample","name":"sample","kind":"instrument","group":"Drums and samples","others":["Sample"],"what":"A sound file: its path, then what it plays.","places":["line"],"songs":["live"],"takes":[{"name":"path","about":"The file, from the folder the song is in. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text"],"text":"free","line":"The file, from the folder the song is in."},{"name":"what","about":"Its hits as text. Once a bar without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its hits as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sample('loop.wav', 'x x')"],"plays":"hits","live":"sample","uses":0,"related":["Sample",".rate",".fit",".keyLock",".loop",".res",".chunk"],"options":options29},
+  {"id":"bass","name":"bass","kind":"instrument","group":"Melodic instruments","others":["Bass303"],"what":"An acid bass like a TB-303.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2*8","a2","a2 - - a2 - - c3 -","a2 - - a2","a2 - c3 e3","a2 ~ c3 [a2 e3]"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bass('a2 ~ c3 [a2 e3]')","bass().play('a2 ~ c3 [a2 e3]')","bass('a2*8').cut(500)"],"plays":"notes","live":"bass","uses":48,"related":["Bass303","bass.cutoff","bass.filter","bass.resonance","bass.accent","bass.slide",".wave",".filterType"],"options":options30},
+  {"id":"bass808","name":"bass808","kind":"instrument","group":"Melodic instruments","others":["Bass808"],"what":"The long, deep bass of an 808 kick, as notes.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bass808('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"bass808","uses":0,"related":["Bass808"],"options":options31},
+  {"id":"reese","name":"reese","kind":"instrument","group":"Melodic instruments","others":["Reese"],"what":"A dark bass of two saws that beat against each other.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["reese('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"reese","uses":0,"related":["Reese",".sub",".detune"],"options":options32},
+  {"id":"donk","name":"donk","kind":"instrument","group":"Melodic instruments","others":["Donk"],"what":"A short, hollow knock for offbeats.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["donk('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"donk","uses":0,"related":["Donk",".modIndex",".feedback",".touch"],"options":options33},
+  {"id":"hoover","name":"hoover","kind":"instrument","group":"Melodic instruments","others":["Hoover"],"what":"The growling lead of early rave, which falls into its note.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["hoover('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"hoover","uses":0,"related":["Hoover",".sub",".detune"],"options":options34},
+  {"id":"synclead","name":"synclead","kind":"instrument","group":"Melodic instruments","others":["SyncLead"],"what":"A tearing lead whose overtones sweep down.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["synclead('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"synclead","uses":0,"related":["SyncLead",".sync",".syncAttack",".syncDecay",".syncSustain",".syncRelease",".detune"],"options":options35},
+  {"id":"piano","name":"piano","kind":"instrument","group":"Melodic instruments","others":["Piano"],"what":"A bright, short piano, as in house.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["piano('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"piano","uses":0,"related":["Piano",".touch"],"options":options36},
+  {"id":"bowed","name":"bowed","kind":"instrument","group":"Melodic instruments","others":["Bowed"],"what":"A string under a bow: violin, viola, cello or double bass.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["bowed('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"bowed","uses":0,"related":["Bowed","bowed.sound",".pressure",".position",".brightness",".touch"],"options":options37},
+  {"id":"blown","name":"blown","kind":"instrument","group":"Melodic instruments","others":["Blown"],"what":"A pipe that is blown: flute or clarinet.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["blown('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"blown","uses":0,"related":["Blown","blown.sound",".breath",".air"],"options":options38},
+  {"id":"rain","name":"rain","kind":"instrument","group":"Melodic instruments","others":["Rain"],"what":"Rain, from single drops to a downpour.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["rain('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"rain","uses":0,"related":["Rain",".density",".spread",".ring"],"options":options39},
+  {"id":"stringmachine","name":"stringmachine","kind":"instrument","group":"Melodic instruments","others":["StringMachine"],"what":"The shimmering strings of a 1970s keyboard, for chords.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["stringmachine('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"stringmachine","uses":0,"related":["StringMachine",".cello",".viola",".violin",".ensemble"],"options":options40},
+  {"id":"wind","name":"wind","kind":"instrument","group":"Melodic instruments","others":["Wind"],"what":"Wind in gusts, from a rush to a whistle.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["wind('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"wind","uses":0,"related":["Wind",".gusts",".whistle",".decay",".pace"],"options":options41},
+  {"id":"swarm","name":"swarm","kind":"instrument","group":"Melodic instruments","others":["Swarm"],"what":"Eight saws that wander around the pitch, like bees.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["swarm('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"swarm","uses":0,"related":["Swarm",".spread",".pace"],"options":options42},
+  {"id":"folded","name":"folded","kind":"instrument","group":"Melodic instruments","others":["Folded"],"what":"A wave that folds back on itself: round to metallic.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["folded('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"folded","uses":0,"related":["Folded",".fold",".lean",".sweep"],"options":options43},
+  {"id":"mallet","name":"mallet","kind":"instrument","group":"Melodic instruments","others":["Mallet"],"what":"A struck bar: marimba, vibraphone or glockenspiel.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["mallet('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"mallet","uses":0,"related":["Mallet",".position",".ring","mallet.sound",".hardness",".motor",".decay",".pace"],"options":options44},
+  {"id":"noise","name":"noise","kind":"instrument","group":"Melodic instruments","others":["Noise"],"what":"Noise through a filter, for risers and sweeps.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["noise('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"noise","uses":0,"related":["Noise","noise.filterType"],"options":options45},
+  {"id":"synth","name":"synth","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a saw wave.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["c3","a4 c5","c4","a3 ~","a2 c3 e3 g3","a4 ~ ~ ~"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["synth('a2 ~ c3 [a2 e3]')","synth('a2 c3 e3 g3').oct(1)","synth('a4 ~ ~ ~').echo('8.', 0.5)"],"plays":"notes","live":"synth","uses":22,"related":["Synth",".frequency","noise.filterType","synth.wave"],"options":options46},
+  {"id":"square","name":"square","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a square wave: hollow.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["square('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"square","uses":0,"related":["Synth",".frequency","noise.filterType","synth.wave"],"options":options46},
+  {"id":"tri","name":"tri","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a triangle wave: soft.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3 - c4 -","a3 c4 e4 g4","a3 b3 c#4 d4","a3 c4 e4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["tri('a2 ~ c3 [a2 e3]')","tri('a3 c4 e4 g4').palindrome()","tri('a3 c4 e4 g4').augment(4)"],"plays":"notes","live":"tri","uses":7,"related":["Synth","synth.wave"],"options":options46},
+  {"id":"sine","name":"sine","kind":"instrument","group":"Melodic instruments","others":["Synth"],"what":"A plain synth with a sine wave: pure.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":[0.1],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sine('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"sine","uses":1,"related":["Synth"],"options":options46},
+  {"id":"sub","name":"sub","kind":"instrument","group":"Melodic instruments","others":["SubSynth"],"what":"A thicker synth with detuned waves.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sub('a2 ~ c3 [a2 e3]')","sub('a2').unison(4)","sub('a2').unison(2).detune(15)"],"plays":"notes","live":"sub","uses":3,"related":["SubSynth","sub.unison","sub.detune",".filterAttack",".filterDecay",".filterSustain",".filterRelease","sub.envDepth"],"options":options47},
+  {"id":"fm","name":"fm","kind":"instrument","group":"Melodic instruments","others":["FMSynth"],"what":"A glassy or metallic FM synth.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2*4","a3","a3*4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["fm('a2 ~ c3 [a2 e3]')","fm('a2*4').set({ modIndex: '1 4 8 2' })","fm('a3').ratio(2)"],"plays":"notes","live":"fm","uses":7,"related":["FMSynth","fm.ratio","fm.modIndex","fm.feedback","fm.touch",".modAttack",".modDecay",".modSustain"],"options":options48},
+  {"id":"fm6","name":"fm6","kind":"instrument","group":"Melodic instruments","others":["FM6"],"what":"Six waves that bend each other, like a DX7: pianos, bells, basses and brass.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a2","a2*4","a3 - c4 -","c4 e4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["fm6('a2 ~ c3 [a2 e3]')","fm6('a3 - c4 -').sound('bell')","fm6('a2').algorithm(1)"],"plays":"notes","live":"fm6","uses":8,"related":["FM6","fm6.sound","fm6.algorithm","fm6.modIndex","fm6.feedback","fm6.touch","fm6.pitchFrom","fm6.pitchFall"],"options":options49},
+  {"id":"supersaw","name":"supersaw","kind":"instrument","group":"Melodic instruments","others":["SuperSaw"],"what":"A wide stack of saws.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3 c4 e4 c4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["supersaw('a2 ~ c3 [a2 e3]')","supersaw('a3 c4 e4 c4').layer(sub().octave(-1))"],"plays":"notes","live":"supersaw","uses":1,"related":["SuperSaw"],"options":options50},
+  {"id":"pad","name":"pad","kind":"instrument","group":"Melodic instruments","others":["Pad"],"what":"Slow, soft chords.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["pad('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"pad","uses":2,"related":["Pad"],"options":options51},
   {"id":"pluck","name":"pluck","kind":"instrument","group":"Melodic instruments","others":["Pluck"],"what":"A plucked string.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["pluck('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"pluck","uses":0,"related":["Pluck"]},
-  {"id":"wub","name":"wub","kind":"instrument","group":"Melodic instruments","others":["WobbleBass"],"what":"A bass whose filter goes up and down, twice a beat.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["wub('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"wub","uses":0,"related":["WobbleBass"],"options":options40},
-  {"id":"stab","name":"stab","kind":"instrument","group":"Melodic instruments","others":["Stab"],"what":"A short, bright chord sound.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["stab('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"stab","uses":0,"related":["Stab"],"options":options41},
-  {"id":"morph","name":"morph","kind":"instrument","group":"Melodic instruments","others":["WavetableSynth"],"what":"A wave that slowly turns into others.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["morph('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"morph","uses":0,"related":["WavetableSynth"],"options":options42},
-  {"id":"lead","name":"lead","kind":"instrument","group":"Melodic instruments","others":["DX7Lead"],"what":"A hard digital lead.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["lead('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"lead","uses":2,"related":["DX7Lead",".modIndex",".modAttack",".modDecay",".modSustain",".modRelease",".ratio","lead.feedback"],"options":options43},
+  {"id":"wub","name":"wub","kind":"instrument","group":"Melodic instruments","others":["WobbleBass"],"what":"A bass whose filter goes up and down, twice a beat.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["wub('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"wub","uses":0,"related":["WobbleBass"],"options":options52},
+  {"id":"stab","name":"stab","kind":"instrument","group":"Melodic instruments","others":["Stab"],"what":"A short, bright chord sound.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["stab('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"stab","uses":0,"related":["Stab"],"options":options53},
+  {"id":"morph","name":"morph","kind":"instrument","group":"Melodic instruments","others":["WavetableSynth"],"what":"A wave that slowly turns into others.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["morph('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"morph","uses":0,"related":["WavetableSynth"],"options":options54},
+  {"id":"lead","name":"lead","kind":"instrument","group":"Melodic instruments","others":["DX7Lead"],"what":"A hard digital lead.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["lead('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"lead","uses":2,"related":["DX7Lead",".modIndex",".modAttack",".modDecay",".modSustain",".modRelease",".ratio","lead.feedback"],"options":options55},
   {"id":"keys","name":"keys","kind":"instrument","group":"Melodic instruments","others":["Rhodes"],"what":"An electric piano, like a Rhodes.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["keys('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"keys","uses":0,"related":["Rhodes","wurli"]},
   {"id":"wurli","name":"wurli","kind":"instrument","group":"Melodic instruments","others":["Wurlitzer"],"what":"An electric piano with more bite than `keys`, like a Wurlitzer.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["wurli('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"wurli","uses":0,"related":["Wurlitzer","keys"]},
   {"id":"clav","name":"clav","kind":"instrument","group":"Melodic instruments","others":["Clavinet"],"what":"A funky string keyboard, like a Clavinet.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["clav('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"clav","uses":0,"related":["Clavinet"]},
-  {"id":"organ","name":"organ","kind":"instrument","group":"Melodic instruments","others":["Hammond"],"what":"An organ with drawbars, like a Hammond.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["organ('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"organ","uses":0,"related":["Hammond"]},
+  {"id":"organ","name":"organ","kind":"instrument","group":"Melodic instruments","others":["Hammond"],"what":"An organ with drawbars, like a Hammond.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3 c4 e4"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["organ('a2 ~ c3 [a2 e3]')","organ('a3 c4 e4').rotary(0.2)"],"plays":"notes","live":"organ","uses":1,"related":["Hammond"]},
   {"id":"string","name":"string","kind":"instrument","group":"Melodic instruments","others":["KarplusSynth"],"what":"A string plucked in the middle: soft.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["string('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"string","uses":0,"related":["KarplusSynth"]},
   {"id":"guitar","name":"guitar","kind":"instrument","group":"Melodic instruments","others":["Guitar"],"what":"An electric guitar.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["guitar('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"guitar","uses":0,"related":["Guitar"]},
   {"id":"acoustic","name":"acoustic","kind":"instrument","group":"Melodic instruments","others":["AcousticGuitar"],"what":"An acoustic guitar.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["acoustic('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"acoustic","uses":0,"related":["AcousticGuitar"]},
@@ -1528,10 +1834,10 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"trombone","name":"trombone","kind":"instrument","group":"Melodic instruments","others":["Trombone"],"what":"A trombone.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["trombone('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"trombone","uses":0,"related":["Trombone"]},
   {"id":"horn","name":"horn","kind":"instrument","group":"Melodic instruments","others":["FrenchHorn"],"what":"A French horn.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["horn('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"horn","uses":0,"related":["FrenchHorn"]},
   {"id":"flugel","name":"flugel","kind":"instrument","group":"Melodic instruments","others":["Flugelhorn"],"what":"A flugelhorn: a softer trumpet.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["flugel('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"flugel","uses":0,"related":["Flugelhorn"]},
-  {"id":"sax","name":"sax","kind":"instrument","group":"Melodic instruments","others":["Sax"],"what":"A saxophone.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sax('a2 ~ c3 [a2 e3]')","sax('a3').hall(0.4)","sax('a3').fromBar(4).fadeIn(8)"],"plays":"notes","live":"sax","uses":20,"related":["Sax"],"options":options44},
-  {"id":"theremin","name":"theremin","kind":"instrument","group":"Melodic instruments","others":["Theremin"],"what":"One voice that glides from note to note.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["theremin('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"theremin","uses":5,"related":["Theremin",".vibratoRate",".vibratoDepth",".glide"],"options":options45},
+  {"id":"sax","name":"sax","kind":"instrument","group":"Melodic instruments","others":["Sax"],"what":"A saxophone.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","seen":["a3"],"line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["sax('a2 ~ c3 [a2 e3]')","sax('a3').hall(0.4)","sax('a3').fromBar(4).fadeIn(8)"],"plays":"notes","live":"sax","uses":20,"related":["Sax"],"options":options56},
+  {"id":"theremin","name":"theremin","kind":"instrument","group":"Melodic instruments","others":["Theremin"],"what":"One voice that glides from note to note.","places":["line"],"songs":["live"],"takes":[{"name":"what","about":"Its notes as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its notes as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["theremin('a2 ~ c3 [a2 e3]')"],"plays":"notes","live":"theremin","uses":5,"related":["Theremin",".vibratoRate",".vibratoDepth",".glide"],"options":options57},
   {"id":"bus","name":"bus","kind":"instrument","group":"Buses","others":["Bus"],"what":"Plays nothing by itself.","more":"Tracks go through it: the ones you name, and those with `.to()` or `.send()`.","places":["line"],"songs":["live"],"takes":[{"name":"tracks","about":"The tracks that play into it, or their names. None without it.","isRest":true,"takes":["text","track"],"text":"tracks","holds":"parts","seen":["kick hat"],"line":"The tracks that play into it, or their names."}],"examples":["kick('x*4')\nhat('x*8')\ndrums = bus('kick hat').punch()"],"live":"bus","uses":3,"related":["Bus",".to",".send"]},
-  {"id":"arp","name":"arp","kind":"instrument","group":"Melodic instruments","others":["Arp"],"what":"Plays the notes you give it one after another.","places":["line"],"songs":["live"],"takes":[{"name":"notes","about":"The notes as text, or a list of them. A rest takes a hit too.","takes":["text","list"],"text":"notation","seen":["a3 ~ e4","a3 c4 e4"],"line":"The notes as text, or a list of them."},{"name":"what","about":"Its rhythm as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its rhythm as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["arp('c4 e4 g4', 'x*8')","arp('a3 ~ e4').play('x*8')","arp('a3 c4 e4').layer(clap('~ x ~ x'))"],"plays":"notes","live":"arp","uses":2,"related":["Arp",".mode","arp.rate"],"options":options46},
+  {"id":"arp","name":"arp","kind":"instrument","group":"Melodic instruments","others":["Arp"],"what":"Plays the notes you give it one after another.","places":["line"],"songs":["live"],"takes":[{"name":"notes","about":"The notes as text, or a list of them. A rest takes a hit too.","takes":["text","list"],"text":"notation","seen":["a3 ~ e4","a3 c4 e4"],"line":"The notes as text, or a list of them."},{"name":"what","about":"Its rhythm as text. Its usual pattern without it.","isOptional":true,"takes":["text","list","function"],"text":"notation","line":"Its rhythm as text."},{"name":"options","about":"Its options, after what it plays.","isOptional":true,"takes":["options"]}],"examples":["arp('c4 e4 g4', 'x*8')","arp('a3 ~ e4').play('x*8')","arp('a3 c4 e4').layer(clap('~ x ~ x'))"],"plays":"notes","live":"arp","uses":2,"related":["Arp",".mode","arp.rate"],"options":options58},
   {"id":"bpm","name":"bpm","kind":"line","group":"Lines for the whole song","what":"Set the tempo.","places":["line"],"songs":["live"],"takes":[{"name":"tempo","about":"Beats a minute, from 10 to 1000. Four beats are a bar. 120 without this line.","takes":["number"],"usual":120,"range":[10,1000],"unit":"BPM","seen":[128],"line":"Beats a minute, from 10 to 1000."}],"examples":["bpm(128)\nkick('x*4')"],"uses":3,"related":["key","seed","mute"]},
   {"id":"key","name":"key","kind":"line","group":"Lines for the whole song","what":"Set the key, for notes written as numbers.","more":"`.scale()` gives one track another.","places":["line"],"songs":["live"],"takes":[{"name":"key","about":"A note and a scale. `'c major'` without this line.","takes":["text"],"text":"key","usual":"c major","seen":["a minor"],"line":"A note and a scale."}],"examples":["key('a minor')\nbass('0 2 4 7')"],"uses":1,"related":[".scale"]},
   {"id":"seed","name":"seed","kind":"line","group":"Lines for the whole song","what":"Make everything that is left to chance the same each time the song starts.","places":["line"],"songs":["live"],"takes":[{"name":"seed","about":"A whole number of 0 or more. A song without this line picks a new one and shows it.","takes":["number"],"isWhole":true,"seen":[482913],"line":"A whole number of 0 or more."}],"examples":["seed(482913)\nhat('x*16?')"],"uses":1,"related":["bpm","key","mute"]},
@@ -1545,14 +1851,14 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"outro","name":"outro","kind":"line","group":"Lines for the whole song","what":"The last section.","places":["line"],"songs":["live"],"takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[8],"line":"How long it is. In bars."},{"name":"tracks","about":"The names of the tracks that play. All of them without it.","isRest":true,"takes":["text"],"text":"tracks","seen":["kick"],"line":"The names of the tracks that play."}],"examples":["kick('x*4')\nbass('a2*8')\ndrop(16)\noutro(8, 'kick')"],"uses":2,"related":["bpm","key","seed"]},
   {"id":".play","name":"play","kind":"command","group":"Short","what":"Set what the part plays.","more":"Text fills one bar, however many steps it has.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"what","about":"Text, how many hits to spread evenly (a whole number of 0 or more), a list of 16ths, or a function `(step, bar, seed) => value`.","takes":["text","number","list","function"],"text":"notation","isWhole":true,"seen":["- x - x","x x x [x x]","a2 ~ c3 [a2 e3]","x*8"]}],"examples":["kick().play('x x x [x x]')","bass().play('a2 ~ c3 [a2 e3]')","arp('a3 ~ e4').play('x*8')","hat().play((step, bar) => bar % 4 === 3 ? 1 : step % 2)"],"nothingOn":["bus"],"uses":5,"related":["Arp"]},
   {"id":".vol","name":"vol","kind":"command","group":"Short","others":["volume"],"what":"Set how loud it is.","more":"Text gives every note the level of its place in the bar.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[0,2],"seen":[0.4,0.5,0.3,0.9,0.85,0.8],"line":"From 0, which is silent, to 2. 1 is full level."}],"examples":["hat('x*8').vol(0.3)","hat('x*16').vol('.8 .3 .5 .3')"],"uses":27,"related":[".volume","hat","lfo",".vel","Track"]},
-  {"id":".vel","name":"vel","kind":"command","group":"Short","what":"Set how hard notes are played, on top of the volume.","more":"On `fm`, `fm6` and `lead` a soft note is also less bright, unless\nthey have `.touch(0)`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0 to 2. 1 changes nothing. Or text, as for `.vol()`. A movement does not work here.","takes":["text","number"],"text":"values","range":[0,2],"seen":["1 .4 .7 .4","1 .6","[1 .6]*4"],"line":"From 0 to 2. 1 changes nothing."}],"examples":["hat('x*8').vol(0.5).vel('[1 .6]*4')"],"nothingOn":["bus"],"uses":4,"related":["fm","fm6","lead",".touch",".vol","fm.touch","fm6.touch"]},
+  {"id":".vel","name":"vel","kind":"command","group":"Short","what":"Set how hard notes are played, on top of the volume.","more":"On `fm`, `fm6` and `lead` a soft note is also less bright, unless\nthey have `.touch(0)`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0 to 2. 1 changes nothing. Or text, as for `.vol()`. A movement does not work here.","takes":["text","number"],"text":"values","range":[0,2],"seen":["1 .4 .7 .4","1 .4","1 .6","[1 .6]*4"],"line":"From 0 to 2. 1 changes nothing."}],"examples":["hat('x*8').vol(0.5).vel('[1 .6]*4')"],"nothingOn":["bus"],"uses":5,"related":["fm","fm6","lead",".touch",".vol","fm.touch","fm6.touch"]},
   {"id":".cut","name":"cut","kind":"command","group":"Short","what":"Set the cutoff: how much of the highs the filter lets through.","more":"The resonance stays as it is.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"hz","about":"Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[20,20000],"unit":"Hz","seen":[500,9000,"<400 900> 1500",400,800],"line":"Low is dark, high is open. From 20 to 20000 Hz."}],"examples":["bass('a2*8').cut(500)","bass('a2*8').cut('<400 900> 1500')","bass('a2*8').cut(500).cut(lfo(1))"],"uses":13,"changes":2,"related":["lfo",".chunk","Reese","Noise"]},
   {"id":".res","name":"res","kind":"command","group":"Short","what":"Set the resonance: how much the filter sings at its cutoff.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance. Or a movement such as `lfo(1)`, which takes it down from there and back.","takes":["text","number","movement"],"text":"values","range":[0.1,30],"seen":[5,15],"line":"From 0.1 to 30."}],"examples":["bass('a2*8').cut(500).res(15)"],"uses":3,"changes":1,"related":["fm","sample","lfo",".chunk"]},
   {"id":".oct","name":"oct","kind":"command","group":"Short","others":["octave"],"what":"Move the notes by octaves.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"octaves","about":"Whole octaves, from -4 to 4. Negative goes down.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1],"line":"Whole octaves, from -4 to 4."}],"examples":["synth('a2 c3 e3 g3').oct(1)"],"nothingOn":["bus"],"uses":1,"related":[".octave"]},
   {"id":".echo","name":"echo","kind":"command","group":"Short","others":["delay"],"what":"Add echoes.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"time","about":"Note length such as `'8'` or `'8.'` (dotted), or seconds, from 0 to 10. More than 5 sounds the same. A dotted 8th without it.","isOptional":true,"takes":["text","number"],"text":"length","range":[0,10],"unit":"s","most":5,"seen":["8."],"line":"Note length such as `'8'` or `'8.'` (dotted), or seconds, from 0 to 10."},{"name":"feedback","about":"How much of each echo comes back, from 0 to 0.99. More than 0.95 sounds the same. 0.4 without it.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,0.99],"most":0.95,"seen":[0.5],"line":"How much of each echo comes back, from 0 to 0.99."}],"examples":["synth('a4 ~ ~ ~').echo('8.', 0.5)"],"uses":1,"related":[".delay"]},
   {"id":".crunch","name":"crunch","kind":"command","group":"Short","others":["distortion"],"what":"Overdrive the sound.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"seen":[0.4]}],"examples":["kick('x*4').crunch(0.4)"],"uses":1,"related":[".distortion"]},
   {"id":".crush","name":"crush","kind":"command","group":"Short","others":["bit"],"what":"Make the sound rough by keeping fewer digits of it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"bits","about":"A whole number from 1 to 32. 16 is clean, 4 is harsh. 8 without it.","isOptional":true,"takes":["number"],"usual":8,"range":[1,32],"isWhole":true,"seen":[6]}],"examples":["hat('x*8').crush(6)"],"uses":1,"related":[".bit"]},
-  {"id":".room","name":"room","kind":"command","group":"Short","what":"Put the sound in a small room.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"How much of the room to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"seen":[0.3,0.4,0.2]}],"examples":["snare(2).room(0.4)"],"uses":7,"related":[".play",".vol",".vel"]},
+  {"id":".room","name":"room","kind":"command","group":"Short","what":"Put the sound in a small room.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"How much of the room to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"seen":[0.3,0.2,0.4,0.5]}],"examples":["snare(2).room(0.4)"],"uses":9,"related":[".play",".vol",".vel"]},
   {"id":".hall","name":"hall","kind":"command","group":"Short","what":"Put the sound in a large hall.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"How much of the hall to hear, from 0 to 1. 0.3 without it, or all of it on a bus that tracks send to.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,1],"seen":[0.4]}],"examples":["sax('a3').hall(0.4)"],"uses":3,"related":[".play",".vol",".vel"]},
   {"id":".warm","name":"warm","kind":"command","group":"Short","what":"More body and less of the highs.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]}],"examples":["synth('c3').warm()"],"uses":2,"related":[".play",".vol",".vel"]},
   {"id":".thin","name":"thin","kind":"command","group":"Short","what":"Less body.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]}],"examples":["synth('c3').thin()"],"uses":1,"related":[".play",".vol",".vel"]},
@@ -1565,7 +1871,7 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".push","name":"push","kind":"command","group":"Short","what":"Play ahead of the beat, for drive.","more":"Drummers who play pushed or laid back move by up to about 50 ms.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ms","about":"Milliseconds, from 0 to 100. 20 without it.","isOptional":true,"takes":["number"],"usual":20,"range":[0,100],"unit":"ms","seen":[10]}],"examples":["kick('x*4')\nhat('x*8').push(10)"],"nothingOn":["bus"],"uses":1,"related":[".play",".vol",".vel"]},
   {"id":".lay","name":"lay","kind":"command","group":"Short","what":"Play behind the beat, for a laid-back feel.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ms","about":"Milliseconds, from 0 to 100. 20 without it.","isOptional":true,"takes":["number"],"usual":20,"range":[0,100],"unit":"ms","seen":[15]}],"examples":["snare('~ x ~ x').lay(15)"],"nothingOn":["bus"],"uses":1,"related":[".play",".vol",".vel"]},
   {"id":".use","name":"use","kind":"command","group":"Short","what":"Put a sound of your own on the part.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"change","about":"Commands without an instrument in a live song, e.g. `dark = cut(400).res(5)`, or any function that changes a part.","takes":["change","function"]}],"examples":["bass('a2*8').use(it => it.cut(400).res(5))"],"uses":3,"related":[".play",".vol",".vel"]},
-  {"id":".set","name":"set","kind":"command","group":"Short","what":"Set options of the instrument: the ones in its table.","more":"Each of them is also a command, which the table names.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"options","about":"Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text: `'1000 5000'` has one for each half of the bar, and `'<1000 5000>'` one for each bar.","isRest":true,"takes":["options"],"inside":[{"name":"vol","about":"From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[0,2],"seen":[0.4,0.5,0.3,0.9,0.85,0.8],"isOptional":true,"command":"vol","line":"From 0, which is silent, to 2. 1 is full level."},{"name":"vel","about":"From 0 to 2. 1 changes nothing. Or text, as for `.vol()`. A movement does not work here.","takes":["text","number"],"text":"values","range":[0,2],"seen":["1 .4 .7 .4","1 .6","[1 .6]*4"],"isOptional":true,"command":"vel","line":"From 0 to 2. 1 changes nothing."},{"name":"cut","about":"Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[20,20000],"unit":"Hz","seen":[500,9000,"<400 900> 1500",400,800],"isOptional":true,"command":"cut","line":"Low is dark, high is open. From 20 to 20000 Hz."},{"name":"res","about":"From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance. Or a movement such as `lfo(1)`, which takes it down from there and back.","takes":["text","number","movement"],"text":"values","range":[0.1,30],"seen":[5,15],"isOptional":true,"command":"res","line":"From 0.1 to 30."},{"name":"pan","about":"From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-1,1],"seen":[0.3,"-.5 .5",0.5],"isOptional":true,"command":"pan","line":"From -1, left, to 1, right."},{"name":"dur","about":"How long a note is held, from 0 to 60. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.35,0.6],"isOptional":true,"command":"dur","line":"How long a note is held, from 0 to 60. In s."},{"name":"glide","about":"How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.1],"isOptional":true,"command":"glide","line":"How long a slide takes, from 0 to 60. In s."},{"name":"pitch","about":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-48,48],"unit":"semitones","isWhole":true,"seen":[-3,-5,"<0 0 5 7>","0 0 3 5"],"isOptional":true,"command":"pitch","line":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down."},{"name":"oct","about":"Whole octaves, from -4 to 4. Negative goes down.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1],"isOptional":true,"command":"oct","line":"Whole octaves, from -4 to 4."},{"name":"octave","about":"Whole octaves, from -4 to 4.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1,-1],"isOptional":true,"command":"octave"},{"name":"swing","about":"From 0, straight, to 1. At `0.67` the 16ths swing like triplets.","takes":["number"],"range":[0,1],"unit":"16ths","seen":[0.2,0.3,0.1],"isOptional":true,"command":"swing","line":"From 0, straight, to 1. In 16ths."},{"name":"humanize","about":"The furthest a hit can move, 0 or more. `0.01` is loose, `0.03` is sloppy.","takes":["number"],"unit":"s","seen":[0.01],"isOptional":true,"command":"humanize","line":"The furthest a hit can move, 0 or more. In s."},{"name":"degrade","about":"From 0, keep all, to 1, drop all.","takes":["number"],"range":[0,1],"seen":[0.3],"isOptional":true,"command":"degrade"},{"name":"attack","about":"From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8],"isOptional":true,"command":"attack","line":"From 0 to 60. In s."},{"name":"decay","about":"Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8,0.4,0.2],"isOptional":true,"command":"decay","line":"Time in seconds, from 0 to 60."},{"name":"sustain","about":"From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,1],"seen":[0.4],"isOptional":true,"command":"sustain","line":"From 0 to 1."},{"name":"release","about":"Time in seconds, from 0 to 60. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[1.5,2],"isOptional":true,"command":"release","line":"Time in seconds, from 0 to 60."}],"line":"Names and values."}],"examples":["bass('a2*8').set({ wave: 'square', envDepth: 5000 })","fm('a2*4').set({ modIndex: '1 4 8 2' })"],"nothingOn":["bus"],"uses":2,"related":["arp.rate"]},
+  {"id":".set","name":"set","kind":"command","group":"Short","what":"Set options of the instrument: the ones in its table.","more":"Each of them is also a command, which the table names.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"options","about":"Names and values. These commands work as names too: `vol`, `vel`, `cut`, `res`, `pan`, `dur`, `glide`, `pitch`, `oct`, `octave`, `swing`, `humanize`, `degrade`, `attack`, `decay`, `sustain` and `release`. A value can be text: `'1000 5000'` has one for each half of the bar, and `'<1000 5000>'` one for each bar.","isRest":true,"takes":["options"],"inside":[{"name":"vol","about":"From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume, which is often far below 1: a `hat` has 0.25. Or text such as `'.8 .3'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[0,2],"seen":[0.4,0.5,0.3,0.9,0.85,0.8],"isOptional":true,"command":"vol","line":"From 0, which is silent, to 2. 1 is full level."},{"name":"vel","about":"From 0 to 2. 1 changes nothing. Or text, as for `.vol()`. A movement does not work here.","takes":["text","number"],"text":"values","range":[0,2],"seen":["1 .4 .7 .4","1 .4","1 .6","[1 .6]*4"],"isOptional":true,"command":"vel","line":"From 0 to 2. 1 changes nothing."},{"name":"cut","about":"Low is dark, high is open. From 20 to 20000. Or text such as `'400 900'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[20,20000],"unit":"Hz","seen":[500,9000,"<400 900> 1500",400,800],"isOptional":true,"command":"cut","line":"Low is dark, high is open. From 20 to 20000 Hz."},{"name":"res","about":"From 0.1 to 30. Or text: `'5 20'` has one for each half of the bar, and `'<5 20>'` one for each bar. Where the filter is on the whole track, as on drums, `fm` and `sample`, a bar has one resonance. Or a movement such as `lfo(1)`, which takes it down from there and back.","takes":["text","number","movement"],"text":"values","range":[0.1,30],"seen":[5,15],"isOptional":true,"command":"res","line":"From 0.1 to 30."},{"name":"pan","about":"From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-1,1],"seen":[0.3,"-.5 .5",0.5],"isOptional":true,"command":"pan","line":"From -1, left, to 1, right."},{"name":"dur","about":"How long a note is held, from 0 to 60. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.35,0.6],"isOptional":true,"command":"dur","line":"How long a note is held, from 0 to 60. In s."},{"name":"glide","about":"How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.1],"isOptional":true,"command":"glide","line":"How long a slide takes, from 0 to 60. In s."},{"name":"pitch","about":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-48,48],"unit":"semitones","isWhole":true,"seen":[-3,-5,"<0 0 5 7>","0 0 3 5"],"isOptional":true,"command":"pitch","line":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down."},{"name":"oct","about":"Whole octaves, from -4 to 4. Negative goes down.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1],"isOptional":true,"command":"oct","line":"Whole octaves, from -4 to 4."},{"name":"octave","about":"Whole octaves, from -4 to 4.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1,-1],"isOptional":true,"command":"octave"},{"name":"swing","about":"From 0, straight, to 1. At `0.67` the 16ths swing like triplets.","takes":["number"],"range":[0,1],"unit":"16ths","seen":[0.2,0.3,0.1],"isOptional":true,"command":"swing","line":"From 0, straight, to 1. In 16ths."},{"name":"humanize","about":"The furthest a hit can move, 0 or more. `0.01` is loose, `0.03` is sloppy.","takes":["number"],"unit":"s","seen":[0.01],"isOptional":true,"command":"humanize","line":"The furthest a hit can move, 0 or more. In s."},{"name":"degrade","about":"From 0, keep all, to 1, drop all.","takes":["number"],"range":[0,1],"seen":[0.3],"isOptional":true,"command":"degrade"},{"name":"attack","about":"From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8],"isOptional":true,"command":"attack","line":"From 0 to 60. In s."},{"name":"decay","about":"Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8,0.4,3,0.2],"isOptional":true,"command":"decay","line":"Time in seconds, from 0 to 60."},{"name":"sustain","about":"From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,1],"seen":[0.4],"isOptional":true,"command":"sustain","line":"From 0 to 1."},{"name":"release","about":"Time in seconds, from 0 to 60. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[2,1.5],"isOptional":true,"command":"release","line":"Time in seconds, from 0 to 60."}],"line":"Names and values."}],"examples":["bass('a2*8').set({ wave: 'square', envDepth: 5000 })","fm('a2*4').set({ modIndex: '1 4 8 2' })"],"nothingOn":["bus"],"uses":2,"related":["arp.rate"]},
   {"id":".pattern","name":"pattern","kind":"command","group":"Rhythm","what":"Set the steps.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pattern","about":"Text that fills one bar, a list of 16ths, or a function `(step, bar, seed) => value`.","takes":["text","list","function"],"text":"notation","seen":["x--- x--- x--- x-x-","a2 - - a2 - - c3 -"]}],"examples":["kick909().pattern('x--- x--- x--- x-x-')","bass().pattern('a2 - - a2 - - c3 -')","kick909().pattern([1, 0, 0, 0])","hat().pattern((step, bar) => bar % 4 === 3 ? 1 : step % 2)"],"nothingOn":["bus"],"uses":4,"related":[".hits",".euclidean",".shift"]},
   {"id":".hits","name":"hits","kind":"command","group":"Rhythm","what":"Hit on the steps you name.","more":"The first step is 0.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"steps","about":"Step numbers, and optionally `{ of }` for the length of the pattern. 16 without it.","isRest":true,"takes":["number","options"],"seen":[0,4,14],"inside":[{"name":"of","about":"How many steps the pattern has.","isOptional":true,"takes":["number"],"usual":16,"isWhole":true}]}],"examples":["snare().hits(4, 12, 15)","hat().hits(0, 3, 6, { of: 7 })"],"nothingOn":["bus"],"uses":6,"related":[".pattern",".euclidean",".shift"]},
   {"id":".euclidean","name":"euclidean","kind":"command","group":"Rhythm","what":"Spread hits as evenly as possible over a number of steps.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"hits","about":"How many hits: a whole number of 0 or more.","takes":["number"],"isWhole":true,"seen":[8,5]},{"name":"steps","about":"How many steps: a whole number from 1 to 128. 16 without it.","isOptional":true,"takes":["number"],"usual":16,"range":[1,128],"isWhole":true,"seen":[16,8]}],"examples":["hat().euclidean(5, 8)"],"nothingOn":["bus"],"uses":2,"related":["Arp"]},
@@ -1611,21 +1917,21 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".pitch","name":"pitch","kind":"command","group":"Pitch","what":"Move every note up or down.","more":"A drum keeps its length, and a sound file plays faster when it is higher, as a record does,\nunless it has `.fit()` or `.keyLock()`.\nA hi-hat or a cowbell gets quieter far above its own pitch, because most of it is then too high to hear.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"semitones","about":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down. Or text such as `'<0 5>'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-48,48],"unit":"semitones","isWhole":true,"seen":[-3,-5,"<0 0 5 7>","0 0 3 5"],"line":"Whole semitones, from -48 to 48. 12 is an octave, negative goes down."}],"examples":["bass('a2').pitch(-5)","bass('a2*8').pitch('<0 0 5 7>')","kick808('x*4').pitch('0 0 3 5')"],"nothingOn":["bus"],"uses":4,"related":[".fit",".keyLock","lfo",".layer"]},
   {"id":".octave","name":"octave","kind":"command","group":"Pitch","others":["oct"],"what":"Move every note by whole octaves.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"octaves","about":"Whole octaves, from -4 to 4.","takes":["number"],"range":[-4,4],"unit":"octaves","isWhole":true,"seen":[1,-1]}],"examples":["tri('a3 c4 e4').octave(1)"],"nothingOn":["bus"],"uses":4,"changes":2,"related":[".oct",".layer"]},
   {"id":".glide","name":"glide","kind":"command","group":"Pitch","what":"Set how long it takes to slide from the pitch of the last note to the next one.","more":"A `bass` only slides to the steps you give to `.slide()`.\nA slide that is cut short goes on from where it was. After a rest, the next note slides from the last one before it. A track that is taken out and put back starts without a slide, and so does one that changes to another kind of instrument, such as from a synth to a drum.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"How long a slide takes, from 0 to 60. A `bass` has 0.06 and a `theremin` 0.05 without this command, and the others do not slide. Or text: `'.05 .2'` has one for each half of the bar, and `'<.05 .2>'` one for each bar. A slide on a `bass` takes the time of the note it comes from.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.1],"line":"How long a slide takes, from 0 to 60. In s."}],"examples":["bass('a2 c3 e3 -').slide([4, 8]).glide(0.1)","kick808('c1*3 g1').glide(0.1)"],"nothingOn":["bus"],"uses":3,"related":["bass","theremin","Bass808"]},
-  {"id":".dur","name":"dur","kind":"command","group":"Pitch","what":"Hold every note for a fixed time, instead of the length of its envelope.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"How long a note is held, from 0 to 60. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.35,0.6],"line":"How long a note is held, from 0 to 60. In s."}],"examples":["synth('c3').hits(0, 8).dur(0.6)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","clap","hat","hat808","ohat","hat909","ohat909","crash","ride","tom","conga","rim","shaker","tamb","cowbell","theremin","bus"],"uses":2,"related":[".note",".notes",".scale"]},
+  {"id":".dur","name":"dur","kind":"command","group":"Pitch","what":"Hold every note for a fixed time, instead of the length of its envelope.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"How long a note is held, from 0 to 60. Or text: `'.1 .6'` has one for each half of the bar, and `'<.1 .6>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.35,0.6],"line":"How long a note is held, from 0 to 60. In s."}],"examples":["synth('c3').hits(0, 8).dur(0.6)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","snare808","clap","clap808","hat","hat808","ohat","hat909","ohat909","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","cowbell","theremin","bus"],"uses":2,"related":[".note",".notes",".scale"]},
   {"id":".mapNotes","name":"mapNotes","kind":"command","group":"Pitch","what":"Change the list of notes with your own function.","more":"It runs in every bar.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"change","about":"Gets the notes, and `{ bar, bpm, steps, seed }`. Returns the new notes. No notes is a rest, also for layers that play along.","takes":["function"],"line":"Gets the notes, and `{ bar, bpm, steps, seed }`."}],"examples":["synth().notes(['a3', 'c4', 'e4']).mapNotes((notes, { bar }) => bar % 2 ? [...notes].reverse() : notes)"],"nothingOn":["bus"],"uses":1,"related":[".note",".notes",".scale"]},
   {"id":".volume","name":"volume","kind":"command","group":"Level","others":["vol"],"what":"Set how loud the part is.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0, which is silent, to 2. 1 is full level. Without this command it plays at its usual volume. Or text or a movement, as in `.vol()`.","takes":["text","number","movement"],"text":"values","range":[0,2],"seen":[0.4,0.5,0.8,0.9,0.7,0.2],"line":"From 0, which is silent, to 2. 1 is full level."}],"examples":["hat(8).volume(0.4)"],"uses":7,"changes":1,"related":[".vol","extendPart"]},
   {"id":".pan","name":"pan","kind":"command","group":"Level","what":"Place the part between the speakers.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"position","about":"From -1, left, to 1, right. Or text such as `'-1 1'`, or a movement such as `lfo(1)`.","takes":["text","number","movement"],"text":"values","range":[-1,1],"seen":[0.3,"-.5 .5",0.5],"line":"From -1, left, to 1, right."}],"examples":["hat(8).pan(0.3)","hat('x*8').pan('-.5 .5')"],"uses":3,"changes":1,"related":["lfo","Track"]},
-  {"id":".attack","name":"attack","kind":"command","group":"Level","what":"Set how long a note takes to reach full level.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8],"line":"From 0 to 60. In s."}],"examples":["sax('a3').attack(0.8)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","clap","hat","hat808","ohat","hat909","ohat909","crash","ride","tom","conga","rim","shaker","tamb","cowbell","piano","pluck","clav","organ","string","guitar","acoustic","bassguitar","theremin","bus"],"uses":1,"related":[".volume",".pan",".decay"]},
-  {"id":".decay","name":"decay","kind":"command","group":"Level","what":"Set how long a note takes to fall from full level to its sustain level.","more":"On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8,0.4,0.2],"line":"Time in seconds, from 0 to 60."}],"examples":["synth('c3').decay(0.2)"],"nothingOn":["reese","hoover","fm6","organ","theremin","bus"],"uses":3,"related":["fm6",".sustain",".sound"]},
-  {"id":".sustain","name":"sustain","kind":"command","group":"Level","what":"Set the level a note stays at while it is held.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,1],"seen":[0.4],"line":"From 0 to 1."}],"examples":["synth('c3').sustain(0.4)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","clap","hat","hat808","ohat","hat909","ohat909","crash","ride","tom","conga","rim","shaker","tamb","cowbell","piano","pluck","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","theremin","bus"],"uses":1,"related":[".decay"]},
-  {"id":".release","name":"release","kind":"command","group":"Level","what":"Set how long a note takes to fade out after it ends.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"Time in seconds, from 0 to 60. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[1.5,2],"line":"Time in seconds, from 0 to 60."}],"examples":["sax('a3').release(2)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","clap","hat","hat808","ohat","hat909","ohat909","crash","ride","tom","conga","rim","shaker","tamb","cowbell","organ","theremin","bus"],"uses":2,"related":[".volume",".pan",".attack"]},
+  {"id":".attack","name":"attack","kind":"command","group":"Level","what":"Set how long a note takes to reach full level.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8],"line":"From 0 to 60. In s."}],"examples":["sax('a3').attack(0.8)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","snare808","clap","clap808","hat","hat808","ohat","hat909","ohat909","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","cowbell","piano","mallet","pluck","clav","organ","string","guitar","acoustic","bassguitar","theremin","bus"],"uses":1,"related":[".volume",".pan",".decay"]},
+  {"id":".decay","name":"decay","kind":"command","group":"Level","what":"Set how long a note takes to fall from full level to its sustain level.","more":"On `fm6` and `wind` it works once `.sustain()` is below 1, as it is on `fm6` with `.sound('bass')` and `.sound('brass')`. How long a `mallet` rings is `.ring()`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[0.8,0.4,3,0.2],"line":"Time in seconds, from 0 to 60."}],"examples":["synth('c3').decay(0.2)"],"nothingOn":["reese","hoover","wind","mallet","fm6","organ","theremin","bus"],"uses":4,"related":["fm6","wind",".sustain",".sound","mallet",".ring"]},
+  {"id":".sustain","name":"sustain","kind":"command","group":"Level","what":"Set the level a note stays at while it is held.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"level","about":"From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,1],"seen":[0.4],"line":"From 0 to 1."}],"examples":["synth('c3').sustain(0.4)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","snare808","clap","clap808","hat","hat808","ohat","hat909","ohat909","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","cowbell","piano","mallet","pluck","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","theremin","bus"],"uses":1,"related":[".decay"]},
+  {"id":".release","name":"release","kind":"command","group":"Level","what":"Set how long a note takes to fade out after it ends.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"seconds","about":"Time in seconds, from 0 to 60. Or text: `'.1 2'` has one for each half of the bar, and `'<.1 2>'` one for each bar.","takes":["text","number"],"text":"values","range":[0,60],"unit":"s","seen":[2,1.5],"line":"Time in seconds, from 0 to 60."}],"examples":["sax('a3').release(2)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","snare808","clap","clap808","hat","hat808","ohat","hat909","ohat909","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","cowbell","organ","theremin","bus"],"uses":3,"related":[".volume",".pan",".attack"]},
   {"id":".chokeGroup","name":"chokeGroup","kind":"command","group":"Level","what":"Cut off the other parts of a group with every hit, like an open and a closed hi-hat.","more":"Parts that hit at the same\nmoment sound together. On a part with layers it is about its own sound only, so give it to the layers as well.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"name","about":"Any name. Parts with the same one cut each other off.","takes":["text"],"text":"free","seen":["hats"],"line":"Any name."}],"examples":["ohat().hits(14).chokeGroup('hats')"],"nothingOn":["bus"],"uses":3,"related":[".volume",".pan",".attack"]},
   {"id":".duckWith","name":"duckWith","kind":"command","group":"Ducking","others":["duck"],"what":"Get quieter whenever another part hits, then come back.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"source","about":"The part to follow, or its name.","takes":["text","track"],"text":"track","seen":["kick"]},{"name":"opts","about":"`amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it. `attack`: seconds to get quieter, from 0 to 60. 0.001 without it. `release`: seconds to come back, from 0 to 60. 0.3 without it.","isOptional":true,"takes":["options"],"inside":[{"name":"amount","about":"How much quieter, from 0 to 1, where 1 is silence. 0.8 without it.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1]},{"name":"attack","about":"Seconds to get quieter, from 0 to 60. 0.001 without it.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s"},{"name":"release","about":"Seconds to come back, from 0 to 60. 0.3 without it.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s"}],"line":"`amount`: how much quieter, from 0 to 1, where 1 is silence. 0.8 without it."}],"examples":["kick('x*4')\nbass('a2').duckWith('kick', { amount: 0.6, release: 0.2 })"],"uses":1,"related":[".duck",".sidechain"]},
   {"id":".pumpWith","name":"pumpWith","kind":"command","group":"Ducking","what":"Duck by 0.8 and set only how long coming back takes.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"source","about":"The part to follow, or its name.","takes":["text","track"],"text":"track","seen":["kick"]},{"name":"release","about":"Seconds to come back, from 0 to 60. 0.3 without it.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","seen":[0.4]}],"examples":["kick('x*4')\nsax('a3').pumpWith('kick', 0.4)"],"uses":1,"related":[".duckWith",".swellWith",".sidechain"]},
   {"id":".swellWith","name":"swellWith","kind":"command","group":"Ducking","what":"The opposite of ducking: be quiet, and get louder when another part hits.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"source","about":"The part to follow, or its name.","takes":["text","track"],"text":"track","seen":["snare"]}],"examples":["snare('x*4')\nsax('a3').swellWith('snare')"],"uses":1,"related":[".sidechain"]},
-  {"id":".sidechain","name":"sidechain","kind":"command","group":"Ducking","what":"Every setting of ducking at once.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"source","about":"The part to follow, or its name.","takes":["text","track"],"text":"track","seen":["kick"]},{"name":"opts","about":"`mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: from 0 to 1. 0.8 without it. `attack`: seconds, from 0 to 60. 0.001 without it. `release`: seconds, from 0 to 60. 0.3 without it. They mean the same as in `.duckWith()`.","isOptional":true,"takes":["options"],"inside":[{"name":"amount","about":"From 0 to 1. 0.8 without it.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1]},{"name":"attack","about":"Seconds, from 0 to 60. 0.001 without it.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s"},{"name":"release","about":"Seconds, from 0 to 60. 0.3 without it. They mean the same as in `.duckWith()`.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","line":"Seconds, from 0 to 60. 0.3 without it."},{"name":"mode","about":"`'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it.","isOptional":true,"takes":["text"],"choices":["duck","reverse"],"usual":"duck","line":"`'duck'`, or `'reverse'` as `.swellWith()`."}],"line":"`mode`: `'duck'`, or `'reverse'` as `.swellWith()`."}],"examples":["kick('x*4')\nsax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })"],"uses":1,"related":[".swellWith",".duckWith"]},
+  {"id":".sidechain","name":"sidechain","kind":"command","group":"Ducking","what":"Every setting of ducking at once.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"source","about":"The part to follow, or its name.","takes":["text","track"],"text":"track","seen":["kick"]},{"name":"opts","about":"`mode`: `'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it. `amount`: from 0 to 1. 0.8 without it. `attack`: seconds, from 0 to 60. 0.001 without it. `release`: seconds, from 0 to 60. 0.3 without it. They mean the same as in `.duckWith()`.","isOptional":true,"takes":["options"],"inside":[{"name":"release","about":"Seconds, from 0 to 60. 0.3 without it. They mean the same as in `.duckWith()`.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0,60],"unit":"s","line":"Seconds, from 0 to 60. 0.3 without it."},{"name":"amount","about":"From 0 to 1. 0.8 without it.","isOptional":true,"takes":["number"],"usual":0.8,"range":[0,1]},{"name":"attack","about":"Seconds, from 0 to 60. 0.001 without it.","isOptional":true,"takes":["number"],"usual":0.001,"range":[0,60],"unit":"s"},{"name":"mode","about":"`'duck'`, or `'reverse'` as `.swellWith()`. `'duck'` without it.","isOptional":true,"takes":["text"],"choices":["duck","reverse"],"usual":"duck","line":"`'duck'`, or `'reverse'` as `.swellWith()`."}],"line":"`mode`: `'duck'`, or `'reverse'` as `.swellWith()`."}],"examples":["kick('x*4')\nsax('a3').sidechain('kick', { amount: 0.5, mode: 'reverse' })"],"uses":1,"related":[".swellWith",".duckWith"]},
   {"id":".filter","name":"filter","kind":"command","group":"Sound","what":"Take away everything above a frequency.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"frequency","about":"In Hz, from 20 to 20000.","takes":["number"],"range":[20,20000],"unit":"Hz","seen":[600,700,800]},{"name":"q","about":"How much to boost the sound just at that frequency, in decibels from 0.1 to 30. It stays as it was without it.","isOptional":true,"takes":["number"],"range":[0.1,30],"unit":"dB","seen":[2,3,15],"line":"How much to boost the sound just at that frequency, in decibels from 0.1 to 30."}],"examples":["synth('c2').filter(600, 2)"],"uses":6,"related":["Filter"]},
-  {"id":".tone","name":"tone","kind":"command","group":"Sound","what":"Set how bright the noise of a snare or clap is, or the sound of a cowbell.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"frequency","about":"In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.","takes":["text","number"],"text":"values","range":[20,20000],"unit":"Hz","seen":[4000],"line":"In Hz, from 20 to 20000."}],"examples":["snare(2).tone(4000)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","hat","hat808","ohat","hat909","ohat909","crash","ride","tom","conga","rim","shaker","tamb","sample","bass","bass808","reese","donk","hoover","synclead","piano","bowed","blown","rain","stringmachine","noise","synth","square","tri","sine","sub","fm","fm6","supersaw","pad","pluck","wub","stab","morph","lead","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","trumpet","trombone","horn","flugel","sax","theremin","arp","bus"],"uses":1,"related":["clap","cowbell"]},
+  {"id":".tone","name":"tone","kind":"command","group":"Sound","what":"Set how bright the noise of a snare or clap is, or the sound of a cowbell.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"frequency","about":"In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.","takes":["text","number"],"text":"values","range":[20,20000],"unit":"Hz","seen":[4000],"line":"In Hz, from 20 to 20000."}],"examples":["snare(2).tone(4000)"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare808","hat","hat808","ohat","hat909","ohat909","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","sample","bass","bass808","reese","donk","hoover","synclead","piano","bowed","blown","rain","stringmachine","wind","swarm","folded","mallet","noise","synth","square","tri","sine","sub","fm","fm6","supersaw","pad","pluck","wub","stab","morph","lead","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","trumpet","trombone","horn","flugel","sax","theremin","arp","bus"],"uses":1,"related":["clap","cowbell"]},
   {"id":".lowcut","name":"lowcut","kind":"command","group":"Sound","what":"Take away everything below a frequency, to make room for a bass or kick.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"hz","about":"In Hz, from 20 to 20000.","takes":["number"],"range":[20,20000],"unit":"Hz","seen":[3000,300,200]}],"examples":["synth('c3').lowcut(200)"],"uses":3,"related":[".filter",".tone",".eq"]},
   {"id":".eq","name":"eq","kind":"command","group":"Sound","what":"Make lows (below 320 Hz), mids (around 1000 Hz) and highs (above 3200 Hz) louder or quieter.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"low","about":"In dB, from -40 to 40.","takes":["number"],"range":[-40,40],"unit":"dB","seen":[-6]},{"name":"mid","about":"In dB, from -40 to 40.","takes":["number"],"range":[-40,40],"unit":"dB","seen":[0]},{"name":"high","about":"In dB, from -40 to 40.","takes":["number"],"range":[-40,40],"unit":"dB","seen":[2]}],"examples":["sax('a3').eq(-6, 0, 2)"],"uses":1,"related":["EQ"]},
   {"id":".distortion","name":"distortion","kind":"command","group":"Sound","others":["crunch"],"what":"Overdrive the sound.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"seen":[0.4]}],"examples":["bass('a2').distortion(0.4)"],"uses":1,"related":[".crunch","Distortion"]},
@@ -1635,6 +1941,7 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".reverb","name":"reverb","kind":"command","group":"Sound","what":"Put the sound in a room of any size.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"wet","about":"How much of the room to hear, from 0 to 1.","takes":["number"],"range":[0,1],"seen":[0.4,0.1]},{"name":"opts","about":"`size`: from 0 to 1. 0.5 without it. `damp`: how much faster the highs fade, from 0 to 1, 0.4 without it. `decay`: seconds until it is silent, from 0.05 to 30. They follow from the size without it. `preDelay`: seconds before it answers, from 0 to 0.5. 0 without it.","isOptional":true,"takes":["options"],"inside":[{"name":"size","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]},{"name":"damp","about":"How much faster the highs fade, from 0 to 1, 0.4 without it.","isOptional":true,"takes":["number"],"usual":0.4,"range":[0,1]},{"name":"decay","about":"Seconds until it is silent, from 0.05 to 30. They follow from the size without it.","isOptional":true,"takes":["number"],"range":[0.05,30],"unit":"s","line":"Seconds until it is silent, from 0.05 to 30."},{"name":"preDelay","about":"Seconds before it answers, from 0 to 0.5. 0 without it.","isOptional":true,"takes":["number"],"usual":0,"range":[0,0.5],"unit":"s"}],"line":"`size`: from 0 to 1. 0.5 without it."}],"examples":["sax('a3').reverb(0.4)"],"uses":2,"related":["extendPart","Reverb"]},
   {"id":".chorus","name":"chorus","kind":"command","group":"Sound","what":"Thicken and widen the sound with slightly detuned copies.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"depth","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"seen":[0.6]}],"examples":["sax('a3').chorus(0.6)"],"uses":1,"related":["Chorus"]},
   {"id":".flange","name":"flange","kind":"command","group":"Sound","what":"Sweep a comb filter through the sound, like a jet.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"depth","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"seen":[0.5]}],"examples":["sax('a3').flange(0.5)"],"uses":1,"related":["Flanger"]},
+  {"id":".rotary","name":"rotary","kind":"command","group":"Sound","what":"Play the sound through a speaker that turns, as in the cabinet of an electric organ.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"speed","about":"From 0, slow, to 1, fast. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"range":[0,1],"seen":[0.2]},{"name":"depth","about":"How much softer and duller it gets when it points away, from 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1]}],"examples":["organ('a3 c4 e4').rotary(0.2)"],"uses":1,"related":["Rotary"]},
   {"id":".phaser","name":"phaser","kind":"command","group":"Sound","what":"Sweep notches through the sound.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"depth","about":"From 0 to 1. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0,1],"seen":[0.5]},{"name":"rate","about":"Sweeps a second, from 0.1 to 50. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"range":[0.1,50],"unit":"Hz","seen":[0.3]}],"examples":["sax('a3').phaser(0.5, 0.3)"],"uses":1,"related":["Phaser"]},
   {"id":".compressor","name":"compressor","kind":"command","group":"Sound","what":"Make the loud parts quieter.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"threshold","about":"The level in dB above which it works, from -120 to 0. -24 without it.","isOptional":true,"takes":["number"],"usual":-24,"range":[-120,0],"unit":"dB","seen":[-20]},{"name":"ratio","about":"How strongly, from 1 to 100. 4 without it.","isOptional":true,"takes":["number"],"usual":4,"range":[1,100],"seen":[4]}],"examples":["snare(2).compressor(-20, 4)"],"uses":1,"related":["Compressor"]},
   {"id":".limiter","name":"limiter","kind":"command","group":"Sound","what":"Never let the sound get louder than a level.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ceiling","about":"In dB, from -60 to 0. -1 without it.","isOptional":true,"takes":["number"],"usual":-1,"range":[-60,0],"unit":"dB","seen":[-3]}],"examples":["bass('a2').limiter(-3)"],"uses":1,"related":["Limiter"]},
@@ -1653,8 +1960,8 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".swell","name":"swell","kind":"command","group":"Movement","what":"Get louder from silence over a number of bars, then stay there.","more":"It counts from the bar where the part comes in: the\nstart of the song, `.fromBar()`, or its section. Added while the song plays, it starts with the edit.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"bars","about":"How long it takes, from 0 to 10000.","takes":["number"],"range":[0,10000],"unit":"bars","seen":[8],"line":"How long it takes, from 0 to 10000. In bars."}],"examples":["sax('a3').swell(8)"],"uses":2,"related":[".fromBar","build","Buildup"]},
   {"id":".modulate","name":"modulate","kind":"command","group":"Movement","what":"Move a setting with any source of movement.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"param","about":"`'volume'` or `'vol'`, `'pan'`, `'pitch'`, `'filter'` or `'cut'`, `'resonance'` or `'res'`, `'modIndex'`, `'detune'` or `'drive'`.","takes":["text"],"text":"free","choices":["volume","pan","pitch","filter","resonance","modIndex","detune","drive","vol","cut","cutoff","res"],"seen":["filter","pan","volume","cut","pitch"]},{"name":"source","about":"What moves it: `lfo(rate, depth)`, `ramp(bars)`, `lorenz()`, `ou()` or `logistic()`.","takes":["movement"]}],"examples":["bass('a2').modulate('filter', lorenz({ speed: 0.02 }))"],"uses":11,"related":["lfo","ramp","lorenz","ou","logistic"]},
   {"id":".name","name":"name","kind":"command","group":"Naming","what":"Name the part.","more":"The name shows up in messages, and other parts can follow it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"name","about":"Any text.","takes":["text"],"text":"free","seen":["kick","hat","low kick"]}],"examples":["kick909(4).name('low kick')"],"uses":3,"related":[".model",".open",".visual"]},
-  {"id":".model","name":"model","kind":"command","group":"Naming","what":"Choose the model of a drum.","more":"`Kick(4).model('909')` is `Kick909(4)`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"variant","about":"`'808'` for a kick or hat, `'909'` for a kick or snare.","takes":["text"],"text":"free","choices":["808","909"],"seen":["909"]}],"examples":["kick(4).model('909')"],"on":["kick","snare","hat"],"uses":1,"related":["kick","snare","hat","Kick","Kick909"]},
-  {"id":".open","name":"open","kind":"command","group":"Naming","what":"Let a closed hi-hat ring, as an open one does.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"isOpen","about":"`true` without it. Or text: `'false true'` has one for each half of the bar, and `'<false true>'` one for each bar.","isOptional":true,"takes":["text","switch"],"text":"values","usual":true,"line":"`true` without it."}],"examples":["hat(4).open()"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","clap","crash","ride","tom","conga","rim","shaker","tamb","cowbell","sample","bass","bass808","reese","donk","hoover","synclead","piano","bowed","blown","rain","stringmachine","noise","synth","square","tri","sine","sub","fm","fm6","supersaw","pad","pluck","wub","stab","morph","lead","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","trumpet","trombone","horn","flugel","sax","theremin","arp","bus"],"uses":1,"related":[".name",".model",".visual"]},
+  {"id":".model","name":"model","kind":"command","group":"Naming","what":"Choose the model of a drum.","more":"`Kick(4).model('909')` is `Kick909(4)`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"variant","about":"`'808'` for a kick or hat, `'909'` for a kick or snare.","takes":["text"],"text":"free","choices":["808","909"],"seen":["909"]}],"examples":["kick(4).model('909')"],"on":["kick","snare","hat","tom","conga","rim"],"uses":1,"related":["kick","snare","hat","Kick","Kick909"]},
+  {"id":".open","name":"open","kind":"command","group":"Naming","what":"Let a closed hi-hat ring, as an open one does.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"isOpen","about":"`true` without it. Or text: `'false true'` has one for each half of the bar, and `'<false true>'` one for each bar.","isOptional":true,"takes":["text","switch"],"text":"values","usual":true,"line":"`true` without it."}],"examples":["hat(4).open()"],"nothingOn":["kick","kick909","kick808","hardstyle","hardcore","snare","snare909","snare808","clap","clap808","crash","cymbal","ride","tom","tom808","conga","conga808","rim","rim808","claves","maracas","shaker","tamb","cowbell","sample","bass","bass808","reese","donk","hoover","synclead","piano","bowed","blown","rain","stringmachine","wind","swarm","folded","mallet","noise","synth","square","tri","sine","sub","fm","fm6","supersaw","pad","pluck","wub","stab","morph","lead","keys","wurli","clav","organ","string","guitar","acoustic","bassguitar","trumpet","trombone","horn","flugel","sax","theremin","arp","bus"],"uses":1,"related":[".name",".model",".visual"]},
   {"id":".visual","name":"visual","kind":"command","group":"Naming","what":"Set everything about how the part looks.","more":"Does nothing yet.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"look","about":"Any of `color`, `glyph`, `label` and `opacity`.","takes":["options"],"inside":[{"name":"color","about":"CSS hex color override for Monaco arcs, PunchcardGrid, and PerformanceCanvas.","isOptional":true,"takes":["text"],"text":"free"},{"name":"glyph","about":"Inline glyph kind for the Monaco editor.","isOptional":true,"takes":["text"],"text":"free"},{"name":"label","about":"Human-readable label override (defaults to track variable name).","isOptional":true,"takes":["text"],"text":"free"},{"name":"opacity","about":"Opacity override 0–1.","isOptional":true,"takes":["number"]}]}],"examples":["kick909(4).visual({ color: '#ff3366', label: 'boom' })"],"isSilent":true,"uses":1,"related":[".name",".model",".open"]},
   {"id":".color","name":"color","kind":"command","group":"Naming","what":"Set the colour of the part.","more":"Does nothing yet.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"hex","about":"The colour in hex, e.g. `'#ff3366'`. Names such as `red` do not work.","takes":["text"],"text":"free","seen":["#ff3366"],"line":"The colour in hex, e.g. `'#ff3366'`."}],"examples":["kick909(4).color('#ff3366')"],"isSilent":true,"uses":1,"related":[".name",".model",".open"]},
   {"id":".glyph","name":"glyph","kind":"command","group":"Naming","what":"Set the symbol of the part.","more":"Does nothing yet.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"kind","about":"The name of a symbol.","takes":["text"],"text":"free","seen":["kick"]}],"examples":["kick909(4).glyph('kick')"],"isSilent":true,"uses":1,"related":[".name",".model",".open"]},
@@ -1665,7 +1972,7 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"fm.modIndex","name":"modIndex","kind":"command","group":"Only on fm","what":"Set how bright the sound is.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"n","about":"From 0 to 40. 0 is a plain sine, 10 is harsh. 3 without it.","takes":["text","number","movement"],"text":"values","usual":3,"seen":[6,8,4],"range":[0,40]}],"examples":["fm('a3').modIndex(6)"],"on":["fm"],"uses":9,"related":["fm","FMSynth"]},
   {"id":"fm.feedback","name":"feedback","kind":"command","group":"Only on fm","what":"Roughen the sound by feeding it back into itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"n","about":"From 0 to 1. 0 without it.","takes":["text","number"],"text":"values","usual":0,"seen":[0.3,1.5],"range":[0,1]}],"examples":["fm('a3').feedback(0.3)"],"on":["fm"],"uses":2,"related":["fm","FMSynth"]},
   {"id":"fm.touch","name":"touch","kind":"command","group":"Only on fm","what":"Set how much brighter a hard note is than a soft one.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"amount","about":"From 0 to 1. With 0, `.vel()` only makes it louder. 0.5 without it.","takes":["text","number"],"text":"values","usual":0.5,"seen":[1],"range":[0,1],"line":"From 0 to 1."}],"examples":["fm('a2*4').vel('1 .4 .7 .4').touch(1)"],"on":["fm"],"uses":2,"related":["fm",".vel","FMSynth"]},
-  {"id":"fm6.sound","name":"sound","kind":"command","group":"Only on fm6","what":"Pick the sound to start from.","more":"It decides what every other option is without it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"name","about":"`'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`. Or text: `'<bell bass>'` has one for each bar.","takes":["text"],"text":"values","seen":["bell","cello","clarinet"],"choices":["epiano","bell","bass","organ","brass","pluck"],"usual":"epiano","line":"`'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`."}],"examples":["fm6('a3 - c4 -').sound('bell')"],"on":["fm6"],"uses":4,"related":["fm6","FM6"]},
+  {"id":"fm6.sound","name":"sound","kind":"command","group":"Only on fm6","what":"Pick the sound to start from.","more":"It decides what every other option is without it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"name","about":"`'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`. Or text: `'<bell bass>'` has one for each bar.","takes":["text"],"text":"values","seen":["bell","low","high mid low","high","low high","cello"],"choices":["epiano","bell","bass","organ","brass","pluck"],"usual":"epiano","line":"`'epiano'`, `'bell'`, `'bass'`, `'organ'`, `'brass'` or `'pluck'`."}],"examples":["fm6('a3 - c4 -').sound('bell')"],"on":["fm6"],"uses":9,"related":["fm6","FM6"]},
   {"id":"fm6.algorithm","name":"algorithm","kind":"command","group":"Only on fm6","what":"Set how the six are connected.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"number","about":"A whole number from 1 to 32, as on a DX7: 5 is three pairs, 1 is a stack of two and one of four, 32 is all six side by side. 5 without it.","takes":["text","number"],"text":"values","usual":5,"isWhole":true,"seen":[2,1],"range":[1,32]}],"examples":["fm6('a2').algorithm(1)"],"on":["fm6"],"uses":2,"related":["fm6","FM6"]},
   {"id":"fm6.modIndex","name":"modIndex","kind":"command","group":"Only on fm6","what":"Set how bright all of it is.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"n","about":"How far a wave at `level` 1 bends another, from 0 to 40. Or a movement such as `lfo(1)`. 5 without it.","takes":["text","number","movement"],"text":"values","usual":5,"seen":[6,8,4],"range":[0,40],"line":"How far a wave at `level` 1 bends another, from 0 to 40."}],"examples":["fm6('a2').modIndex(lfo(1))"],"on":["fm6"],"uses":9,"related":["fm6","lfo","FM6"]},
   {"id":"fm6.feedback","name":"feedback","kind":"command","group":"Only on fm6","what":"Set how far one wave bends itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"n","about":"From 0 to 7. Up to 1.5 it gets close to a sawtooth, and from 3 on it turns into noise. 0 without it.","takes":["text","number"],"text":"values","usual":0,"seen":[0.3,1.5],"range":[0,7],"line":"From 0 to 7."}],"examples":["fm6('a2').feedback(1.5)"],"on":["fm6"],"uses":2,"related":["fm6","FM6"]},
@@ -1682,21 +1989,25 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".pitchDrop","name":"pitchDrop","kind":"command","group":"Settings of an instrument","what":"Seconds it takes to fall there.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pitchDrop","about":"Seconds it takes to fall there. From 0 to 60.","usual":0.1,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds it takes to fall there. From 0 to 60 s."}],"examples":["kick('x*4').pitchDrop(0.2)"],"on":["kick"],"uses":0,"related":["kick","Kick"]},
   {"id":".startFreq","name":"startFreq","kind":"command","group":"Settings of an instrument","what":"The pitch it starts at, in Hz.","more":"From 0 to 20000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"startFreq","about":"The pitch it starts at, in Hz. From 0 to 20000.","usual":290,"range":[0,20000],"unit":"Hz","takes":["number","text"],"text":"values","line":"The pitch it starts at, in Hz. From 0 to 20000 Hz."}],"examples":["kick909('x*4').startFreq(580)"],"on":["kick909","kick808","hardstyle","hardcore"],"uses":0,"related":["kick909","kick808","hardstyle"]},
   {"id":".endFreq","name":"endFreq","kind":"command","group":"Settings of an instrument","what":"The pitch it falls to, in Hz.","more":"From 0 to 20000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"endFreq","about":"The pitch it falls to, in Hz. From 0 to 20000.","usual":56,"range":[0,20000],"unit":"Hz","takes":["number","text"],"text":"values","line":"The pitch it falls to, in Hz. From 0 to 20000 Hz."}],"examples":["kick909('x*4').endFreq(112)"],"on":["kick909","kick808","hardstyle","hardcore"],"uses":0,"related":["kick909","kick808","hardstyle"]},
-  {"id":".pitchFall","name":"pitchFall","kind":"command","group":"Settings of an instrument","what":"Seconds it takes to fall there.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","usual":0.15,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds it takes to fall there. From 0 to 60 s."}],"examples":["kick909('x*4').pitchFall(0.2)"],"on":["kick909","kick808","hardstyle","hardcore","tom","conga","bass808","donk","hoover","synclead"],"uses":1,"related":["kick909","kick808","hardstyle"]},
+  {"id":".pitchFall","name":"pitchFall","kind":"command","group":"Settings of an instrument","what":"Seconds it takes to fall there.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pitchFall","about":"Seconds it takes to fall there. From 0 to 60.","usual":0.15,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds it takes to fall there. From 0 to 60 s."}],"examples":["kick909('x*4').pitchFall(0.2)"],"on":["kick909","kick808","hardstyle","hardcore","tom","tom808","conga","conga808","bass808","donk","hoover","synclead"],"uses":1,"related":["kick909","kick808","hardstyle"]},
   {"id":".clickLevel","name":"clickLevel","kind":"command","group":"Settings of an instrument","what":"How loud the click at the start is.","more":"From 0 to 4.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"clickLevel","about":"How loud the click at the start is. From 0 to 4.","usual":0.25,"range":[0,4],"takes":["number","text"],"text":"values"}],"examples":["kick909('x*4').clickLevel(0.5)"],"on":["kick909"],"uses":0,"related":["kick909","Kick909"]},
   {"id":".clickDecay","name":"clickDecay","kind":"command","group":"Settings of an instrument","what":"Seconds the click lasts.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"clickDecay","about":"Seconds the click lasts. From 0 to 60.","usual":0.01,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds the click lasts. From 0 to 60 s."}],"examples":["kick909('x*4').clickDecay(0.02)"],"on":["kick909"],"uses":0,"related":["kick909","Kick909"]},
   {"id":".drive","name":"drive","kind":"command","group":"Settings of an instrument","what":"How hard it is distorted.","more":"From 0 to 50.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"drive","about":"How hard it is distorted. From 0 to 50.","usual":0,"range":[0,50],"takes":["number","text"],"text":"values"}],"examples":["kick808('x*4').drive(10)"],"on":["kick808","hardstyle","hardcore","bass808"],"uses":1,"related":["kick808","hardstyle","hardcore"]},
   {"id":".toneDecay","name":"toneDecay","kind":"command","group":"Settings of an instrument","what":"Seconds the drum itself lasts.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"toneDecay","about":"Seconds the drum itself lasts. From 0 to 60.","usual":0.18,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds the drum itself lasts. From 0 to 60 s."}],"examples":["snare909('x*4').toneDecay(0.36)"],"on":["snare909"],"uses":0,"related":["snare909","Snare909"]},
   {"id":".noiseDecay","name":"noiseDecay","kind":"command","group":"Settings of an instrument","what":"Seconds the rattle lasts.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"noiseDecay","about":"Seconds the rattle lasts. From 0 to 60.","usual":0.28,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds the rattle lasts. From 0 to 60 s."}],"examples":["snare909('x*4').noiseDecay(0.56)"],"on":["snare909"],"uses":0,"related":["snare909","Snare909"]},
   {"id":".toneNoiseRatio","name":"toneNoiseRatio","kind":"command","group":"Settings of an instrument","what":"How much of the drum to hear next to the rattle. 1 is only the drum.","more":"From 0 to 1.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"toneNoiseRatio","about":"How much of the drum to hear next to the rattle. 1 is only the drum. From 0 to 1.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values"}],"examples":["snare909('x*4').toneNoiseRatio(1)"],"on":["snare909"],"uses":0,"related":["snare909","Snare909"]},
+  {"id":".brightness","name":"brightness","kind":"command","group":"Settings of an instrument","what":"Which of its two tones is louder.","more":"From 0 to 1. 0 is the low one, 1 the high one.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"brightness","about":"Which of its two tones is louder. From 0 to 1. 0 is the low one, 1 the high one.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"Which of its two tones is louder. From 0 to 1."}],"examples":["snare808('x*4').brightness(1)"],"on":["snare808","cymbal","bowed","blown","rain","stringmachine","wind","swarm"],"uses":1,"related":["snare808","cymbal","bowed"]},
+  {"id":".snappy","name":"snappy","kind":"command","group":"Settings of an instrument","what":"How loud the rattle is.","more":"From 0 to 1.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"snappy","about":"How loud the rattle is. From 0 to 1.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values"}],"examples":["snare808('x*4').snappy(1)"],"on":["snare808"],"uses":1,"related":["snare808","Snare808"]},
   {"id":".bell","name":"bell","kind":"command","group":"Settings of an instrument","what":"How much of its tones to hear next to the hiss. 1 is only the tones.","more":"From 0 to 1.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"bell","about":"How much of its tones to hear next to the hiss. 1 is only the tones. From 0 to 1.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values"}],"examples":["ride('x*4').bell(0.8)"],"on":["ride"],"uses":0,"related":["ride","Ride"]},
-  {"id":".pitchFrom","name":"pitchFrom","kind":"command","group":"Settings of an instrument","what":"How many semitones above its pitch it starts.","more":"From -48 to 48.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","usual":5,"range":[-48,48],"unit":"semitones","takes":["number","text"],"text":"values","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}],"examples":["tom('x*4').pitchFrom(12)"],"on":["tom","conga","bass808","donk","hoover","synclead"],"uses":3,"related":["tom","conga","bass808"]},
+  {"id":".pitchFrom","name":"pitchFrom","kind":"command","group":"Settings of an instrument","what":"How many semitones above its pitch it starts.","more":"From -48 to 48.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pitchFrom","about":"How many semitones above its pitch it starts. From -48 to 48.","usual":5,"range":[-48,48],"unit":"semitones","takes":["number","text"],"text":"values","line":"How many semitones above its pitch it starts. From -48 to 48 semitones."}],"examples":["tom('x*4').pitchFrom(12)"],"on":["tom","tom808","conga","conga808","bass808","donk","hoover","synclead"],"uses":3,"related":["tom","tom808","conga"]},
+  {"id":".sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"Which of the three toms.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sound","about":"Which of the three toms.","choices":["low","mid","high"],"usual":"mid","takes":["text"],"text":"values"}],"examples":["tom808('x*4').sound('low')"],"on":["tom808","conga808"],"uses":9,"related":["tom808","conga808",".decay","Tom808","Conga808","FM6"]},
   {"id":".q","name":"q","kind":"command","group":"Settings of an instrument","what":"How much it sounds like one note.","more":"From 0.1 to 30.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"q","about":"How much it sounds like one note. From 0.1 to 30.","usual":4.5,"range":[0.1,30],"takes":["number","text"],"text":"values"}],"examples":["cowbell('x*4').q(9)"],"on":["cowbell"],"uses":0,"related":["cowbell","Cowbell808"]},
   {"id":".rate","name":"rate","kind":"command","group":"Settings of an instrument","what":"How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`.","more":"From 0.01 to 100.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"rate","about":"How fast it plays. 2 is twice as fast and an octave higher, or as high as ever with `keyLock`. From 0.01 to 100.","usual":1,"range":[0.01,100],"takes":["number","text"],"text":"values"}],"examples":["sample('loop.wav', 'x x').rate(0.5)"],"on":["sample"],"uses":0,"related":["sample","Sample"]},
   {"id":".fit","name":"fit","kind":"command","group":"Settings of an instrument","what":"The bars it lasts, at every tempo: `2` for a loop of two bars.","more":"It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"fit","about":"The bars it lasts, at every tempo: `2` for a loop of two bars. It keeps its pitch, and starts again when it is over unless you give it a pattern. A `rate` of 2 makes it twice as short. To change it from bar to bar, give it a pattern. From 0.0625 to 1024. It is as long as the file without it.","range":[0.0625,1024],"unit":"bars","takes":["number","text"],"text":"values","line":"The bars it lasts, at every tempo: `2` for a loop of two bars. From 0.0625 to 1024 bars."}],"examples":["sample('loop.wav', 'x x').fit(2)"],"on":["sample"],"uses":1,"related":["sample",".pitch","Sample"]},
   {"id":".keyLock","name":"keyLock","kind":"command","group":"Settings of an instrument","what":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player.","more":"`false` plays it as a record. With `fit` it is on unless you say `false`.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"keyLock","about":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player. `false` plays it as a record. With `fit` it is on unless you say `false`.","takes":["switch","text"],"text":"values","line":"`true` keeps the pitch when the speed changes, and the speed when the pitch does, as key lock on a DJ player."}],"examples":["sample('loop.wav', 'x x').keyLock(true)"],"on":["sample"],"uses":0,"related":["sample",".pitch","Sample"]},
   {"id":".loop","name":"loop","kind":"command","group":"Settings of an instrument","what":"`true` plays it over and over until the next hit.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"loop","about":"`true` plays it over and over until the next hit.","takes":["switch","text"],"text":"values"}],"examples":["sample('loop.wav', 'x x').loop(true)"],"on":["sample"],"uses":0,"related":["sample","Sample"]},
   {"id":".wave","name":"wave","kind":"command","group":"Settings of an instrument","what":"The wave it plays.","more":"A square one sounds hollow.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"wave","about":"The wave it plays. A square one sounds hollow.","choices":["sawtooth","square"],"usual":"sawtooth","takes":["text"],"text":"values","line":"The wave it plays."}],"examples":["bass('a2 ~ c3 [a2 e3]').wave('square')"],"on":["bass"],"uses":1,"related":["bass","Bass303"]},
+  {"id":".filterType","name":"filterType","kind":"command","group":"Settings of an instrument","what":"The filter it goes through.","more":"`'diode'` is that of a TB-303: softer above the cutoff, and it squeals in another way.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"filterType","about":"The filter it goes through. `'diode'` is that of a TB-303: softer above the cutoff, and it squeals in another way.","choices":["lowpass","diode"],"usual":"lowpass","takes":["text"],"text":"values","line":"The filter it goes through."}],"examples":["bass('a2 ~ c3 [a2 e3]').filterType('diode')"],"on":["bass"],"uses":0,"related":["bass","Bass303"]},
   {"id":".envDepth","name":"envDepth","kind":"command","group":"Settings of an instrument","what":"How far the filter opens at the start of each note, in Hz.","more":"Below 0 it closes. From -20000 to 20000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"envDepth","about":"How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000.","usual":3000,"range":[-20000,20000],"unit":"Hz","takes":["number","text"],"text":"values","line":"How far the filter opens at the start of each note, in Hz. From -20000 to 20000 Hz."}],"examples":["bass('a2 ~ c3 [a2 e3]').envDepth(5000)"],"on":["bass"],"uses":1,"related":["bass","Bass303"]},
   {"id":".filterAttack","name":"filterAttack","kind":"command","group":"Settings of an instrument","what":"For the filter: seconds until it is at its highest.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"attack","about":"Seconds until it is at its highest. From 0 to 60.","usual":0.005,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds until it is at its highest. From 0 to 60 s."}],"examples":["bass('a2 ~ c3 [a2 e3]').filterAttack(0.01)"],"on":["bass","sub"],"uses":0,"related":["bass","sub","Bass303","SubSynth"]},
   {"id":".filterDecay","name":"filterDecay","kind":"command","group":"Settings of an instrument","what":"For the filter: seconds until it has fallen to `sustain`.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","usual":0.2,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}],"examples":["bass('a2 ~ c3 [a2 e3]').filterDecay(0.4)"],"on":["bass","sub"],"uses":0,"related":["bass","sub","Bass303","SubSynth"]},
@@ -1707,27 +2018,35 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".sub","name":"sub","kind":"command","group":"Settings of an instrument","what":"How loud a sine one octave down is, which keeps the low end steady.","more":"From 0 to 1.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sub","about":"How loud a sine one octave down is, which keeps the low end steady. From 0 to 1.","usual":0.4,"range":[0,1],"takes":["number","text"],"text":"values"}],"examples":["reese('a2 ~ c3 [a2 e3]').sub(0.8)"],"on":["reese","hoover"],"uses":0,"related":["reese","hoover","Reese","Hoover"]},
   {"id":".modIndex","name":"modIndex","kind":"command","group":"Settings of an instrument","what":"How bright the knock is.","more":"From 0 to 40.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"modIndex","about":"How bright the knock is. From 0 to 40.","usual":9,"range":[0,40],"takes":["number","text"],"text":"values"}],"examples":["donk('a2 ~ c3 [a2 e3]').modIndex(6)"],"on":["donk","lead"],"uses":9,"related":["donk","lead","FMSynth","Donk","DX7Lead"]},
   {"id":".feedback","name":"feedback","kind":"command","group":"Settings of an instrument","what":"How rough it is.","more":"From 0 to 7.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"feedback","about":"How rough it is. From 0 to 7.","usual":0,"range":[0,7],"takes":["number","text"],"text":"values"}],"examples":["donk('a2 ~ c3 [a2 e3]').feedback(3.5)"],"on":["donk"],"uses":2,"related":["donk","Donk"]},
-  {"id":".touch","name":"touch","kind":"command","group":"Settings of an instrument","what":"How much brighter a hard note is than a soft one, with `.vel()`.","more":"From 0 to 1. With 0 it is only louder.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"touch","about":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1."}],"examples":["donk('a2 ~ c3 [a2 e3]').touch(1)"],"on":["donk","piano","bowed","blown","lead"],"uses":2,"related":["donk","piano","bowed",".vel"]},
+  {"id":".touch","name":"touch","kind":"command","group":"Settings of an instrument","what":"How much brighter a hard note is than a soft one, with `.vel()`.","more":"From 0 to 1. With 0 it is only louder.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"touch","about":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1."}],"examples":["donk('a2 ~ c3 [a2 e3]').touch(1)"],"on":["donk","piano","bowed","blown","mallet","lead"],"uses":2,"related":["donk","piano","bowed",".vel"]},
   {"id":".sync","name":"sync","kind":"command","group":"Settings of an instrument","what":"How many times higher than the note the waves are at the top of the sweep.","more":"From 1 to 16. With 1 they are plain saws.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sync","about":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16. With 1 they are plain saws.","usual":6,"range":[1,16],"takes":["number","text"],"text":"values","line":"How many times higher than the note the waves are at the top of the sweep. From 1 to 16."}],"examples":["synclead('a2 ~ c3 [a2 e3]').sync(3)"],"on":["synclead"],"uses":1,"related":["synclead","SyncLead"]},
   {"id":".syncAttack","name":"syncAttack","kind":"command","group":"Settings of an instrument","what":"For the sweep: seconds until it is at its highest.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"attack","about":"Seconds until it is at its highest. From 0 to 60.","usual":0.001,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds until it is at its highest. From 0 to 60 s."}],"examples":["synclead('a2 ~ c3 [a2 e3]').syncAttack(0.002)"],"on":["synclead"],"uses":0,"related":["synclead","SyncLead"]},
   {"id":".syncDecay","name":"syncDecay","kind":"command","group":"Settings of an instrument","what":"For the sweep: seconds until it has fallen to `sustain`.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"decay","about":"Seconds until it has fallen to `sustain`. From 0 to 60.","usual":0.9,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds until it has fallen to `sustain`. From 0 to 60 s."}],"examples":["synclead('a2 ~ c3 [a2 e3]').syncDecay(1.8)"],"on":["synclead"],"uses":1,"related":["synclead","SyncLead"]},
   {"id":".syncSustain","name":"syncSustain","kind":"command","group":"Settings of an instrument","what":"For the sweep: where it stays while the note is held, next to its highest.","more":"From 0 to 1.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sustain","about":"Where it stays while the note is held, next to its highest. From 0 to 1.","usual":0.3,"range":[0,1],"takes":["number","text"],"text":"values"}],"examples":["synclead('a2 ~ c3 [a2 e3]').syncSustain(0.6)"],"on":["synclead"],"uses":0,"related":["synclead","SyncLead"]},
   {"id":".syncRelease","name":"syncRelease","kind":"command","group":"Settings of an instrument","what":"For the sweep: seconds it takes to end after the note.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"release","about":"Seconds it takes to end after the note. From 0 to 60.","usual":0.2,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds it takes to end after the note. From 0 to 60 s."}],"examples":["synclead('a2 ~ c3 [a2 e3]').syncRelease(0.4)"],"on":["synclead"],"uses":0,"related":["synclead","SyncLead"]},
-  {"id":".sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"Which instrument the string is on.","more":"A larger one has a deeper body.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sound","about":"Which instrument the string is on. A larger one has a deeper body.","choices":["bass","violin","viola","cello"],"usual":"violin","takes":["text"],"text":"values","line":"Which instrument the string is on."}],"examples":["bowed('a2 ~ c3 [a2 e3]').sound('bass')"],"on":["bowed"],"uses":4,"related":["bowed",".decay","FM6","Bowed"]},
+  {"id":"bowed.sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"Which instrument the string is on.","more":"A larger one has a deeper body.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sound","about":"Which instrument the string is on. A larger one has a deeper body.","choices":["bass","violin","viola","cello"],"usual":"violin","takes":["text"],"text":"values","line":"Which instrument the string is on."}],"examples":["bowed('a2 ~ c3 [a2 e3]').sound('bass')"],"on":["bowed"],"uses":9,"related":["bowed","Bowed"]},
   {"id":".pressure","name":"pressure","kind":"command","group":"Settings of an instrument","what":"How hard the bow is pressed on the string.","more":"From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"pressure","about":"How hard the bow is pressed on the string. From 0 to 1. More is brighter and rougher. It can move: `.pressure(lfo(1))` goes from 0 to this value and never above it.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How hard the bow is pressed on the string. From 0 to 1."}],"examples":["bowed('a2 ~ c3 [a2 e3]').pressure(1)"],"on":["bowed"],"uses":1,"related":["bowed","Bowed"]},
-  {"id":".position","name":"position","kind":"command","group":"Settings of an instrument","what":"Where the bow is.","more":"From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"position","about":"Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","usual":0.4,"range":[0,1],"takes":["number","text"],"text":"values","line":"Where the bow is. From 0 to 1."}],"examples":["bowed('a2 ~ c3 [a2 e3]').position(0.8)"],"on":["bowed"],"uses":1,"related":["bowed","Bowed"]},
-  {"id":".brightness","name":"brightness","kind":"command","group":"Settings of an instrument","what":"How much of the highs is heard.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"brightness","about":"How much of the highs is heard. From 0 to 1. It cannot move by itself.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much of the highs is heard. From 0 to 1."}],"examples":["bowed('a2 ~ c3 [a2 e3]').brightness(1)"],"on":["bowed","blown","rain","stringmachine"],"uses":0,"related":["bowed","blown","rain"]},
-  {"id":"blown.sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"What is blown.","more":"A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sound","about":"What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","choices":["flute","clarinet"],"usual":"flute","takes":["text"],"text":"values","line":"What is blown."}],"examples":["blown('a2 ~ c3 [a2 e3]').sound('clarinet')"],"on":["blown"],"uses":4,"related":["blown","Blown"]},
+  {"id":".position","name":"position","kind":"command","group":"Settings of an instrument","what":"Where the bow is.","more":"From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"position","about":"Where the bow is. From 0 to 1. 0 is close to the bridge: bright and glassy. 1 is over the fingerboard: soft and hollow. It cannot move by itself.","usual":0.4,"range":[0,1],"takes":["number","text"],"text":"values","line":"Where the bow is. From 0 to 1."}],"examples":["bowed('a2 ~ c3 [a2 e3]').position(0.8)"],"on":["bowed","mallet"],"uses":1,"related":["bowed","mallet","Bowed","Mallet"]},
+  {"id":"blown.sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"What is blown.","more":"A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sound","about":"What is blown. A flute has all overtones, a clarinet mostly the odd ones, which sounds hollow.","choices":["flute","clarinet"],"usual":"flute","takes":["text"],"text":"values","line":"What is blown."}],"examples":["blown('a2 ~ c3 [a2 e3]').sound('clarinet')"],"on":["blown"],"uses":9,"related":["blown","Blown"]},
   {"id":".breath","name":"breath","kind":"command","group":"Settings of an instrument","what":"How hard it is blown.","more":"From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"breath","about":"How hard it is blown. From 0 to 1. More is brighter. It can move: `.breath(lfo(1))` goes from 0 to this value and never above it.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How hard it is blown. From 0 to 1."}],"examples":["blown('a2 ~ c3 [a2 e3]').breath(1)"],"on":["blown"],"uses":2,"related":["blown","Blown"]},
   {"id":".air","name":"air","kind":"command","group":"Settings of an instrument","what":"How much of the breath itself is heard.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"air","about":"How much of the breath itself is heard. From 0 to 1. It cannot move by itself.","usual":0.3,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much of the breath itself is heard. From 0 to 1."}],"examples":["blown('a2 ~ c3 [a2 e3]').air(0.6)"],"on":["blown"],"uses":1,"related":["blown","Blown"]},
   {"id":".density","name":"density","kind":"command","group":"Settings of an instrument","what":"How many drops fall.","more":"From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"density","about":"How many drops fall. From 0 to 1. 0 is about one a second, 0.5 about 30, and 1 a downpour of 1,000. It can move: `.density(lfo(1))` goes from 0 to this value and never above it.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How many drops fall. From 0 to 1."}],"examples":["rain('a2 ~ c3 [a2 e3]').density(1)"],"on":["rain"],"uses":2,"related":["rain","Rain"]},
-  {"id":".spread","name":"spread","kind":"command","group":"Settings of an instrument","what":"How far the drops are from the pitch.","more":"From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"spread","about":"How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","usual":0.3,"range":[0,1],"unit":"octaves","takes":["number","text"],"text":"values","line":"How far the drops are from the pitch. From 0 to 1 octaves."}],"examples":["rain('a2 ~ c3 [a2 e3]').spread(0.6)"],"on":["rain"],"uses":1,"related":["rain","Rain"]},
-  {"id":".ring","name":"ring","kind":"command","group":"Settings of an instrument","what":"How long each drop rings.","more":"From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ring","about":"How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How long each drop rings. From 0 to 1."}],"examples":["rain('a2 ~ c3 [a2 e3]').ring(1)"],"on":["rain"],"uses":1,"related":["rain","Rain"]},
+  {"id":".spread","name":"spread","kind":"command","group":"Settings of an instrument","what":"How far the drops are from the pitch.","more":"From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"spread","about":"How far the drops are from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to two octaves to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.","usual":0.3,"range":[0,1],"unit":"octaves","takes":["number","text"],"text":"values","line":"How far the drops are from the pitch. From 0 to 1 octaves."}],"examples":["rain('a2 ~ c3 [a2 e3]').spread(0.6)"],"on":["rain","swarm"],"uses":3,"related":["rain","swarm","Rain","Swarm"]},
+  {"id":".ring","name":"ring","kind":"command","group":"Settings of an instrument","what":"How long each drop rings.","more":"From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ring","about":"How long each drop rings. From 0 to 1. 0 is a click, 1 a tone that fades in about a second. It cannot move by itself.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How long each drop rings. From 0 to 1."}],"examples":["rain('a2 ~ c3 [a2 e3]').ring(1)"],"on":["rain","mallet"],"uses":1,"related":["rain","mallet",".decay","Rain","Mallet"]},
   {"id":".cello","name":"cello","kind":"command","group":"Settings of an instrument","what":"How loud the saw an octave below the note is.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"cello","about":"How loud the saw an octave below the note is. From 0 to 1. It cannot move by itself.","usual":0,"range":[0,1],"takes":["number","text"],"text":"values","line":"How loud the saw an octave below the note is. From 0 to 1."}],"examples":["stringmachine('a2 ~ c3 [a2 e3]').cello(0.5)"],"on":["stringmachine"],"uses":1,"related":["stringmachine","StringMachine"]},
   {"id":".viola","name":"viola","kind":"command","group":"Settings of an instrument","what":"How loud the saw at the note itself is.","more":"From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"viola","about":"How loud the saw at the note itself is. From 0 to 1. With `cello`, `viola` and `violin` all at 0 there is no sound. It cannot move by itself.","usual":1,"range":[0,1],"takes":["number","text"],"text":"values","line":"How loud the saw at the note itself is. From 0 to 1."}],"examples":["stringmachine('a2 ~ c3 [a2 e3]').viola(0.5)"],"on":["stringmachine"],"uses":0,"related":["stringmachine","StringMachine"]},
   {"id":".violin","name":"violin","kind":"command","group":"Settings of an instrument","what":"How loud the saw an octave above the note is.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"violin","about":"How loud the saw an octave above the note is. From 0 to 1. It cannot move by itself.","usual":0.6,"range":[0,1],"takes":["number","text"],"text":"values","line":"How loud the saw an octave above the note is. From 0 to 1."}],"examples":["stringmachine('a2 ~ c3 [a2 e3]').violin(0.3)"],"on":["stringmachine"],"uses":1,"related":["stringmachine","StringMachine"]},
   {"id":".ensemble","name":"ensemble","kind":"command","group":"Settings of an instrument","what":"How much the sound shimmers, and how wide it is.","more":"From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"ensemble","about":"How much the sound shimmers, and how wide it is. From 0 to 1. With 0 it stands still in the middle. It can move: `.ensemble(lfo(1))` goes from 0 to this value and never above it.","usual":0.8,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much the sound shimmers, and how wide it is. From 0 to 1."}],"examples":["stringmachine('a2 ~ c3 [a2 e3]').ensemble(0.4)"],"on":["stringmachine"],"uses":1,"related":["stringmachine","StringMachine"]},
-  {"id":".filterType","name":"filterType","kind":"command","group":"Settings of an instrument","what":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"type","about":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","choices":["lowpass","highpass","bandpass"],"usual":"lowpass","takes":["text"],"text":"values"}],"examples":["noise('a2 ~ c3 [a2 e3]').filterType('highpass')"],"on":["noise","synth","square","tri","sine","sub"],"uses":0,"related":["noise","synth","square"]},
+  {"id":".gusts","name":"gusts","kind":"command","group":"Settings of an instrument","what":"How much the wind comes in gusts, which are louder and higher.","more":"From 0 to 1. With 0 it blows steadily. It can move: `.gusts(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"gusts","about":"How much the wind comes in gusts, which are louder and higher. From 0 to 1. With 0 it blows steadily. It can move: `.gusts(lfo(1))` goes from 0 to this value and never above it.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much the wind comes in gusts, which are louder and higher. From 0 to 1."}],"examples":["wind('a2 ~ c3 [a2 e3]').gusts(1)"],"on":["wind"],"uses":1,"related":["wind","Wind"]},
+  {"id":".pace","name":"pace","kind":"command","group":"Settings of an instrument","what":"As `.pace()`: how quickly the gusts follow each other.","more":"From 0 to 1. 0 is one in ten seconds, 1 about four a second. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"speed","about":"As `.pace()`: how quickly the gusts follow each other. From 0 to 1. 0 is one in ten seconds, 1 about four a second. It cannot move by itself.","usual":0.25,"range":[0,1],"unit":"s","takes":["number","text"],"text":"values","line":"As `.pace()`: how quickly the gusts follow each other. From 0 to 1 s."}],"examples":["wind('a2 ~ c3 [a2 e3]').pace(0.5)"],"on":["wind","swarm","mallet"],"uses":3,"related":["wind","swarm","mallet"]},
+  {"id":".whistle","name":"whistle","kind":"command","group":"Settings of an instrument","what":"How much it whistles at its pitch.","more":"From 0 to 1. 0 is a rush of air, 1 nearly a tone. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"whistle","about":"How much it whistles at its pitch. From 0 to 1. 0 is a rush of air, 1 nearly a tone. It cannot move by itself.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much it whistles at its pitch. From 0 to 1."}],"examples":["wind('a2 ~ c3 [a2 e3]').whistle(1)"],"on":["wind"],"uses":1,"related":["wind","Wind"]},
+  {"id":".fold","name":"fold","kind":"command","group":"Settings of an instrument","what":"How often the wave folds back, which makes it brighter.","more":"From 0 to 1. With 0 it is a sine. It can move: `.fold(lfo(1))` goes from 0 to this value and never above it.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"fold","about":"How often the wave folds back, which makes it brighter. From 0 to 1. With 0 it is a sine. It can move: `.fold(lfo(1))` goes from 0 to this value and never above it.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How often the wave folds back, which makes it brighter. From 0 to 1."}],"examples":["folded('a2 ~ c3 [a2 e3]').fold(1)"],"on":["folded"],"uses":2,"related":["folded","Folded"]},
+  {"id":".lean","name":"lean","kind":"command","group":"Settings of an instrument","what":"How much more it folds on one side, which makes it fuller.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"lean","about":"How much more it folds on one side, which makes it fuller. From 0 to 1. It cannot move by itself.","usual":0.2,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much more it folds on one side, which makes it fuller. From 0 to 1."}],"examples":["folded('a2 ~ c3 [a2 e3]').lean(0.4)"],"on":["folded"],"uses":1,"related":["folded","Folded"]},
+  {"id":".sweep","name":"sweep","kind":"command","group":"Settings of an instrument","what":"How much the folds open and close with the volume of each note.","more":"From 0 to 1. With 0 they stay. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"sweep","about":"How much the folds open and close with the volume of each note. From 0 to 1. With 0 they stay. It cannot move by itself.","usual":0.6,"range":[0,1],"takes":["number","text"],"text":"values","line":"How much the folds open and close with the volume of each note. From 0 to 1."}],"examples":["folded('a2 ~ c3 [a2 e3]').sweep(0.3)"],"on":["folded"],"uses":1,"related":["folded","Folded"]},
+  {"id":"mallet.sound","name":"sound","kind":"command","group":"Settings of an instrument","what":"As `.sound()`: what is struck.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"kind","about":"As `.sound()`: what is struck.","choices":["marimba","vibraphone","glockenspiel"],"usual":"marimba","takes":["text"],"text":"values"}],"examples":["mallet('a2 ~ c3 [a2 e3]').sound('vibraphone')"],"on":["mallet"],"uses":9,"related":["mallet","Mallet"]},
+  {"id":".hardness","name":"hardness","kind":"command","group":"Settings of an instrument","what":"How hard the mallet is.","more":"From 0 to 1. 0 is soft wool, 1 bright metal. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"hardness","about":"How hard the mallet is. From 0 to 1. 0 is soft wool, 1 bright metal. It cannot move by itself.","usual":0.5,"range":[0,1],"takes":["number","text"],"text":"values","line":"How hard the mallet is. From 0 to 1."}],"examples":["mallet('a2 ~ c3 [a2 e3]').hardness(1)"],"on":["mallet"],"uses":1,"related":["mallet","Mallet"]},
+  {"id":".motor","name":"motor","kind":"command","group":"Settings of an instrument","what":"As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone.","more":"From 0 to 1. It cannot move by itself.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"tremolo","about":"As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1. It cannot move by itself.","usual":0,"range":[0,1],"takes":["number","text"],"text":"values","line":"As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1."}],"examples":["mallet('a2 ~ c3 [a2 e3]').motor(0.5)"],"on":["mallet"],"uses":1,"related":["mallet","Mallet"]},
+  {"id":"noise.filterType","name":"filterType","kind":"command","group":"Settings of an instrument","what":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"type","about":"What it keeps: `'lowpass'` the lows, `'highpass'` the highs, `'bandpass'` only what is around the frequency.","choices":["lowpass","highpass","bandpass"],"usual":"lowpass","takes":["text"],"text":"values"}],"examples":["noise('a2 ~ c3 [a2 e3]').filterType('highpass')"],"on":["noise","synth","square","tri","sine","sub"],"uses":0,"related":["noise","synth","square"]},
   {"id":"synth.wave","name":"wave","kind":"command","group":"Settings of an instrument","what":"The wave it plays.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"wave","about":"The wave it plays.","choices":["sawtooth","sine","triangle","square"],"usual":"sawtooth","takes":["text"],"text":"values"}],"examples":["synth('a2 ~ c3 [a2 e3]').wave('sine')"],"on":["synth","square","tri","sine","sub","arp"],"uses":1,"related":["synth","square","tri"]},
   {"id":"sub.envDepth","name":"envDepth","kind":"command","group":"Settings of an instrument","what":"How far it opens at the start of each note, in Hz.","more":"From 0 to 20000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"envDepth","about":"How far it opens at the start of each note, in Hz. From 0 to 20000.","usual":800,"range":[0,20000],"unit":"Hz","takes":["number","text"],"text":"values","line":"How far it opens at the start of each note, in Hz. From 0 to 20000 Hz."}],"examples":["sub('a2 ~ c3 [a2 e3]').envDepth(5000)"],"on":["sub"],"uses":1,"related":["sub","SubSynth"]},
   {"id":".modAttack","name":"modAttack","kind":"command","group":"Settings of an instrument","what":"For the brightness: seconds until it is at its highest.","more":"From 0 to 60.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"attack","about":"Seconds until it is at its highest. From 0 to 60.","usual":0.01,"range":[0,60],"unit":"s","takes":["number","text"],"text":"values","line":"Seconds until it is at its highest. From 0 to 60 s."}],"examples":["fm('a2 ~ c3 [a2 e3]').modAttack(0.02)"],"on":["fm","lead"],"uses":0,"related":["fm","lead","FMSynth","DX7Lead"]},
@@ -1749,68 +2068,80 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":".vibratoDepth","name":"vibratoDepth","kind":"command","group":"Settings of an instrument","what":"For the vibrato: how far, in Hz.","more":"From 0 to 2000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"vibratoDepth","about":"How far, in Hz. From 0 to 2000.","usual":8,"range":[0,2000],"unit":"Hz","takes":["number","text"],"text":"values","line":"How far, in Hz. From 0 to 2000 Hz."}],"examples":["theremin('a2 ~ c3 [a2 e3]').vibratoDepth(16)"],"on":["theremin"],"uses":0,"related":["theremin","Theremin"]},
   {"id":".mode","name":"mode","kind":"command","group":"Settings of an instrument","what":"The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"mode","about":"The order: `'up'` as they are written, `'down'` backwards, `'pingpong'` there and back, `'random'` any.","choices":["up","down","pingpong","random"],"usual":"up","takes":["text"],"text":"values"}],"examples":["arp('c4 e4 g4', 'x*8').mode('down')"],"on":["arp"],"uses":0,"related":["arp","Arp"]},
   {"id":"arp.rate","name":"rate","kind":"command","group":"Settings of an instrument","what":"How many hits each note stays: 1 or more.","more":"Live songs and `.set()` take 1 to 10000.","places":["instrument","change"],"songs":["live","imports"],"takes":[{"name":"rate","about":"How many hits each note stays: 1 or more. Live songs and `.set()` take 1 to 10000.","usual":1,"range":[1,10000],"takes":["number","text"],"text":"values","line":"How many hits each note stays: 1 or more. From 1 to 10000."}],"examples":["arp('c4 e4 g4', 'x*8').rate(2)"],"on":["arp"],"uses":0,"related":["arp",".set","Arp"]},
-  {"id":"Song","name":"Song","kind":"function","group":"Song","what":"Put parts together into a song.","more":"Every song file ends with `export default Song(...)`.\n\nAll parts loop until something stops them. Give it one object to also set a `seed` or an `arrangement`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"propsOrBpm","about":"The tempo in beats per minute, from 10 to 1000, or an object with these options.","takes":["number","options"],"range":[10,1000],"unit":"BPM","seen":[128]},{"name":"shorthandTracks","about":"The parts, when the tempo comes first. An object goes without them, as it has `tracks`.","isOptional":true,"takes":["list"],"holds":"parts","line":"The parts, when the tempo comes first."}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\nconst bass = Bass303('a2 - - a2 - - c3 -')\n\nexport default Song(128, [kick, hats, bass])"],"uses":29,"related":["newSeed","Intro","Buildup"],"options":options47},
+  {"id":"Song","name":"Song","kind":"function","group":"Song","what":"Put parts together into a song.","more":"Every song file ends with `export default Song(...)`.\n\nAll parts loop until something stops them. Give it one object to also set a `seed` or an `arrangement`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"propsOrBpm","about":"The tempo in beats per minute, from 10 to 1000, or an object with these options.","takes":["number","options"],"range":[10,1000],"unit":"BPM","seen":[128]},{"name":"shorthandTracks","about":"The parts, when the tempo comes first. An object goes without them, as it has `tracks`.","isOptional":true,"takes":["list"],"holds":"parts","line":"The parts, when the tempo comes first."}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\nconst bass = Bass303('a2 - - a2 - - c3 -')\n\nexport default Song(128, [kick, hats, bass])"],"uses":29,"related":["newSeed","Intro","Buildup"],"options":options59},
   {"id":"newSeed","name":"newSeed","kind":"function","group":"Song","what":"Pick a seed: a number from 1 to 999999, short enough to read out or write down.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[],"examples":["newSeed()  // a number such as 482913"],"uses":1,"related":["Song","Intro","Buildup"]},
   {"id":"Intro","name":"Intro","kind":"function","group":"Song","what":"The first section.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[8,4],"line":"How long it is. In bars."},{"name":"tracks","about":"The parts that play.","takes":["list"],"holds":"parts"}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\n\nexport default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(8, [kick]), Drop(16, [kick, hats])] })"],"isSection":true,"uses":4,"related":["Song","newSeed","Buildup"]},
   {"id":"Buildup","name":"Buildup","kind":"function","group":"Song","what":"A section that builds up to a drop.","more":"Like all five it only decides which parts play: the rise comes from commands such as `.swell()`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[8],"line":"How long it is. In bars."},{"name":"tracks","about":"The parts that play.","takes":["list"],"holds":"parts"}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\n\nexport default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Buildup(8, [hats]), Drop(16, [kick, hats])] })"],"isSection":true,"uses":1,"related":[".swell"]},
   {"id":"Drop","name":"Drop","kind":"function","group":"Song","what":"The loudest section.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[16,8],"line":"How long it is. In bars."},{"name":"tracks","about":"The parts that play.","takes":["list"],"holds":"parts"}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\n\nexport default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Intro(8, [kick]), Drop(16, [kick, hats])] })"],"isSection":true,"uses":7,"related":["Song","newSeed","Intro"]},
   {"id":"Breakdown","name":"Breakdown","kind":"function","group":"Song","what":"A quiet section after a drop.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[8,4],"line":"How long it is. In bars."},{"name":"tracks","about":"The parts that play.","takes":["list"],"holds":"parts"}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\n\nexport default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats]), Breakdown(8, [hats])] })"],"isSection":true,"uses":3,"related":["Song","newSeed","Intro"]},
   {"id":"Outro","name":"Outro","kind":"function","group":"Song","what":"The last section.","more":"After it the song starts again.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it is.","takes":["number"],"unit":"bars","seen":[8,4],"line":"How long it is. In bars."},{"name":"tracks","about":"The parts that play.","takes":["list"],"holds":"parts"}],"examples":["const kick = Kick909(4)\nconst hats = HiHat(8)\n\nexport default Song({ bpm: 128, tracks: [kick, hats], arrangement: [Drop(16, [kick, hats]), Outro(8, [kick])] })"],"isSection":true,"uses":3,"related":["Song","newSeed","Intro"]},
-  {"id":"Track","name":"Track","kind":"function","group":"Song","what":"Set the mix of a part from outside.","more":"Most songs do not need it: `.vol()`, `.pan()`, `.mute()` and `.solo()` do the same.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"component","about":"The part.","takes":["track"]},{"name":"props","about":"Its options. The part stays as it is without them.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["const kick = Kick('x*4')\nconst kickTrack = Track(kick, { volume: 0.9, pan: -0.1 })\n\nexport default Song({ bpm: 128, tracks: [kickTrack] })"],"uses":1,"related":[".vol",".pan",".mute",".solo"],"options":options48},
+  {"id":"Track","name":"Track","kind":"function","group":"Song","what":"Set the mix of a part from outside.","more":"Most songs do not need it: `.vol()`, `.pan()`, `.mute()` and `.solo()` do the same.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"component","about":"The part.","takes":["track"]},{"name":"props","about":"Its options. The part stays as it is without them.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["const kick = Kick('x*4')\nconst kickTrack = Track(kick, { volume: 0.9, pan: -0.1 })\n\nexport default Song({ bpm: 128, tracks: [kickTrack] })"],"uses":1,"related":[".vol",".pan",".mute",".solo"],"options":options60},
   {"id":"Bus","name":"Bus","kind":"instrument","group":"Song","others":["bus"],"what":"One place for several tracks to go through, with its own level and effects.","more":"It takes in the tracks you name.\nOthers can go there with `.to()`, or send some of their sound with `.send()`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"tracks","about":"The tracks that play into it, or their names. None without it.","isRest":true,"takes":["text","track","function","list"],"text":"tracks","holds":"parts","seen":["kick hat"],"line":"The tracks that play into it, or their names."}],"examples":["const kick = Kick('x*4').name('kick')\nconst hat = HiHat('x*8').name('hat')\nconst drums = Bus('kick hat').punch()\n\nexport default Song(128, [kick, hat, drums])"],"live":"bus","uses":1,"related":["bus",".to",".send"]},
   {"id":"Sequence","name":"Sequence","kind":"function","group":"Making your own","what":"Split a line of note names into a list, with `null` for every `.`.","more":"To play a line like this, give it to an instrument: `Bass303('a1 . c2 . g1')`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"notation","about":"Note names and dots with spaces between them.","takes":["text"],"text":"notation","seen":["A1 . C2 . G1"]}],"examples":["Sequence('A1 . C2 . G1') // → ['A1', null, 'C2', null, 'G1']"],"uses":1,"related":["Bass303"]},
-  {"id":"Kick","name":"Kick","kind":"instrument","group":"Drums and samples","others":["kick"],"what":"A short, round kick.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4",4,"x--- x--- x--- x-x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick(4)\nKick('x--- x--- x--- x-x-')"],"live":"kick","plays":"hits","uses":32,"related":["kick",".pitchDrop",".model"],"options":options49},
-  {"id":"Snare","name":"Snare","kind":"instrument","group":"Drums and samples","others":["snare"],"what":"A snare.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- x--- ---- x-x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Snare('---- x--- ---- x-x-').vol(0.7)"],"live":"snare","plays":"hits","uses":10,"related":["snare"],"options":options50},
-  {"id":"HiHat","name":"HiHat","kind":"instrument","group":"Drums and samples","others":["hat"],"what":"A closed hi-hat, or an open one with `{ open: true }`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8,"x*8"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HiHat(8).vol(0.4)\nHiHat({ pattern: [0, 0, 1, 0], open: true })"],"live":"hat","plays":"hits","uses":29,"related":["hat"],"options":options51},
-  {"id":"Kick808","name":"Kick808","kind":"instrument","group":"Drums and samples","others":["kick808"],"what":"A deep kick that rings, like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--- --x- --x- ----"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick808('x--- --x- --x- ----').decay(0.8)"],"live":"kick808","plays":"hits","uses":1,"related":["kick808"],"options":options52},
-  {"id":"Kick909","name":"Kick909","kind":"instrument","group":"Drums and samples","others":["kick909"],"what":"A hard kick with a click, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[4],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick909(4).vol(0.85)\nKick909({ pattern: [1, 0, 0, 0], clickLevel: 0.6 })"],"live":"kick909","plays":"hits","uses":8,"related":["kick909",".clickLevel",".clickDecay",".model"],"options":options53},
-  {"id":"Hihat808","name":"Hihat808","kind":"instrument","group":"Drums and samples","others":["hat808"],"what":"A closed hi-hat like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Hihat808(8).vol(0.5).chokeGroup('hats')"],"live":"hat808","plays":"hits","uses":1,"related":["hat808"],"options":options51},
-  {"id":"HihatOpen808","name":"HihatOpen808","kind":"instrument","group":"Drums and samples","others":["ohat"],"what":"An open hi-hat like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HihatOpen808('--x- --x- --x- --x-').vol(0.3)"],"live":"ohat","plays":"hits","uses":1,"related":["ohat"],"options":options54},
-  {"id":"Snare909","name":"Snare909","kind":"instrument","group":"Drums and samples","others":["snare909"],"what":"A snare with a lot of rattle, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Snare909('- x - x').vol(0.75)\nSnare909({ toneNoiseRatio: 0.8 })"],"live":"snare909","plays":"hits","uses":5,"related":["snare909",".toneDecay",".noiseDecay",".toneNoiseRatio"],"options":options55},
-  {"id":"Clap909","name":"Clap909","kind":"instrument","group":"Drums and samples","others":["clap"],"what":"A clap like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Clap909('- x - x').vol(0.8)"],"live":"clap","plays":"hits","uses":1,"related":["clap"],"options":options56},
-  {"id":"Cowbell808","name":"Cowbell808","kind":"instrument","group":"Drums and samples","others":["cowbell"],"what":"A cowbell like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x-x- -x-x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Cowbell808('x-x- -x-x').decay(0.4)"],"live":"cowbell","plays":"hits","uses":1,"related":["cowbell",".q"],"options":options57},
-  {"id":"Hihat909","name":"Hihat909","kind":"instrument","group":"Drums and samples","others":["hat909"],"what":"A closed hi-hat like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Hihat909(8).vol(0.5).chokeGroup('hats')"],"live":"hat909","plays":"hits","uses":1,"related":["hat909"],"options":options58},
-  {"id":"HihatOpen909","name":"HihatOpen909","kind":"instrument","group":"Drums and samples","others":["ohat909"],"what":"An open hi-hat like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HihatOpen909('--x- --x- --x- --x-').vol(0.4)"],"live":"ohat909","plays":"hits","uses":1,"related":["ohat909"],"options":options59},
-  {"id":"Crash","name":"Crash","kind":"instrument","group":"Drums and samples","others":["crash"],"what":"A crash cymbal like a TR-909, for the first beat of a part.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Crash('x').vol(0.5)\nCrash({ decay: 2 })"],"live":"crash","plays":"hits","uses":2,"related":["crash"],"options":options60},
-  {"id":"Ride","name":"Ride","kind":"instrument","group":"Drums and samples","others":["ride"],"what":"A ride cymbal like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Ride('--x- --x- --x- --x-').vol(0.4)\nRide({ bell: 0.8 })"],"live":"ride","plays":"hits","uses":2,"related":["ride",".bell"],"options":options61},
-  {"id":"Tom","name":"Tom","kind":"instrument","group":"Drums and samples","others":["tom"],"what":"A tom like a TR-909.","more":"It plays notes too, for low, middle and high ones.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- ---- --x- x-x-","c3 a2 f2"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Tom('---- ---- --x- x-x-')\nTom('c3 a2 f2')"],"live":"tom","plays":"hits","uses":2,"related":["tom"],"options":options62},
-  {"id":"Conga","name":"Conga","kind":"instrument","group":"Drums and samples","others":["conga"],"what":"A conga like a TR-808.","more":"It plays notes too, for low, middle and high ones.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--x --x-","g3 c4 g#4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Conga('x--x --x-')\nConga('g3 c4 g#4')"],"live":"conga","plays":"hits","uses":2,"related":["conga"],"options":options63},
-  {"id":"Rimshot","name":"Rimshot","kind":"instrument","group":"Drums and samples","others":["rim"],"what":"The edge of a snare hit by a stick, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---x --x- ---x --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Rimshot('---x --x- ---x --x-')"],"live":"rim","plays":"hits","uses":1,"related":["rim"],"options":options64},
-  {"id":"Shaker","name":"Shaker","kind":"instrument","group":"Drums and samples","others":["shaker"],"what":"A shaker: soft at first, and over in no time.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[16],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Shaker(16).vol(0.4)"],"live":"shaker","plays":"hits","uses":1,"related":["shaker"],"options":options65},
-  {"id":"Tambourine","name":"Tambourine","kind":"instrument","group":"Drums and samples","others":["tamb"],"what":"A tambourine.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- x--- ---- x---"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Tambourine('---- x--- ---- x---')"],"live":"tamb","plays":"hits","uses":1,"related":["tamb"],"options":options66},
-  {"id":"KickHardstyle","name":"KickHardstyle","kind":"instrument","group":"Drums and samples","others":["hardstyle"],"what":"A distorted kick with a long tail, for hardstyle.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["KickHardstyle('x*4')\nKickHardstyle({ drive: 12, decay: 0.6 })"],"live":"hardstyle","plays":"hits","uses":2,"related":["hardstyle"],"options":options67},
-  {"id":"KickHardcore","name":"KickHardcore","kind":"instrument","group":"Drums and samples","others":["hardcore"],"what":"A shorter kick with more distortion, for hardcore at 160 BPM and up.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["KickHardcore('x*4').vol(0.9)"],"live":"hardcore","plays":"hits","uses":1,"related":["hardcore"],"options":options68},
-  {"id":"Synth","name":"Synth","kind":"instrument","group":"Melodic instruments","others":["synth","square","tri","sine"],"what":"A plain synth: one wave, and a filter if you add one.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"waveOrNotes","about":"`'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options. `'saw'` without it.","isOptional":true,"takes":["text","options"],"text":"notation","usual":"saw","seen":["saw","a4 c5 e5 -"],"line":"`'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options."},{"name":"notes","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["C3","a2 - a2 - g2 - e2 -","A3","a3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Synth('saw', 'a2 - a2 - g2 - e2 -').filter(700, 2)\nSynth('a4 c5 e5 -').vol(0.4)\nSynth({ wave: 'square', envelope: { attack: 0.2 } })"],"live":"synth","plays":"notes","uses":37,"related":["synth","square","tri","sine"],"options":options69},
-  {"id":"Sample","name":"Sample","kind":"instrument","group":"Melodic instruments","others":["sample"],"what":"Plays a sound file, once a bar until you give it a pattern.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"path","about":"The file, from the folder the song is in, or its options. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text","options"],"text":"free","seen":["./samples/clap.wav","./samples/break.flac"],"line":"The file, from the folder the song is in, or its options."}],"examples":["Sample('./samples/clap.wav').play('- x - x')\nSample({ path: './samples/break.flac', rate: 0.9, loop: true })\nSample('./samples/break.flac').fit(2).pitch(-3)"],"live":"sample","plays":"hits","uses":3,"related":["sample",".rate",".fit",".keyLock",".loop"],"options":options70},
-  {"id":"Theremin","name":"Theremin","kind":"instrument","group":"Melodic instruments","others":["theremin"],"what":"One voice that never stops and glides from note to note.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options. `'a4'` without it.","isOptional":true,"takes":["text","options"],"text":"notation","usual":"a4","seen":["a4 - c5 -"],"line":"Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options."}],"examples":["Theremin('a4 - c5 -').vibrato(5, 0.3).vol(0.4)"],"live":"theremin","plays":"notes","uses":3,"related":["theremin",".vibratoRate",".vibratoDepth"],"options":options71},
-  {"id":"Sax","name":"Sax","kind":"instrument","group":"Melodic instruments","others":["sax"],"what":"A saxophone.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 d4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Sax('a3 - c4 d4').dur(0.35)"],"live":"sax","plays":"notes","uses":3,"related":["sax"],"options":options72},
-  {"id":"Arp","name":"Arp","kind":"instrument","group":"Melodic instruments","others":["arp"],"what":"Plays the notes you give it one after another, one on each hit.","more":"The hits are every 16th until `.play()` or `.euclidean()` says otherwise. A rest between the notes takes a hit as well, however long it is: `'c4 ~ g4'`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"notes","about":"The notes as text, e.g. `'c4 e4 g4'`, or a list of them, or its options.","takes":["text","list","options"],"text":"notation","seen":["c4 e4 g4 b4"]}],"examples":["Arp('c4 e4 g4 b4').euclidean(8, 16).delay('8.', 0.3)\nArp({ notes: ['c4', 'e4', 'g4'], mode: 'pingpong', rate: 2 })"],"live":"arp","plays":"notes","uses":2,"related":["arp",".mode","arp.rate",".play",".euclidean"],"options":options73},
-  {"id":"Bass303","name":"Bass303","kind":"instrument","group":"Melodic instruments","others":["bass"],"what":"An acid bass like a TB-303: one note at a time, through a filter that squeals.","more":"`.accent()` and `.slide()` make its lines.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["C2","a2 ~ c3 [a2 e3]","a2 - - a2 - - c3 -","a2 - a2 c3 - a2 - e3","a2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bass303('a2 - a2 c3 - a2 - e3').cutoff(600).resonance(18).accent([0, 6]).slide([14])\nBass303({ pattern: ['a2', 0, 'a2', 'c3'], wave: 'square', envDepth: 5000 })"],"live":"bass","plays":"notes","uses":8,"related":["bass","bass.cutoff","bass.filter","bass.resonance","bass.accent","bass.slide",".wave",".envDepth"],"options":options74},
-  {"id":"SubSynth","name":"SubSynth","kind":"instrument","group":"Melodic instruments","others":["sub"],"what":"A thicker synth: waves a little out of tune with each other, and a filter that opens at the start of each note.","more":"Good for basses, leads and pads.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a2 - - c3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SubSynth('a2 - - c3').unison(2).filter(600, 3)\nSubSynth({ wave: 'square', filter: { envDepth: 3000 } })"],"live":"sub","plays":"notes","uses":3,"related":["sub","sub.unison","sub.detune",".filterAttack",".filterDecay",".filterSustain",".filterRelease","sub.envDepth"],"options":options75},
-  {"id":"FMSynth","name":"FMSynth","kind":"instrument","group":"Melodic instruments","others":["fm"],"what":"A glassy or metallic synth: one sine wave bends another.","more":"`.ratio()` and `.modIndex()` go from electric piano to bell.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -","c4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["FMSynth('a3 - c4 -').ratio(2).modIndex(4)\nFMSynth('c4').ratio(3.5).modIndex(6).delay('8.', 0.4)"],"live":"fm","plays":"notes","uses":2,"related":["fm","fm.ratio","fm.modIndex","fm.feedback","fm.touch",".modAttack",".modDecay",".modSustain"],"options":options76},
-  {"id":"FM6","name":"FM6","kind":"instrument","group":"Melodic instruments","others":["fm6"],"what":"Six waves that bend each other, like a DX7: electric pianos, bells, basses, brass and organs.","more":"`.sound()` picks one to start from.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -","c4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["FM6('a3 - c4 -').sound('bell')\nFM6('c4').algorithm(2).op(2, { ratio: 3.5, level: 0.4 }).modIndex(8)"],"live":"fm6","plays":"notes","uses":2,"related":["fm6","fm6.sound","fm6.algorithm","fm6.modIndex","fm6.feedback","fm6.touch","fm6.pitchFrom","fm6.pitchFall"],"options":options77},
-  {"id":"Reese","name":"Reese","kind":"instrument","group":"Melodic instruments","others":["reese"],"what":"A dark bass of two saws that beat against each other, as in jungle and drum and bass.","more":"Move it with `.cut()`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - - c2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Reese('a1 - - c2').detune(40).cut(500)"],"live":"reese","plays":"notes","uses":1,"related":["reese",".sub",".cut"],"options":options78},
-  {"id":"Bass808","name":"Bass808","kind":"instrument","group":"Melodic instruments","others":["bass808"],"what":"The long, deep bass of an 808 kick, played as notes.","more":"`.glide()` slides from one to the next.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - - c2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bass808('a1 - - c2').drive(3).glide(0.1)"],"live":"bass808","plays":"notes","uses":1,"related":["bass808",".glide"],"options":options79},
-  {"id":"Donk","name":"Donk","kind":"instrument","group":"Melodic instruments","others":["donk"],"what":"A short, hollow knock, like a pipe that is hit.","more":"Made for offbeats.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["- a2 - a2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Donk('- a2 - a2').modIndex(6)"],"live":"donk","plays":"notes","uses":1,"related":["donk",".modIndex",".feedback"],"options":options80},
-  {"id":"Noise","name":"Noise","kind":"instrument","group":"Melodic instruments","others":["noise"],"what":"Noise through a filter, for risers and sweeps: `.cut()` opens it, and higher notes are brighter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Noise('a3').cut(9000).cut(ramp(8))"],"live":"noise","plays":"notes","uses":1,"related":["noise",".cut"],"options":options81},
-  {"id":"Hoover","name":"Hoover","kind":"instrument","group":"Melodic instruments","others":["hoover"],"what":"The growling lead of early rave, named after what it sounds like: saws with a moving gap over a square, that fall into their note.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a2 - - c3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Hoover('a2 - - c3').pitchFrom(12).room(0.3)"],"live":"hoover","plays":"notes","uses":1,"related":["hoover",".sub"],"options":options82},
-  {"id":"SyncLead","name":"SyncLead","kind":"instrument","group":"Melodic instruments","others":["synclead"],"what":"A tearing lead: saws that start again with every wave of the note, so that a sweep moves their overtones and not their pitch.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SyncLead('a3 - c4 -').sync(8).syncDecay(0.4)"],"live":"synclead","plays":"notes","uses":1,"related":["synclead",".sync",".syncAttack",".syncDecay",".syncSustain",".syncRelease"],"options":options83},
-  {"id":"Piano","name":"Piano","kind":"instrument","group":"Melodic instruments","others":["piano"],"what":"A bright, short piano for chords, as in house.","more":"Harder notes are brighter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["c4 - eb4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Piano('c4 - eb4 -').vel('1 .6').room(0.2)"],"live":"piano","plays":"notes","uses":1,"related":["piano"],"options":options84},
-  {"id":"Bowed","name":"Bowed","kind":"instrument","group":"Melodic instruments","others":["bowed"],"what":"A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["d3@2 a3 f3","d2 - a2 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)\nBowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)"],"live":"bowed","plays":"notes","uses":2,"related":["bowed",".sound",".pressure",".position"],"options":options85},
-  {"id":"Blown","name":"Blown","kind":"instrument","group":"Melodic instruments","others":["blown"],"what":"A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["d5@2 a4 f5","d3 - a3 -"],"line":"Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options."}],"examples":["Blown('d5@2 a4 f5').breath(0.7).air(0.6)\nBlown('d3 - a3 -').sound('clarinet').breath(0.2)"],"live":"blown","plays":"notes","uses":2,"related":["blown","blown.sound",".breath",".air"],"options":options86},
-  {"id":"Rain","name":"Rain","kind":"instrument","group":"Melodic instruments","others":["rain"],"what":"Rain: drops that fall by chance around a pitch, each a short tone or a click.","more":"A note is a shower, and the same song has the same drops every time.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options. `'a5'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a5@16","e6@8 b5@8"],"line":"Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options."}],"examples":["Rain('a5@16').density(0.8).spread(0.7).room(0.4)\nRain('e6@8 b5@8').density(0.3).ring(0.8)"],"live":"rain","plays":"notes","uses":2,"related":["rain",".density",".spread",".ring"],"options":options87},
-  {"id":"StringMachine","name":"StringMachine","kind":"instrument","group":"Melodic instruments","others":["stringmachine"],"what":"The strings of a 1970s keyboard: saws an octave apart that swell slowly, and an ensemble that makes them shimmer.","more":"Good for chords.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>","a2"],"line":"Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options."}],"examples":["StringMachine('<am f c g>').release(1.5).room(0.3)\nStringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))"],"live":"stringmachine","plays":"notes","uses":2,"related":["stringmachine",".cello",".viola",".violin",".ensemble"],"options":options88},
-  {"id":"Pad","name":"Pad","kind":"instrument","group":"Melodic instruments","others":["pad"],"what":"Slow, soft chords.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Pad('<am f c g>').vol(0.4)"],"live":"pad","plays":"notes","uses":1,"related":["pad"],"options":options89},
+  {"id":"Kick","name":"Kick","kind":"instrument","group":"Drums and samples","others":["kick"],"what":"A short, round kick.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4",4,"x--- x--- x--- x-x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick(4)\nKick('x--- x--- x--- x-x-')"],"live":"kick","plays":"hits","uses":32,"related":["kick",".pitchDrop",".model"],"options":options61},
+  {"id":"Snare","name":"Snare","kind":"instrument","group":"Drums and samples","others":["snare"],"what":"A snare.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- x--- ---- x-x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Snare('---- x--- ---- x-x-').vol(0.7)"],"live":"snare","plays":"hits","uses":10,"related":["snare"],"options":options62},
+  {"id":"HiHat","name":"HiHat","kind":"instrument","group":"Drums and samples","others":["hat"],"what":"A closed hi-hat, or an open one with `{ open: true }`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8,"x*8"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HiHat(8).vol(0.4)\nHiHat({ pattern: [0, 0, 1, 0], open: true })"],"live":"hat","plays":"hits","uses":29,"related":["hat"],"options":options63},
+  {"id":"Kick808","name":"Kick808","kind":"instrument","group":"Drums and samples","others":["kick808"],"what":"A deep kick that rings, like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--- --x- --x- ----"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick808('x--- --x- --x- ----').decay(0.8)"],"live":"kick808","plays":"hits","uses":1,"related":["kick808"],"options":options64},
+  {"id":"Kick909","name":"Kick909","kind":"instrument","group":"Drums and samples","others":["kick909"],"what":"A hard kick with a click, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[4],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Kick909(4).vol(0.85)\nKick909({ pattern: [1, 0, 0, 0], clickLevel: 0.6 })"],"live":"kick909","plays":"hits","uses":8,"related":["kick909",".clickLevel",".clickDecay",".model"],"options":options65},
+  {"id":"Hihat808","name":"Hihat808","kind":"instrument","group":"Drums and samples","others":["hat808"],"what":"A closed hi-hat like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Hihat808(8).vol(0.5).chokeGroup('hats')"],"live":"hat808","plays":"hits","uses":1,"related":["hat808"],"options":options63},
+  {"id":"HihatOpen808","name":"HihatOpen808","kind":"instrument","group":"Drums and samples","others":["ohat"],"what":"An open hi-hat like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HihatOpen808('--x- --x- --x- --x-').vol(0.3)"],"live":"ohat","plays":"hits","uses":1,"related":["ohat"],"options":options66},
+  {"id":"Snare909","name":"Snare909","kind":"instrument","group":"Drums and samples","others":["snare909"],"what":"A snare with a lot of rattle, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Snare909('- x - x').vol(0.75)\nSnare909({ toneNoiseRatio: 0.8 })"],"live":"snare909","plays":"hits","uses":5,"related":["snare909",".toneDecay",".noiseDecay",".toneNoiseRatio"],"options":options67},
+  {"id":"Clap909","name":"Clap909","kind":"instrument","group":"Drums and samples","others":["clap"],"what":"A clap like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Clap909('- x - x').vol(0.8)"],"live":"clap","plays":"hits","uses":1,"related":["clap"],"options":options68},
+  {"id":"Cowbell808","name":"Cowbell808","kind":"instrument","group":"Drums and samples","others":["cowbell"],"what":"A cowbell like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x-x- -x-x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Cowbell808('x-x- -x-x').decay(0.4)"],"live":"cowbell","plays":"hits","uses":1,"related":["cowbell",".q"],"options":options69},
+  {"id":"Hihat909","name":"Hihat909","kind":"instrument","group":"Drums and samples","others":["hat909"],"what":"A closed hi-hat like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[8],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Hihat909(8).vol(0.5).chokeGroup('hats')"],"live":"hat909","plays":"hits","uses":1,"related":["hat909"],"options":options70},
+  {"id":"HihatOpen909","name":"HihatOpen909","kind":"instrument","group":"Drums and samples","others":["ohat909"],"what":"An open hi-hat like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["HihatOpen909('--x- --x- --x- --x-').vol(0.4)"],"live":"ohat909","plays":"hits","uses":1,"related":["ohat909"],"options":options71},
+  {"id":"Crash","name":"Crash","kind":"instrument","group":"Drums and samples","others":["crash"],"what":"A crash cymbal like a TR-909, for the first beat of a part.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Crash('x').vol(0.5)\nCrash({ decay: 2 })"],"live":"crash","plays":"hits","uses":2,"related":["crash"],"options":options72},
+  {"id":"Ride","name":"Ride","kind":"instrument","group":"Drums and samples","others":["ride"],"what":"A ride cymbal like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["--x- --x- --x- --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Ride('--x- --x- --x- --x-').vol(0.4)\nRide({ bell: 0.8 })"],"live":"ride","plays":"hits","uses":2,"related":["ride",".bell"],"options":options73},
+  {"id":"Tom","name":"Tom","kind":"instrument","group":"Drums and samples","others":["tom"],"what":"A tom like a TR-909.","more":"It plays notes too, for low, middle and high ones.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- ---- --x- x-x-","c3 a2 f2"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Tom('---- ---- --x- x-x-')\nTom('c3 a2 f2')"],"live":"tom","plays":"hits","uses":2,"related":["tom"],"options":options74},
+  {"id":"Conga","name":"Conga","kind":"instrument","group":"Drums and samples","others":["conga"],"what":"A conga like a TR-808.","more":"It plays notes too, for low, middle and high ones.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--x --x-","g3 c4 g#4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Conga('x--x --x-')\nConga('g3 c4 g#4')"],"live":"conga","plays":"hits","uses":2,"related":["conga"],"options":options75},
+  {"id":"Rimshot","name":"Rimshot","kind":"instrument","group":"Drums and samples","others":["rim"],"what":"The edge of a snare hit by a stick, like a TR-909.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---x --x- ---x --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Rimshot('---x --x- ---x --x-')"],"live":"rim","plays":"hits","uses":1,"related":["rim"],"options":options76},
+  {"id":"Shaker","name":"Shaker","kind":"instrument","group":"Drums and samples","others":["shaker"],"what":"A shaker: soft at first, and over in no time.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":[16],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Shaker(16).vol(0.4)"],"live":"shaker","plays":"hits","uses":1,"related":["shaker"],"options":options77},
+  {"id":"Tambourine","name":"Tambourine","kind":"instrument","group":"Drums and samples","others":["tamb"],"what":"A tambourine.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- x--- ---- x---"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Tambourine('---- x--- ---- x---')"],"live":"tamb","plays":"hits","uses":1,"related":["tamb"],"options":options78},
+  {"id":"KickHardstyle","name":"KickHardstyle","kind":"instrument","group":"Drums and samples","others":["hardstyle"],"what":"A distorted kick with a long tail, for hardstyle.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["KickHardstyle('x*4')\nKickHardstyle({ drive: 12, decay: 0.6 })"],"live":"hardstyle","plays":"hits","uses":2,"related":["hardstyle"],"options":options79},
+  {"id":"KickHardcore","name":"KickHardcore","kind":"instrument","group":"Drums and samples","others":["hardcore"],"what":"A shorter kick with more distortion, for hardcore at 160 BPM and up.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*4"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["KickHardcore('x*4').vol(0.9)"],"live":"hardcore","plays":"hits","uses":1,"related":["hardcore"],"options":options80},
+  {"id":"Snare808","name":"Snare808","kind":"instrument","group":"Drums and samples","others":["snare808"],"what":"A snare like a TR-808: two tones and the rattle of the wires.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Snare808('- x - x').snappy(0.7)\nSnare808({ brightness: 0.8, decay: 0.3 })"],"live":"snare808","plays":"hits","uses":2,"related":["snare808",".snappy"],"options":options81},
+  {"id":"Clap808","name":"Clap808","kind":"instrument","group":"Drums and samples","others":["clap808"],"what":"A clap like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["- x - x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Clap808('- x - x').room(0.2)"],"live":"clap808","plays":"hits","uses":1,"related":["clap808"],"options":options82},
+  {"id":"Tom808","name":"Tom808","kind":"instrument","group":"Drums and samples","others":["tom808"],"what":"A tom like a TR-808: low, middle or high.","more":"It plays notes too.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---- ---- --x- x-x-","x*3"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Tom808('---- ---- --x- x-x-').sound('low')\nTom808('x*3').sound('high mid low')"],"live":"tom808","plays":"hits","uses":2,"related":["tom808",".sound"],"options":options83},
+  {"id":"Conga808","name":"Conga808","kind":"instrument","group":"Drums and samples","others":["conga808"],"what":"A conga like a TR-808: low, middle or high.","more":"It plays notes too. `Conga` starts higher and falls to its pitch.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--x --x-","x x*2"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Conga808('x--x --x-').sound('high')\nConga808('x x*2').sound('low high')"],"live":"conga808","plays":"hits","uses":2,"related":["conga808",".sound"],"options":options84},
+  {"id":"Rimshot808","name":"Rimshot808","kind":"instrument","group":"Drums and samples","others":["rim808"],"what":"The edge of a snare hit by a stick, like a TR-808: a short, hard click.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["---x --x- ---x --x-"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Rimshot808('---x --x- ---x --x-')"],"live":"rim808","plays":"hits","uses":1,"related":["rim808"],"options":options85},
+  {"id":"Claves808","name":"Claves808","kind":"instrument","group":"Drums and samples","others":["claves"],"what":"Two sticks of wood hit together, like a TR-808.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x--x --x- --x- x---"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Claves808('x--x --x- --x- x---')"],"live":"claves","plays":"hits","uses":1,"related":["claves"],"options":options86},
+  {"id":"Maracas808","name":"Maracas808","kind":"instrument","group":"Drums and samples","others":["maracas"],"what":"Maracas like a TR-808: a very short hiss.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x*16"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Maracas808('x*16').vel('1 .4')"],"live":"maracas","plays":"hits","uses":1,"related":["maracas"],"options":options87},
+  {"id":"Cymbal808","name":"Cymbal808","kind":"instrument","group":"Drums and samples","others":["cymbal"],"what":"A cymbal like a TR-808, which rings for a few seconds.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"hits","about":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.","isOptional":true,"takes":["text","number","options"],"text":"notation","seen":["x"],"line":"Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options."}],"examples":["Cymbal808('x').decay(3)\nCymbal808({ brightness: 0.9 })"],"live":"cymbal","plays":"hits","uses":2,"related":["cymbal"],"options":options88},
+  {"id":"Synth","name":"Synth","kind":"instrument","group":"Melodic instruments","others":["synth","square","tri","sine"],"what":"A plain synth: one wave, and a filter if you add one.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"waveOrNotes","about":"`'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options. `'saw'` without it.","isOptional":true,"takes":["text","options"],"text":"notation","usual":"saw","seen":["saw","a4 c5 e5 -"],"line":"`'sine'`, `'triangle'`, `'square'` or `'saw'`, or right away the notes, or its options."},{"name":"notes","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["C3","a2 - a2 - g2 - e2 -","A3","a3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Synth('saw', 'a2 - a2 - g2 - e2 -').filter(700, 2)\nSynth('a4 c5 e5 -').vol(0.4)\nSynth({ wave: 'square', envelope: { attack: 0.2 } })"],"live":"synth","plays":"notes","uses":38,"related":["synth","square","tri","sine"],"options":options89},
+  {"id":"Sample","name":"Sample","kind":"instrument","group":"Melodic instruments","others":["sample"],"what":"Plays a sound file, once a bar until you give it a pattern.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"path","about":"The file, from the folder the song is in, or its options. WAV, AIFF, FLAC, MP3 and Ogg Vorbis work.","takes":["text","options"],"text":"free","seen":["./samples/clap.wav","./samples/break.flac"],"line":"The file, from the folder the song is in, or its options."}],"examples":["Sample('./samples/clap.wav').play('- x - x')\nSample({ path: './samples/break.flac', rate: 0.9, loop: true })\nSample('./samples/break.flac').fit(2).pitch(-3)"],"live":"sample","plays":"hits","uses":3,"related":["sample",".rate",".fit",".keyLock",".loop"],"options":options90},
+  {"id":"Theremin","name":"Theremin","kind":"instrument","group":"Melodic instruments","others":["theremin"],"what":"One voice that never stops and glides from note to note.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options. `'a4'` without it.","isOptional":true,"takes":["text","options"],"text":"notation","usual":"a4","seen":["a4 - c5 -"],"line":"Its notes as text, e.g. `'a4 - c5 -'`, or the pitch it holds, or its options."}],"examples":["Theremin('a4 - c5 -').vibrato(5, 0.3).vol(0.4)"],"live":"theremin","plays":"notes","uses":3,"related":["theremin",".vibratoRate",".vibratoDepth"],"options":options91},
+  {"id":"Sax","name":"Sax","kind":"instrument","group":"Melodic instruments","others":["sax"],"what":"A saxophone.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 d4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Sax('a3 - c4 d4').dur(0.35)"],"live":"sax","plays":"notes","uses":3,"related":["sax"],"options":options92},
+  {"id":"Arp","name":"Arp","kind":"instrument","group":"Melodic instruments","others":["arp"],"what":"Plays the notes you give it one after another, one on each hit.","more":"The hits are every 16th until `.play()` or `.euclidean()` says otherwise. A rest between the notes takes a hit as well, however long it is: `'c4 ~ g4'`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"notes","about":"The notes as text, e.g. `'c4 e4 g4'`, or a list of them, or its options.","takes":["text","list","options"],"text":"notation","seen":["c4 e4 g4 b4"]}],"examples":["Arp('c4 e4 g4 b4').euclidean(8, 16).delay('8.', 0.3)\nArp({ notes: ['c4', 'e4', 'g4'], mode: 'pingpong', rate: 2 })"],"live":"arp","plays":"notes","uses":2,"related":["arp",".mode","arp.rate",".play",".euclidean"],"options":options93},
+  {"id":"Bass303","name":"Bass303","kind":"instrument","group":"Melodic instruments","others":["bass"],"what":"An acid bass like a TB-303: one note at a time, through a filter that squeals.","more":"`.accent()` and `.slide()` make its lines.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["C2","a2 ~ c3 [a2 e3]","a2 - - a2 - - c3 -","a2 - a2 c3 - a2 - e3","a2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bass303('a2 - a2 c3 - a2 - e3').cutoff(600).resonance(18).accent([0, 6]).slide([14])\nBass303({ pattern: ['a2', 0, 'a2', 'c3'], wave: 'square', envDepth: 5000 })"],"live":"bass","plays":"notes","uses":8,"related":["bass","bass.cutoff","bass.filter","bass.resonance","bass.accent","bass.slide",".wave",".filterType"],"options":options94},
+  {"id":"SubSynth","name":"SubSynth","kind":"instrument","group":"Melodic instruments","others":["sub"],"what":"A thicker synth: waves a little out of tune with each other, and a filter that opens at the start of each note.","more":"Good for basses, leads and pads.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a2 - - c3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SubSynth('a2 - - c3').unison(2).filter(600, 3)\nSubSynth({ wave: 'square', filter: { envDepth: 3000 } })"],"live":"sub","plays":"notes","uses":3,"related":["sub","sub.unison","sub.detune",".filterAttack",".filterDecay",".filterSustain",".filterRelease","sub.envDepth"],"options":options95},
+  {"id":"FMSynth","name":"FMSynth","kind":"instrument","group":"Melodic instruments","others":["fm"],"what":"A glassy or metallic synth: one sine wave bends another.","more":"`.ratio()` and `.modIndex()` go from electric piano to bell.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -","c4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["FMSynth('a3 - c4 -').ratio(2).modIndex(4)\nFMSynth('c4').ratio(3.5).modIndex(6).delay('8.', 0.4)"],"live":"fm","plays":"notes","uses":2,"related":["fm","fm.ratio","fm.modIndex","fm.feedback","fm.touch",".modAttack",".modDecay",".modSustain"],"options":options96},
+  {"id":"FM6","name":"FM6","kind":"instrument","group":"Melodic instruments","others":["fm6"],"what":"Six waves that bend each other, like a DX7: electric pianos, bells, basses, brass and organs.","more":"`.sound()` picks one to start from.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -","c4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["FM6('a3 - c4 -').sound('bell')\nFM6('c4').algorithm(2).op(2, { ratio: 3.5, level: 0.4 }).modIndex(8)"],"live":"fm6","plays":"notes","uses":2,"related":["fm6","fm6.sound","fm6.algorithm","fm6.modIndex","fm6.feedback","fm6.touch","fm6.pitchFrom","fm6.pitchFall"],"options":options97},
+  {"id":"Reese","name":"Reese","kind":"instrument","group":"Melodic instruments","others":["reese"],"what":"A dark bass of two saws that beat against each other, as in jungle and drum and bass.","more":"Move it with `.cut()`.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - - c2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Reese('a1 - - c2').detune(40).cut(500)"],"live":"reese","plays":"notes","uses":1,"related":["reese",".sub",".cut"],"options":options98},
+  {"id":"Bass808","name":"Bass808","kind":"instrument","group":"Melodic instruments","others":["bass808"],"what":"The long, deep bass of an 808 kick, played as notes.","more":"`.glide()` slides from one to the next.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a1'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - - c2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bass808('a1 - - c2').drive(3).glide(0.1)"],"live":"bass808","plays":"notes","uses":1,"related":["bass808",".glide"],"options":options99},
+  {"id":"Donk","name":"Donk","kind":"instrument","group":"Melodic instruments","others":["donk"],"what":"A short, hollow knock, like a pipe that is hit.","more":"Made for offbeats.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["- a2 - a2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Donk('- a2 - a2').modIndex(6)"],"live":"donk","plays":"notes","uses":1,"related":["donk",".modIndex",".feedback"],"options":options100},
+  {"id":"Noise","name":"Noise","kind":"instrument","group":"Melodic instruments","others":["noise"],"what":"Noise through a filter, for risers and sweeps: `.cut()` opens it, and higher notes are brighter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Noise('a3').cut(9000).cut(ramp(8))"],"live":"noise","plays":"notes","uses":1,"related":["noise",".cut"],"options":options101},
+  {"id":"Hoover","name":"Hoover","kind":"instrument","group":"Melodic instruments","others":["hoover"],"what":"The growling lead of early rave, named after what it sounds like: saws with a moving gap over a square, that fall into their note.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a2'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a2 - - c3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Hoover('a2 - - c3').pitchFrom(12).room(0.3)"],"live":"hoover","plays":"notes","uses":1,"related":["hoover",".sub"],"options":options102},
+  {"id":"SyncLead","name":"SyncLead","kind":"instrument","group":"Melodic instruments","others":["synclead"],"what":"A tearing lead: saws that start again with every wave of the note, so that a sweep moves their overtones and not their pitch.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SyncLead('a3 - c4 -').sync(8).syncDecay(0.4)"],"live":"synclead","plays":"notes","uses":1,"related":["synclead",".sync",".syncAttack",".syncDecay",".syncSustain",".syncRelease"],"options":options103},
+  {"id":"Piano","name":"Piano","kind":"instrument","group":"Melodic instruments","others":["piano"],"what":"A bright, short piano for chords, as in house.","more":"Harder notes are brighter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["c4 - eb4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Piano('c4 - eb4 -').vel('1 .6').room(0.2)"],"live":"piano","plays":"notes","uses":1,"related":["piano"],"options":options104},
+  {"id":"Bowed","name":"Bowed","kind":"instrument","group":"Melodic instruments","others":["bowed"],"what":"A string under a bow, worked out as a real one moves: violin, viola, cello or double bass.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["d3@2 a3 f3","d2 - a2 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Bowed('d3@2 a3 f3').pressure(0.7).vibrato(5, 0.2)\nBowed('d2 - a2 -').sound('cello').position(0.1).room(0.3)"],"live":"bowed","plays":"notes","uses":2,"related":["bowed","bowed.sound",".pressure",".position"],"options":options105},
+  {"id":"Blown","name":"Blown","kind":"instrument","group":"Melodic instruments","others":["blown"],"what":"A pipe that is blown, worked out as the air in a real one moves: a flute or a clarinet.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["d5@2 a4 f5","d3 - a3 -"],"line":"Its notes as text, e.g. `'a4 - - c5'`, or one pitch to play on every 16th, or its options."}],"examples":["Blown('d5@2 a4 f5').breath(0.7).air(0.6)\nBlown('d3 - a3 -').sound('clarinet').breath(0.2)"],"live":"blown","plays":"notes","uses":2,"related":["blown","blown.sound",".breath",".air"],"options":options106},
+  {"id":"Rain","name":"Rain","kind":"instrument","group":"Melodic instruments","others":["rain"],"what":"Rain: drops that fall by chance around a pitch, each a short tone or a click.","more":"A note is a shower, and the same song has the same drops every time.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options. `'a5'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a5@16","e6@8 b5@8"],"line":"Its notes as text, e.g. `'a5 - - c6'`, or one pitch to play on every 16th, or its options."}],"examples":["Rain('a5@16').density(0.8).spread(0.7).room(0.4)\nRain('e6@8 b5@8').density(0.3).ring(0.8)"],"live":"rain","plays":"notes","uses":2,"related":["rain",".density",".spread",".ring"],"options":options107},
+  {"id":"StringMachine","name":"StringMachine","kind":"instrument","group":"Melodic instruments","others":["stringmachine"],"what":"The strings of a 1970s keyboard: saws an octave apart that swell slowly, and an ensemble that makes them shimmer.","more":"Good for chords.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>","a2"],"line":"Its notes as text, e.g. `'<am f>'`, or one pitch to play on every 16th, or its options."}],"examples":["StringMachine('<am f c g>').release(1.5).room(0.3)\nStringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))"],"live":"stringmachine","plays":"notes","uses":2,"related":["stringmachine",".cello",".viola",".violin",".ensemble"],"options":options108},
+  {"id":"Wind","name":"Wind","kind":"instrument","group":"Melodic instruments","others":["wind"],"what":"Wind: a rush or a whistle of air that comes in gusts.","more":"The same song has the same gusts every time.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4@16'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a4@16","e5@8 d5@8"],"line":"Its notes as text, e.g. `'a4@16'`, or one pitch to play on every 16th, or its options."}],"examples":["Wind('a4@16').gusts(0.8).pace(0.2)\nWind('e5@8 d5@8').whistle(0.95).brightness(0.2).room(0.5)"],"live":"wind","plays":"notes","uses":2,"related":["wind",".gusts",".whistle"],"options":options109},
+  {"id":"Swarm","name":"Swarm","kind":"instrument","group":"Melodic instruments","others":["swarm"],"what":"A swarm: eight saws that each wander around the pitch, from a chorus to a cloud of bees.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'<a2 f2>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<a2 f2>","a3@16"],"line":"Its notes as text, e.g. `'<a2 f2>'`, or one pitch to play on every 16th, or its options."}],"examples":["Swarm('<a2 f2>').spread(0.2).pace(0.3)\nSwarm('a3@16').spread(ramp(4)).release(2)"],"live":"swarm","plays":"notes","uses":2,"related":["swarm",".spread"],"options":options110},
+  {"id":"Folded","name":"Folded","kind":"instrument","group":"Melodic instruments","others":["folded"],"what":"A folded wave: a sine that is pushed so far that it folds back on itself.","more":"From round to bright and metallic without a filter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a2 - a2 c3","a1@16"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Folded('a2 - a2 c3').fold(0.7).sweep(0.9)\nFolded('a1@16').fold(lfo(0.5)).lean(0.6)"],"live":"folded","plays":"notes","uses":2,"related":["folded",".fold",".lean",".sweep"],"options":options111},
+  {"id":"Mallet","name":"Mallet","kind":"instrument","group":"Melodic instruments","others":["mallet"],"what":"A bar that is struck: a marimba, a vibraphone or a glockenspiel.","more":"It rings out by itself.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a4 - c5 e5'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 c4 e4 a4","<am7 dm7>"],"line":"Its notes as text, e.g. `'a4 - c5 e5'`, or one pitch to play on every 16th, or its options."}],"examples":["Mallet('a3 c4 e4 a4').hardness(0.3)\nMallet('<am7 dm7>').sound('vibraphone').motor(0.6).pace(0.5)"],"live":"mallet","plays":"notes","uses":2,"related":["mallet",".position",".ring","mallet.sound",".hardness",".motor"],"options":options112},
+  {"id":"Pad","name":"Pad","kind":"instrument","group":"Melodic instruments","others":["pad"],"what":"Slow, soft chords.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Pad('<am f c g>').vol(0.4)"],"live":"pad","plays":"notes","uses":1,"related":["pad"],"options":options113},
   {"id":"Pluck","name":"Pluck","kind":"instrument","group":"Melodic instruments","others":["pluck"],"what":"A plucked string.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["a3 - c4 - e4 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Pluck('a3 - c4 - e4 - c4 -').delay('8.', 0.4)"],"live":"pluck","plays":"notes","uses":1,"related":["pluck"]},
-  {"id":"Stab","name":"Stab","kind":"instrument","group":"Melodic instruments","others":["stab"],"what":"A short, bright chord sound.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["- am - am"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Stab('- am - am').room()"],"live":"stab","plays":"notes","uses":1,"related":["stab"],"options":options90},
+  {"id":"Stab","name":"Stab","kind":"instrument","group":"Melodic instruments","others":["stab"],"what":"A short, bright chord sound.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["- am - am"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["Stab('- am - am').room()"],"live":"stab","plays":"notes","uses":1,"related":["stab"],"options":options114},
   {"id":"Rhodes","name":"Rhodes","kind":"instrument","group":"Melodic instruments","others":["keys"],"what":"An electric piano like a Rhodes: soft like a bell, and it growls on low and loud notes.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["a3 - - c4 - - e4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Rhodes('a3 - - c4 - - e4 -')"],"live":"keys","plays":"notes","uses":1,"related":["keys"]},
   {"id":"Wurlitzer","name":"Wurlitzer","kind":"instrument","group":"Melodic instruments","others":["wurli"],"what":"An electric piano with more bite, like a Wurlitzer.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'b3'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["a3 - - c4"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Wurlitzer('a3 - - c4')"],"live":"wurli","plays":"notes","uses":1,"related":["wurli"]},
   {"id":"Hammond","name":"Hammond","kind":"instrument","group":"Melodic instruments","others":["organ"],"what":"An organ with drawbars, like a Hammond.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["am - f -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Hammond('am - f -')"],"live":"organ","plays":"notes","uses":1,"related":["organ"]},
   {"id":"Clavinet","name":"Clavinet","kind":"instrument","group":"Melodic instruments","others":["clav"],"what":"A funky string keyboard, like a Clavinet.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["a2 - a2 c3"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Clavinet('a2 - a2 c3')"],"live":"clav","plays":"notes","uses":1,"related":["clav"]},
-  {"id":"DX7Lead","name":"DX7Lead","kind":"instrument","group":"Melodic instruments","others":["lead"],"what":"A hard digital lead, like a DX7.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a4 - c5 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["DX7Lead('a4 - c5 -')"],"live":"lead","plays":"notes","uses":1,"related":["lead",".modIndex",".modAttack",".modDecay",".modSustain",".modRelease",".ratio","lead.feedback"],"options":options91},
-  {"id":"WavetableSynth","name":"WavetableSynth","kind":"instrument","group":"Melodic instruments","others":["morph"],"what":"A wave that slowly turns into others: triangle, saw, square and back in 6 seconds.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["WavetableSynth('a3 - c4 -')"],"live":"morph","plays":"notes","uses":1,"related":["morph"],"options":options92},
-  {"id":"SuperSaw","name":"SuperSaw","kind":"instrument","group":"Melodic instruments","others":["supersaw"],"what":"A wide stack of seven saws, for trance and big leads.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SuperSaw('<am f c g>').hall().vol(0.6)"],"live":"supersaw","plays":"notes","uses":1,"related":["supersaw"],"options":options93},
-  {"id":"WobbleBass","name":"WobbleBass","kind":"instrument","group":"Melodic instruments","others":["wub"],"what":"A bass whose filter goes up and down, twice a beat.","more":"`.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - c2 d2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["WobbleBass('a1 - c2 d2').wobble(4).vol(0.8)"],"live":"wub","plays":"notes","uses":1,"related":["wub",".wobble"],"options":options94},
+  {"id":"DX7Lead","name":"DX7Lead","kind":"instrument","group":"Melodic instruments","others":["lead"],"what":"A hard digital lead, like a DX7.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a4 - c5 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["DX7Lead('a4 - c5 -')"],"live":"lead","plays":"notes","uses":1,"related":["lead",".modIndex",".modAttack",".modDecay",".modSustain",".modRelease",".ratio","lead.feedback"],"options":options115},
+  {"id":"WavetableSynth","name":"WavetableSynth","kind":"instrument","group":"Melodic instruments","others":["morph"],"what":"A wave that slowly turns into others: triangle, saw, square and back in 6 seconds.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a3 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["WavetableSynth('a3 - c4 -')"],"live":"morph","plays":"notes","uses":1,"related":["morph"],"options":options116},
+  {"id":"SuperSaw","name":"SuperSaw","kind":"instrument","group":"Melodic instruments","others":["supersaw"],"what":"A wide stack of seven saws, for trance and big leads.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["<am f c g>"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["SuperSaw('<am f c g>').hall().vol(0.6)"],"live":"supersaw","plays":"notes","uses":1,"related":["supersaw"],"options":options117},
+  {"id":"WobbleBass","name":"WobbleBass","kind":"instrument","group":"Melodic instruments","others":["wub"],"what":"A bass whose filter goes up and down, twice a beat.","more":"`.wobble(4)` makes that four times a bar, and any other movement of the filter takes its place.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.","isOptional":true,"takes":["text","options"],"text":"notation","seen":["a1 - c2 d2"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options."}],"examples":["WobbleBass('a1 - c2 d2').wobble(4).vol(0.8)"],"live":"wub","plays":"notes","uses":1,"related":["wub",".wobble"],"options":options118},
   {"id":"KarplusSynth","name":"KarplusSynth","kind":"instrument","group":"Melodic instruments","others":["string"],"what":"A string plucked in the middle: soft.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["a3 - c4 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["KarplusSynth('a3 - c4 -')"],"live":"string","plays":"notes","uses":1,"related":["string"]},
   {"id":"Guitar","name":"Guitar","kind":"instrument","group":"Melodic instruments","others":["guitar"],"what":"An electric guitar.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["e3 - g3 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["Guitar('e3 - g3 -')"],"live":"guitar","plays":"notes","uses":1,"related":["guitar"]},
   {"id":"AcousticGuitar","name":"AcousticGuitar","kind":"instrument","group":"Melodic instruments","others":["acoustic"],"what":"An acoustic guitar: softer than the electric one, and it rings shorter.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"pitch","about":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th. `'c4'` in its usual pattern without it.","isOptional":true,"takes":["text"],"text":"notation","seen":["e3 - g3 -"],"line":"Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th."}],"examples":["AcousticGuitar('e3 - g3 -')"],"live":"acoustic","plays":"notes","uses":1,"related":["acoustic"]},
@@ -1843,9 +2174,9 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"withSteps","name":"withSteps","kind":"function","group":"Notes, scales and chords","what":"Change a phrase with a function that works on a list of steps.","more":"A list has no chords, held notes or chances, so they are lost when the function changes something.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"phrase","about":"What to change.","takes":[]},{"name":"change","about":"Gets the steps and returns new ones.","takes":["function"]}],"examples":["withSteps(readPhrase('x ~'), steps => [...steps].reverse()).events // → [{ at: 8, length: 8, value: 1 }]"],"uses":1,"related":["chord","readChord","readKey"]},
   {"id":"drift","name":"drift","kind":"function","group":"Notes, scales and chords","what":"Slowly drift note pitches around a center note using an Ornstein-Uhlenbeck process.","more":"Each bar, the OU process advances one step and returns a semitone offset.\nAll steps within the same bar share the same offset, keeping the pitch coherent.\nThe process is mean-reverting — it always gravitates back toward `center`.\n\nThis is a stateful generator (hardware-boundary exception), not a pure function.\nThe same drift instance should be shared across a song, not recreated per bar.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"center","about":"The home note (e.g. `'A4'`). The process gravitates toward this pitch.","takes":["text"],"text":"note","seen":["A2"],"line":"The home note (e.g. `'A4'`)."},{"name":"sigma","about":"Volatility in semitones. `1` = subtle, `3` = wide drift. `2` without it.","isOptional":true,"takes":["number"],"usual":2,"unit":"semitones","seen":[2],"line":"Volatility in semitones."},{"name":"theta","about":"Mean reversion speed. `0.3` = slow wander, `1.0` = snaps back fast. `0.3` without it.","isOptional":true,"takes":["number"],"usual":0.3,"seen":[0.3],"line":"Mean reversion speed."}],"examples":["// Bass line that wanders ±2 semitones around A2\nconst bassPattern = drift('A2', 2, 0.3)\nconst bass = Synth({ wave: 'sawtooth', pattern: bassPattern })"],"uses":2,"related":["chord","readChord","readKey"]},
   {"id":"keepFor","name":"keepFor","kind":"function","group":"Notes, scales and chords","what":"Lock a pattern to the same bar evaluation for `bars` consecutive bars.","more":"Useful in live coding to \"freeze\" a pattern that uses bar-varying functions\n(`every`, `degrade`, `drift`) so it holds steady before the next variation.\nEvery `bars`-bar block evaluates the inner pattern at the same fixed bar anchor.","places":["value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"Number of bars to hold the same pattern evaluation. Must be ≥ 1.","takes":["number"],"unit":"bars","seen":[4,8],"line":"Number of bars to hold the same pattern evaluation."},{"name":"pattern","about":"Source pattern (array or step function).","takes":["list","function"]}],"examples":["// Hold the same random degraded pattern for 4 bars before it rerolls\nconst hat = HiHat({ pattern: keepFor(4, degrade(0.3, [1, 1, 1, 1])) })\n\n// Lock a drift pattern in place for 8 bars\nconst bass = Synth({ pattern: keepFor(8, drift('A2', 2)) })"],"uses":2,"related":["chord","readChord","readKey"]},
-  {"id":"lfo","name":"lfo","kind":"movement","group":"Movement","what":"A wave that goes up and down.","more":"It does not follow the tempo. A sine and a triangle start in the middle, a square\nstarts high, and a sawtooth rises from low.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"rate","about":"Times a second, from 0.01 to 50. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"range":[0.01,50],"unit":"Hz","seen":[0.5,1,0.25]},{"name":"depth","about":"How far it goes. In semitones for pitch, up to 24, and from 0 to 1 for everything else. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"seen":[0.8],"line":"How far it goes."},{"name":"shape","about":"`'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.","isOptional":true,"takes":["text"],"text":"free","choices":["sawtooth","sine","triangle","square"],"seen":["triangle"],"line":"`'sine'`, `'triangle'`, `'square'` or `'sawtooth'`."}],"examples":["Bass303('C2').modulate('filter', lfo(0.25))\nSynth('saw', 'A3').modulate('pan', lfo(0.5, 0.8, 'triangle'))"],"uses":6,"related":[".vol",".cut",".res",".pitch",".pan",".modulate","fm6.modIndex","dsl.sine"]},
+  {"id":"lfo","name":"lfo","kind":"movement","group":"Movement","what":"A wave that goes up and down.","more":"It does not follow the tempo. A sine and a triangle start in the middle, a square\nstarts high, and a sawtooth rises from low.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"rate","about":"Times a second, from 0.01 to 50. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"range":[0.01,50],"unit":"Hz","seen":[0.5,1,0.25]},{"name":"depth","about":"How far it goes. In semitones for pitch, up to 24, and from 0 to 1 for everything else. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"seen":[0.8],"line":"How far it goes."},{"name":"shape","about":"`'sine'`, `'triangle'`, `'square'` or `'sawtooth'`. A sine without it.","isOptional":true,"takes":["text"],"text":"free","choices":["sawtooth","sine","triangle","square"],"seen":["triangle"],"line":"`'sine'`, `'triangle'`, `'square'` or `'sawtooth'`."}],"examples":["Bass303('C2').modulate('filter', lfo(0.25))\nSynth('saw', 'A3').modulate('pan', lfo(0.5, 0.8, 'triangle'))"],"uses":7,"related":[".vol",".cut",".res",".pitch",".pan",".modulate","fm6.modIndex","dsl.sine"]},
   {"id":"dsl.sine","name":"sine","kind":"movement","group":"Movement","what":"The same as `lfo()` with a sine, and a place to start.","places":["movement","value"],"songs":["imports"],"from":"@score/dsl","takes":[{"name":"rate","about":"Times a second, from 0.01 to 50. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"range":[0.01,50],"unit":"Hz","seen":[0.1]},{"name":"depth","about":"How far it goes, as in `lfo()`. 1 without it.","isOptional":true,"takes":["number"],"usual":1,"seen":[12]},{"name":"phaseOffset","about":"Where it starts, in radians, from -1000 to 1000. 0 without it, which is the middle.","isOptional":true,"takes":["number"],"usual":0,"range":[-1000,1000]}],"examples":["Synth('saw', 'C3').modulate('pitch', sine(0.1, 12))"],"uses":1,"related":["lfo"]},
-  {"id":"ramp","name":"ramp","kind":"movement","group":"Movement","what":"Rise over a number of bars, then stay.","more":"Volume rises from silence, the filter from four octaves down, and pitch from\none octave down, all to where they were set. Pan goes from left to right.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it.","isOptional":true,"takes":["number"],"usual":8,"range":[0,10000],"unit":"bars","seen":[16,8],"line":"How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it. In bars."},{"name":"loop","about":"`true` starts again each time, counted from the start of the song, and needs at least 0.01 bars. `false` without it.","isOptional":true,"takes":["switch"],"line":"`true` starts again each time, counted from the start of the song, and needs at least 0.01 bars."}],"examples":["Bass303('a2').modulate('filter', ramp(16))"],"uses":3,"related":[".modulate"]},
+  {"id":"ramp","name":"ramp","kind":"movement","group":"Movement","what":"Rise over a number of bars, then stay.","more":"Volume rises from silence, the filter from four octaves down, and pitch from\none octave down, all to where they were set. Pan goes from left to right.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"bars","about":"How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it.","isOptional":true,"takes":["number"],"usual":8,"range":[0,10000],"unit":"bars","seen":[16,8,4],"line":"How long it takes, counted from the bar where the part comes in, from 0 to 10000. 8 without it. In bars."},{"name":"loop","about":"`true` starts again each time, counted from the start of the song, and needs at least 0.01 bars. `false` without it.","isOptional":true,"takes":["switch"],"line":"`true` starts again each time, counted from the start of the song, and needs at least 0.01 bars."}],"examples":["Bass303('a2').modulate('filter', ramp(16))"],"uses":4,"related":[".modulate"]},
   {"id":"lorenz","name":"lorenz","kind":"movement","group":"Movement","what":"Chaos that never repeats, and is still the same every time the song plays: the Lorenz attractor.","more":"`axis` picks one of its three outputs. They move together, so two settings can follow the same storm.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"opts","about":"`speed`: how fast, from 0 to 0.1. 0.01 without it, about one turn a bar. `axis`: `'x'`, `'y'` or `'z'`. `'x'` without it. The constants of the attractor are `r`: from 0 to 100, 28 without it, `sigma`: from 0 to 50, 10 without it, and `b`: from 0 to 10, 2.667 without it.","isOptional":true,"takes":["options"],"inside":[{"name":"r","about":"From 0 to 100, 28 without it.","isOptional":true,"takes":["number"],"usual":28,"range":[0,100]},{"name":"sigma","about":"From 0 to 50, 10 without it.","isOptional":true,"takes":["number"],"usual":10,"range":[0,50]},{"name":"b","about":"From 0 to 10, 2.667 without it.","isOptional":true,"takes":["number"],"usual":2.667,"range":[0,10]},{"name":"speed","about":"How fast, from 0 to 0.1. 0.01 without it, about one turn a bar.","isOptional":true,"takes":["number"],"usual":0.01,"range":[0,0.1]},{"name":"axis","about":"`'x'`, `'y'` or `'z'`. `'x'` without it.","isOptional":true,"takes":["text"],"choices":["x","y","z"],"usual":"x","line":"`'x'`, `'y'` or `'z'`."}],"line":"`speed`: how fast, from 0 to 0.1. 0.01 without it, about one turn a bar."}],"examples":["Bass303('C2').modulate('filter', lorenz({ speed: 0.02 }))\nSynth('saw', 'a3').modulate('volume', lorenz({ axis: 'y' }))"],"uses":8,"related":[".modulate"]},
   {"id":"ou","name":"ou","kind":"movement","group":"Movement","what":"Wander at random, but always back towards the middle: an Ornstein-Uhlenbeck process.","more":"It follows the song's seed.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"theta","about":"How quickly it turns back, for each 16th note. `0.05` is lazy, `1` is nervous. From 0.01 to 10. 0.3 without it.","isOptional":true,"takes":["number"],"usual":0.3,"range":[0.01,10],"seen":[0.3],"line":"How quickly it turns back, for each 16th note. From 0.01 to 10."},{"name":"sigma","about":"The furthest it goes, as the depth of `lfo()`. 1 without it.","isOptional":true,"takes":["number"],"usual":1}],"examples":["Synth('saw', 'C3').modulate('pan', ou(0.3))"],"uses":5,"related":["lfo",".modulate"]},
   {"id":"logistic","name":"logistic","kind":"movement","group":"Movement","what":"A new value on every 16th note from the logistic map, `x → r·x·(1-x)`, with straight lines in between.","places":["movement","value"],"songs":["live","imports"],"from":"@score/dsl","takes":[{"name":"r","about":"From 0 to 3.99. Below 3 it settles, from 3.57 it is chaos. 3.9 without it.","isOptional":true,"takes":["number"],"usual":3.9,"range":[0,3.99],"seen":[3.9],"line":"From 0 to 3.99."},{"name":"seed","about":"The first value, from 0.01 to 0.99. 0.5 without it.","isOptional":true,"takes":["number"],"usual":0.5,"range":[0.01,0.99]}],"examples":["Kick(4).modulate('volume', logistic(3.9))"],"uses":1,"related":[".modulate"]},
@@ -1862,21 +2193,22 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"scaleNotes","name":"scaleNotes","kind":"function","group":"Scale and chord notes","what":"Return all note names in a key's scale across one or more octaves.","more":"Detects major vs minor from the key string — `'Am'` = A minor, `'C'` = C major.\nNote names follow Score convention: `'A2'`, `'F#3'`, `'Bb4'`.","places":["value"],"songs":["imports"],"from":"@score/pattern","takes":[{"name":"key","about":"Key and scale name, e.g. `'C'`, `'Am'`, `'F#'`, `'Bbm'`.","takes":["text"],"text":"root","seen":["Am","C"]},{"name":"startOctave","about":"Lowest octave to include. `3` without it.","isOptional":true,"takes":["number"],"usual":3,"seen":[3,4],"line":"Lowest octave to include."},{"name":"octaves","about":"Number of octaves to span. `1` without it.","isOptional":true,"takes":["number"],"usual":1,"unit":"octaves","seen":[1,2],"line":"Number of octaves to span."}],"examples":["scaleNotes('C', 4, 1)    // → ['C4','D4','E4','F4','G4','A4','B4']\nscaleNotes('Am', 3, 1)   // → ['A3','B3','C4','D4','E4','F4','G4']\nscaleNotes('C', 3, 2)    // → 14 notes spanning two octaves\n\n// Feed scale tones directly into a melodic pattern\nconst melody = Synth({ pattern: scaleNotes('Am', 3, 1) })"],"uses":6,"related":["chordNotes"]},
   {"id":"chordNotes","name":"chordNotes","kind":"function","group":"Scale and chord notes","what":"Return the three notes of a triad chord at the given octave.","more":"Detects major vs minor from the chord symbol — `'Am'` = minor, `'C'` = major.\nNote names follow Score convention: `'A3'`, `'C4'`, `'E4'`.","places":["value"],"songs":["imports"],"from":"@score/pattern","takes":[{"name":"chord","about":"Chord symbol, e.g. `'C'`, `'Am'`, `'F#m'`, `'Bb'`.","takes":["text"],"text":"root","seen":["Am","C","Dm"]},{"name":"octave","about":"Root note octave. `3` without it.","isOptional":true,"takes":["number"],"usual":3,"seen":[3,4],"line":"Root note octave."}],"examples":["chordNotes('Am', 3)  // → ['A3', 'C4', 'E4']\nchordNotes('C', 4)   // → ['C4', 'E4', 'G4']\nchordNotes('Dm', 3)  // → ['D3', 'F3', 'A3']\n\n// Arpeggiate a chord by spreading its notes across pattern steps\nconst arp = Synth({ pattern: chordNotes('Am', 3) })"],"uses":4,"related":["scaleNotes"]},
   {"id":"resolvePattern","name":"resolvePattern","kind":"function","group":"Patterns","what":"Resolve any `PatternInput` to a concrete array of `length` steps at bar `bar`.","more":"If `input` is already an array, it is returned as-is (no copy).\nIf `input` is a function, it is called for each step index `0..length-1`.","places":["value"],"songs":["imports"],"from":"@score/pattern","takes":[{"name":"input","about":"The pattern to resolve — either an array or a step function.","takes":["list","function"]},{"name":"length","about":"Number of steps to generate when resolving a function.","takes":["number"],"seen":[4,3]},{"name":"bar","about":"Current bar number, passed to function patterns. `0` without it.","isOptional":true,"takes":["number"],"usual":0,"seen":[2],"line":"Current bar number, passed to function patterns."},{"name":"seed","about":"Seed of the song, passed to function patterns. None without it.","isOptional":true,"takes":["number"],"line":"Seed of the song, passed to function patterns."}],"examples":["resolvePattern([1, 0, 1, 0], 4)          // → [1, 0, 1, 0]  (same reference)\nresolvePattern((step) => step % 2, 4)    // → [0, 1, 0, 1]\nresolvePattern((s, b) => b + s, 3, 2)   // → [2, 3, 4]"],"uses":3,"related":["euclidean","fast","slow"]},
-  {"id":"Delay","name":"Delay","kind":"effect","group":"Effects","what":"Repeat the sound as an echo.","more":"The command is `.delay()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Delay({ time: '8.', feedback: 0.4, mix: 0.3 })] })"],"uses":3,"related":[".delay"],"options":options95},
-  {"id":"Reverb","name":"Reverb","kind":"effect","group":"Effects","what":"Put the sound in a room.","more":"The command is `.reverb()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Reverb({ decay: 4, mix: 0.4 })] })"],"uses":1,"related":[".reverb"],"options":options96},
-  {"id":"Filter","name":"Filter","kind":"effect","group":"Effects","what":"Keep some frequencies and take the others away.","more":"The command is `.filter()`, which only keeps the lows.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Filter({ type: 'highpass', frequency: 800, Q: 2 })] })"],"uses":1,"related":[".filter"],"options":options97},
-  {"id":"Compressor","name":"Compressor","kind":"effect","group":"Effects","what":"Turn loud sounds down, so the track is more even.","more":"The command is `.compressor()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })"],"uses":1,"related":[".compressor"],"options":options98},
-  {"id":"EQ","name":"EQ","kind":"effect","group":"Effects","what":"Make lows, mids and highs louder or quieter.","more":"The command is `.eq()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })"],"uses":1,"related":[".eq"],"options":options99},
-  {"id":"Distortion","name":"Distortion","kind":"effect","group":"Effects","what":"Make the sound rough and loud.","more":"The command is `.distortion()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Kick({ effects: [Distortion({ amount: 0.3, mode: 'hard', mix: 0.4 })] })"],"uses":3,"related":[".distortion"],"options":options100},
-  {"id":"Limiter","name":"Limiter","kind":"effect","group":"Effects","what":"Stop the sound from getting louder than a ceiling.","more":"It works at once and adds no delay. Put it last. The command is `.limiter()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Limiter({ ceiling: -3, release: 0.1 })] })"],"uses":1,"related":[".limiter"],"options":options101},
-  {"id":"BitCrusher","name":"BitCrusher","kind":"effect","group":"Effects","what":"Store the sound with fewer bits, like an old sampler or game console.","more":"The command is `.bit()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [BitCrusher({ bits: 6, mix: 0.6 })] })"],"uses":1,"related":[".bit"],"options":options102},
-  {"id":"Chorus","name":"Chorus","kind":"effect","group":"Effects","what":"Add copies that are a little late and out of tune, like several players at once.","more":"The command is `.chorus()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Chorus({ voices: 4, depth: 0.6, mix: 0.5 })] })"],"uses":1,"related":[".chorus"],"options":options103},
-  {"id":"Phaser","name":"Phaser","kind":"effect","group":"Effects","what":"Sweep gaps up and down through the sound.","more":"The command is `.phaser()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Phaser({ stages: 8, feedback: 0.5 })] })"],"uses":1,"related":[".phaser"],"options":options104},
-  {"id":"Flanger","name":"Flanger","kind":"effect","group":"Effects","what":"Mix the sound with a copy that is a moment late and moves, which sweeps through it like a jet.","more":"The command is `.flange()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })"],"uses":1,"related":[".flange"],"options":options105},
-  {"id":"StereoWidener","name":"StereoWidener","kind":"effect","group":"Effects","what":"Make the sound wider or narrower between left and right.","more":"The command is `.widen()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [StereoWidener({ width: 1.8 })] })"],"uses":1,"related":[".widen"],"options":options106},
-  {"id":"Gate","name":"Gate","kind":"effect","group":"Effects","what":"Turn the sound down whenever it gets quiet, which cuts off tails.","more":"The command is `.gate()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [Gate({ threshold: -30, attack: 0.002, release: 0.1 })] })"],"uses":1,"related":[".gate"],"options":options107},
-  {"id":"Saturation","name":"Saturation","kind":"effect","group":"Effects","what":"Make the sound warmer by pushing it gently, softer than `Distortion`.","more":"The command is `.saturate()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Saturation({ drive: 0.6, mix: 0.5 })] })"],"uses":1,"related":[".saturate"],"options":options108},
-  {"id":"AutoPan","name":"AutoPan","kind":"effect","group":"Effects","what":"Move the sound from side to side.","more":"The command is `.autopan()`, which counts in times a bar.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'triangle' })] })"],"uses":1,"related":[".autopan"],"options":options109},
+  {"id":"Delay","name":"Delay","kind":"effect","group":"Effects","what":"Repeat the sound as an echo.","more":"The command is `.delay()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Delay({ time: '8.', feedback: 0.4, mix: 0.3 })] })"],"uses":3,"related":[".delay"],"options":options119},
+  {"id":"Reverb","name":"Reverb","kind":"effect","group":"Effects","what":"Put the sound in a room.","more":"The command is `.reverb()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Reverb({ decay: 4, mix: 0.4 })] })"],"uses":1,"related":[".reverb"],"options":options120},
+  {"id":"Filter","name":"Filter","kind":"effect","group":"Effects","what":"Keep some frequencies and take the others away.","more":"The command is `.filter()`, which only keeps the lows.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Filter({ type: 'highpass', frequency: 800, Q: 2 })] })"],"uses":1,"related":[".filter"],"options":options121},
+  {"id":"Compressor","name":"Compressor","kind":"effect","group":"Effects","what":"Turn loud sounds down, so the track is more even.","more":"The command is `.compressor()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [Compressor({ threshold: -18, ratio: 4, attack: 0.01 })] })"],"uses":1,"related":[".compressor"],"options":options122},
+  {"id":"EQ","name":"EQ","kind":"effect","group":"Effects","what":"Make lows, mids and highs louder or quieter.","more":"The command is `.eq()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [EQ({ low: 2, mid: -4, high: 3 })] })"],"uses":1,"related":[".eq"],"options":options123},
+  {"id":"Distortion","name":"Distortion","kind":"effect","group":"Effects","what":"Make the sound rough and loud.","more":"The command is `.distortion()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Kick({ effects: [Distortion({ amount: 0.3, mode: 'hard', mix: 0.4 })] })"],"uses":3,"related":[".distortion"],"options":options124},
+  {"id":"Limiter","name":"Limiter","kind":"effect","group":"Effects","what":"Stop the sound from getting louder than a ceiling.","more":"It works at once and adds no delay. Put it last. The command is `.limiter()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Limiter({ ceiling: -3, release: 0.1 })] })"],"uses":1,"related":[".limiter"],"options":options125},
+  {"id":"BitCrusher","name":"BitCrusher","kind":"effect","group":"Effects","what":"Store the sound with fewer bits, like an old sampler or game console.","more":"The command is `.bit()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [BitCrusher({ bits: 6, mix: 0.6 })] })"],"uses":1,"related":[".bit"],"options":options126},
+  {"id":"Chorus","name":"Chorus","kind":"effect","group":"Effects","what":"Add copies that are a little late and out of tune, like several players at once.","more":"The command is `.chorus()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Chorus({ voices: 4, depth: 0.6, mix: 0.5 })] })"],"uses":1,"related":[".chorus"],"options":options127},
+  {"id":"Phaser","name":"Phaser","kind":"effect","group":"Effects","what":"Sweep gaps up and down through the sound.","more":"The command is `.phaser()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Phaser({ stages: 8, feedback: 0.5 })] })"],"uses":1,"related":[".phaser"],"options":options128},
+  {"id":"Flanger","name":"Flanger","kind":"effect","group":"Effects","what":"Mix the sound with a copy that is a moment late and moves, which sweeps through it like a jet.","more":"The command is `.flange()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })"],"uses":1,"related":[".flange"],"options":options129},
+  {"id":"Rotary","name":"Rotary","kind":"effect","group":"Effects","what":"Play the sound through a speaker that turns, as in the cabinet of an electric organ.","more":"The command is `.rotary()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Rotary({ speed: 0.2, depth: 0.7 })] })"],"uses":1,"related":[".rotary"],"options":options130},
+  {"id":"StereoWidener","name":"StereoWidener","kind":"effect","group":"Effects","what":"Make the sound wider or narrower between left and right.","more":"The command is `.widen()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [StereoWidener({ width: 1.8 })] })"],"uses":1,"related":[".widen"],"options":options131},
+  {"id":"Gate","name":"Gate","kind":"effect","group":"Effects","what":"Turn the sound down whenever it gets quiet, which cuts off tails.","more":"The command is `.gate()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Snare909({ effects: [Gate({ threshold: -30, attack: 0.002, release: 0.1 })] })"],"uses":1,"related":[".gate"],"options":options132},
+  {"id":"Saturation","name":"Saturation","kind":"effect","group":"Effects","what":"Make the sound warmer by pushing it gently, softer than `Distortion`.","more":"The command is `.saturate()`.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [Saturation({ drive: 0.6, mix: 0.5 })] })"],"uses":1,"related":[".saturate"],"options":options133},
+  {"id":"AutoPan","name":"AutoPan","kind":"effect","group":"Effects","what":"Move the sound from side to side.","more":"The command is `.autopan()`, which counts in times a bar.","places":["value"],"songs":["imports"],"from":"@score/effects","takes":[{"name":"props","about":"Its options. Each has a default.","isOptional":true,"takes":["options"],"line":"Its options."}],"examples":["Synth({ effects: [AutoPan({ rate: 0.5, depth: 0.7, shape: 'triangle' })] })"],"uses":1,"related":[".autopan"],"options":options134},
   {"id":"fibonacci","name":"fibonacci","kind":"function","group":"Math","what":"Generate the first n Fibonacci numbers.","more":"The Fibonacci sequence (1, 1, 2, 3, 5, 8, 13, 21, ...) grows by summing\nthe two preceding values. Fibonacci numbers appear in natural proportions\nand are musically useful for creating rhythmic patterns with long-range\nself-similarity — a groove that never quite repeats.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"n","about":"How many numbers to return. `0` returns `[]`, `1` returns `[1]`.","takes":["number"],"seen":[8,16],"line":"How many numbers to return."}],"examples":["fibonacci(8)  // → [1, 1, 2, 3, 5, 8, 13, 21]\n\n// Use as velocity values — hits get louder following the sequence\nconst velocities = fibonacci(16).map(v => Math.min(v / 21, 1))\n\n// Scale to a filter frequency range\nimport { normalize, range } from '@score/math'\nconst filterSweep = range(200, 4000, normalize(fibonacci(8)))"],"uses":4,"related":["fibonacciRhythm","padovan","tribonacci"]},
   {"id":"fibonacciRhythm","name":"fibonacciRhythm","kind":"function","group":"Math","what":"Generate a binary rhythm with hits at Fibonacci positions.","more":"Places a `1` (hit) at every step index that is a Fibonacci number\n(0, 1, 2, 3, 5, 8, 13, ...) and `0` (rest) elsewhere. The resulting\npattern is irregular, non-repeating, and self-similar — it sounds like\na human groove rather than a mathematical exercise.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"steps","about":"Total length of the pattern. Must be > 0.","takes":["number"],"seen":[16],"line":"Total length of the pattern."}],"examples":["fibonacciRhythm(16)\n// → [1,1,1,1,0,1,0,0,1,0,0,0,0,1,0,0]\n// Hits at steps: 0, 1, 2, 3, 5, 8, 13\n\n// Use as a hi-hat pattern with an irregular, living feel\nconst hiHat = HiHat({ pattern: fibonacciRhythm(16) })\n\n// Combine with a four-on-the-floor kick via patternOr\nconst kick = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]\nconst merged = patternOr(kick, fibonacciRhythm(16))"],"uses":5,"related":["fibonacci","padovan","tribonacci"]},
   {"id":"padovan","name":"padovan","kind":"function","group":"Math","what":"Generate the first n Padovan numbers.","more":"The Padovan sequence (1, 1, 1, 2, 2, 3, 4, 5, 7, 9, 12, ...) sums\nP(n) = P(n-2) + P(n-3) — growing more slowly than Fibonacci, with a\nsmoother, more gradual character. Useful for velocity ramps, rhythmic\npatterns with gentle acceleration, or proportional spacing.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"n","about":"How many numbers to return.","takes":["number"],"seen":[7,10,8]}],"examples":["padovan(7)   // → [1, 1, 1, 2, 2, 3, 4]\npadovan(10)  // → [1, 1, 1, 2, 2, 3, 4, 5, 7, 9]\n\n// Gradual velocity ramp — gentler than Fibonacci\nimport { normalize, range } from '@score/math'\nconst vels = range(0.3, 1.0, normalize(padovan(8)))"],"uses":3,"related":["fibonacci","fibonacciRhythm","tribonacci"]},
@@ -1906,8 +2238,8 @@ export const REFERENCE: ReadonlyArray<Entry> = [
   {"id":"edo19","name":"edo19","kind":"function","group":"Math","what":"19-tone equal temperament (19-EDO) frequency ratios relative to C4. 19-EDO divides the octave into 19 equal steps, each of 2^(1/19).","more":"Major thirds (6 steps, 2^(6/19) ≈ 1.2447) come close to a pure 5/4,\nmaking triads sound noticeably sweeter than 12-EDO. Gives access to\nmicro-intervals and new harmonic colours while remaining playable on\nretuned keyboards. Popular in experimental and microtonal electronic music.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[],"examples":["edo19()[0]  // → 1\nedo19()[11]  // → 1.4938\n\n// All 19 notes above C4, in Hz\nconst notes = Object.values(edo19()).map(ratio => 261.63 * ratio)"],"uses":4,"related":["fibonacci","fibonacciRhythm","padovan"]},
   {"id":"edo31","name":"edo31","kind":"function","group":"Math","what":"31-tone equal temperament (31-EDO) frequency ratios relative to C4. 31-EDO divides the octave into 31 equal steps, each of 2^(1/31).","more":"An extraordinarily good approximation of just intonation — major thirds\nare within 1 cent of pure 5/4, minor thirds near-perfect, and the fifth\nvery close to 3/2. Christiaan Huygens described it in 1691. Provides\na rich palette of enharmonic distinctions: C# and Db are different pitches.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[],"examples":["const t = edo31()\nt[0]   // → 1.0           (C4)\nt[18]  // → 1.4955  (a nearly pure fifth)\n\n// 31-EDO has more notes than 19-EDO\nObject.keys(edo31()).length   // → 31\nObject.keys(edo19()).length   // → 19\n\n// Enharmonic distinction: C# (step 5) ≠ Db (step 6)\nconst C4 = 261.63\nconst cSharp = C4 * edo31()[5]\nconst dFlat  = C4 * edo31()[6]"],"uses":4,"related":["fibonacci","fibonacciRhythm","padovan"]},
   {"id":"rk4","name":"rk4","kind":"function","group":"Math","what":"Advance a system of ODEs by one step using 4th-order Runge-Kutta (RK4).","more":"RK4 is a standard numerical integration method that estimates the next\nstate by computing four derivative samples per step and combining them\nwith weights 1/6, 1/3, 1/3, 1/6. It is far more accurate than Euler's\nmethod and suitable for smooth dynamical systems like the Lorenz attractor.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"state","about":"Current state of the system.","takes":[],"seen":[1]},{"name":"t","about":"Current time.","takes":["number"],"seen":[0]},{"name":"dt","about":"Time step size. Smaller = more accurate; typical values 0.001–0.01.","takes":["number"],"seen":[0.1],"line":"Time step size."},{"name":"deriv","about":"Derivative function: `(state, t) => dState/dt`.","takes":["function"]},{"name":"add","about":"Component-wise addition of two states.","takes":["function"]},{"name":"scale","about":"Scalar multiplication of a state.","takes":["function"]}],"examples":["// Solve dy/dt = y (exponential growth) starting at y=1\nconst deriv = y => y\nconst add = (a, b) => a + b\nconst scale = (a, k) => a * k\nconst y1 = rk4(1, 0, 0.1, deriv, add, scale) // ≈ 1.10517 (e^0.1)"],"uses":1,"related":["fibonacci","fibonacciRhythm","padovan"]},
-  {"id":"createLorenz","name":"createLorenz","kind":"function","group":"Math","what":"Create a Lorenz attractor simulation using RK4 integration.","more":"The Lorenz system is a set of three coupled ODEs:\n- `dx/dt = sigma * (y - x)`\n- `dy/dt = x * (rho - z) - y`\n- `dz/dt = x * y - beta * z`\n\nWith classic parameters (sigma=10, rho=28, beta=8/3) this system exhibits\nchaotic behaviour — extreme sensitivity to initial conditions — making it\nuseful as a source of complex, non-repeating modulation signals.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"params","about":"Its constants. Each has a default.","isOptional":true,"takes":["options"],"line":"Its constants."}],"examples":["const lorenz = createLorenz()\nconst s0 = lorenz.state     // { x: 0.1, y: 0, z: 0 }\nconst s1 = lorenz.next()    // one RK4 step forward (dt=0.01)\nconst s2 = lorenz.next(0.005) // half-size step for finer detail\nlorenz.reset()              // back to initial state"],"uses":3,"related":["fibonacci","fibonacciRhythm","padovan"],"options":options110},
-  {"id":"lorenzStep","name":"lorenzStep","kind":"function","group":"Math","what":"One step of the Lorenz attractor, with fourth-order Runge-Kutta.","more":"The same state and step always give the same next one.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"state","about":"Where it is. `x`: its place from left to right, within about 20 of the middle. `y`: its place from front to back, within about 30. `z`: its height, up to about 50.","takes":["options"],"inside":[{"name":"x","about":"Its place from left to right, within about 20 of the middle.","takes":["number"]},{"name":"y","about":"Its place from front to back, within about 30.","takes":["number"]},{"name":"z","about":"Its height, up to about 50.","takes":["number"]}],"line":"Where it is."},{"name":"dt","about":"How much time passes. Steps longer than about `0.03` fly apart.","takes":["number"],"seen":[0],"line":"How much time passes."},{"name":"params","about":"Its constants. Each has a default.","isOptional":true,"takes":["options"],"line":"Its constants."}],"examples":["lorenzStep({ x: 0, y: 0, z: 1 }, 0).z // → 1"],"uses":1,"related":["fibonacci","fibonacciRhythm","padovan"],"options":options110},
+  {"id":"createLorenz","name":"createLorenz","kind":"function","group":"Math","what":"Create a Lorenz attractor simulation using RK4 integration.","more":"The Lorenz system is a set of three coupled ODEs:\n- `dx/dt = sigma * (y - x)`\n- `dy/dt = x * (rho - z) - y`\n- `dz/dt = x * y - beta * z`\n\nWith classic parameters (sigma=10, rho=28, beta=8/3) this system exhibits\nchaotic behaviour — extreme sensitivity to initial conditions — making it\nuseful as a source of complex, non-repeating modulation signals.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"params","about":"Its constants. Each has a default.","isOptional":true,"takes":["options"],"line":"Its constants."}],"examples":["const lorenz = createLorenz()\nconst s0 = lorenz.state     // { x: 0.1, y: 0, z: 0 }\nconst s1 = lorenz.next()    // one RK4 step forward (dt=0.01)\nconst s2 = lorenz.next(0.005) // half-size step for finer detail\nlorenz.reset()              // back to initial state"],"uses":3,"related":["fibonacci","fibonacciRhythm","padovan"],"options":options135},
+  {"id":"lorenzStep","name":"lorenzStep","kind":"function","group":"Math","what":"One step of the Lorenz attractor, with fourth-order Runge-Kutta.","more":"The same state and step always give the same next one.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"state","about":"Where it is. `x`: its place from left to right, within about 20 of the middle. `y`: its place from front to back, within about 30. `z`: its height, up to about 50.","takes":["options"],"inside":[{"name":"x","about":"Its place from left to right, within about 20 of the middle.","takes":["number"]},{"name":"y","about":"Its place from front to back, within about 30.","takes":["number"]},{"name":"z","about":"Its height, up to about 50.","takes":["number"]}],"line":"Where it is."},{"name":"dt","about":"How much time passes. Steps longer than about `0.03` fly apart.","takes":["number"],"seen":[0],"line":"How much time passes."},{"name":"params","about":"Its constants. Each has a default.","isOptional":true,"takes":["options"],"line":"Its constants."}],"examples":["lorenzStep({ x: 0, y: 0, z: 1 }, 0).z // → 1"],"uses":1,"related":["fibonacci","fibonacciRhythm","padovan"],"options":options135},
   {"id":"logisticMap","name":"logisticMap","kind":"function","group":"Math","what":"Generate a sequence of values using the logistic map.","more":"The logistic map `x_{n+1} = r * x_n * (1 - x_n)` is one of the simplest\nsystems to exhibit deterministic chaos. For `r` between 3.57 and 4.0 the\nsequence never repeats and is highly sensitive to initial conditions —\nideal for creating non-repeating modulation patterns.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"r","about":"Growth rate in [0, 4]. Values in [3.57, 4] produce chaos; `r=4` is maximally chaotic.","takes":["number"],"seen":[3.9,3.2],"line":"Growth rate in [0, 4]."},{"name":"x0","about":"Initial value in [0, 1], often `0.5`. With `r=4` pick another: from `0.5` it lands on 0 and stays there.","takes":["number"],"seen":[0.5],"line":"Initial value in [0, 1], often `0.5`."},{"name":"n","about":"Number of iterations to return. Must be ≥ 1.","takes":["number"],"seen":[16,8],"line":"Number of iterations to return."}],"examples":["// 16 chaotic values from the edge of chaos\nlogisticMap(3.9, 0.5, 16)\n\n// Stable period-2 oscillation\nlogisticMap(3.2, 0.5, 8)  // → alternates between two values"],"uses":2,"related":["fibonacci","fibonacciRhythm","padovan"]},
   {"id":"logisticSequence","name":"logisticSequence","kind":"function","group":"Math","what":"Create a stateful logistic map generator.","more":"Returns a zero-argument function — each call advances the logistic map\none step and returns the next value. Unlike `logisticMap`, this is\nlazy: values are computed on demand, useful for real-time modulation.","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"r","about":"Growth rate in [0, 4]. Values in [3.57, 4] produce chaos.","takes":["number"],"seen":[3.9,3.99],"line":"Growth rate in [0, 4]."},{"name":"x0","about":"Initial value in [0, 1]. `0.5` without it, which lands on 0 and stays there when `r=4`.","isOptional":true,"takes":["number"],"usual":0.5,"seen":[0.3],"line":"Initial value in [0, 1]."}],"examples":["const seq = logisticSequence(3.9)\nconst vals = Array.from({ length: 16 }, () => seq()) // 16 chaotic values\n\n// Drive a filter cutoff in real time\nconst chaos = logisticSequence(3.99, 0.3)\n// on each audio frame: filter.frequency = range(200, 4000, [chaos()])[0]"],"uses":2,"related":["fibonacci","fibonacciRhythm","padovan"]},
   {"id":"lyapunovExponent","name":"lyapunovExponent","kind":"function","group":"Math","what":"Estimate the Lyapunov exponent of the logistic map at growth rate `r`.","more":"The Lyapunov exponent measures the average rate of divergence between\nnearby trajectories. A **positive** value indicates chaos — nearby initial\nconditions diverge exponentially. A **negative** value indicates stability —\ntrajectories converge to a fixed point or limit cycle.\n\nThe logistic map transitions from stable (r \\< 3) to period-doubling\n(3 \\< r \\< 3.57) to fully chaotic (r ≈ 3.57–4) behaviour.\n\nComputed as: `λ = (1/N) * Σ ln|r * (1 - 2x_n)|`","places":["value"],"songs":["imports"],"from":"@score/math","takes":[{"name":"r","about":"Growth rate in (0, 4]. Use `r=4` for maximum chaos.","takes":["number"],"seen":[4,2],"line":"Growth rate in (0, 4]."},{"name":"x0","about":"Initial value in [0, 1]. `0.1` without it. From `0.5`, `r=4` lands on 0 and stays there.","isOptional":true,"takes":["number"],"usual":0.1,"line":"Initial value in [0, 1]."},{"name":"iterations","about":"Number of iterations to average over. `1000` without it.","isOptional":true,"takes":["number"],"usual":1000,"line":"Number of iterations to average over."}],"examples":["lyapunovExponent(4)  // → 0.693  (chaos)\nlyapunovExponent(2) < 0  // → true  (settles on one value)"],"uses":2,"related":["fibonacci","fibonacciRhythm","padovan"]},

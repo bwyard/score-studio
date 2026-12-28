@@ -9,10 +9,10 @@ describe('completions', () => {
   it.each([
     ['the start of a song', '|', ['kick', 'bass', 'hat']],
     ['a new line', "kick('x*4')\n|", ['kick', 'bass', 'hat']],
-    ['a line below one that is not closed', "kick('x*4'\nsn|", ['snare', 'snare909']],
+    ['a line below one that is not closed', "kick('x*4'\nsn|", ['snare', 'snare808', 'snare909']],
     ['an empty line between brackets', "synth('a4', {\n|\n})", ['vol', 'cut']],
-    ['a line that has begun', 'sn|', ['snare', 'snare909']],
-    ['a capital letter', 'Sna|', ['snare', 'snare909']],
+    ['a line that has begun', 'sn|', ['snare', 'snare808', 'snare909']],
+    ['a capital letter', 'Sna|', ['snare', 'snare808', 'snare909']],
     ['the middle of a word', "kick('x').cru|nch(.5)", ['crunch', 'crush']],
     ['a word typed in full', "kick('x').lay|", ['lay', 'layer']],
     ['a command after a dot', "synth('a4').ec|", ['echo']],

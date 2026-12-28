@@ -281,6 +281,28 @@ export type FlangerProps = {
   readonly mix?: number
 }
 
+/** Options of {@link Rotary}. */
+export type RotaryProps = {
+  /**
+   * How fast the speaker turns. From 0 to 1. 0 is 48 turns a minute, 1 is 400.
+   *
+   * @defaultValue 1
+   */
+  readonly speed?: number
+  /**
+   * How much softer and duller it gets when it points away. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
+  readonly depth?: number
+  /**
+   * How much of the speaker to hear. From 0 to 1.
+   *
+   * @defaultValue 1
+   */
+  readonly mix?: number
+}
+
 /** Options of {@link Phaser}. */
 export type PhaserProps = {
   /**

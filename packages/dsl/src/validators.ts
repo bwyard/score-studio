@@ -258,7 +258,7 @@ export const validateDelay = (time: unknown, feedback: unknown, method = 'delay'
 
 /** `.chorus(depth?)` / `.flange(depth?)` / `.wobble(depth)` — 0–1. */
 export const validateModDepth = (depth: unknown, method: string): number =>
-  checked(isShare, depth, method, `Use a depth 0–1 e.g. .${method}(0.5).`)
+  checked(isShare, depth, method, `Use a number 0–1 e.g. .${method}(0.5).`)
 
 /** `.wobble(perBar)` / `.tremolo(perBar)` / `.autopan(perBar)` / `.breathe(perBar?)` — 0.01–64 times a bar. */
 export const validatePerBar = (rate: unknown, method: string): number =>

@@ -4,7 +4,7 @@ import * as effects from '../src/index.js'
 const names = {
   Delay: 'delay', Reverb: 'reverb', Filter: 'filter', Compressor: 'compressor', EQ: 'eq',
   Distortion: 'distortion', Limiter: 'limiter', BitCrusher: 'bitcrusher', Chorus: 'chorus', Phaser: 'phaser',
-  Flanger: 'flanger', StereoWidener: 'stereo-widener', Gate: 'gate', Saturation: 'saturation', AutoPan: 'autopan',
+  Flanger: 'flanger', Rotary: 'rotary', StereoWidener: 'stereo-widener', Gate: 'gate', Saturation: 'saturation', AutoPan: 'autopan',
 } as const
 
 it('covers every effect', () => {

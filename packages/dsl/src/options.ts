@@ -40,12 +40,16 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'kickHardcore':  settings('kickHardcore', ...FALLING, 'drive'),
   'snare':         {},
   'snare909':      settings('snare909', 'toneDecay', 'noiseDecay', 'toneNoiseRatio'),
+  'snare808':      settings('snare808', 'brightness', 'snappy'),
   'hihat':         settings('hihat', 'open'),
   'hihat808':      settings('hihat808', 'open'),
   'hihat909':      settings('hihat909', 'open'),
   'ride':          settings('ride', 'bell'),
   'tom':           settings('tom', ...STARTING),
   'conga':         settings('conga', ...STARTING),
+  'tom808':        settings('tom808', 'sound', ...STARTING),
+  'conga808':      settings('conga808', 'sound', ...STARTING),
+  'cymbal808':     settings('cymbal808', 'brightness'),
   'cowbell808':    settings('cowbell808', 'q'),
   'sample':        settings('sample', 'rate', 'loop', 'fit', 'keyLock'),
   'synth':         { ...settings('synth', 'wave', 'frequency', 'filter.type'), ...FILTER },
@@ -53,7 +57,7 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'fmsynth':       settings('fmsynth', 'frequency', ...FM),
   'dx7-lead':      settings('dx7-lead', ...FM),
   'fm6':           settings('fm6', 'sound', 'algorithm', 'modIndex', 'feedback', 'touch', ...STARTING, 'op1', 'op2', 'op3', 'op4', 'op5', 'op6'),
-  'bass-303':      settings('bass-303', 'wave', 'resonance', 'envDepth', 'filterAdsr', 'accentAmount'),
+  'bass-303':      settings('bass-303', 'wave', 'filterType', 'resonance', 'envDepth', 'filterAdsr', 'accentAmount'),
   // The engine gets the notes of an arp, and not how they are made.
   'arp':           { mode: { choices: ['up', 'down', 'pingpong', 'random'] }, rate: { least: 1, most: 10_000 }, ...settings('arp', 'wave') },
   'theremin':      settings('theremin', 'vibratoRate', 'vibratoDepth'),
@@ -70,6 +74,10 @@ export const OPTIONS: Readonly<Record<string, Options>> = {
   'blown':         settings('blown', 'sound', 'breath', 'air', 'brightness', 'touch'),
   'stringmachine': settings('stringmachine', 'cello', 'viola', 'violin', 'ensemble', 'brightness'),
   'rain':          settings('rain', 'density', 'spread', 'ring', 'brightness'),
+  'wind':          settings('wind', 'gusts', 'speed', 'whistle', 'brightness'),
+  'swarm':         settings('swarm', 'spread', 'speed', 'brightness'),
+  'folded':        settings('folded', 'fold', 'lean', 'sweep'),
+  'mallet':        settings('mallet', 'kind', 'hardness', 'position', 'ring', 'tremolo', 'speed', 'touch'),
   'stab':          settings('stab', 'detune'),
   'wobble':        settings('wobble', 'detune'),
   'wavetable':     settings('wavetable', 'detune'),
@@ -98,6 +106,9 @@ const capital = (word: string): string => word.charAt(0).toUpperCase() + word.sl
 /** How the commands of a group start, where that is not its name. */
 const BEFORE: Readonly<Record<string, string>> = { 'filter.adsr': 'filter', 'filterAdsr': 'filter', 'modAdsr': 'mod', 'syncAdsr': 'sync' }
 
+/** Other names, where every track already has a command called that, or where other instruments have one for the same. */
+const CALLED: Readonly<Record<string, string>> = { 'filter.type': 'filterType', 'modRatio': 'ratio', 'kind': 'sound', 'speed': 'pace', 'tremolo': 'motor' }
+
 /** The resonance has `.res()`. */
 const isResonance = (path: string): boolean => path === 'resonance' || path === 'filter.Q'
 
@@ -116,9 +127,7 @@ export const commandFor = (path: string): string => {
   if (isResonance(path)) return 'res'
   const [, group, inside = ''] = /^(filter\.adsr|filterAdsr|modAdsr|syncAdsr|op[1-6])\.(\w+)$/.exec(path) ?? []
   if (group !== undefined) return `${own(BEFORE, group) ?? group}${capital(inside)}`
-  if (path === 'filter.type') return 'filterType'
-  if (path === 'modRatio') return 'ratio'
-  return commandBehind(path) ?? path.split('.').at(-1) ?? path
+  return own(CALLED, path) ?? commandBehind(path) ?? path.split('.').at(-1) ?? path
 }
 
 /** Names that songs write short. */
@@ -189,7 +198,7 @@ export const optionFields = (desc: PartDescriptor, path: string, given: unknown)
 }
 
 /** Options that can move by themselves. */
-const MOVES: Readonly<Record<string, MovingSetting>> = { modIndex: 'modIndex', detune: 'detune', drive: 'drive', pressure: 'drive', breath: 'drive', density: 'drive', spread: 'detune', ensemble: 'detune', resonance: 'resonance', 'filter.Q': 'resonance' }
+const MOVES: Readonly<Record<string, MovingSetting>> = { modIndex: 'modIndex', detune: 'detune', drive: 'drive', pressure: 'drive', breath: 'drive', density: 'drive', gusts: 'drive', fold: 'modIndex', spread: 'detune', ensemble: 'detune', resonance: 'resonance', 'filter.Q': 'resonance' }
 
 /** The options of an instrument that have a command named after them, by that name. */
 export const optionCommands = (instrumentType: string): ReadonlyArray<readonly [command: string, path: string]> =>

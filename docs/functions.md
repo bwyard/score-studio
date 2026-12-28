@@ -891,6 +891,24 @@ Returns: An effect for the `effects` list of an instrument.
 Synth({ effects: [Flanger({ depth: 0.5, feedback: 0.6, mix: 0.4 })] })
 ```
 
+### `Rotary(props?)`
+
+Play the sound through a speaker that turns, as in the cabinet of an electric organ. The command is `.rotary()`.
+
+- `props`: Its options. Each has a default.
+
+| Option | What it does | Default |
+|---|---|---|
+| `speed` | How fast the speaker turns. From 0 to 1. 0 is 48 turns a minute, 1 is 400. | `1` |
+| `depth` | How much softer and duller it gets when it points away. From 0 to 1. | `0.5` |
+| `mix` | How much of the speaker to hear. From 0 to 1. | `1` |
+
+Returns: An effect for the `effects` list of an instrument.
+
+```js
+Synth({ effects: [Rotary({ speed: 0.2, depth: 0.7 })] })
+```
+
 ### `StereoWidener(props?)`
 
 Make the sound wider or narrower between left and right. The command is `.widen()`.

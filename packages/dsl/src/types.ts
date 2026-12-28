@@ -432,6 +432,146 @@ export type TambourineProps = Drum & {
   readonly decay?: number
 }
 
+/** Options of {@link Snare808}. */
+export type Snare808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.23
+   */
+  readonly decay?: number
+  /**
+   * Which of its two tones is louder. From 0 to 1. 0 is the low one, 1 the high one.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How loud the rattle is. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
+  readonly snappy?: number
+}
+
+/** Options of {@link Clap808}. */
+export type Clap808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.7
+   */
+  readonly decay?: number
+  /**
+   * How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same.
+   *
+   * @defaultValue 1250
+   */
+  readonly tone?: number
+}
+
+/** Options of {@link Tom808}. */
+export type Tom808Props = Drum & {
+  /**
+   * Which of the three toms.
+   *
+   * @defaultValue 'mid'
+   */
+  readonly sound?: 'low' | 'mid' | 'high'
+  /**
+   * Seconds it lasts. From 0 to 60. A low one has 0.6 without it, and a high one 0.3.
+   *
+   * @defaultValue 0.4
+   */
+  readonly decay?: number
+  /**
+   * How many semitones above its pitch it starts. From -48 to 48.
+   *
+   * @defaultValue 0.5
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.25
+   */
+  readonly pitchFall?: number
+}
+
+/** Options of {@link Conga808}. */
+export type Conga808Props = Drum & {
+  /**
+   * Which of the three congas.
+   *
+   * @defaultValue 'mid'
+   */
+  readonly sound?: 'low' | 'mid' | 'high'
+  /**
+   * Seconds it lasts. From 0 to 60. A low one has 0.53 without it, and a high one 0.24.
+   *
+   * @defaultValue 0.27
+   */
+  readonly decay?: number
+  /**
+   * How many semitones above its pitch it starts. From -48 to 48.
+   *
+   * @defaultValue 0.05
+   */
+  readonly pitchFrom?: number
+  /**
+   * Seconds it takes to fall there. From 0 to 60.
+   *
+   * @defaultValue 0.1
+   */
+  readonly pitchFall?: number
+}
+
+/** Options of {@link Rimshot808}. */
+export type Rimshot808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.013
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Claves808}. */
+export type Claves808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.036
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Maracas808}. */
+export type Maracas808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 0.03
+   */
+  readonly decay?: number
+}
+
+/** Options of {@link Cymbal808}. */
+export type Cymbal808Props = Drum & {
+  /**
+   * Seconds it lasts. From 0 to 60.
+   *
+   * @defaultValue 2.2
+   */
+  readonly decay?: number
+  /**
+   * How much of the highs is heard next to the lows. From 0 to 1.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+}
+
 /** Options of {@link Cowbell808}. */
 export type Cowbell808Props = Drum & {
   /**
@@ -822,6 +962,12 @@ export type Bass303Props = Melodic & {
    * @defaultValue 'sawtooth'
    */
   readonly wave?: 'sawtooth' | 'square'
+  /**
+   * The filter it goes through. `'diode'` is that of a TB-303: softer above the cutoff, and it squeals in another way.
+   *
+   * @defaultValue 'lowpass'
+   */
+  readonly filterType?: 'lowpass' | 'diode'
   /**
    * As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000.
    *
@@ -1307,6 +1453,148 @@ export type RainProps = Melodic & {
    * @defaultValue `{ attack: 0.002, decay: 0.2, sustain: 0.9, release: 0.3 }`
    */
   readonly envelope?: Envelope
+}
+
+/** Options of {@link Wind}. */
+export type WindProps = Melodic & {
+  /**
+   * How much the wind comes in gusts, which are louder and higher. From 0 to 1. With 0 it blows steadily. It can move: `.gusts(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly gusts?: number
+  /**
+   * As `.pace()`: how quickly the gusts follow each other. From 0 to 1. 0 is one in ten seconds, 1 about four a second. It cannot move by itself.
+   *
+   * @defaultValue 0.25
+   */
+  readonly speed?: number
+  /**
+   * How much it whistles at its pitch. From 0 to 1. 0 is a rush of air, 1 nearly a tone. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly whistle?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly brightness?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.3, decay: 0.2, sustain: 1, release: 0.8 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Swarm}. */
+export type SwarmProps = Melodic & {
+  /**
+   * How far the saws wander from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to an octave to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.35
+   */
+  readonly spread?: number
+  /**
+   * As `.pace()`: how quickly they wander. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly speed?: number
+  /**
+   * How much of the highs is heard. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly brightness?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.05, decay: 0.2, sustain: 0.8, release: 0.3 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Folded}. */
+export type FoldedProps = Melodic & {
+  /**
+   * How often the wave folds back, which makes it brighter. From 0 to 1. With 0 it is a sine. It can move: `.fold(lfo(1))` goes from 0 to this value and never above it.
+   *
+   * @defaultValue 0.5
+   */
+  readonly fold?: number
+  /**
+   * How much more it folds on one side, which makes it fuller. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0.2
+   */
+  readonly lean?: number
+  /**
+   * How much the folds open and close with the volume of each note. From 0 to 1. With 0 they stay. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly sweep?: number
+  /**
+   * How each note swells and dies away.
+   *
+   * @defaultValue `{ attack: 0.005, decay: 0.5, sustain: 0.6, release: 0.2 }`
+   */
+  readonly envelope?: Envelope
+}
+
+/** Options of {@link Mallet}. */
+export type MalletProps = Melodic & {
+  /**
+   * As `.sound()`: what is struck.
+   *
+   * @defaultValue 'marimba'
+   */
+  readonly kind?: 'marimba' | 'vibraphone' | 'glockenspiel'
+  /**
+   * How hard the mallet is. From 0 to 1. 0 is soft wool, 1 bright metal. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly hardness?: number
+  /**
+   * Where the bar is struck. From 0 to 1. 0 is its middle, 1 close to where it rests, which is thinner. It cannot move by itself.
+   *
+   * @defaultValue 0.3
+   */
+  readonly position?: number
+  /**
+   * How long it rings. From 0 to 1. 1 is eight times as long as 0.5, and 0 an eighth. It cannot move by itself.
+   *
+   * @defaultValue 0.5
+   */
+  readonly ring?: number
+  /**
+   * As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1. It cannot move by itself.
+   *
+   * @defaultValue 0
+   */
+  readonly tremolo?: number
+  /**
+   * As `.pace()`: how quickly the motor turns. From 0 to 1. 0 is once a second, 1 ten times. It cannot move by itself.
+   *
+   * @defaultValue 0.6
+   */
+  readonly speed?: number
+  /**
+   * How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder.
+   *
+   * @defaultValue 0.5
+   */
+  readonly touch?: number
+  /**
+   * How it stops after the time of `.dur()`. Without that it rings out.
+   *
+   * @defaultValue `{ release: 1 }`
+   */
+  readonly envelope?: Pick<Envelope, 'release'>
 }
 
 /** Options of {@link Arp}. */

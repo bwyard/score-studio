@@ -347,6 +347,10 @@ const NEEDS = {
   'Bass808.envelope.release': { duration: 0.05 },
   'SyncLead.pitchFall': { pitchFrom: 12 },
   'Donk.envelope.release': { duration: 0.05 },
+  'Mallet.speed': { tremolo: 1 },
+  'Wind.envelope.decay': { envelope: { sustain: 0.5 } },
+  'Wind.envelope.release': { duration: 0.05 },
+  'Mallet.envelope.release': { duration: 0.05 },
   'Bass303.accentAmount': { accentSteps: [0, 8] },
   'Bass303.slideTime': { slideSteps: [2, 3, 5], pattern: ['a2', 0, 'e3', 'a2', 0, 'c3'] },
   'Bass303.filterAdsr.release': { duration: 0.05, ampAdsr: { release: 0.5 } },
@@ -385,6 +389,11 @@ const STEPS = {
 }
 const LONG = /(?:^|.)(?:envelope|adsr|ampAdsr).release$/
 
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** Two lists of options as one, also inside their groups. */
+const merged = (one, other) => ({
+  ...one, ...Object.fromEntries(Object.entries(other).map(([name, value]) => [name, isObject(value) && isObject(one[name]) ? merged(one[name], value) : value])),
+})
 const nested = (name, value) => name.split('.').reduceRight((inside, key) => ({ [key]: inside }), value)
 
 const partWith = ({ name, file, options }, props) => {
@@ -403,8 +412,8 @@ const trialsOf = (item, option) => {
   const needs = NEEDS[`${item.name}.${option.name}`] ?? {}
   const group = option.name.includes('.') ? nested(option.name.replace(/\.\w+$/, ''), {}) : {}
   const played = PLAYED[option.name] ?? (part => part)
-  const without = trackOf(played(partWith(item, { ...group, ...needs })))
-  const given = value => trackOf(played(partWith(item, { ...needs, ...nested(option.name, value) })))
+  const without = trackOf(played(partWith(item, merged(group, needs))))
+  const given = value => trackOf(played(partWith(item, merged(needs, nested(option.name, value)))))
   // Some values past a range are refused, which is fine too.
   const past = value => {
     try { return [given(value)] } catch (error) {
@@ -551,12 +560,12 @@ export const optionTrials = ({ groups, functions }) => Object.fromEntries([
 
 // ── Trying commands on every instrument ──────────────────────────────────────
 
-/** Commands that not every instrument has a use for, and one that shows the same for others. */
+/** Commands that not every instrument has a use for, and one that shows the same for others. No value here is the usual one of an instrument. */
 const TRIED = {
   attack: part => part.attack(0.2),
-  decay: part => part.decay(0.03),
+  decay: part => part.decay(0.02),
   sustain: part => part.sustain(0.1),
-  release: part => part.dur(0.05).release(1),
+  release: part => part.dur(0.05).release(2),
   tone: part => part.tone(3000),
   cut: part => part.cut(300),
   res: part => part.res(10),
@@ -590,7 +599,7 @@ const instrumentTrials = () => Object.fromEntries(played.map(name => [name, Obje
 const inWords = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
 /** When a command does work on an instrument that it changes nothing on at first. */
-export const UNTIL = { decay: " On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`." }
+export const UNTIL = { decay: " On `fm6` and `wind` it works once `.sustain()` is below 1, as it is on `fm6` with `.sound('bass')` and `.sound('brass')`. How long a `mallet` rings is `.ring()`." }
 
 /** On which instruments a command changes something, when not on all. */
 const worksOn = command => {
