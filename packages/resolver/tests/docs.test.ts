@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { Bass303, commandFor, createStage, EFFECT_SETTINGS, FM6, FMSynth, INSTRUMENT_SETTINGS, LIVE_INSTRUMENTS, OPTIONS, SubSynth } from '@score/dsl'
+import { Bass303, commandFor, createStage, EFFECT_SETTINGS, FM6, FMSynth, INSTRUMENT_SETTINGS, LIVE_INSTRUMENTS, OPTIONS, Pluck, SubSynth } from '@score/dsl'
 import type { Setting, SongDefinition } from '@score/dsl'
 import { INSTRUMENTS } from '@score/instruments'
 import { readLiveSong } from '@score/play'
@@ -37,6 +37,9 @@ const problemsOf = ({ summary, parameters, params, options, examples }: Document
     .map(({ name }) => `does not say what happens without ${name}`),
   ...options.flatMap(missingFrom),
 ]
+
+/** The commands of every part: a plucked string has no options of its own. */
+const ofEveryPart = Pluck() as unknown as Readonly<Record<string, unknown>>
 
 describe('documentation', () => {
   it('covers every command an instrument has', () => {
@@ -103,9 +106,8 @@ describe('documentation', () => {
       .map(([path]) => `${type}.${path}`))
     expect(wrong).toEqual([])
     // Every other option on the pages stands for a command.
-    const commands = Bass303() as unknown as Readonly<Record<string, unknown>>
     const withoutCommand = ['effects', 'path', 'gain', 'sequence']
-    expect(written.filter(({ type, name }) => OPTIONS[type]?.[name] === undefined && !withoutCommand.includes(name) && typeof commands[commandFor(name)] !== 'function')
+    expect(written.filter(({ type, name }) => OPTIONS[type]?.[name] === undefined && !withoutCommand.includes(name) && typeof ofEveryPart[commandFor(name)] !== 'function')
       .map(({ type, name }) => `${type}.${name}`)).toEqual([])
   })
 
@@ -135,9 +137,8 @@ describe('documentation', () => {
   })
 
   it('lets a song set all that the engine lets it set', () => {
-    const commands = Bass303() as unknown as Readonly<Record<string, unknown>>
     const cannot = Object.entries(INSTRUMENT_SETTINGS).flatMap(([type, settings]) => Object.keys(settings)
-      .filter(path => OPTIONS[type]?.[path] === undefined && typeof commands[commandFor(path)] !== 'function')
+      .filter(path => OPTIONS[type]?.[path] === undefined && typeof ofEveryPart[commandFor(path)] !== 'function')
       .map(path => `${type} ${path.replace(/^op[1-6]..+/, 'operators')}`))
     // What a song does not get, on purpose. A new setting of the engine has to become an option, or be added here.
     expect([...new Set(cannot)]).toEqual(LEFT_OUT)

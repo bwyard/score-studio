@@ -949,6 +949,14 @@ export type SoundMethods<T> = {
    */
   readonly flange:      (depth?: number) => T
   /**
+   * Play the sound through a speaker that turns, as in the cabinet of an electric organ.
+   *
+   * @param speed - From 0, slow, to 1, fast. 1 without it.
+   * @param depth - How much softer and duller it gets when it points away, from 0 to 1. 0.5 without it.
+   * @example `organ('a3 c4 e4').rotary(0.2)`
+   */
+  readonly rotary:      (speed?: number, depth?: number) => T
+  /**
    * Sweep notches through the sound.
    *
    * @param depth - From 0 to 1. 0.5 without it.
@@ -1026,7 +1034,7 @@ export type SoundMethods<T> = {
 /**
  * Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
  * where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure,
- * breath, density, spread and ensemble multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and
+ * breath, density, gusts, spread, ensemble and folds multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and
  * never above it.
  */
 export type MovementMethods<T> = {

@@ -317,6 +317,26 @@
         "usual": 0.5
       }
     },
+    "rotary": {
+      "depth": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "mix": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "speed": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      }
+    },
     "saturation": {
       "drive": {
         "least": 0,
@@ -504,6 +524,13 @@
         "most": 1,
         "unit": "share",
         "usual": 0
+      },
+      "filterType": {
+        "choices": [
+          "lowpass",
+          "diode"
+        ],
+        "usual": "lowpass"
       },
       "frequency": {
         "least": 1,
@@ -710,6 +737,20 @@
         "usual": 0.5
       }
     },
+    "clap808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.7
+      },
+      "tone": {
+        "least": 100,
+        "most": 20000,
+        "unit": "Hz",
+        "usual": 1250
+      }
+    },
     "clap909": {
       "decay": {
         "least": 0,
@@ -722,6 +763,14 @@
         "most": 20000,
         "unit": "Hz",
         "usual": 1150
+      }
+    },
+    "claves808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.036
       }
     },
     "clavinet": {
@@ -758,6 +807,34 @@
         "usual": 4
       }
     },
+    "conga808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.27
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.1
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 0.05
+      },
+      "sound": {
+        "choices": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "usual": "mid"
+      }
+    },
     "cowbell808": {
       "decay": {
         "least": 0,
@@ -783,6 +860,20 @@
         "most": 60,
         "unit": "s",
         "usual": 1.2
+      }
+    },
+    "cymbal808": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 2.2
       }
     },
     "donk": {
@@ -1758,6 +1849,50 @@
         "usual": 0.5
       }
     },
+    "folded": {
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.005
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.5
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "fold": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "lean": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.2
+      },
+      "sweep": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      }
+    },
     "french-horn": {
       "envelope.attack": {
         "least": 0,
@@ -2086,6 +2221,66 @@
         "usual": 420
       }
     },
+    "mallet": {
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 1
+      },
+      "hardness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "kind": {
+        "choices": [
+          "marimba",
+          "vibraphone",
+          "glockenspiel"
+        ],
+        "usual": "marimba"
+      },
+      "position": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.3
+      },
+      "ring": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "speed": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "touch": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "tremolo": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0
+      }
+    },
+    "maracas808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.03
+      }
+    },
     "noise": {
       "envelope.attack": {
         "least": 0,
@@ -2351,6 +2546,14 @@
         "usual": 0.1
       }
     },
+    "rimshot808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.013
+      }
+    },
     "sample": {
       "attack": {
         "least": 0,
@@ -2462,6 +2665,26 @@
         "most": 20000,
         "unit": "Hz",
         "usual": 5000
+      }
+    },
+    "snare808": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.23
+      },
+      "snappy": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
       }
     },
     "snare909": {
@@ -2745,6 +2968,50 @@
         "usual": 15000
       }
     },
+    "swarm": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.6
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.05
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.8
+      },
+      "speed": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "spread": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.35
+      }
+    },
     "synclead": {
       "detune": {
         "least": 0,
@@ -2939,6 +3206,34 @@
         "usual": 5
       }
     },
+    "tom808": {
+      "decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.4
+      },
+      "pitchFall": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.25
+      },
+      "pitchFrom": {
+        "least": -48,
+        "most": 48,
+        "unit": "semitones",
+        "usual": 0.5
+      },
+      "sound": {
+        "choices": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "usual": "mid"
+      }
+    },
     "trombone": {
       "envelope.attack": {
         "least": 0,
@@ -3033,6 +3328,56 @@
         "most": 20000,
         "unit": "Hz",
         "usual": 6000
+      }
+    },
+    "wind": {
+      "brightness": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "envelope.attack": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.3
+      },
+      "envelope.decay": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.2
+      },
+      "envelope.release": {
+        "least": 0,
+        "most": 60,
+        "unit": "s",
+        "usual": 0.8
+      },
+      "envelope.sustain": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 1
+      },
+      "gusts": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
+      },
+      "speed": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.25
+      },
+      "whistle": {
+        "least": 0,
+        "most": 1,
+        "unit": "share",
+        "usual": 0.5
       }
     },
     "wobble": {

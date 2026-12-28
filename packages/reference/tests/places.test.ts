@@ -155,7 +155,7 @@ describe('brackets', () => {
 
 describe('songs', () => {
   it('stand after a line that is not finished', () => {
-    expect(labels("kick('x').\nsn|")).toEqual(['snare', 'snare909'])
+    expect(labels("kick('x').\nsn|")).toEqual(['snare', 'snare808', 'snare909'])
     expect(labels('x = (\n|\nkick()')).toContain('kick')
     expect(labels("kick('x', {\n|")).toContain('bpm')
     expect(labels("a = 1;\nkick('x').ec|; b = 2")[0]).toBe('echo')

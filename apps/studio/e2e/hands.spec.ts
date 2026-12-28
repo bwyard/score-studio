@@ -229,7 +229,7 @@ test('a track whose code was taken out or replaced says so while it is still hea
 test('a track is added with one click, and its steps with the next', async ({ studio }) => {
   const { page } = studio
   await page.getByRole('button', { name: 'Add a track' }).click()
-  await page.getByRole('menuitem', { name: /^clap/ }).click()
+  await page.getByRole('menuitem', { name: /^clap\b/ }).click()
   await expect.poll(() => textIn(studio)).toContain("\nclap('~ ~ ~ ~')")
   await click(steps(studio, 'clap'), 4)
   await expect.poll(() => textIn(studio)).toContain("\nclap('~ x ~ ~')")

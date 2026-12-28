@@ -26,7 +26,7 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
   duckWith: [bass, ['kick']], pumpWith: [bass, ['kick']], swellWith: [bass, ['kick']], sidechain: [bass, ['kick']],
   filter: [bass, [500, 3]], eq: [bass, [3, 0, -3]], bit: [bass, [8]], saturate: [bass, [0.5]], distortion: [bass, [0.5]],
   phaser: [bass, [0.5, 1]], compressor: [bass, [-20, 4]], limiter: [bass, [-3]], gate: [bass, [-40, 4]],
-  pan: [bass, [-0.5]], widen: [bass, [0.5]], reverb: [bass, [0.4]], delay: [bass, [0.25, 0.4]], chorus: [bass, [0.5]], flange: [bass, [0.5]],
+  pan: [bass, [-0.5]], widen: [bass, [0.5]], reverb: [bass, [0.4]], delay: [bass, [0.25, 0.4]], chorus: [bass, [0.5]], flange: [bass, [0.5]], rotary: [bass, [0.5]], filterType: [bass, ['diode']],
   send: [bass, ['room', 0.5]], to: [bass, ['room']], mute: [bass, []], solo: [bass, []], chokeGroup: [bass, ['a']], layer: [bass, [Kick909(4)]],
   tremolo: [bass, [4]], vibrato: [bass, [4]], wobble: [bass, [4]], autopan: [bass, [4]], flutter: [bass, []], breathe: [bass, []],
   drift: [bass, []], swell: [bass, [4]], modulate: [bass, ['filter', lfo(1)]],

@@ -25,17 +25,25 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `hardcore` | a harder, shorter one | [`KickHardcore`](#kickhardcorehits) |
 | `snare` | a snare | [`Snare`](#snarehits) |
 | `snare909` | a snare with a lot of rattle, like a TR-909 | [`Snare909`](#snare909hits) |
+| `snare808` | a snare like a TR-808 | [`Snare808`](#snare808hits) |
 | `clap` | a clap | [`Clap909`](#clap909hits) |
+| `clap808` | a clap like a TR-808 | [`Clap808`](#clap808hits) |
 | `hat` | a closed hi-hat | [`HiHat`](#hihathits) |
 | `hat808` | a closed hi-hat like a TR-808 | [`Hihat808`](#hihat808hits) |
 | `ohat` | an open hi-hat like a TR-808 | [`HihatOpen808`](#hihatopen808hits) |
 | `hat909` | a closed hi-hat like a TR-909 | [`Hihat909`](#hihat909hits) |
 | `ohat909` | an open hi-hat like a TR-909 | [`HihatOpen909`](#hihatopen909hits) |
 | `crash` | a crash cymbal, for the first beat of a part | [`Crash`](#crashhits) |
+| `cymbal` | a cymbal like a TR-808, which rings for long | [`Cymbal808`](#cymbal808hits) |
 | `ride` | a ride cymbal | [`Ride`](#ridehits) |
 | `tom` | a tom, which plays notes too | [`Tom`](#tomhits) |
+| `tom808` | a low, middle or high tom like a TR-808, which plays notes too | [`Tom808`](#tom808hits) |
 | `conga` | a conga like a TR-808, which plays notes too | [`Conga`](#congahits) |
+| `conga808` | a low, middle or high conga like a TR-808, which plays notes too | [`Conga808`](#conga808hits) |
 | `rim` | the edge of a snare, hit by a stick | [`Rimshot`](#rimshothits) |
+| `rim808` | the same like a TR-808: a short, hard click | [`Rimshot808`](#rimshot808hits) |
+| `claves` | two sticks of wood hit together, like a TR-808 | [`Claves808`](#claves808hits) |
+| `maracas` | maracas like a TR-808: a very short hiss | [`Maracas808`](#maracas808hits) |
 | `shaker` | a shaker | [`Shaker`](#shakerhits) |
 | `tamb` | a tambourine | [`Tambourine`](#tambourinehits) |
 | `cowbell` | a cowbell like a TR-808 | [`Cowbell808`](#cowbell808hits) |
@@ -51,6 +59,10 @@ Put `//` in front of a line and it stops. The quotes hold what the track plays, 
 | `blown` | a pipe that is blown: flute or clarinet | [`Blown`](#blownpitch) |
 | `rain` | rain, from single drops to a downpour | [`Rain`](#rainpitch) |
 | `stringmachine` | the shimmering strings of a 1970s keyboard, for chords | [`StringMachine`](#stringmachinepitch) |
+| `wind` | wind in gusts, from a rush to a whistle | [`Wind`](#windpitch) |
+| `swarm` | eight saws that wander around the pitch, like bees | [`Swarm`](#swarmpitch) |
+| `folded` | a wave that folds back on itself: round to metallic | [`Folded`](#foldedpitch) |
+| `mallet` | a struck bar: marimba, vibraphone or glockenspiel | [`Mallet`](#malletpitch) |
 | `noise` | noise through a filter, for risers and sweeps | [`Noise`](#noisepitch) |
 | `synth` | a plain synth with a saw wave | [`Synth`](#synthwaveornotes-notes) |
 | `square` | the same with a square wave: hollow | [`Synth`](#synthwaveornotes-notes) |
@@ -1041,6 +1053,188 @@ Its options. Write them after the notes, or use the command.
 KickHardcore('x*4').vol(0.9)
 ```
 
+### `Snare808(hits?)`
+
+A snare like a TR-808: two tones and the rattle of the wires.
+
+In a live song it is `snare808`. Its usual pattern is `'---- x--- ---- x---'`. Its usual volume is 0.5.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.23` |
+| `brightness` | `.brightness()` | Which of its two tones is louder. From 0 to 1. 0 is the low one, 1 the high one. | `0.5` |
+| `snappy` | `.snappy()` | How loud the rattle is. From 0 to 1. | `0.5` |
+
+```js
+Snare808('- x - x').snappy(0.7)
+Snare808({ brightness: 0.8, decay: 0.3 })
+```
+
+### `Clap808(hits?)`
+
+A clap like a TR-808.
+
+In a live song it is `clap808`. Its usual pattern is `'---- x--- ---- x---'`. Its usual volume is 0.5.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.7` |
+| `tone` | `.tone()` | How bright it is, in Hz. From 100 to 20000. Live songs and `.set()` take 20 to 20000. Less than 100 sounds the same. | `1250` |
+
+```js
+Clap808('- x - x').room(0.2)
+```
+
+### `Tom808(hits?)`
+
+A tom like a TR-808: low, middle or high. It plays notes too.
+
+In a live song it is `tom808`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | Which of the three toms. | `'mid'` |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. A low one has 0.6 without it, and a high one 0.3. | `0.4` |
+| `pitchFrom` | `.pitchFrom()` | How many semitones above its pitch it starts. From -48 to 48. | `0.5` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to fall there. From 0 to 60. | `0.25` |
+
+```js
+Tom808('---- ---- --x- x-x-').sound('low')
+Tom808('x*3').sound('high mid low')
+```
+
+### `Conga808(hits?)`
+
+A conga like a TR-808: low, middle or high. It plays notes too. `Conga` starts higher and falls to its pitch.
+
+In a live song it is `conga808`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `sound` | `.sound()` | Which of the three congas. | `'mid'` |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. A low one has 0.53 without it, and a high one 0.24. | `0.27` |
+| `pitchFrom` | `.pitchFrom()` | How many semitones above its pitch it starts. From -48 to 48. | `0.05` |
+| `pitchFall` | `.pitchFall()` | Seconds it takes to fall there. From 0 to 60. | `0.1` |
+
+```js
+Conga808('x--x --x-').sound('high')
+Conga808('x x*2').sound('low high')
+```
+
+### `Rimshot808(hits?)`
+
+The edge of a snare hit by a stick, like a TR-808: a short, hard click.
+
+In a live song it is `rim808`. Its usual pattern is `'---- x--- ---- x---'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.013` |
+
+```js
+Rimshot808('---x --x- ---x --x-')
+```
+
+### `Claves808(hits?)`
+
+Two sticks of wood hit together, like a TR-808.
+
+In a live song it is `claves`. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.036` |
+
+```js
+Claves808('x--x --x- --x- x---')
+```
+
+### `Maracas808(hits?)`
+
+Maracas like a TR-808: a very short hiss.
+
+In a live song it is `maracas`. Its usual pattern is `'xxxx xxxx xxxx xxxx'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `0.03` |
+
+```js
+Maracas808('x*16').vel('1 .4')
+```
+
+### `Cymbal808(hits?)`
+
+A cymbal like a TR-808, which rings for a few seconds.
+
+In a live song it is `cymbal`. Its usual pattern is `'x--- ---- ---- ----'`. Its usual volume is 0.7.
+
+- `hits`: Its hits as text, e.g. `'x--- x---'`, or how many to spread over the bar, or its options. Its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its hits, one number for each 16th: 1 is a hit and 0 a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `decay` | `.decay()` | Seconds it lasts. From 0 to 60. | `2.2` |
+| `brightness` | `.brightness()` | How much of the highs is heard next to the lows. From 0 to 1. | `0.5` |
+
+```js
+Cymbal808('x').decay(3)
+Cymbal808({ brightness: 0.9 })
+```
+
 ## Melodic instruments
 
 ### `Synth(waveOrNotes?, notes?)`
@@ -1203,6 +1397,7 @@ Its options. Write them after the notes, or use the command.
 | `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
 | `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
 | `wave` | `.wave()` | The wave it plays. A square one sounds hollow. | `'sawtooth'` |
+| `filterType` | `.filterType()` | The filter it goes through. `'diode'` is that of a TB-303: softer above the cutoff, and it squeals in another way. | `'lowpass'` |
 | `cutoff` | `.cut()` | As `.cutoff()`: where the filter starts to take away highs, in Hz. From 1 to 20000. Live songs and `.set()` take 20 to 20000. | `400` |
 | `resonance` | `.res()` | As `.resonance()`: how much the filter squeals. From 0 to 30. The command takes 0.1 to 30. | `12` |
 | `envDepth` | `.envDepth()` | How far the filter opens at the start of each note, in Hz. Below 0 it closes. From -20000 to 20000. | `3000` |
@@ -1668,6 +1863,124 @@ Its options. Write them after the notes, or use the command.
 ```js
 StringMachine('<am f c g>').release(1.5).room(0.3)
 StringMachine('a2').cello(0.8).violin(0).ensemble(lfo(0.5))
+```
+
+### `Wind(pitch?)`
+
+Wind: a rush or a whistle of air that comes in gusts. The same song has the same gusts every time.
+
+In a live song it is `wind`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a4@16'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `gusts` | `.gusts()` | How much the wind comes in gusts, which are louder and higher. From 0 to 1. With 0 it blows steadily. It can move: `.gusts(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `speed` | `.pace()` | As `.pace()`: how quickly the gusts follow each other. From 0 to 1. 0 is one in ten seconds, 1 about four a second. It cannot move by itself. | `0.25` |
+| `whistle` | `.whistle()` | How much it whistles at its pitch. From 0 to 1. 0 is a rush of air, 1 nearly a tone. It cannot move by itself. | `0.5` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.5` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.3` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `1` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.8` |
+
+```js
+Wind('a4@16').gusts(0.8).pace(0.2)
+Wind('e5@8 d5@8').whistle(0.95).brightness(0.2).room(0.5)
+```
+
+### `Swarm(pitch?)`
+
+A swarm: eight saws that each wander around the pitch, from a chorus to a cloud of bees.
+
+In a live song it is `swarm`, and one pitch there is one long note. Its usual pattern is `'x--- x--- x--- x---'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'<a2 f2>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `spread` | `.spread()` | How far the saws wander from the pitch. From 0 to 1. With 0 all are at the pitch, with 1 up to an octave to either side. It can move: `.spread(lfo(1))` goes from 0 to this value and never above it. | `0.35` |
+| `speed` | `.pace()` | As `.pace()`: how quickly they wander. From 0 to 1. It cannot move by itself. | `0.5` |
+| `brightness` | `.brightness()` | How much of the highs is heard. From 0 to 1. It cannot move by itself. | `0.6` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.05` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.2` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.8` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.3` |
+
+```js
+Swarm('<a2 f2>').spread(0.2).pace(0.3)
+Swarm('a3@16').spread(ramp(4)).release(2)
+```
+
+### `Folded(pitch?)`
+
+A folded wave: a sine that is pushed so far that it folds back on itself. From round to bright and metallic without a filter.
+
+In a live song it is `folded`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `fold` | `.fold()` | How often the wave folds back, which makes it brighter. From 0 to 1. With 0 it is a sine. It can move: `.fold(lfo(1))` goes from 0 to this value and never above it. | `0.5` |
+| `lean` | `.lean()` | How much more it folds on one side, which makes it fuller. From 0 to 1. It cannot move by itself. | `0.2` |
+| `sweep` | `.sweep()` | How much the folds open and close with the volume of each note. From 0 to 1. With 0 they stay. It cannot move by itself. | `0.6` |
+| `envelope` |  | How each note swells and dies away. |  |
+| `envelope.attack` | `.attack()` | Seconds until it is at its highest. From 0 to 60. | `0.005` |
+| `envelope.decay` | `.decay()` | Seconds until it has fallen to `sustain`. From 0 to 60. | `0.5` |
+| `envelope.sustain` | `.sustain()` | Where it stays while the note is held, next to its highest. From 0 to 1. | `0.6` |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `0.2` |
+
+```js
+Folded('a2 - a2 c3').fold(0.7).sweep(0.9)
+Folded('a1@16').fold(lfo(0.5)).lean(0.6)
+```
+
+### `Mallet(pitch?)`
+
+A bar that is struck: a marimba, a vibraphone or a glockenspiel. It rings out by itself.
+
+In a live song it is `mallet`, and one pitch there is one long note. Its usual pattern is `'x--x --x- --x- -x--'`. Its usual volume is 0.25.
+
+- `pitch`: Its notes as text, e.g. `'a4 - c5 e5'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+
+Its options. Write them after the notes, or use the command.
+
+| Option | Command | What it does | Default |
+|---|---|---|---|
+| `volume` | `.volume()` | How loud, as in `.vol()`. Live songs and `.set()` take 0 to 2. Its usual volume without it. |  |
+| `effects` |  | Effects, in the order they work, e.g. `[Delay(), Reverb({ mix: 0.2 })]`. A live song has commands for them, such as `.room()`. None without it. |  |
+| `pattern` | `.pattern()` | Its notes, one for each 16th: a name such as `'c3'`, 1 for its usual note and 0 for a rest. A shorter list repeats. Its usual pattern without it. |  |
+| `kind` | `.sound()` | As `.sound()`: what is struck. | `'marimba'` |
+| `hardness` | `.hardness()` | How hard the mallet is. From 0 to 1. 0 is soft wool, 1 bright metal. It cannot move by itself. | `0.5` |
+| `position` | `.position()` | Where the bar is struck. From 0 to 1. 0 is its middle, 1 close to where it rests, which is thinner. It cannot move by itself. | `0.3` |
+| `ring` | `.ring()` | How long it rings. From 0 to 1. 1 is eight times as long as 0.5, and 0 an eighth. It cannot move by itself. | `0.5` |
+| `tremolo` | `.motor()` | As `.motor()`: how much the sound swells and fades again and again, as with the motor of a vibraphone. From 0 to 1. It cannot move by itself. | `0` |
+| `speed` | `.pace()` | As `.pace()`: how quickly the motor turns. From 0 to 1. 0 is once a second, 1 ten times. It cannot move by itself. | `0.6` |
+| `touch` | `.touch()` | How much brighter a hard note is than a soft one, with `.vel()`. From 0 to 1. With 0 it is only louder. | `0.5` |
+| `envelope` |  | How it stops after the time of `.dur()`. Without that it rings out. |  |
+| `envelope.release` | `.release()` | Seconds it takes to end after the note. From 0 to 60. | `1` |
+
+```js
+Mallet('a3 c4 e4 a4').hardness(0.3)
+Mallet('<am7 dm7>').sound('vibraphone').motor(0.6).pace(0.5)
 ```
 
 ### `Pad(pitch?)`
@@ -2741,7 +3054,7 @@ hat('x*8').pan('-.5 .5')
 
 Set how long a note takes to reach full level.
 
-Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `organ`, `piano`, `pluck`, `string` and `theremin`.
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `mallet`, `organ`, `piano`, `pluck`, `string` and `theremin`.
 
 - `seconds`: From 0 to 60. `0.005` is a sharp start, `0.5` a slow one. Or text: `'0 .5'` has one for each half of the bar, and `'<0 .5>'` one for each bar.
 
@@ -2753,7 +3066,7 @@ sax('a3').attack(0.8)
 
 Set how long a note takes to fall from full level to its sustain level.
 
-Does nothing on `fm6`, `hoover`, `organ`, `reese` and `theremin`. On `fm6` it works once `.sustain()` is below 1, as it is with `.sound('bass')` and `.sound('brass')`.
+Does nothing on `fm6`, `hoover`, `mallet`, `organ`, `reese`, `theremin` and `wind`. On `fm6` and `wind` it works once `.sustain()` is below 1, as it is on `fm6` with `.sound('bass')` and `.sound('brass')`. How long a `mallet` rings is `.ring()`.
 
 - `seconds`: Time in seconds, from 0 to 60. Or text: `'.1 .4'` has one for each half of the bar, and `'<.1 .4>'` one for each bar.
 
@@ -2765,7 +3078,7 @@ synth('c3').decay(0.2)
 
 Set the level a note stays at while it is held.
 
-Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `organ`, `piano`, `pluck`, `string`, `theremin` and `wurli`.
+Does nothing on the drums, `acoustic`, `bassguitar`, `clav`, `guitar`, `keys`, `mallet`, `organ`, `piano`, `pluck`, `string`, `theremin` and `wurli`.
 
 - `level`: From 0 to 1. Or text: `'.2 .8'` has one for each half of the bar, and `'<.2 .8>'` one for each bar.
 
@@ -2866,7 +3179,7 @@ synth('c2').filter(600, 2)
 
 Set how bright the noise of a snare or clap is, or the sound of a cowbell.
 
-Works on `snare`, `snare909`, `clap` and `cowbell`.
+Works on `snare`, `snare909`, `clap`, `clap808` and `cowbell`.
 
 - `frequency`: In Hz, from 20 to 20000. On `clap` and `cowbell`, less than 100 sounds like 100. Or text: `'2000 8000'` has one for each half of the bar, and `'<2000 8000>'` one for each bar.
 
@@ -2969,6 +3282,17 @@ Sweep a comb filter through the sound, like a jet.
 sax('a3').flange(0.5)
 ```
 
+### `.rotary(speed?, depth?)`
+
+Play the sound through a speaker that turns, as in the cabinet of an electric organ.
+
+- `speed`: From 0, slow, to 1, fast. 1 without it.
+- `depth`: How much softer and duller it gets when it points away, from 0 to 1. 0.5 without it.
+
+```js
+organ('a3 c4 e4').rotary(0.2)
+```
+
 ### `.phaser(depth?, rate?)`
 
 Sweep notches through the sound.
@@ -3067,7 +3391,7 @@ synth('a3 c4').layer(p => p.octave(1).pan(0.5))
 
 Settings that move by themselves, around the value they were given. Speeds follow the tempo and count per bar, except
 where they are in Hz. Several movements add up, and those of the volume, resonance, FM, detune, drive, pressure,
-breath, density, spread and ensemble multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and
+breath, density, gusts, spread, ensemble and folds multiply. So `.pressure(lfo(1))` goes from 0 to the pressure that was set, and
 never above it.
 
 ### `.wobble(perBar, depth?)`

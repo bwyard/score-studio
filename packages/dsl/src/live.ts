@@ -7,11 +7,13 @@ import { isPart } from './every.js'
 import { isOptions, optionCommands, OPTIONS } from './options.js'
 import {
   AcousticGuitar, Arp, Bass303, Bass808, BassGuitar, Blown, Bowed, Clavinet, Donk, DX7Lead, Flugelhorn, FM6, FMSynth, FrenchHorn, Guitar, Hammond, Hoover, KarplusSynth, Noise, Pad, Piano, Pluck, Rain, Reese, Rhodes, StringMachine, SyncLead,
+  Folded, Mallet, Swarm, Wind,
   Sample, Sax, Stab, SubSynth, SuperSaw, Synth, Theremin, Trombone, Trumpet, WavetableSynth, WobbleBass, Wurlitzer,
 } from './melodic.js'
 import {
   Clap909, Conga, Cowbell808, Crash, HiHat, Hihat808, Hihat909, HihatOpen808, HihatOpen909, Kick, Kick808, Kick909, KickHardcore, KickHardstyle,
   Ride, Rimshot, Shaker, Snare, Snare909, Tambourine, Tom,
+  Clap808, Claves808, Conga808, Cymbal808, Maracas808, Rimshot808, Snare808, Tom808,
 } from './percussion.js'
 import { inRange, RANGES } from './ranges.js'
 import { Song } from './song.js'
@@ -39,17 +41,25 @@ export const LIVE_INSTRUMENTS = {
   hardcore: instrument('a harder, shorter one', playing(() => KickHardcore())),
   snare:    instrument('a snare', playing(() => Snare())),
   snare909: instrument('a snare with a lot of rattle, like a TR-909', playing(() => Snare909())),
+  snare808: instrument('a snare like a TR-808', playing(() => Snare808())),
   clap:     instrument('a clap', playing(() => Clap909())),
+  clap808:  instrument('a clap like a TR-808', playing(() => Clap808())),
   hat:      instrument('a closed hi-hat', playing(() => HiHat())),
   hat808:   instrument('a closed hi-hat like a TR-808', playing(() => Hihat808())),
   ohat:     instrument('an open hi-hat like a TR-808', playing(() => HihatOpen808())),
   hat909:   instrument('a closed hi-hat like a TR-909', playing(() => Hihat909())),
   ohat909:  instrument('an open hi-hat like a TR-909', playing(() => HihatOpen909())),
   crash:    instrument('a crash cymbal, for the first beat of a part', playing(() => Crash())),
+  cymbal:   instrument('a cymbal like a TR-808, which rings for long', playing(() => Cymbal808())),
   ride:     instrument('a ride cymbal', playing(() => Ride())),
   tom:      instrument('a tom, which plays notes too', playing(() => Tom())),
+  tom808:   instrument('a low, middle or high tom like a TR-808, which plays notes too', playing(() => Tom808())),
   conga:    instrument('a conga like a TR-808, which plays notes too', playing(() => Conga())),
+  conga808: instrument('a low, middle or high conga like a TR-808, which plays notes too', playing(() => Conga808())),
   rim:      instrument('the edge of a snare, hit by a stick', playing(() => Rimshot())),
+  rim808:   instrument('the same like a TR-808: a short, hard click', playing(() => Rimshot808())),
+  claves:   instrument('two sticks of wood hit together, like a TR-808', playing(() => Claves808())),
+  maracas:  instrument('maracas like a TR-808: a very short hiss', playing(() => Maracas808())),
   shaker:   instrument('a shaker', playing(() => Shaker())),
   tamb:     instrument('a tambourine', playing(() => Tambourine())),
   cowbell:  instrument('a cowbell like a TR-808', playing(() => Cowbell808())),
@@ -65,6 +75,10 @@ export const LIVE_INSTRUMENTS = {
   blown:    instrument('a pipe that is blown: flute or clarinet', playing(() => Blown())),
   rain:     instrument('rain, from single drops to a downpour', playing(() => Rain())),
   stringmachine: instrument('the shimmering strings of a 1970s keyboard, for chords', playing(() => StringMachine())),
+  wind:     instrument('wind in gusts, from a rush to a whistle', playing(() => Wind())),
+  swarm:    instrument('eight saws that wander around the pitch, like bees', playing(() => Swarm())),
+  folded:   instrument('a wave that folds back on itself: round to metallic', playing(() => Folded())),
+  mallet:   instrument('a struck bar: marimba, vibraphone or glockenspiel', playing(() => Mallet())),
   noise:    instrument('noise through a filter, for risers and sweeps', playing(() => Noise())),
   synth:    instrument('a plain synth with a saw wave', playing(() => Synth('saw'))),
   square:   instrument('the same with a square wave: hollow', playing(() => Synth('square'))),

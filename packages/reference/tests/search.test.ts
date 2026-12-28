@@ -57,7 +57,7 @@ describe('search', () => {
   ])('answers %s with %s', (question, first) => { expect(found(question)[0]).toBe(first) })
 
   it.each([
-    ['snair', 'snare'], ['arpegio', 'arp'], ['compresion', '.compressor'], ['distorsion', '.distortion'], ['tremelo', '.tremolo'], ['polyrythm', 'polyrhythm'], ['symbal', 'crash'], ['krash', 'crash'],
+    ['snair', 'snare'], ['arpegio', 'arp'], ['compresion', '.compressor'], ['distorsion', '.distortion'], ['tremelo', '.tremolo'], ['polyrythm', 'polyrhythm'], ['symbal', 'cymbal'], ['krash', 'crash'],
   ])('reads %s as a mistake for %s', (word, first) => { expect(found(word)[0]).toBe(first) })
 
   it.each([['glitch', '.pitch'], ['save', '.wave'], ['midi', '.eq'], ['choir', 'chord'], ['pass', 'bass'], ['laid', 'pad'], ['vocal', '.tone']])('does not read %s as a mistake', (word, wrong) => { expect(found(word)).not.toContain(wrong) })

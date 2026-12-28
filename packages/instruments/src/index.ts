@@ -65,6 +65,8 @@ export const INSTRUMENTS = {
   'snare':         { family: 'snare', gain: 0.5, kind: 'drum', pattern: SNARE, single: true },
   'snare909':      { family: 'snare', gain: 0.5, kind: 'drum', pattern: SNARE, single: true },
   'clap909':       { family: 'snare', gain: 0.5, kind: 'drum', pattern: SNARE, octave: 4, single: true },
+  'snare808':      { family: 'snare', gain: 0.5, kind: 'drum', pattern: SNARE, single: true },
+  'clap808':       { family: 'snare', gain: 0.5, kind: 'drum', pattern: SNARE, octave: 4, single: true },
   'hihat':         { family: 'hat', gain: 0.25, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
   'hihat808':      { family: 'hat', gain: 0.7, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
   'hihatopen808':  { family: 'hat', gain: 0.7, kind: 'drum', pattern: HIHAT, octave: 4, single: true },
@@ -78,6 +80,12 @@ export const INSTRUMENTS = {
   'tom':           { family: 'other', gain: 0.7, kind: 'drum', pattern: MELODY, octave: 2, single: true },
   'conga':         { family: 'other', gain: 0.7, kind: 'drum', pattern: MELODY, octave: 4, single: true },
   'rimshot':       { family: 'snare', gain: 0.7, kind: 'drum', pattern: SNARE, octave: 3, single: true },
+  'tom808':        { family: 'other', gain: 0.7, kind: 'drum', pattern: MELODY, octave: 3, single: true },
+  'conga808':      { family: 'other', gain: 0.7, kind: 'drum', pattern: MELODY, octave: 4, single: true },
+  'rimshot808':    { family: 'snare', gain: 0.7, kind: 'drum', pattern: SNARE, octave: 4, single: true },
+  'claves808':     { family: 'other', gain: 0.7, kind: 'drum', pattern: MELODY, octave: 7, single: true },
+  'maracas808':    { family: 'hat', gain: 0.7, kind: 'drum', pattern: EVERY_STEP, octave: 4, single: true },
+  'cymbal808':     { family: 'hat', gain: 0.7, kind: 'drum', pattern: ONCE, octave: 4, single: true },
   'sample':        { family: 'sample', gain: 1, kind: 'drum', pattern: ONCE, octave: 4, single: true },
   'synth':         { family: 'lead', gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: OSCILLATOR },
   'subsynth':      { family: 'lead', gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: VOICE },
@@ -99,6 +107,10 @@ export const INSTRUMENTS = {
   'blown':         { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.04, decay: 0.15, release: 0.1 }, octave: 4 },
   'stringmachine': { family: 'keys', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.25, decay: 0.3, release: 0.6 } },
   'rain':          { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.002, decay: 0.2, release: 0.3 }, octave: 5 },
+  'wind':          { family: 'other', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.3, decay: 0.2, release: 0.8 }, octave: 4 },
+  'swarm':         { family: 'lead', gain: 0.25, kind: 'pitched', pattern: SAX, envelope: { attack: 0.05, decay: 0.2, release: 0.3 } },
+  'folded':        { family: 'lead', gain: 0.25, kind: 'pitched', pattern: MELODY, envelope: { attack: 0.005, decay: 0.5, release: 0.2 } },
+  'mallet':        { family: 'keys', gain: 0.25, kind: 'plucked', pattern: MELODY, octave: 4 },
   'pluck':         { family: 'lead', gain: 0.27, kind: 'plucked', pattern: MELODY },
   'karplus':       { family: 'other', gain: 0.25, kind: 'plucked', pattern: MELODY },
   'guitar':        { family: 'other', gain: 0.25, kind: 'plucked', pattern: MELODY },
@@ -140,7 +152,7 @@ const WITH_FILTER: ReadonlySet<string> = new Set([
 export const hasOwnFilter = (name: string): boolean => WITH_FILTER.has(name)
 
 /** Instruments that sound brighter when they are played harder. */
-const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano', 'bowed', 'blown'])
+const WITH_TOUCH: ReadonlySet<string> = new Set(['fmsynth', 'dx7-lead', 'fm6', 'donk', 'piano', 'bowed', 'blown', 'mallet'])
 
 /**
  * Whether an instrument changes its sound with the velocity of a note. The others only change how loud it is.

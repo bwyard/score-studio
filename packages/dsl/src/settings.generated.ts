@@ -52,6 +52,7 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     'filterAdsr.decay': { least: 0, most: 60, unit: 's', usual: 0.2 },
     'filterAdsr.release': { least: 0, most: 60, unit: 's', usual: 0.1 },
     'filterAdsr.sustain': { least: 0, most: 1, unit: 'share', usual: 0 },
+    filterType: { choices: ['lowpass', 'diode'], usual: 'lowpass' },
     frequency: { least: 1, most: 20000, unit: 'Hz', usual: 110 },
     glide: { least: 0, most: 60, unit: 's', usual: 0.06 },
     resonance: { least: 0, most: 30, unit: 'dB', usual: 12 },
@@ -93,9 +94,16 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     sound: { choices: ['violin', 'viola', 'cello', 'bass'], usual: 'violin' },
     touch: { least: 0, most: 1, unit: 'share', usual: 0.5 },
   },
+  clap808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.7 },
+    tone: { least: 100, most: 20000, unit: 'Hz', usual: 1250 },
+  },
   clap909: {
     decay: { least: 0, most: 60, unit: 's', usual: 0.6 },
     tone: { least: 100, most: 20000, unit: 'Hz', usual: 1150 },
+  },
+  claves808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.036 },
   },
   clavinet: {
     'envelope.decay': { least: 0, most: 60, unit: 's', usual: 5 },
@@ -106,6 +114,12 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     pitchFall: { least: 0, most: 60, unit: 's', usual: 0.012 },
     pitchFrom: { least: -48, most: 48, unit: 'semitones', usual: 4 },
   },
+  conga808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.27 },
+    pitchFall: { least: 0, most: 60, unit: 's', usual: 0.1 },
+    pitchFrom: { least: -48, most: 48, unit: 'semitones', usual: 0.05 },
+    sound: { choices: ['low', 'mid', 'high'], usual: 'mid' },
+  },
   cowbell808: {
     decay: { least: 0, most: 60, unit: 's', usual: 0.55 },
     q: { least: 0.1, most: 30, usual: 4.5 },
@@ -113,6 +127,10 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
   },
   crash: {
     decay: { least: 0, most: 60, unit: 's', usual: 1.2 },
+  },
+  cymbal808: {
+    brightness: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    decay: { least: 0, most: 60, unit: 's', usual: 2.2 },
   },
   donk: {
     algorithm: { isWhole: true, least: 1, most: 32, usual: 8 },
@@ -283,6 +301,15 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     modRatio: { least: 0, most: 32, usual: 1.273 },
     touch: { least: 0, most: 1, unit: 'share', usual: 0.5 },
   },
+  folded: {
+    'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.005 },
+    'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.5 },
+    'envelope.release': { least: 0, most: 60, unit: 's', usual: 0.2 },
+    'envelope.sustain': { least: 0, most: 1, unit: 'share', usual: 0.6 },
+    fold: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    lean: { least: 0, most: 1, unit: 'share', usual: 0.2 },
+    sweep: { least: 0, most: 1, unit: 'share', usual: 0.6 },
+  },
   'french-horn': {
     'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.06 },
     'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.15 },
@@ -363,6 +390,19 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     pitchFall: { least: 0, most: 60, unit: 's', usual: 0.12 },
     startFreq: { least: 0, most: 20000, unit: 'Hz', usual: 420 },
   },
+  mallet: {
+    'envelope.release': { least: 0, most: 60, unit: 's', usual: 1 },
+    hardness: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    kind: { choices: ['marimba', 'vibraphone', 'glockenspiel'], usual: 'marimba' },
+    position: { least: 0, most: 1, unit: 'share', usual: 0.3 },
+    ring: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    speed: { least: 0, most: 1, unit: 'share', usual: 0.6 },
+    touch: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    tremolo: { least: 0, most: 1, unit: 'share', usual: 0 },
+  },
+  maracas808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.03 },
+  },
   noise: {
     'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.01 },
     'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.1 },
@@ -422,6 +462,9 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
   rimshot: {
     decay: { least: 0, most: 60, unit: 's', usual: 0.1 },
   },
+  rimshot808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.013 },
+  },
   sample: {
     attack: { least: 0, most: 60, unit: 's', usual: 0 },
     decay: { least: 0, most: 60, unit: 's' },
@@ -447,6 +490,11 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
   snare: {
     decay: { least: 0, most: 60, unit: 's', usual: 0.12 },
     tone: { least: 20, most: 20000, unit: 'Hz', usual: 5000 },
+  },
+  snare808: {
+    brightness: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    decay: { least: 0, most: 60, unit: 's', usual: 0.23 },
+    snappy: { least: 0, most: 1, unit: 'share', usual: 0.5 },
   },
   snare909: {
     decay: { least: 0, most: 60, unit: 's', usual: 0.28 },
@@ -502,6 +550,15 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     'filter.Q': { least: -30, most: 30, unit: 'dB', usual: -3.098 },
     'filter.frequency': { least: 1, most: 20000, unit: 'Hz', usual: 15000 },
   },
+  swarm: {
+    brightness: { least: 0, most: 1, unit: 'share', usual: 0.6 },
+    'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.05 },
+    'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.2 },
+    'envelope.release': { least: 0, most: 60, unit: 's', usual: 0.3 },
+    'envelope.sustain': { least: 0, most: 1, unit: 'share', usual: 0.8 },
+    speed: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    spread: { least: 0, most: 1, unit: 'share', usual: 0.35 },
+  },
   synclead: {
     detune: { least: 0, most: 1200, unit: 'cents', usual: 7 },
     'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.003 },
@@ -542,6 +599,12 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     pitchFall: { least: 0, most: 60, unit: 's', usual: 0.2 },
     pitchFrom: { least: -48, most: 48, unit: 'semitones', usual: 5 },
   },
+  tom808: {
+    decay: { least: 0, most: 60, unit: 's', usual: 0.4 },
+    pitchFall: { least: 0, most: 60, unit: 's', usual: 0.25 },
+    pitchFrom: { least: -48, most: 48, unit: 'semitones', usual: 0.5 },
+    sound: { choices: ['low', 'mid', 'high'], usual: 'mid' },
+  },
   trombone: {
     'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.045 },
     'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.15 },
@@ -562,6 +625,16 @@ export const INSTRUMENT_SETTINGS: Readonly<Record<string, Settings>> = {
     'envelope.sustain': { least: 0, most: 1, unit: 'share', usual: 0.8 },
     'filter.Q': { least: -30, most: 30, unit: 'dB', usual: -3.098 },
     'filter.frequency': { least: 1, most: 20000, unit: 'Hz', usual: 6000 },
+  },
+  wind: {
+    brightness: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    'envelope.attack': { least: 0, most: 60, unit: 's', usual: 0.3 },
+    'envelope.decay': { least: 0, most: 60, unit: 's', usual: 0.2 },
+    'envelope.release': { least: 0, most: 60, unit: 's', usual: 0.8 },
+    'envelope.sustain': { least: 0, most: 1, unit: 'share', usual: 1 },
+    gusts: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    speed: { least: 0, most: 1, unit: 'share', usual: 0.25 },
+    whistle: { least: 0, most: 1, unit: 'share', usual: 0.5 },
   },
   wobble: {
     detune: { least: 0, most: 1200, unit: 'cents', usual: 14 },
@@ -654,6 +727,11 @@ export const EFFECT_SETTINGS: Readonly<Record<string, Settings>> = {
     mix: { least: 0, most: 1, unit: 'share', usual: 0.3 },
     preDelay: { least: 0, most: 0.5, unit: 's', usual: 0 },
     size: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+  },
+  rotary: {
+    depth: { least: 0, most: 1, unit: 'share', usual: 0.5 },
+    mix: { least: 0, most: 1, unit: 'share', usual: 1 },
+    speed: { least: 0, most: 1, unit: 'share', usual: 1 },
   },
   saturation: {
     drive: { least: 0, most: 1, unit: 'share', usual: 0.3 },

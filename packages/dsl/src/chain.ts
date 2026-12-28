@@ -373,6 +373,8 @@ export const createPart = (
     chorus: (depth = 0.5) => cp({ ...desc, ...appendFx(desc, makeFx('chorus',  { depth: validateModDepth(depth,  'chorus') })) }),
     flange: (depth = 0.5) => cp({ ...desc, ...appendFx(desc, makeFx('flanger', { depth: validateModDepth(depth,  'flange') })) }),
 
+    rotary: (speed = 1, depth = 0.5) => cp({ ...desc, ...appendFx(desc, makeFx('rotary', { speed: validateModDepth(speed, 'rotary'), depth: validateModDepth(depth, 'rotary') })) }),
+
     // Generated from SIMPLE_FX table — distortion, phaser, compressor, limiter, gate.
     // Type-asserted because TypeScript cannot infer individual signatures from the table.
     ...Object.fromEntries(SIMPLE_FX.map(({ method, effectType, toProps }) => [

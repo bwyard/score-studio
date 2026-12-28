@@ -18,6 +18,7 @@ import type {
   SampleProps, ThereminDSLProps, SaxDSLProps, ArpDSLProps,
   Bass303Props, DX7LeadProps, PadProps, StabProps, SuperSawProps, WavetableProps, WobbleProps,
   Bass808Props, BlownProps, BowedProps, DonkProps, HooverProps, NoiseProps, PianoProps, RainProps, ReeseProps, StringMachineProps, SyncLeadProps,
+  FoldedProps, MalletProps, SwarmProps, WindProps,
 } from './types.js'
 
 /** What goes between an instrument's brackets: a pitch, a pattern written as text, or props. */
@@ -739,6 +740,66 @@ export const StringMachine = (pitch?: string | StringMachineProps): ChainablePar
  */
 export const Rain = (pitch?: string | RainProps): ChainablePart =>
   createPart({ instrumentType: 'rain', ...pitched(pitch) })
+
+/**
+ * Wind: a rush or a whistle of air that comes in gusts. The same song has the same gusts every time.
+ *
+ * @param pitch - Its notes as text, e.g. `'a4@16'`, or one pitch to play on every 16th, or its options. `'a4'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Wind('a4@16').gusts(0.8).pace(0.2)
+ * Wind('e5@8 d5@8').whistle(0.95).brightness(0.2).room(0.5)
+ * ```
+ */
+export const Wind = (pitch?: string | WindProps): ChainablePart =>
+  createPart({ instrumentType: 'wind', ...pitched(pitch) })
+
+/**
+ * A swarm: eight saws that each wander around the pitch, from a chorus to a cloud of bees.
+ *
+ * @param pitch - Its notes as text, e.g. `'<a2 f2>'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Swarm('<a2 f2>').spread(0.2).pace(0.3)
+ * Swarm('a3@16').spread(ramp(4)).release(2)
+ * ```
+ */
+export const Swarm = (pitch?: string | SwarmProps): ChainablePart =>
+  createPart({ instrumentType: 'swarm', ...pitched(pitch) })
+
+/**
+ * A folded wave: a sine that is pushed so far that it folds back on itself. From round to bright and metallic without a filter.
+ *
+ * @param pitch - Its notes as text, e.g. `'a2 - - c3'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Folded('a2 - a2 c3').fold(0.7).sweep(0.9)
+ * Folded('a1@16').fold(lfo(0.5)).lean(0.6)
+ * ```
+ */
+export const Folded = (pitch?: string | FoldedProps): ChainablePart =>
+  createPart({ instrumentType: 'folded', ...pitched(pitch) })
+
+/**
+ * A bar that is struck: a marimba, a vibraphone or a glockenspiel. It rings out by itself.
+ *
+ * @param pitch - Its notes as text, e.g. `'a4 - c5 e5'`, or one pitch to play on every 16th, or its options. `'a3'` in its usual pattern without it.
+ * @returns A part, for a song or for more commands.
+ *
+ * @example
+ * ```ts
+ * Mallet('a3 c4 e4 a4').hardness(0.3)
+ * Mallet('<am7 dm7>').sound('vibraphone').motor(0.6).pace(0.5)
+ * ```
+ */
+export const Mallet = (pitch?: string | MalletProps): ChainablePart =>
+  createPart({ instrumentType: 'mallet', ...pitched(pitch) })
 
 /**
  * A string plucked in the middle: soft.
